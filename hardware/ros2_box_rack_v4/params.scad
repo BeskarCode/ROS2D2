@@ -51,6 +51,7 @@ pi_fan_clear = 25;
 pi_under = 30;                       // USB-C edge down: room under it for a STRAIGHT USB-C and a straight FPC micro-HDMI (no elbows)
 usbc_straight = [9, 12.5, 26];       // straight USB-C plug to bare wires: thick (X), wide (Y), down from the Pi's edge with its bend - MEASURE yours
 fpc_head = [6, 12, 16];              // the FPC kit's straight micro-HDMI head + where its ribbon turns: thick, wide, down
+v4_dz = pi_under - 15;               // v4: everything placed by height over the Pi moves up by the extra room under it
 pi_port_out = 3;
 pi_usb_tab = 0.5;                    // extra per side on each USB-A hole, along the board edge: the shell's side tabs
 // jacks on the back edge, measured from the USB-C edge: [kind, centre]; Pi 4 and Pi 5 swap Ethernet and USB
@@ -90,10 +91,10 @@ xt60_lip = [8.3, 15.5];  xt60_lip_l = 3;     // front lip (Z x Y) through the wa
 xt60_flange = [12.1, 27.1];  xt60_flange_t = 4.1;   // flange inside (Z x Y), thickness
 xt60_depth = 16.7;                   // front of the lip to the end of the pins
 xt60_hole_pitch = 20.5;  xt60_hole_d = m3_clear;  xt60_cut_fit = 0.3;
-xt60_c = [38, 88];                   // centre on the front (X, Z): flange 12.1 along X, 27.1 along Z, over the Pi (top 73.5), under the converter's wires (Z 102.5)
+xt60_c = [38, 88 + v4_dz];                   // centre on the front (X, Z): flange 12.1 along X, 27.1 along Z, over the Pi (top 73.5), under the converter's wires (Z 102.5)
 xt60_wires = 11;                     // behind its pins, before the wires turn (the converter is 25 mm behind the front)
 sw_cut = [19.2, 13];  sw_panel_t = 2;  sw_depth = 20;  sw_wires = 4.8;      // cut (along Z, along X on the front); wires bend right behind it
-sw_c = [38.5, 128];                  // centre on the front (X, Z): over the converter's wires (Z 117.5)
+sw_c = [38.5, 128 + v4_dz];                  // centre on the front (X, Z): over the converter's wires (Z 117.5)
 function fm(c) = [c[1], c[0]];       // a front (X, Z) centre in the main face's frame (Y, Z)
 module on_front() multmatrix([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1]]) children();
 front_vent = [[div_x[1] + 4, 46], [pi_z0(), pi_z0() + pi_w - 2]];      // x range, z range: in front of the Pi, clear of the ear sites by x = W
@@ -172,7 +173,7 @@ function marco_screws() = let(w = marco_win(), xc = (w[0] + w[2]) / 2) [[xc, w[1
 
 // --- HDMI panel jack on the back, Pico side, under the Pico board (cable from the Pi's HDMI 0) - MEASURE
 hdmi_body = [16, 7];  hdmi_depth = 13;  hdmi_flange = [36, 12];  hdmi_pitch = 29;  hdmi_flange_t = 1;
-hdmi_c = [54.5, 110];                // centre on the back (X, Z): beside the converter, between the frame and the roof
+hdmi_c = [54.5, 110 + v4_dz];                // centre on the back (X, Z): beside the converter, between the frame and the roof
 hdmi_turn = true;                    // turned 90 deg: its 16 mm along Z, the screws one over the other
 // a point given unturned around hdmi_c, where it ends up; and the module that turns geometry the same way
 function hdmi_rot(p) = hdmi_turn ? [hdmi_c[0] + (p[1] - hdmi_c[1]), hdmi_c[1] - (p[0] - hdmi_c[0])] : p;

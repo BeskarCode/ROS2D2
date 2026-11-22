@@ -12,9 +12,9 @@ include <params.scad>
 
 // --- the 8 sites: [face, mode, start along the edge] ---
 ear_sites = [["front", "vertical", 14], ["front", "vertical", 40],
-             ["front", "horizontal", 74.5], ["front", "horizontal", 92],      // the Pi fills the front below z 73.5 from y 7
+             ["front", "horizontal", 74.5 + v4_dz], ["front", "horizontal", 92 + v4_dz],      // the Pi fills the front below its top from y 7
              ["back", "vertical", 3.5], ["back", "vertical", 20.5],
-             ["back", "horizontal", 76], ["back", "horizontal", 127.9]];   // between the HDMI's top insert and the roof
+             ["back", "horizontal", 76 + v4_dz], ["back", "horizontal", 127.9 + v4_dz]];   // between the HDMI's top insert and the roof
 
 // (a, b, n) -> box
 function ear_m(s) = let(f = s[0] == "front", v = s[1] == "vertical", b0 = s[2],
