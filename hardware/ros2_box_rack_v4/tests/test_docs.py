@@ -70,10 +70,43 @@ def test_led_version_parts_go_in_their_own_folder(tmp_path):
     assert build.face_path(tmp_path, "wall_multicolor.3mf") == tmp_path / "stl" / "wall_multicolor.3mf"
 
 
-@pytest.mark.parametrize("name,words", [("README_es.md", ["62 × 95 × 145 mm", "ear.stl", "ear_blank.stl", "13 lentillas", "1,4 mm"]),
-                                        ("README.md", ["62 × 95 × 145 mm", "ear.stl", "ear_blank.stl", "13 lenses", "1.4 mm"])])
-def test_readme_is_the_v3_box(name, words):
+@pytest.mark.parametrize("name,words", [("README_es.md", ["62 × 95 × 160 mm", "ear.stl", "ear_blank.stl", "13 lentillas", "1,4 mm", "USB-C recto"]),
+                                        ("README.md", ["62 × 95 × 160 mm", "ear.stl", "ear_blank.stl", "13 lenses", "1.4 mm", "straight USB-C"])])
+def test_readme_is_the_v4_box(name, words):
     md = (pathlib.Path(__file__).resolve().parent.parent / name).read_text(encoding="utf8")
     for w in words:
         assert w in md, w
     assert "78 ×" not in md and "orejetas." not in md and "acodado lateral" not in md
+
+
+def test_v4_material_has_no_elbows():
+    import importlib.util, pathlib
+    here = pathlib.Path(__file__).resolve().parent.parent
+    spec = importlib.util.spec_from_file_location("build_docs_v4", here / "build_docs.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    other = " ".join(es + " " + en for _, es, en in m.g.OTHER)
+    assert "acodado" not in other and "Angled" not in other and "angle" not in other
+    assert "USB-C" in other and "recto" in other and "straight" in other and "FPC" in other
+
+
+def test_every_step_image_is_rendered_from_the_v4_scene():
+    """step9.png and shell_fan.png were copies from v3 (the IMU on the Pi): every step image must be a view."""
+    import build_docs
+    VIEWS = build_docs.g.VIEWS
+    for s in STEPS:
+        for v in [f"step{s['n']}"] + s.get("extra_views", []):
+            assert v in VIEWS, v
+    assert "imu" in VIEWS["step9"][0] or "step=9" in VIEWS["step9"][0]
+
+
+def test_assembly_scene_knows_every_module():
+    """The renders use assembly.scad: a module it cannot see is only a WARNING there, and the picture lacks it."""
+    import subprocess, tempfile, os
+    from build_core import OPENSCAD
+    out = os.path.join(tempfile.mkdtemp(), "a.csg")      # .csg evaluates the scene (.echo does not)
+    r = subprocess.run([OPENSCAD, "-o", out, "-D", 'scene="step"', "-D", "step=9",
+                        str(pathlib.Path(__file__).resolve().parents[1] / "assembly.scad")],
+                       capture_output=True, text=True, timeout=600)
+    assert "unknown module" not in (r.stdout + r.stderr).lower(), (r.stdout + r.stderr)[-800:]
+    assert "unknown function" not in (r.stdout + r.stderr).lower(), (r.stdout + r.stderr)[-800:]

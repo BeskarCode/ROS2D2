@@ -34,6 +34,8 @@ g.VIEWS = {
     "step6": ('scene="step";step=6', 60, 320),
     "step7": ('scene="step";step=7', 55, 40),
     "step8": ('scene="step";step=8', 55, 140),
+    "step9": ('scene="step";step=9', 55, 60),          # the IMU's two places in the base
+    "shell_fan": ('scene="shell_fan"', 60, 230),
 }
 g.PRINTED = [
     ("wall_multicolor_bambu.3mf", "Pared principal con el logo en 4 colores (AMS: blanco, marino, azul, gris)",
@@ -95,24 +97,29 @@ g.STEPS = [
             "Its heat rises out of the roof without passing the Pi. Check its holes (`conv_holes`) with a caliper first."}},
     {"n": 3,
      "es": {"title": "Raspberry Pi, marco y HDMI", "text": "Pi 4 o Pi 5 sobre sus 4 columnas, abajo, con los USB y el "
-            "Ethernet en la ventana de la trasera y el USB-C abajo. Pincha el USB-C acodado (5 V del convertidor, bajando "
-            "por delante de la Pi) y el micro-HDMI acodado en el HDMI 0; ese cable pasa bajo la Pi por el hueco de abajo "
-            "del tabique. Atornilla desde fuera el marco de tu Pi (`frame_pi4` o `frame_pi5`) y el conector HDMI de panel."},
+            "Ethernet en la ventana de la trasera y el USB-C abajo. Pincha el USB-C **recto** (5 V del convertidor: su "
+            "cable sale hacia delante por debajo de la Pi y sube por la frontal) y la cabeza **recta** del kit FPC en el "
+            "HDMI 0: su cinta va por debajo de la Pi hasta el conector de panel de la trasera. Ninguno es acodado: debajo "
+            "de la Pi hay 30 mm. Atornilla desde fuera el marco de tu Pi (`frame_pi4` o `frame_pi5`) y el conector HDMI de panel."},
      "en": {"title": "Raspberry Pi, frame and HDMI", "text": "Pi 4 or Pi 5 on its 4 standoffs, low down, USB and Ethernet "
-            "in the back window, USB-C at the bottom. Plug in the angled USB-C (5 V from the converter, down in front of the "
-            "Pi) and the angled micro-HDMI into HDMI 0; that cable runs under the Pi through the divider's bottom pass. "
+            "in the back window, USB-C at the bottom. Plug in the **straight** USB-C (5 V from the converter: its cable leaves "
+            "forwards under the Pi and goes up by the front) and the FPC kit's **straight** head into HDMI 0: its ribbon "
+            "runs under the Pi to the panel jack on the back. Neither is angled: there are 30 mm under the Pi. "
             "Screw on, from outside, the frame for your Pi (`frame_pi4` or `frame_pi5`) and the HDMI panel jack."}},
     {"n": 4,
      "es": {"title": "XT60 e interruptor en la frontal", "text": "En la frontal estrecha, que es parte de la base, en el lado "
             "de la Pi: el XT60 macho, justo encima de la Pi, desde dentro, con su frontal asomando por el hueco y la brida "
             "contra la frontal. Pon los 2 tornillos M3 desde fuera, por los agujeros pasantes y la brida, hasta las tuercas "
-            "de detrás. Arriba del todo, el interruptor entra a presión desde fuera. Suelda y aísla antes sus cables: "
-            "detrás hay poco fondo y se doblan nada más salir."},
+            "de detrás. El interruptor va arriba en el **lado de la Pico**, encima de su placa, donde no hay nada detrás "
+            "(en el lado de la Pi sus terminales tocaban el convertidor): entra a presión desde fuera. Suelda y aísla "
+            "antes los cables del XT60 y del interruptor; los que van del uno al otro cruzan por el hueco de arriba del "
+            "tabique."},
      "en": {"title": "XT60 and switch on the front", "text": "On the narrow front, which is part of the base, on the Pi's "
             "side: the male XT60, just above the Pi, from inside, its front showing through the opening and its flange "
             "against the front. Fit the 2 M3 screws from outside, through the holes and the flange, into the nuts behind. "
-            "At the very top, the switch snaps in from outside. Solder and insulate their wires first: there is little "
-            "depth behind them and they bend as soon as they come out."}},
+            "The switch goes high on the **Pico side**, over its board, where nothing is behind it (on the Pi side its "
+            "terminals met the converter): it snaps in from outside. Solder and insulate the XT60's and the switch's "
+            "wires first; the ones between them cross through the divider's top pass."}},
     {"n": 5,
      "es": {"title": "Varilla y placa de la Pico", "text": "Con la pared con LEDs, mete desde fuera una lentilla en cada "
             "uno de los 11 agujeros (el de arriba, junto al USB, es el LED de la propia Pico y no lleva tubo), el tetón "
@@ -131,11 +138,11 @@ g.STEPS = [
             "Pico: it goes straight up and bends under the roof towards the back. The sensors plug in later, from outside, "
             "through the face's bays."}},
     {"n": 6,
-     "es": {"title": "Pared principal a la base", "text": "Los 24 V (XT60 → interruptor → convertidor) se quedan en el lado "
-            "de la Pi, junto a la frontal; los 5 V al borne J1 cruzan por el hueco de arriba del tabique y por encima de "
+     "es": {"title": "Pared principal a la base", "text": "Los 24 V van del XT60 (lado de la Pi) al interruptor (lado de "
+            "la Pico) y vuelven al convertidor por el hueco de arriba del tabique, junto a la frontal; los 5 V al borne J1 cruzan por el hueco de arriba del tabique y por encima de "
             "la placa. Atornilla la pared desde debajo del suelo."},
-     "en": {"title": "Main face onto the base", "text": "The 24 V (XT60 → switch → converter) stay on the Pi's side, by "
-            "the front; the 5 V to terminal J1 cross through the divider's top pass and over the board. Screw the face on from under the floor."}},
+     "en": {"title": "Main face onto the base", "text": "The 24 V go from the XT60 (Pi side) to the switch (Pico side) and "
+            "back to the converter through the divider's top pass, by the front; the 5 V to terminal J1 cross through the divider's top pass and over the board. Screw the face on from under the floor."}},
     {"n": 7,
      "es": {"title": "Tapa", "text": "Es el techo y el lateral: la frontal se queda con la base. Bájala "
             "desde arriba y pon los 4 tornillos del techo y los 2 del lateral. El aire "
@@ -158,20 +165,24 @@ g.STEPS = [
 ]
 g.STEPS.append(
     {"n": 9, "extra_views": ["shell_fan"],
-     "es": {"title": "Opcional: ventilador",
-            "hw": ["4× M3 × 12", "4× tuerca M3"],
+     "es": {"title": "Opcional: ventilador e IMU",
+            "hw": ["4× M3 × 12", "4× tuerca M3", "4× M2.5 × 6"],
             "text": "Con `shell_fan.stl` en lugar de `shell.stl`, el ventilador de 30 mm va en el lateral justo encima del "
             "procesador de la Pi, por dentro (soplando hacia la Pi, tornillo desde fuera y tuerca del lado del ventilador) "
             "o por fuera (sobresale 7 mm; su cable entra por la ranura que sale del círculo hacia arriba). Rojo al pin 4 "
             "(5 V) de la Pi y negro al pin 6 (GND). Con la caja tumbada sobre ese lateral queda tapado: úsalo con la caja "
-            "de pie. Hazlo antes del paso 7."},
-     "en": {"title": "Optional: fan",
-            "hw": ["4× M3 × 12", "4× M3 nut"],
+            "de pie. La IMU BNO085 va en la base, bajo la mitad de atrás de la Pi, con 4 M2.5 × 6 en el sitio que "
+            "quede plano: **en el suelo** con la caja de pie, **en el tabique** con la caja tumbada; su cable va a "
+            "la Pi. Hazlo antes del paso 3: con la Pi puesta no se llega bien."},
+     "en": {"title": "Optional: fan and IMU",
+            "hw": ["4× M3 × 12", "4× M3 nut", "4× M2.5 × 6"],
             "text": "With `shell_fan.stl` instead of `shell.stl`, the 30 mm fan goes on the side right over the Pi's "
             "processor, inside (blowing onto the Pi, screw from outside and the nut on the fan's side) or outside (it "
             "sticks out 7 mm; its wire goes in through the slot running up from the circle). Red to the Pi's pin 4 "
             "(5 V), black to pin 6 (GND). With the box lying on that side it is covered: use it with the box standing. "
-            "Do it before step 7."}})
+            "The BNO085 IMU goes in the base, under the Pi's back half, with 4 M2.5 × 6 where it "
+            "lies flat: **on the floor** with the box standing, **on the divider** with the box lying; its wire goes "
+            "to the Pi. Do it before step 3: with the Pi in place it is hard to reach."}})
 g.NAMES = dict(g.NAMES, ins_m25=("Inserto térmico M2,5 (5 mm de largo, agujero de 3,6 mm)", "M2.5 heat-set insert (5 mm long, 3.6 mm hole)"),
                m25x6=("Tornillo M2.5 × 6", "M2.5 × 6 screw"))
 g.SHORT = dict(g.SHORT, ins_m25="inserto M2,5")
@@ -179,28 +190,28 @@ g.SHORT_EN = dict(g.SHORT_EN, ins_m25="M2.5 insert")
 g.OTHER = [o for o in g.OTHER if "USB-C" not in o[1] and "micro-USB" not in o[1] and "Pasacables" not in o[1]] + [
     ("1", "Cable micro-USB 2.0 a USB-A con clavija recta, unos 30 cm (ver «Conectores»)",
      "micro-USB 2.0 to USB-A cable with a straight plug, about 30 cm (see «Plugs»)"),
-    ("1", "Cable USB-C macho con hilos (5 V a la Pi), acodado 90° arriba/abajo, 15–20 cm; 3 A para la Pi 4, 5 A para la Pi 5",
-     "USB-C male pigtail (5 V to the Pi), 90° up/down angle, 15–20 cm; 3 A for a Pi 4, 5 A for a Pi 5"),
-    ("1", "Cable micro-HDMI macho acodado 90° a HDMI hembra de panel con 2 tornillos M3, 30 cm (mide su brida: `hdmi_*`)",
-     "Angled 90° micro-HDMI male to HDMI female panel-mount cable with 2 M3 screws, 30 cm (measure its flange: `hdmi_*`)"),
+    ("1", "Cable USB-C macho recto a cable pelado (5 V a la Pi), 15–20 cm; 3 A para la Pi 4, 5 A para la Pi 5 (mide su clavija: `usbc_straight`)",
+     "Straight USB-C male to bare wires (5 V to the Pi), 15–20 cm; 3 A for a Pi 4, 5 A for a Pi 5 (measure its plug: `usbc_straight`)"),
+    ("1", "Kit FPC de HDMI: cabeza micro-HDMI recta, cinta plana y placa HDMI A hembra (`hdmi_holder.stl` la sujeta en la trasera)",
+     "FPC HDMI kit: straight micro-HDMI head, flat ribbon and HDMI A female board (`hdmi_holder.stl` holds it on the back)"),
     ("1", "Opcional (paso 9): ventilador de 30 × 30 × 7 mm a 5 V (LD3007MS o similar)", "Optional (step 9): 30 × 30 × 7 mm 5 V fan (LD3007MS or similar)"),
-    ("1", "Opcional (paso 9): IMU Adafruit BNO085 (ref. 4754)", "Optional (step 9): Adafruit BNO085 IMU (product 4754)"),
+    ("1", "Opcional (paso 9): IMU Adafruit BNO085 (ref. 4754), 4 tornillos M2.5 × 6", "Optional (step 9): Adafruit BNO085 IMU (product 4754), 4 M2.5 × 6 screws"),
 ]
 g.TXT = copy.deepcopy(g.TXT)
 g.TXT["es"].update(title="Caja ROS2 rack · Instrucciones de montaje", intro=
-    "Segunda caja, tipo rack: la placa de la Pico, la Pi y el convertidor van de pie, en paralelo. 62 × 95 × 145 mm "
-    "(0,85 L). La Pi va abajo y el convertidor arriba, para que su calor no suba hacia la Pi. Vale para la Pi 4 y la "
+    "Caja tipo rack, v4: la placa de la Pico, la Pi y el convertidor van de pie, en paralelo. 62 × 95 × 160 mm "
+    "(0,94 L), sin ningún conector acodado: bajo la Pi hay sitio para un USB-C y un micro-HDMI rectos. La Pi va abajo y el convertidor arriba, para que su calor no suba hacia la Pi. Vale para la Pi 4 y la "
     "Pi 5: solo cambia el marco de la trasera. La OLED, el logo y las bahías de los sensores están en la pared "
-    "principal; el XT60 y el interruptor, en la frontal fija; los USB de la Pi y un HDMI de panel, detrás. Se fija al "
+    "principal; el XT60 y el interruptor (este en el lado de la Pico), en la frontal fija; los USB de la Pi y un HDMI de panel, detrás. Se fija al "
     "R2 de pie o tumbada con orejas desmontables. Todo va atornillado a insertos. Antes de imprimir mide lo que indica "
     "el README.")
 g.TXT["en"].update(title="ROS2 rack box · Assembly instructions", intro=
-    "Second box, rack style: the Pico board, the Pi and the converter stand on edge, side by side. 62 × 95 × 145 mm "
-    "(0.85 L). The Pi sits low and the converter high, so its heat does not rise into the Pi. It takes a Pi 4 or a "
-    "Pi 5: only the back frame changes. OLED, logo and the sensors' bays are on the main face; XT60 and switch on the "
-    "fixed front; the Pi's USB and an HDMI panel jack at the back. It mounts on the R2 standing or lying down, with "
+    "Rack box, v4: the Pico board, the Pi and the converter stand on edge, side by side. 62 × 95 × 160 mm "
+    "(0.94 L), with no angled plug at all: under the Pi there is room for a straight USB-C and micro-HDMI. The Pi sits low and the converter high, so its heat does not rise into the Pi. It takes a Pi 4 or a "
+    "Pi 5: only the back frame changes. OLED, logo and the sensors' bays are on the main face; XT60 and switch (this "
+    "one on the Pico side) on the fixed front; the Pi's USB and an HDMI panel jack at the back. It mounts on the R2 standing or lying down, with "
     "removable ears. Every screw goes into an insert. Before printing, measure what the README lists.")
-g.BOX_DIMS = (62, 95, 145)
+g.BOX_DIMS = (62, 95, 160)
 g.WIRING = copy.deepcopy(g.WIRING)
 g.WIRING["es"].update(slot="bahías de la cara", back="pared principal", pi="Raspberry Pi 4 / Pi 5",
                       micro="micro-USB recto: sale por la muesca trasera y entra en un USB de la Pi")

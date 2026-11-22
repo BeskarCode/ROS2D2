@@ -1,11 +1,22 @@
-# ROS2 box (rack)
+# ROS2 box (rack) · v4
 
 *En castellano: [README_es.md](README_es.md)*
 
 The box for the R2's ROS 2 system (Raspberry Pi 4 or Pi 5, Pico board, 24 → 5 V converter, XT60E-F
 and switch): the boards stand **on edge, side by side, like the blades of a rack**.
 
-**62 × 95 × 145 mm · 0.85 L**, plus the removable ears (standing or lying down).
+**62 × 95 × 160 mm · 0.94 L**, plus the removable ears (standing or lying down).
+
+**New in v4** (v3 stays in `hardware/ros2_box_rack_v3`):
+
+- **No angled plug at all:** under the Pi there are 30 mm (15 before) for a **straight USB-C** to bare wires
+  and the **straight** head of an FPC micro-HDMI kit. The box grows 15 mm in height; width and depth unchanged.
+- The **switch** moves to the Pico side, high up: on the Pi side its terminals met the converter.
+- The **OLED window** goes 1 mm lower (centred on the screen) and the **DISPLAY push rod** sticks out 2 mm more.
+- **No recess for the micro-USB** behind the logo (it left the letters "OS" without a skin): the Pico board
+  sits 2 mm further from the face.
+- **Two places for the BNO085 IMU in the base**, under the Pi: on the floor (box standing) and on the divider
+  (box lying). It no longer sits on the Pi, so it suits the Pi 5 with its cooler too.
 
 Every screw goes into a **heat-set insert**, the boards' too (M2.5 for the Pi, M3 for the rest).
 
@@ -28,12 +39,12 @@ Every screw goes into a **heat-set insert**, the boards' too (M2.5 for the Pi, M
   two cable passes: at the top, where the converter's 5 V go to the Pico's side; and at the bottom,
   under the Pi, for the HDMI (and the USB-C if you want to run it there).
 - **Raspberry Pi 4 or Pi 5**: on edge, **low down**, USB and Ethernet in the back window and USB-C
-  downwards (15 mm free for the angled USB-C and micro-HDMI plugs).
+  downwards (30 mm free for the straight USB-C and micro-HDMI).
 - **Converter**: on edge, **high up**, 5 mm of air above the Pi, wires to the front. Its heat rises out
   of the roof and the side's high vent without passing the Pi; the Pi takes fresh air from the low
   vents in the front and the side.
 - **Narrow front**: fixed, part of the base. On the Pi's side it carries the **XT60E-F** (just above the
-  Pi) and the **switch** (at the very top), and in front of the Pi the air inlet.
+  Pi) and in front of the Pi the air inlet; the **switch** goes high on the Pico side, over its board.
 - **Back**: one window for both Pis' jacks, closed with a **swappable frame** (`frame_pi4` or
   `frame_pi5`: the Pi 5 has its Ethernet and USB the other way round). Beside the converter, turned, an
   **HDMI panel jack** wired to the Pi's HDMI 0.
@@ -155,9 +166,9 @@ In `params.scad` (change the value and regenerate):
 - `hdmi_body`, `hdmi_flange`, `hdmi_pitch`: the HDMI panel jack you buy (body, flange and the distance
   between its 2 M3 screws).
 
-Cables: a **straight-plug micro-USB, about 30 cm** and the **angled USB-C pigtail** (3 A for a Pi 4;
-**5 A for a Pi 5**). For a monitor, an **angled micro-HDMI male → HDMI female panel jack** cable, about
-30 cm.
+Cables, all straight: a **straight-plug micro-USB, about 30 cm**, a **straight USB-C male to bare wires** (3 A
+for a Pi 4; **5 A for a Pi 5**; measure its plug and set `usbc_straight`) and, for a monitor, an **FPC HDMI kit**
+with a straight micro-HDMI head (its HDMI female board goes in `hdmi_holder`).
 
 ## Generating the files
 

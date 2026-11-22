@@ -4,7 +4,7 @@
 
 [English version](ASSEMBLY.md)
 
-Segunda caja, tipo rack: la placa de la Pico, la Pi y el convertidor van de pie, en paralelo. 62 × 95 × 145 mm (0,85 L). La Pi va abajo y el convertidor arriba, para que su calor no suba hacia la Pi. Vale para la Pi 4 y la Pi 5: solo cambia el marco de la trasera. La OLED, el logo y las bahías de los sensores están en la pared principal; el XT60 y el interruptor, en la frontal fija; los USB de la Pi y un HDMI de panel, detrás. Se fija al R2 de pie o tumbada con orejas desmontables. Todo va atornillado a insertos. Antes de imprimir mide lo que indica el README.
+Caja tipo rack, v4: la placa de la Pico, la Pi y el convertidor van de pie, en paralelo. 62 × 95 × 160 mm (0,94 L), sin ningún conector acodado: bajo la Pi hay sitio para un USB-C y un micro-HDMI rectos. La Pi va abajo y el convertidor arriba, para que su calor no suba hacia la Pi. Vale para la Pi 4 y la Pi 5: solo cambia el marco de la trasera. La OLED, el logo y las bahías de los sensores están en la pared principal; el XT60 y el interruptor (este en el lado de la Pico), en la frontal fija; los USB de la Pi y un HDMI de panel, detrás. Se fija al R2 de pie o tumbada con orejas desmontables. Todo va atornillado a insertos. Antes de imprimir mide lo que indica el README.
 
 | Montada | Por detrás |
 |---|---|
@@ -65,10 +65,10 @@ Segunda caja, tipo rack: la placa de la Pico, la Pi y el convertidor van de pie,
 | 1 | Conector XT60E-F de panel (AMASS) |
 | — | Cable de 0,5 mm² para los 5 V del borne J1 y de 1 mm² para los 24 V |
 | 1 | Cable micro-USB 2.0 a USB-A con clavija recta, unos 30 cm (ver «Conectores») |
-| 1 | Cable USB-C macho con hilos (5 V a la Pi), acodado 90° arriba/abajo, 15–20 cm; 3 A para la Pi 4, 5 A para la Pi 5 |
-| 1 | Cable micro-HDMI macho acodado 90° a HDMI hembra de panel con 2 tornillos M3, 30 cm (mide su brida: `hdmi_*`) |
+| 1 | Cable USB-C macho recto a cable pelado (5 V a la Pi), 15–20 cm; 3 A para la Pi 4, 5 A para la Pi 5 (mide su clavija: `usbc_straight`) |
+| 1 | Kit FPC de HDMI: cabeza micro-HDMI recta, cinta plana y placa HDMI A hembra (`hdmi_holder.stl` la sujeta en la trasera) |
 | 1 | Opcional (paso 9): ventilador de 30 × 30 × 7 mm a 5 V (LD3007MS o similar) |
-| 1 | Opcional (paso 9): IMU Adafruit BNO085 (ref. 4754) |
+| 1 | Opcional (paso 9): IMU Adafruit BNO085 (ref. 4754), 4 tornillos M2.5 × 6 |
 
 ## Conexiones
 
@@ -108,7 +108,7 @@ De pie, arriba del todo, con la base contra el tabique, las aletas hacia fuera y
 
 **Necesitas:** 4× M2.5 × 6, 4× M3 × 6
 
-Pi 4 o Pi 5 sobre sus 4 columnas, abajo, con los USB y el Ethernet en la ventana de la trasera y el USB-C abajo. Pincha el USB-C acodado (5 V del convertidor, bajando por delante de la Pi) y el micro-HDMI acodado en el HDMI 0; ese cable pasa bajo la Pi por el hueco de abajo del tabique. Atornilla desde fuera el marco de tu Pi (`frame_pi4` o `frame_pi5`) y el conector HDMI de panel.
+Pi 4 o Pi 5 sobre sus 4 columnas, abajo, con los USB y el Ethernet en la ventana de la trasera y el USB-C abajo. Pincha el USB-C **recto** (5 V del convertidor: su cable sale hacia delante por debajo de la Pi y sube por la frontal) y la cabeza **recta** del kit FPC en el HDMI 0: su cinta va por debajo de la Pi hasta el conector de panel de la trasera. Ninguno es acodado: debajo de la Pi hay 30 mm. Atornilla desde fuera el marco de tu Pi (`frame_pi4` o `frame_pi5`) y el conector HDMI de panel.
 
 ## 4 · XT60 e interruptor en la frontal
 
@@ -116,7 +116,7 @@ Pi 4 o Pi 5 sobre sus 4 columnas, abajo, con los USB y el Ethernet en la ventana
 
 **Necesitas:** 2× M3 × 10, 2× tuerca M3
 
-En la frontal estrecha, que es parte de la base, en el lado de la Pi: el XT60 macho, justo encima de la Pi, desde dentro, con su frontal asomando por el hueco y la brida contra la frontal. Pon los 2 tornillos M3 desde fuera, por los agujeros pasantes y la brida, hasta las tuercas de detrás. Arriba del todo, el interruptor entra a presión desde fuera. Suelda y aísla antes sus cables: detrás hay poco fondo y se doblan nada más salir.
+En la frontal estrecha, que es parte de la base, en el lado de la Pi: el XT60 macho, justo encima de la Pi, desde dentro, con su frontal asomando por el hueco y la brida contra la frontal. Pon los 2 tornillos M3 desde fuera, por los agujeros pasantes y la brida, hasta las tuercas de detrás. El interruptor va arriba en el **lado de la Pico**, encima de su placa, donde no hay nada detrás (en el lado de la Pi sus terminales tocaban el convertidor): entra a presión desde fuera. Suelda y aísla antes los cables del XT60 y del interruptor; los que van del uno al otro cruzan por el hueco de arriba del tabique.
 
 ## 5 · Varilla y placa de la Pico
 
@@ -132,7 +132,7 @@ Con la pared con LEDs, mete desde fuera una lentilla en cada uno de los 11 aguje
 
 **Necesitas:** 2× M3 × 8 avellanado
 
-Los 24 V (XT60 → interruptor → convertidor) se quedan en el lado de la Pi, junto a la frontal; los 5 V al borne J1 cruzan por el hueco de arriba del tabique y por encima de la placa. Atornilla la pared desde debajo del suelo.
+Los 24 V van del XT60 (lado de la Pi) al interruptor (lado de la Pico) y vuelven al convertidor por el hueco de arriba del tabique, junto a la frontal; los 5 V al borne J1 cruzan por el hueco de arriba del tabique y por encima de la placa. Atornilla la pared desde debajo del suelo.
 
 ## 7 · Tapa
 
@@ -150,12 +150,12 @@ Es el techo y el lateral: la frontal se queda con la base. Bájala desde arriba 
 
 Saca el micro-USB por la muesca de la trasera, bájalo por fuera y enchufa su USB-A en un USB de la Pi: es el conector que se ve fuera de la caja en el dibujo (no está suelto). Por él la Pi recibe los sensores y flashea el firmware de la Pico. Elige cómo va la caja: de pie, con las 4 orejas en los rebajes junto al suelo, o tumbada sobre el lateral de la tapa, con las 4 en los rebajes junto a ese lateral. Cada oreja va a ras en su rebaje con 2 M3 × 8 avellanados; en los otros 4 rebajes, una tapa ciega con sus 2 tornillos. Luego atornilla la caja al R2 por las 4 lengüetas.
 
-## 9 · Opcional: ventilador
+## 9 · Opcional: ventilador e IMU
 
 ![](assembly/img/step9.png)
 
 ![](assembly/img/shell_fan.png)
 
-**Necesitas:** 4× M3 × 12, 4× tuerca M3
+**Necesitas:** 4× M3 × 12, 4× tuerca M3, 4× M2.5 × 6
 
-Con `shell_fan.stl` en lugar de `shell.stl`, el ventilador de 30 mm va en el lateral justo encima del procesador de la Pi, por dentro (soplando hacia la Pi, tornillo desde fuera y tuerca del lado del ventilador) o por fuera (sobresale 7 mm; su cable entra por la ranura que sale del círculo hacia arriba). Rojo al pin 4 (5 V) de la Pi y negro al pin 6 (GND). Con la caja tumbada sobre ese lateral queda tapado: úsalo con la caja de pie. Hazlo antes del paso 7.
+Con `shell_fan.stl` en lugar de `shell.stl`, el ventilador de 30 mm va en el lateral justo encima del procesador de la Pi, por dentro (soplando hacia la Pi, tornillo desde fuera y tuerca del lado del ventilador) o por fuera (sobresale 7 mm; su cable entra por la ranura que sale del círculo hacia arriba). Rojo al pin 4 (5 V) de la Pi y negro al pin 6 (GND). Con la caja tumbada sobre ese lateral queda tapado: úsalo con la caja de pie. La IMU BNO085 va en la base, bajo la mitad de atrás de la Pi, con 4 M2.5 × 6 en el sitio que quede plano: **en el suelo** con la caja de pie, **en el tabique** con la caja tumbada; su cable va a la Pi. Hazlo antes del paso 3: con la Pi puesta no se llega bien.

@@ -5,6 +5,7 @@
 include <params.scad>
 include <front.scad>
 include <ears.scad>
+include <imu_mounts.scad>      // v4: the IMU bosses (the renders use assembly.scad, not rack_box.scad)
 
 port_margin = 0.5;
 standoff_d = 6.5;

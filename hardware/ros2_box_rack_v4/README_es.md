@@ -1,11 +1,22 @@
-# Caja ROS2 (rack)
+# Caja ROS2 (rack) · v4
 
 *In English: [README.md](README.md)*
 
 La caja del sistema ROS 2 del R2 (Raspberry Pi 4 o Pi 5, placa de la Pico, convertidor
 24 → 5 V, XT60E-F e interruptor): las placas van **de pie, en paralelo, como cuchillas de un rack**.
 
-**62 × 95 × 145 mm · 0,85 L**, más las orejas desmontables (de pie o tumbada).
+**62 × 95 × 160 mm · 0,94 L**, más las orejas desmontables (de pie o tumbada).
+
+**Novedades de la v4** (la v3 sigue en `hardware/ros2_box_rack_v3`):
+
+- **Ningún conector acodado:** bajo la Pi hay 30 mm (antes 15) para un **USB-C recto** a cable pelado y la
+  cabeza **recta** de un kit FPC de micro-HDMI. La caja crece 15 mm de alto; ancho y fondo, igual.
+- El **interruptor** pasa al lado de la Pico, arriba: en el lado de la Pi sus terminales tocaban el convertidor.
+- La **ventana del OLED** baja 1 mm (centrada en la pantalla) y el **pulsador DISPLAY** sobresale 2 mm más.
+- **Sin rebaje del micro-USB** detrás del logo (dejaba sin capa las letras «OS»): la placa de la Pico se
+  separa 2 mm de la pared.
+- **Dos sitios para la IMU BNO085 en la base**, bajo la Pi: en el suelo (caja de pie) y en el tabique (caja
+  tumbada). Ya no va sobre la Pi, así vale también con el disipador de la Pi 5.
 
 Todos los tornillos van a **insertos térmicos**, también los de las placas (M2,5 en la Pi, M3 en el resto).
 
@@ -28,12 +39,13 @@ Todos los tornillos van a **insertos térmicos**, también los de las placas (M2
   Tiene dos pasos de cables: arriba, donde salen los 5 V del convertidor hacia el lado de la Pico; y
   abajo, bajo la Pi, para el HDMI (y el USB-C si se quiere llevar por ahí).
 - **Raspberry Pi 4 o Pi 5**: de pie, **abajo**, con los USB y el Ethernet en la ventana de la
-  trasera y el USB-C hacia abajo (15 mm libres para las clavijas acodadas USB-C y micro-HDMI).
+  trasera y el USB-C hacia abajo (30 mm libres para el USB-C y el micro-HDMI rectos).
 - **Convertidor**: de pie, **arriba**, con 5 mm de aire sobre la Pi y los cables hacia delante.
   Su calor sube y sale por el techo y la rejilla alta del lateral sin pasar por la Pi; la Pi
   toma aire fresco por las rejillas bajas de la frontal y del lateral.
 - **Frontal estrecha**: fija, parte de la base. En el lado de la Pi lleva el **XT60E-F** (justo encima
-  de la Pi) y el **interruptor** (arriba del todo), y delante de la Pi la rejilla de entrada de aire.
+  de la Pi) y delante de la Pi la rejilla de entrada de aire; el **interruptor** va arriba en el lado de la
+  Pico, encima de su placa.
 - **Trasera**: una sola ventana para los conectores de las dos Pi, cerrada con un **marco
   intercambiable** (`frame_pi4` o `frame_pi5`: la Pi 5 tiene el Ethernet y los USB al revés). Junto
   al convertidor, girado, un **HDMI hembra de panel** conectado al HDMI 0 de la Pi.
@@ -157,9 +169,9 @@ En `params.scad` (cambia el valor y vuelve a generar):
 - `hdmi_body`, `hdmi_flange`, `hdmi_pitch`: el HDMI hembra de panel que compres (cuerpo, brida y
   distancia entre sus 2 tornillos M3).
 
-Cables: un **micro-USB de clavija recta, de unos 30 cm** y el **USB-C acodado con hilos** (3 A para la
-Pi 4; **5 A para la Pi 5**). Para el monitor, un cable **micro-HDMI macho acodado → HDMI hembra de
-panel**, de unos 30 cm.
+Cables, todos rectos: un **micro-USB de clavija recta, de unos 30 cm**, un **USB-C macho recto a cable
+pelado** (3 A para la Pi 4; **5 A para la Pi 5**; mide su clavija y ponla en `usbc_straight`) y, para el
+monitor, un **kit FPC de HDMI** con la cabeza micro-HDMI recta (su placa HDMI hembra va en `hdmi_holder`).
 
 ## Generar los ficheros
 

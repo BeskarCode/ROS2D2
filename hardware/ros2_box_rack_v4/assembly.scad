@@ -13,6 +13,7 @@ include <light_pipes.scad>
 
 scene = "assembled";
 step = 1;
+IMU_BLUE = [0.15, 0.35, 0.75];
 leds = false;                    // true: the LED face with its lenses
 
 WHITE = [0.96, 0.96, 0.94];  GREY = [0.80, 0.80, 0.82];  ROD = [1, 0.55, 0.1];
@@ -177,4 +178,12 @@ else if (scene == "step") {
         tapa_part(0.35); hw_group("shell"); usb_cable(); wiring();
         ears_assembly(16); hw_group("ears", 16);
     }
+    else if (step == 9) {                                       // optional: the IMU in the base (before step 3)
+        base_assembly(pi = false);
+        color(IMU_BLUE) translate([0, 0, 45]) ghost_imu_floor();      // box standing: on the floor
+        color(IMU_BLUE) translate([25, 0, 0]) ghost_imu_wall();       // box lying: on the divider
+        arrow(imu_floor_c() + [0, 0, 80], imu_floor_c() + [0, 0, 52]);
+        arrow(imu_wall_c() + [60, 0, 0], imu_wall_c() + [32, 0, 0]);
+    }
 }
+else if (scene == "shell_fan") { color(GREY) tapa(fan = true); ghost_fan(); }

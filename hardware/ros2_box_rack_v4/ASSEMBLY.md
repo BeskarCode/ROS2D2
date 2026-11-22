@@ -4,7 +4,7 @@
 
 [Versión en castellano](MONTAJE.md)
 
-Second box, rack style: the Pico board, the Pi and the converter stand on edge, side by side. 62 × 95 × 145 mm (0.85 L). The Pi sits low and the converter high, so its heat does not rise into the Pi. It takes a Pi 4 or a Pi 5: only the back frame changes. OLED, logo and the sensors' bays are on the main face; XT60 and switch on the fixed front; the Pi's USB and an HDMI panel jack at the back. It mounts on the R2 standing or lying down, with removable ears. Every screw goes into an insert. Before printing, measure what the README lists.
+Rack box, v4: the Pico board, the Pi and the converter stand on edge, side by side. 62 × 95 × 160 mm (0.94 L), with no angled plug at all: under the Pi there is room for a straight USB-C and micro-HDMI. The Pi sits low and the converter high, so its heat does not rise into the Pi. It takes a Pi 4 or a Pi 5: only the back frame changes. OLED, logo and the sensors' bays are on the main face; XT60 and switch (this one on the Pico side) on the fixed front; the Pi's USB and an HDMI panel jack at the back. It mounts on the R2 standing or lying down, with removable ears. Every screw goes into an insert. Before printing, measure what the README lists.
 
 | Assembled | From the back |
 |---|---|
@@ -65,10 +65,10 @@ Second box, rack style: the Pico board, the Pi and the converter stand on edge, 
 | 1 | XT60E-F panel connector (AMASS) |
 | — | 0.5 mm² wire for the 5 V to terminal J1, 1 mm² for the 24 V |
 | 1 | micro-USB 2.0 to USB-A cable with a straight plug, about 30 cm (see «Plugs») |
-| 1 | USB-C male pigtail (5 V to the Pi), 90° up/down angle, 15–20 cm; 3 A for a Pi 4, 5 A for a Pi 5 |
-| 1 | Angled 90° micro-HDMI male to HDMI female panel-mount cable with 2 M3 screws, 30 cm (measure its flange: `hdmi_*`) |
+| 1 | Straight USB-C male to bare wires (5 V to the Pi), 15–20 cm; 3 A for a Pi 4, 5 A for a Pi 5 (measure its plug: `usbc_straight`) |
+| 1 | FPC HDMI kit: straight micro-HDMI head, flat ribbon and HDMI A female board (`hdmi_holder.stl` holds it on the back) |
 | 1 | Optional (step 9): 30 × 30 × 7 mm 5 V fan (LD3007MS or similar) |
-| 1 | Optional (step 9): Adafruit BNO085 IMU (product 4754) |
+| 1 | Optional (step 9): Adafruit BNO085 IMU (product 4754), 4 M2.5 × 6 screws |
 
 ## Wiring
 
@@ -108,7 +108,7 @@ On edge, at the very top, its base plate against the divider, fins outwards, wir
 
 **You need:** 4× M2.5 × 6, 4× M3 × 6
 
-Pi 4 or Pi 5 on its 4 standoffs, low down, USB and Ethernet in the back window, USB-C at the bottom. Plug in the angled USB-C (5 V from the converter, down in front of the Pi) and the angled micro-HDMI into HDMI 0; that cable runs under the Pi through the divider's bottom pass. Screw on, from outside, the frame for your Pi (`frame_pi4` or `frame_pi5`) and the HDMI panel jack.
+Pi 4 or Pi 5 on its 4 standoffs, low down, USB and Ethernet in the back window, USB-C at the bottom. Plug in the **straight** USB-C (5 V from the converter: its cable leaves forwards under the Pi and goes up by the front) and the FPC kit's **straight** head into HDMI 0: its ribbon runs under the Pi to the panel jack on the back. Neither is angled: there are 30 mm under the Pi. Screw on, from outside, the frame for your Pi (`frame_pi4` or `frame_pi5`) and the HDMI panel jack.
 
 ## 4 · XT60 and switch on the front
 
@@ -116,7 +116,7 @@ Pi 4 or Pi 5 on its 4 standoffs, low down, USB and Ethernet in the back window, 
 
 **You need:** 2× M3 × 10, 2× M3 nut
 
-On the narrow front, which is part of the base, on the Pi's side: the male XT60, just above the Pi, from inside, its front showing through the opening and its flange against the front. Fit the 2 M3 screws from outside, through the holes and the flange, into the nuts behind. At the very top, the switch snaps in from outside. Solder and insulate their wires first: there is little depth behind them and they bend as soon as they come out.
+On the narrow front, which is part of the base, on the Pi's side: the male XT60, just above the Pi, from inside, its front showing through the opening and its flange against the front. Fit the 2 M3 screws from outside, through the holes and the flange, into the nuts behind. The switch goes high on the **Pico side**, over its board, where nothing is behind it (on the Pi side its terminals met the converter): it snaps in from outside. Solder and insulate the XT60's and the switch's wires first; the ones between them cross through the divider's top pass.
 
 ## 5 · Push rod and Pico board
 
@@ -132,7 +132,7 @@ With the LED face, press a lens into each of the 11 holes from outside (the top 
 
 **You need:** 2× M3 × 8 countersunk
 
-The 24 V (XT60 → switch → converter) stay on the Pi's side, by the front; the 5 V to terminal J1 cross through the divider's top pass and over the board. Screw the face on from under the floor.
+The 24 V go from the XT60 (Pi side) to the switch (Pico side) and back to the converter through the divider's top pass, by the front; the 5 V to terminal J1 cross through the divider's top pass and over the board. Screw the face on from under the floor.
 
 ## 7 · Shell
 
@@ -150,12 +150,12 @@ It is the roof and the side: the front stays with the base. Lower it from above 
 
 Bring the micro-USB out of the notch in the back, down the outside, and plug its USB-A into a Pi USB port: it is the plug you see outside the box in the picture (it is not loose). Through it the Pi gets the sensor data and flashes the Pico firmware. Choose how the box sits: standing, with the 4 ears in the pockets by the floor, or lying on the shell's side, with the 4 in the pockets by that side. Each ear sits flush in its pocket with 2 M3 × 8 countersunk; the other 4 pockets take a blank with its 2 screws. Then screw the box to the R2 through the 4 lugs.
 
-## 9 · Optional: fan
+## 9 · Optional: fan and IMU
 
 ![](assembly/img/step9.png)
 
 ![](assembly/img/shell_fan.png)
 
-**You need:** 4× M3 × 12, 4× M3 nut
+**You need:** 4× M3 × 12, 4× M3 nut, 4× M2.5 × 6
 
-With `shell_fan.stl` instead of `shell.stl`, the 30 mm fan goes on the side right over the Pi's processor, inside (blowing onto the Pi, screw from outside and the nut on the fan's side) or outside (it sticks out 7 mm; its wire goes in through the slot running up from the circle). Red to the Pi's pin 4 (5 V), black to pin 6 (GND). With the box lying on that side it is covered: use it with the box standing. Do it before step 7.
+With `shell_fan.stl` instead of `shell.stl`, the 30 mm fan goes on the side right over the Pi's processor, inside (blowing onto the Pi, screw from outside and the nut on the fan's side) or outside (it sticks out 7 mm; its wire goes in through the slot running up from the circle). Red to the Pi's pin 4 (5 V), black to pin 6 (GND). With the box lying on that side it is covered: use it with the box standing. The BNO085 IMU goes in the base, under the Pi's back half, with 4 M2.5 × 6 where it lies flat: **on the floor** with the box standing, **on the divider** with the box lying; its wire goes to the Pi. Do it before step 3: with the Pi in place it is hard to reach.
