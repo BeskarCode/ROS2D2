@@ -235,8 +235,8 @@ def test_vents():
 def test_overall_size_and_volume():
     lo, hi = stl_bbox(run_scad("montaje_sin_orejetas"))
     size = [h - l for l, h in zip(lo, hi)]
-    assert size == pytest.approx([62, 95, 145], abs=3)
-    assert size[0] * size[1] * size[2] / 1e6 < 1.1          # litres: well under the first box's 1.78
+    assert size == pytest.approx([62, 95, 160], abs=1)   # v4: 15 mm taller for the straight plugs, nothing else
+    assert size[0] * size[1] * size[2] / 1e6 < 1.0          # litres: v3 0.85, the first box 1.78
 
 
 # --- hardware ---------------------------------------------------------------------------------------
