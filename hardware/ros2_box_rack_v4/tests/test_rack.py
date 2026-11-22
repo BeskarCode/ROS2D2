@@ -304,3 +304,15 @@ def test_shell_fan_prints_like_the_shell():
     lo0, hi0 = stl_bbox(run_scad("shell"))
     assert lo[2] == pytest.approx(0, abs=0.01)
     assert lo == pytest.approx(lo0, abs=0.01) and hi == pytest.approx(hi0, abs=0.01)
+
+
+# --- v4: no elbows: a straight USB-C and a straight FPC micro-HDMI under the Pi ----------------------------
+def test_straight_plugs_fit_under_the_pi():
+    assert is_empty("check_plugs_vs_box")          # the plugs and the start of their cables: nothing of base or face
+
+
+def test_v4_height():
+    v = echo_values("echo_v4")
+    assert v["pi_z0"] == pytest.approx(v["wall"] + 30)
+    assert v["H"] <= 160
+    assert v["plug_bottom"] > v["wall"]               # the straight plugs (with their bend) clear the floor

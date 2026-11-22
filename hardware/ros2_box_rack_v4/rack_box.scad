@@ -172,6 +172,9 @@ else if (part == "check_fan_inside_vs_ghost") intersection() { translate([0, 0, 
 else if (part == "check_fan_vs_shell") intersection() { tapa(fan = true); union() { ghost_fan(); ghost_fan(outside = true); } }   // it sits on the wall, never in it
 else if (part == "check_fan_holes_open") intersection() { tapa(fan = true); let(c = fan_c()) for (sx = [-1, 1], sy = [-1, 1]) translate([W - wall - 1, c[0] + sx * fan_pitch / 2, c[1] + sy * fan_pitch / 2]) rotate([0, 90, 0]) cylinder(d = fan_hole_d - 0.2, h = wall + 2, $fn = 24); }
 else if (part == "check_fan_hole_rims") difference() { let(c = fan_c()) for (sx = [-1, 1], sy = [-1, 1]) translate([W - wall, c[0] + sx * fan_pitch / 2, c[1] + sy * fan_pitch / 2]) rotate([0, 90, 0]) cylinder(d = fan_hole_d + 2, h = wall, $fn = 24); tapa(fan = true); let(c = fan_c()) for (sx = [-1, 1], sy = [-1, 1]) translate([W - wall - 1, c[0] + sx * fan_pitch / 2, c[1] + sy * fan_pitch / 2]) rotate([0, 90, 0]) cylinder(d = fan_hole_d, h = wall + 2, $fn = 24); }
+// --- v4: straight plugs under the Pi ---
+else if (part == "check_plugs_vs_box") intersection() { ghost_straight_plugs(); union() { base(); pared(); } }
+else if (part == "echo_v4") { echo("H", H); echo("wall", wall); echo("pi_z0", pi_z0()); echo("plug_bottom", pi_z0() - max(usbc_straight[2], fpc_head[2])); dot(); }
 else if (part == "echo_fan") { echo("fan_c", fan_c()); echo("pi_y", [pi_y0(), pi_y0() + pi_l]); echo("pi_z", [pi_z0(), pi_z0() + pi_w]); echo("conv_z0", conv_p0()[2]); echo("gap_inside", W - wall - fan_t - pi_xp()); echo("open_to_hole", (fan_pitch / 2) * sqrt(2) - fan_hole_d / 2 - fan_open_d / 2); dot(); }
 else if (part == "echo_vents") echo_vents();
 else if (part == "montaje_sin_orejetas") { pared(); base(); tapa(); }

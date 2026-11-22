@@ -4,7 +4,7 @@
 // on the main face (x = 0: OLED, logo, push rod, switch, sensor cable slot) and the narrow front (y = 0).
 
 // --- box ---------------------------------------------------------------------------------
-W = 62;  D = 95;  H = 145;           // 145: Pi low (plugs under it), converter high, 5 mm between them
+W = 62;  D = 95;  H = 160;           // v4: 145 + 15 for the straight plugs under the Pi; converter high, 5 mm between them
 zs = H - 127;                        // what the main face's top-referenced features moved up from the first 127 mm version
 wall = 2.5;  fit = 0.25;
 
@@ -48,7 +48,9 @@ pi_l = 85;  pi_w = 56;
 pi_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]];   // (along Y from its front edge, along Z from its bottom edge)
 standoff_pi = 4;
 pi_fan_clear = 25;
-pi_under = 15;                       // USB-C edge down: room under it for the angled USB-C and micro-HDMI plugs
+pi_under = 30;                       // USB-C edge down: room under it for a STRAIGHT USB-C and a straight FPC micro-HDMI (no elbows)
+usbc_straight = [9, 12.5, 26];       // straight USB-C plug to bare wires: thick (X), wide (Y), down from the Pi's edge with its bend - MEASURE yours
+fpc_head = [6, 12, 16];              // the FPC kit's straight micro-HDMI head + where its ribbon turns: thick, wide, down
 pi_port_out = 3;
 pi_usb_tab = 0.5;                    // extra per side on each USB-A hole, along the board edge: the shell's side tabs
 // jacks on the back edge, measured from the USB-C edge: [kind, centre]; Pi 4 and Pi 5 swap Ethernet and USB
