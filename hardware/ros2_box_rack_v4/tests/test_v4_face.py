@@ -64,3 +64,18 @@ def test_straight_usb_clears_the_face(leds):
 
 def test_logo_clear_of_the_usb_recess():
     assert is_empty("check_logo_vs_usb_recess")
+
+
+def test_oled_window_one_mm_lower_than_v3():
+    # v3 had the window 1 mm above the OLED's centre (oled_win_dz 1): printed, it sat 1 mm too high
+    from scad import echo_values
+    v = echo_values("echo_oled_view")
+    y0, z0, y1, z1 = v["win_inner"]
+    a = v["active"]
+    assert (z0 + z1) / 2 == pytest.approx((a[1] + a[3]) / 2)
+
+
+def test_push_rod_sticks_out_five_mm():
+    # printed, the v3 rod sat 1 mm under the face; it has to stand 1 mm proud: 2 mm more outside (3 -> 5)
+    from scad import echo_values
+    assert echo_values("echo_v4")["rod_out"] == pytest.approx(5)

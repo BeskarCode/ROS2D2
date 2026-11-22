@@ -33,9 +33,9 @@ oled_view = [58.5, 71];
 oled_active = [22, 11];
 oled_thick = 6;
 oled_win = [40, 24];                 // inner opening (along Y x Z); the side by the push rod is cut back
-oled_win_dz = 1;
+oled_win_dz = 0;                     // v4: centred on the OLED (v3: 1, printed 1 mm too high)
 sw1 = [38, 79];  sw1_h = 5;
-rod_d = 4.6;  rod_bore = 5.2;  guide_od = 7.2;  guide_len = 4;  rod_flange = [7, 1.5];  rod_proud = 3;  rod_gap = 0.3;
+rod_d = 4.6;  rod_bore = 5.2;  guide_od = 7.2;  guide_len = 4;  rod_flange = [7, 1.5];  rod_proud = 5;  rod_gap = 0.3;   // v4: rod_proud 5 (v3: 3, printed 1 mm under the face; it has to stand 1 mm proud)
 pico_y_hi = 90;                      // y of the board's bx = 0 edge (bx grows towards -Y: reads left to right from outside)
 
 // --- central divider: holds the Pi and the converter -----------------------------------------
