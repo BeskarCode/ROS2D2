@@ -327,3 +327,26 @@ def test_converter_clear_of_the_real_switch():
 def test_switch_clear_on_the_pico_side():
     # its new place: nothing of the main face (top tabs, columns, both faces), the Pico board, its USB or the ears
     assert is_empty("check_switch_pico_side")
+
+
+# --- v4: two places for the BNO085 in the base (floor: box standing; divider: box lying) -------------------
+@pytest.mark.parametrize("where", ["floor", "wall"])
+def test_imu_mounts_clear(where):
+    assert is_empty("check_imu_mount", {"kind": where})
+
+
+@pytest.mark.parametrize("where", ["floor", "wall"])
+def test_imu_mounts_clear_with_both_pis(where):
+    assert is_empty("check_imu_mount_pis", {"kind": where, "model": "pi5"})
+
+
+def test_imu_mounts_do_not_block_each_other():
+    assert is_empty("check_imu_mounts_each_other")
+
+
+def test_imu_boss_holes_open():
+    assert is_empty("check_imu_holes_open")
+
+
+def test_imu_bosses_are_part_of_the_base():
+    assert not is_empty("check_imu_bosses_in_base")

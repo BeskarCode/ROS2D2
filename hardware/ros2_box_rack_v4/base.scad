@@ -86,6 +86,8 @@ module base() {
             back_bosses();
             shell_bosses();
             ear_pads();
+            imu_floor_bosses();       // v4: the IMU, box standing
+            imu_wall_bosses();        // v4: the IMU, box lying
         }
         back_cuts();
         insert_holes();
@@ -93,5 +95,6 @@ module base() {
         ear_insert_holes();
         pi_standoff_holes();
         wall_tab_holes();
+        imu_boss_holes();
     }
 }

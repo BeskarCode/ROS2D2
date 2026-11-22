@@ -18,6 +18,7 @@ include <light_pipes.scad>
 include <hdmi_fpc.scad>
 include <no_ams.scad>
 include <blanks.scad>
+include <imu_mounts.scad>
 
 part = "wall";
 ga = "pico";  gb = "pi";  led = "VL1";
@@ -183,6 +184,18 @@ else if (part == "check_logo_skin") intersection() {
 }
 // v4: the Pico's micro-USB plug 1 mm towards the face still clears it (at least 1 mm of air)
 else if (part == "check_usb_air") intersection() { translate([-1, 0, 0]) ghost("usb"); pared(); }
+// --- v4: the IMU's two places in the base ---
+else if (part == "check_imu_mount") intersection() {
+    if (kind == "floor") ghost_imu_floor(); else ghost_imu_wall();
+    union() { difference() { base(); imu_floor_bosses(); imu_wall_bosses(); } pared(); tapa(); tapa(fan = true); ghost_fan(); ghost_straight_plugs(); ghost_pi_pcb(); pi_ports(); }   // its own bosses carry it
+}
+else if (part == "check_imu_mount_pis") intersection() { if (kind == "floor") ghost_imu_floor(); else ghost_imu_wall(); union() { ghost_pi_pcb(); pi_ports(model = model); } }
+else if (part == "check_imu_mounts_each_other") union() {
+    intersection() { imu_floor_bosses(); ghost_imu_wall(); }
+    intersection() { imu_wall_bosses(); ghost_imu_floor(); }
+}
+else if (part == "check_imu_holes_open") intersection() { base(); imu_boss_hole_axes(); }
+else if (part == "check_imu_bosses_in_base") intersection() { base(); union() { imu_floor_bosses(); imu_wall_bosses(); } }
 else if (part == "echo_v4") { echo("H", H); echo("wall", wall); echo("pi_z0", pi_z0()); echo("plug_bottom", pi_z0() - max(usbc_straight[2], fpc_head[2])); echo("rod_out", rod_proud); dot(); }
 else if (part == "echo_fan") { echo("fan_c", fan_c()); echo("pi_y", [pi_y0(), pi_y0() + pi_l]); echo("pi_z", [pi_z0(), pi_z0() + pi_w]); echo("conv_z0", conv_p0()[2]); echo("gap_inside", W - wall - fan_t - pi_xp()); echo("open_to_hole", (fan_pitch / 2) * sqrt(2) - fan_hole_d / 2 - fan_open_d / 2); dot(); }
 else if (part == "echo_vents") echo_vents();
