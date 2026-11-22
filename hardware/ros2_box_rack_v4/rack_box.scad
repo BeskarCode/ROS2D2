@@ -40,7 +40,7 @@ else if (part == "echo_layout") {
     echo("pi_z0", pi_z0()); echo("pi_top", pi_z0() + pi_w); echo("conv_z0", conv_p0()[2]);
     echo("pico_gap", pico_gap); echo("top_tab_y", top_tab_y);
     echo("pico_zbot", pico_zbot()); echo("pico_usb_clear", pico_usb_clear);
-    echo("xt60_x", xt60_c[0]); echo("sw_x", sw_c[0]); echo("div_x1", div_x[1]); echo("conv_y", conv_y);
+    echo("xt60_x", xt60_c[0]); echo("sw_x", sw_c()[0]); echo("div_x1", div_x[1]); echo("div_x0", div_x[0]); echo("conv_y", conv_y);
     echo("xt60_z0", xt60_c[1] - xt60_flange[1] / 2);
     echo("n_leds", len(pico_leds)); echo("n_tubes", len([for (l = pico_leds) if (led_tube(l)) 1])); echo("lp_lens_n", lp_lens_n);
     echo("lp_bore", lp_bore); echo("lp_stem_d", lp_stem_d); echo("lp_hole", lp_hole); echo("lp_lens_d", lp_lens_d);
@@ -174,6 +174,8 @@ else if (part == "check_fan_holes_open") intersection() { tapa(fan = true); let(
 else if (part == "check_fan_hole_rims") difference() { let(c = fan_c()) for (sx = [-1, 1], sy = [-1, 1]) translate([W - wall, c[0] + sx * fan_pitch / 2, c[1] + sy * fan_pitch / 2]) rotate([0, 90, 0]) cylinder(d = fan_hole_d + 2, h = wall, $fn = 24); tapa(fan = true); let(c = fan_c()) for (sx = [-1, 1], sy = [-1, 1]) translate([W - wall - 1, c[0] + sx * fan_pitch / 2, c[1] + sy * fan_pitch / 2]) rotate([0, 90, 0]) cylinder(d = fan_hole_d, h = wall + 2, $fn = 24); }
 // --- v4: straight plugs under the Pi ---
 else if (part == "check_plugs_vs_box") intersection() { ghost_straight_plugs(); union() { base(); pared(); } }
+else if (part == "check_conv_vs_switch") intersection() { ghost_conv(); ghost_switch(); }
+else if (part == "check_switch_pico_side") intersection() { ghost_switch(); union() { pared(); pared(leds = true); ghost("pico"); ghost("usb"); ghost("cables"); ghost("leds"); ear_pockets(1); } }
 else if (part == "echo_v4") { echo("H", H); echo("wall", wall); echo("pi_z0", pi_z0()); echo("plug_bottom", pi_z0() - max(usbc_straight[2], fpc_head[2])); dot(); }
 else if (part == "echo_fan") { echo("fan_c", fan_c()); echo("pi_y", [pi_y0(), pi_y0() + pi_l]); echo("pi_z", [pi_z0(), pi_z0() + pi_w]); echo("conv_z0", conv_p0()[2]); echo("gap_inside", W - wall - fan_t - pi_xp()); echo("open_to_hole", (fan_pitch / 2) * sqrt(2) - fan_hole_d / 2 - fan_open_d / 2); dot(); }
 else if (part == "echo_vents") echo_vents();

@@ -5,7 +5,7 @@ include <params.scad>
 
 // the cuts, written on the main face's frame (see on_front() in params.scad)
 module switch_cut() {
-    c = fm(sw_c);
+    c = fm(sw_c());
     translate([-1, c[0] - sw_cut[0] / 2, c[1] - sw_cut[1] / 2]) cube([wall + 2, sw_cut[0], sw_cut[1]]);
     translate([sw_panel_t, c[0] - sw_cut[0] / 2 - 3, max(c[1] - sw_cut[1] / 2 - 3, -1)])
         cube([wall, sw_cut[0] + 6, sw_cut[1] + 6]);

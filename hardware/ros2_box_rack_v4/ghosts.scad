@@ -116,9 +116,9 @@ module ghost_xt60_lip() on_front() {    // the lip, through the wall
 }
 
 module ghost_switch() on_front() {      // behind the front, its wires bent right behind it
-    c = fm(sw_c);
+    c = fm(sw_c());
     box_from([wall, c[0] - sw_cut[0] / 2 + 0.1, c[1] - sw_cut[1] / 2 + 0.1],
-             [wall + sw_depth + sw_wires, c[0] + sw_cut[0] / 2 - 0.1, c[1] + sw_cut[1] / 2 - 0.1]);
+             [wall + sw_depth + max(sw_wires, sw_terminals), c[0] + sw_cut[0] / 2 - 0.1, c[1] + sw_cut[1] / 2 - 0.1]);
 }
 
 // the Pico's USB cable to the notch in the back (the sensor cables leave straight out through the bays)

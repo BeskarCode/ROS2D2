@@ -88,7 +88,7 @@ module model_xt60() on_front() {
     }
 }
 module model_switch() on_front() {
-    c = fm(sw_c);
+    c = fm(sw_c());
     color(BLACK) {
         translate([-2, c[0] - 21 / 2, c[1] - 15 / 2]) cube([2, 21, 15]);
         translate([sw_panel_t, c[0] - sw_cut[0] / 2 + 0.2, c[1] - sw_cut[1] / 2 + 0.2]) cube([sw_depth, sw_cut[0] - 0.4, sw_cut[1] - 0.4]);

@@ -94,7 +94,10 @@ xt60_hole_pitch = 20.5;  xt60_hole_d = m3_clear;  xt60_cut_fit = 0.3;
 xt60_c = [38, 88 + v4_dz];                   // centre on the front (X, Z): flange 12.1 along X, 27.1 along Z, over the Pi (top 73.5), under the converter's wires (Z 102.5)
 xt60_wires = 11;                     // behind its pins, before the wires turn (the converter is 25 mm behind the front)
 sw_cut = [19.2, 13];  sw_panel_t = 2;  sw_depth = 20;  sw_wires = 4.8;      // cut (along Z, along X on the front); wires bend right behind it
-sw_c = [38.5, 128 + v4_dz];                  // centre on the front (X, Z): over the converter's wires (Z 117.5)
+sw_terminals = 10;                   // v4: behind the body, the real terminals with crimped wires before they bend (the v3 clash)
+// v4: on the Pico side, over the Pico board and under the main face's top tabs: nothing behind it (on the Pi side its
+// terminals met the converter, which cannot go further back: the frame's top screw is behind it)
+function sw_c() = [12, pico_ztop() + 11.5];  // centre on the front (X, Z)
 function fm(c) = [c[1], c[0]];       // a front (X, Z) centre in the main face's frame (Y, Z)
 module on_front() multmatrix([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1]]) children();
 front_vent = [[div_x[1] + 4, 46], [pi_z0(), pi_z0() + pi_w - 2]];      // x range, z range: in front of the Pi, clear of the ear sites by x = W

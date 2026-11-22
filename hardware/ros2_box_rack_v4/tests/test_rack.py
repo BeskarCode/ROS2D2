@@ -161,8 +161,9 @@ def test_shell_lifts_off_without_the_front(dz):
 
 
 def test_power_on_the_front_above_the_pi(lay):
-    # XT60 and switch on the narrow front (y = 0), Pi side, over the Pi; the converter far enough behind
-    assert lay["xt60_x"] > lay["div_x1"] and lay["sw_x"] > lay["div_x1"]
+    # XT60 on the narrow front (y = 0), Pi side, over the Pi; v4: the switch on the Pico side (its terminals met the
+    # converter on the Pi side); the converter far enough behind
+    assert lay["xt60_x"] > lay["div_x1"] and lay["sw_x"] < lay["div_x0"]
     assert lay["xt60_z0"] >= lay["pi_top"] and lay["conv_y"] >= 27.5
 
 
@@ -316,3 +317,13 @@ def test_v4_height():
     assert v["pi_z0"] == pytest.approx(v["wall"] + 30)
     assert v["H"] <= 160
     assert v["plug_bottom"] > v["wall"]               # the straight plugs (with their bend) clear the floor
+
+
+def test_converter_clear_of_the_real_switch():
+    # the KCD1 with its real terminals and crimped wires (20 + 10 mm behind the front) never meets the converter
+    assert is_empty("check_conv_vs_switch")
+
+
+def test_switch_clear_on_the_pico_side():
+    # its new place: nothing of the main face (top tabs, columns, both faces), the Pico board, its USB or the ears
+    assert is_empty("check_switch_pico_side")

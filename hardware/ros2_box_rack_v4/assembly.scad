@@ -96,7 +96,7 @@ module wiring() {
     p = conv_p0();
     cw = function(i) p + [4.75 + i * 3.5, -conv_wires + 1, 31];          // ends of the converter's 4 leads (in+, in-, out+, out-)
     xt = [xt60_c[0], wall + xt60_depth - xt60_flange_t, xt60_c[1]];      // back of the XT60's body (on the front)
-    sw = [sw_c[0], wall + sw_depth, sw_c[1]];                            // back of the switch
+    sw = [sw_c()[0], wall + sw_depth, sw_c()[1]];                            // back of the switch
     tp = (div_x[0] + div_x[1]) / 2;                                      // through the divider
     // 24 V, all on the Pi's side by the front: XT60 + -> switch -> converter IN+ ; XT60 - -> IN-
     cable([xt + [3.2, 0, 0], xt + [6, 3, 14], sw + [4, 0, -8], sw + [4, 0, 0]], RED);
