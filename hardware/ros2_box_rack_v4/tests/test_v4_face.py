@@ -79,3 +79,13 @@ def test_push_rod_sticks_out_five_mm():
     # printed, the v3 rod sat 1 mm under the face; it has to stand 1 mm proud: 2 mm more outside (3 -> 5)
     from scad import echo_values
     assert echo_values("echo_v4")["rod_out"] == pytest.approx(5)
+
+
+@pytest.mark.parametrize("kind", ["multi", "mono", "no_ams"])
+def test_logo_keeps_a_skin(kind):
+    # v3 thinned the face over the Pico's micro-USB plug: under "OS" only 0.1 mm stayed in the no-AMS variant
+    assert is_empty("check_logo_skin", {"kind": kind})
+
+
+def test_usb_plug_has_air():
+    assert is_empty("check_usb_air")

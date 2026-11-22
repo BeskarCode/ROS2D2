@@ -176,6 +176,13 @@ else if (part == "check_fan_hole_rims") difference() { let(c = fan_c()) for (sx 
 else if (part == "check_plugs_vs_box") intersection() { ghost_straight_plugs(); union() { base(); pared(); } }
 else if (part == "check_conv_vs_switch") intersection() { ghost_conv(); ghost_switch(); }
 else if (part == "check_switch_pico_side") intersection() { ghost_switch(); union() { pared(); pared(leds = true); ghost("pico"); ghost("usb"); ghost("cables"); ghost("leds"); ear_pockets(1); } }
+// v4: 1 mm of wall behind every letter of the logo (each variant's depth + 1 mm) never meets a cut from inside
+else if (part == "check_logo_skin") intersection() {
+    logo_svg("todo", (kind == "no_ams" ? na_depth : kind == "mono" ? logo_depth_mono : logo_depth) + 1, false);
+    usb_recess_cut();
+}
+// v4: the Pico's micro-USB plug 1 mm towards the face still clears it (at least 1 mm of air)
+else if (part == "check_usb_air") intersection() { translate([-1, 0, 0]) ghost("usb"); pared(); }
 else if (part == "echo_v4") { echo("H", H); echo("wall", wall); echo("pi_z0", pi_z0()); echo("plug_bottom", pi_z0() - max(usbc_straight[2], fpc_head[2])); echo("rod_out", rod_proud); dot(); }
 else if (part == "echo_fan") { echo("fan_c", fan_c()); echo("pi_y", [pi_y0(), pi_y0() + pi_l]); echo("pi_z", [pi_z0(), pi_z0() + pi_w]); echo("conv_z0", conv_p0()[2]); echo("gap_inside", W - wall - fan_t - pi_xp()); echo("open_to_hole", (fan_pitch / 2) * sqrt(2) - fan_hole_d / 2 - fan_open_d / 2); dot(); }
 else if (part == "echo_vents") echo_vents();

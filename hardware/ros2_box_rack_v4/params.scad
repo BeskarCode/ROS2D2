@@ -23,10 +23,10 @@ ear_e = wall + fit + ear_fit;        // plate's edge to the box's edge: the fron
 
 // --- Pico carrier board: vertical blade, parts towards the main face (-X) ------------------
 pico_w = 80;  pico_h = 90;  pcb_t = 1.6;
-pico_gap = 14;                       // main face (inside) -> board: the Pico on its sockets (13) + 1; the Duponts come out through the bays
+pico_gap = 16;                       // main face (inside) -> board: the Pico on its sockets (13) + 3 (v4: +2, room for the micro-USB plug without thinning the face)
 pico_usb_clear = 30;                 // over its top edge: a straight micro-USB, rigid plug + its bend (set it to your cable's)
 usb_plug = [6.5, 11, 11.7];          // straight plug's overmould: thick (X), wide (Y), its centre over the carrier (the Pico's receptacle)
-usb_recess = 1;                      // the main face thinned inside over the plug (skin 1.5)
+usb_recess = 0;                      // v4: the face is not thinned over the plug any more (v3: 1, it left 0.1 mm under the logo's "OS")
 pico_holes = [[3.5, 3.5], [76.5, 3.5], [3.5, 86.5], [76.5, 86.5]];
 oled_rect = [44.85, 60, 72.15, 87.8];
 oled_view = [58.5, 71];
@@ -39,7 +39,7 @@ rod_d = 4.6;  rod_bore = 5.2;  guide_od = 7.2;  guide_len = 4;  rod_flange = [7,
 pico_y_hi = 90;                      // y of the board's bx = 0 edge (bx grows towards -Y: reads left to right from outside)
 
 // --- central divider: holds the Pi and the converter -----------------------------------------
-div_x = [21.6, 28];                  // 0.5 behind the Pico board's leads; 6.4 thick for M3 inserts
+div_x = [wall + pico_gap + pcb_t + 3.5, wall + pico_gap + pcb_t + 3.5 + 6.4];   // 0.5 behind the Pico board's leads (3); 6.4 thick for M3 inserts
 div_pass = [0, 62, 13];              // cable pass at the bottom, under the Pi (USB-C, HDMI): y from, y to, height
 div_pass_top = [0, 10, 20, 45];      // pass for the converter's wires, in front of the Pico board: y from, y to, z from / to over the converter's bottom
 
