@@ -199,19 +199,19 @@ g.OTHER = [o for o in g.OTHER if "USB-C" not in o[1] and "micro-USB" not in o[1]
 ]
 g.TXT = copy.deepcopy(g.TXT)
 g.TXT["es"].update(title="Caja ROS2 rack · Instrucciones de montaje", intro=
-    "Caja tipo rack, v4: la placa de la Pico, la Pi y el convertidor van de pie, en paralelo. 62 × 95 × 160 mm "
-    "(0,94 L), sin ningún conector acodado: bajo la Pi hay sitio para un USB-C y un micro-HDMI rectos. La Pi va abajo y el convertidor arriba, para que su calor no suba hacia la Pi. Vale para la Pi 4 y la "
+    "Caja tipo rack, v4: la placa de la Pico, la Pi y el convertidor van de pie, en paralelo. 64 × 95 × 160 mm "
+    "(0,97 L), sin ningún conector acodado: bajo la Pi hay sitio para un USB-C y un micro-HDMI rectos. La Pi va abajo y el convertidor arriba, para que su calor no suba hacia la Pi. Vale para la Pi 4 y la "
     "Pi 5: solo cambia el marco de la trasera. La OLED, el logo y las bahías de los sensores están en la pared "
     "principal; el XT60 y el interruptor (este en el lado de la Pico), en la frontal fija; los USB de la Pi y un HDMI de panel, detrás. Se fija al "
     "R2 de pie o tumbada con orejas desmontables. Todo va atornillado a insertos. Antes de imprimir mide lo que indica "
     "el README.")
 g.TXT["en"].update(title="ROS2 rack box · Assembly instructions", intro=
-    "Rack box, v4: the Pico board, the Pi and the converter stand on edge, side by side. 62 × 95 × 160 mm "
-    "(0.94 L), with no angled plug at all: under the Pi there is room for a straight USB-C and micro-HDMI. The Pi sits low and the converter high, so its heat does not rise into the Pi. It takes a Pi 4 or a "
+    "Rack box, v4: the Pico board, the Pi and the converter stand on edge, side by side. 64 × 95 × 160 mm "
+    "(0.97 L), with no angled plug at all: under the Pi there is room for a straight USB-C and micro-HDMI. The Pi sits low and the converter high, so its heat does not rise into the Pi. It takes a Pi 4 or a "
     "Pi 5: only the back frame changes. OLED, logo and the sensors' bays are on the main face; XT60 and switch (this "
     "one on the Pico side) on the fixed front; the Pi's USB and an HDMI panel jack at the back. It mounts on the R2 standing or lying down, with "
     "removable ears. Every screw goes into an insert. Before printing, measure what the README lists.")
-g.BOX_DIMS = (62, 95, 160)
+g.BOX_DIMS = (64, 95, 160)
 g.WIRING = copy.deepcopy(g.WIRING)
 g.WIRING["es"].update(slot="bahías de la cara", back="pared principal", pi="Raspberry Pi 4 / Pi 5",
                       micro="micro-USB recto: sale por la muesca trasera y entra en un USB de la Pi")

@@ -12,8 +12,8 @@ def lay():
 
 
 def test_box_is_narrower(lay):
-    assert lay["W"] == pytest.approx(62, abs=0.01)
-    assert lay["pico_gap"] == pytest.approx(14, abs=0.01)
+    assert lay["W"] == pytest.approx(64, abs=0.01)          # v4: +2 for the Pico board 2 mm off the face (micro-USB air)
+    assert lay["pico_gap"] == pytest.approx(16, abs=0.01)
 
 
 @pytest.mark.parametrize("leds", [0, 1])

@@ -28,7 +28,7 @@ def test_leds_where_the_spec_says():
 def test_led_ghosts_sit_on_the_board_under_each_led():
     lo, hi = stl_bbox(run_scad("ghost_leds_only"))
     assert lo[0] == pytest.approx(2.5 + 1, abs=0.01)          # the QWIIC cable reaches wall + 1
-    assert hi[0] == pytest.approx(2.5 + 14, abs=0.01)         # all of it stands on the parts face
+    assert hi[0] == pytest.approx(2.5 + 16, abs=0.01)         # v4: pico_gap 16         # all of it stands on the parts face
 
 
 @pytest.mark.parametrize("name", list(SPEC))

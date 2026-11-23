@@ -85,12 +85,13 @@ module ghost_pi() {
 // v4: the straight USB-C and the straight FPC micro-HDMI head under the Pi's bottom edge, each with the first
 // 8 mm of its cable / ribbon after the bend (the rest is flexible: the USB-C cable goes up by the front to the
 // converter, the ribbon to the HDMI jack on the back)
+cable_d = 4.5;     // the first 8 mm of cable or ribbon below each straight plug: a USB-C power cable is 3.5-4.5 mm
 module ghost_straight_plugs() {
     cx = pi_xp() + 1.6; z0 = pi_z0();                    // the receptacles' centre, over the parts face
     for (p = [[pi_y0() + 11.2, usbc_straight, -1], [pi_y0() + pi_hdmi0, fpc_head, 1]]) {
         y = p[0]; s = p[1]; dir = p[2];                  // the USB-C cable leaves towards the front, the ribbon towards the back
         box_from([cx - s[0] / 2, y - s[1] / 2, z0 - s[2]], [cx + s[0] / 2, y + s[1] / 2, z0]);
-        box_from([cx - 3, y + dir * s[1] / 2, z0 - s[2]], [cx + 3, y + dir * (s[1] / 2 + 8), z0 - s[2] + 6]);
+        box_from([cx - cable_d / 2, y + dir * s[1] / 2, z0 - s[2]], [cx + cable_d / 2, y + dir * (s[1] / 2 + 8), z0 - s[2] + 6]);
     }
 }
 

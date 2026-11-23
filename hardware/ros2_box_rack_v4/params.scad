@@ -4,7 +4,7 @@
 // on the main face (x = 0: OLED, logo, push rod, switch, sensor cable slot) and the narrow front (y = 0).
 
 // --- box ---------------------------------------------------------------------------------
-W = 62;  D = 95;  H = 160;           // v4: 145 + 15 for the straight plugs under the Pi; converter high, 5 mm between them
+W = 64;  D = 95;  H = 160;           // v4: 145 + 15 for the straight plugs under the Pi; +2 wide: the Pico board 2 mm off the face (micro-USB air) pushes the divider and the Pi
 zs = H - 127;                        // what the main face's top-referenced features moved up from the first 127 mm version
 wall = 2.5;  fit = 0.25;
 

@@ -5,16 +5,16 @@
 La caja del sistema ROS 2 del R2 (Raspberry Pi 4 o Pi 5, placa de la Pico, convertidor
 24 → 5 V, XT60E-F e interruptor): las placas van **de pie, en paralelo, como cuchillas de un rack**.
 
-**62 × 95 × 160 mm · 0,94 L**, más las orejas desmontables (de pie o tumbada).
+**64 × 95 × 160 mm · 0,97 L**, más las orejas desmontables (de pie o tumbada).
 
 **Novedades de la v4** (la v3 sigue en `hardware/ros2_box_rack_v3`):
 
 - **Ningún conector acodado:** bajo la Pi hay 30 mm (antes 15) para un **USB-C recto** a cable pelado y la
-  cabeza **recta** de un kit FPC de micro-HDMI. La caja crece 15 mm de alto; ancho y fondo, igual.
+  cabeza **recta** de un kit FPC de micro-HDMI. La caja crece 15 mm de alto; el fondo, igual.
 - El **interruptor** pasa al lado de la Pico, arriba: en el lado de la Pi sus terminales tocaban el convertidor.
 - La **ventana del OLED** baja 1 mm (centrada en la pantalla) y el **pulsador DISPLAY** sobresale 2 mm más.
 - **Sin rebaje del micro-USB** detrás del logo (dejaba sin capa las letras «OS»): la placa de la Pico se
-  separa 2 mm de la pared.
+  separa 2 mm de la pared, y la caja crece 2 mm de ancho para que la Pi siga cabiendo.
 - **Dos sitios para la IMU BNO085 en la base**, bajo la Pi: en el suelo (caja de pie) y en el tabique (caja
   tumbada). Ya no va sobre la Pi, así vale también con el disipador de la Pi 5.
 

@@ -5,16 +5,16 @@
 The box for the R2's ROS 2 system (Raspberry Pi 4 or Pi 5, Pico board, 24 → 5 V converter, XT60E-F
 and switch): the boards stand **on edge, side by side, like the blades of a rack**.
 
-**62 × 95 × 160 mm · 0.94 L**, plus the removable ears (standing or lying down).
+**64 × 95 × 160 mm · 0.97 L**, plus the removable ears (standing or lying down).
 
 **New in v4** (v3 stays in `hardware/ros2_box_rack_v3`):
 
 - **No angled plug at all:** under the Pi there are 30 mm (15 before) for a **straight USB-C** to bare wires
-  and the **straight** head of an FPC micro-HDMI kit. The box grows 15 mm in height; width and depth unchanged.
+  and the **straight** head of an FPC micro-HDMI kit. The box grows 15 mm in height; depth unchanged.
 - The **switch** moves to the Pico side, high up: on the Pi side its terminals met the converter.
 - The **OLED window** goes 1 mm lower (centred on the screen) and the **DISPLAY push rod** sticks out 2 mm more.
 - **No recess for the micro-USB** behind the logo (it left the letters "OS" without a skin): the Pico board
-  sits 2 mm further from the face.
+  sits 2 mm further from the face, and the box grows 2 mm wide so the Pi still fits.
 - **Two places for the BNO085 IMU in the base**, under the Pi: on the floor (box standing) and on the divider
   (box lying). It no longer sits on the Pi, so it suits the Pi 5 with its cooler too.
 

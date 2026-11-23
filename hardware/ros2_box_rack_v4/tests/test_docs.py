@@ -70,8 +70,8 @@ def test_led_version_parts_go_in_their_own_folder(tmp_path):
     assert build.face_path(tmp_path, "wall_multicolor.3mf") == tmp_path / "stl" / "wall_multicolor.3mf"
 
 
-@pytest.mark.parametrize("name,words", [("README_es.md", ["62 × 95 × 160 mm", "ear.stl", "ear_blank.stl", "13 lentillas", "1,4 mm", "USB-C recto"]),
-                                        ("README.md", ["62 × 95 × 160 mm", "ear.stl", "ear_blank.stl", "13 lenses", "1.4 mm", "straight USB-C"])])
+@pytest.mark.parametrize("name,words", [("README_es.md", ["64 × 95 × 160 mm", "ear.stl", "ear_blank.stl", "13 lentillas", "1,4 mm", "USB-C recto"]),
+                                        ("README.md", ["64 × 95 × 160 mm", "ear.stl", "ear_blank.stl", "13 lenses", "1.4 mm", "straight USB-C"])])
 def test_readme_is_the_v4_box(name, words):
     md = (pathlib.Path(__file__).resolve().parent.parent / name).read_text(encoding="utf8")
     for w in words:
