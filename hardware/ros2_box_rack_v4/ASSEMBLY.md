@@ -4,7 +4,7 @@
 
 [Versión en castellano](MONTAJE.md)
 
-Rack box, v4: the Pico board, the Pi and the converter stand on edge, side by side. 62 × 95 × 160 mm (0.94 L), with no angled plug at all: under the Pi there is room for a straight USB-C and micro-HDMI. The Pi sits low and the converter high, so its heat does not rise into the Pi. It takes a Pi 4 or a Pi 5: only the back frame changes. OLED, logo and the sensors' bays are on the main face; XT60 and switch (this one on the Pico side) on the fixed front; the Pi's USB and an HDMI panel jack at the back. It mounts on the R2 standing or lying down, with removable ears. Every screw goes into an insert. Before printing, measure what the README lists.
+Rack box, v4: the Pico board, the Pi and the converter stand on edge, side by side. 64 × 95 × 160 mm (0.97 L), with no angled plug at all: under the Pi there is room for a straight USB-C and micro-HDMI. The Pi sits low and the converter high, so its heat does not rise into the Pi. It takes a Pi 4 or a Pi 5: only the back frame changes. OLED, logo and the sensors' bays are on the main face; XT60 and switch (this one on the Pico side) on the fixed front; the Pi's USB and an HDMI panel jack at the back. It mounts on the R2 standing or lying down, with removable ears. Every screw goes into an insert. Before printing, measure what the README lists.
 
 | Assembled | From the back |
 |---|---|
