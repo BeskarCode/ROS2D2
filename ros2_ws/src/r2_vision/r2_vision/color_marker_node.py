@@ -21,6 +21,10 @@ found here in its video, as before. Both get detect=1 back when follow ends. The
 one at a time, in order (camera_commands.CameraCommander). If the camera's blob stops arriving
 while following (the camera rebooted into faces, the WiFi dropped), the colour is followed in its
 video again and the camera is asked to take the colour back.
+
+Entering Come here puts the come camera (if it searches itself) on faces (detect=1) with
+modes.yaml come.frontal_tol as its frontal_tol (in %), through the same commander, so a follow ->
+come change reaches the cameras in order; saving modes.yaml during come sends frontal_tol again.
 """
 
 import json
@@ -41,7 +45,7 @@ from r2_nav.modes import load_modes, modes_path
 from r2_vision.color_marker import ColorModel, Marker, find_marker, match_mask
 from r2_vision.image_utils import image_to_bgr
 from r2_vision.camera_commands import STALE_SEC, CameraCommander, marker_stale
-from r2_vision.marker_logic import detect_value, marker_json, parse_pick, pick_result, wants_video
+from r2_vision.marker_logic import camera_jobs, frontal_pct, marker_json, parse_pick, pick_result, wants_video
 from r2_vision.remote_faces import control_url, faces_url
 
 MASK_PERIOD = 0.2   # at most 5 mask pictures per second
@@ -60,6 +64,7 @@ class ColorMarkerNode(Node):
         self.mode = ""
         self.preview = False
         self.follow = None           # the follow section of modes.yaml
+        self.come = None             # the come section
         self.cameras = {}
         self.camera = None           # name of the camera we use
         self._sub = None
@@ -91,7 +96,8 @@ class ColorMarkerNode(Node):
             path = self.get_parameter("modes_config").value
             if not path:
                 path = modes_path(os.path.join(get_package_share_directory("r2_nav"), "config", "modes.yaml"))
-            self.follow = load_modes(path)["follow"]
+            modes = load_modes(path)
+            self.follow, self.come = modes["follow"], modes["come"]
         except Exception as e:
             self.get_logger().error(f"modes.yaml: {e}")
         try:
@@ -108,7 +114,13 @@ class ColorMarkerNode(Node):
         if self.mode == "follow" and self._color_on_camera and self._model is not None:
             # modes.yaml changed while following: the camera gets the new colour
             self._commander.follow(self.camera, self._model)
+        if self.mode == "come" and self.come and self._on_camera(self.come["camera"]):
+            self._commander.come(self.come["camera"], frontal_pct(self.come["frontal_tol"]))
         self._update_subscription()
+
+    def _on_camera(self, name):
+        """That camera searches itself (detect: camera): it takes /control commands."""
+        return self.cameras.get(name, {}).get("detect") == "camera"
 
     def _cam_params(self):
         return self.cameras.get(self.camera, {})
@@ -138,13 +150,17 @@ class ColorMarkerNode(Node):
     def _on_mode(self, msg):
         old, self.mode = self.mode, msg.data
         self._prev = None
-        v = detect_value(old, self.mode, self._cam_params().get("detect") == "camera")
-        if v == 2:
-            self._commander.follow(self.camera, self._model)
-        elif v is not None:
-            with self._lock:
-                self._color_on_camera = False
-            self._commander.leave(self.camera)
+        come = self.come or {}
+        for job in camera_jobs(old, self.mode, self.camera, self._on_camera(self.camera), come.get("camera"),
+                               self._on_camera(come.get("camera")), come.get("frontal_tol", 0.25)):
+            if job[0] == "follow":
+                self._commander.follow(self.camera, self._model)
+            elif job[0] == "leave":
+                with self._lock:
+                    self._color_on_camera = False
+                self._commander.leave(self.camera)
+            else:
+                self._commander.come(job[1], job[2])
         self._update_subscription()
 
     def _apply_dirty(self):

@@ -5,6 +5,7 @@ Entering and leaving follow each send HTTP requests that can take seconds on a w
 from separate threads they could reach the camera out of order and leave it looking for the
 colour while R2 is not following (or the other way round). Here a single worker sends them in
 the order they were asked for, and a follow that was left meanwhile ends with detect=1.
+Entering Come here puts its camera on faces (detect=1) with its frontal_tol, in the same queue.
 """
 
 import queue
@@ -45,6 +46,12 @@ class CameraCommander:
             self._want[camera] = "faces"
         self._q.put(("leave", camera, None))
 
+    def come(self, camera, frontal_pct):
+        """Faces (detect=1) and how straight a face must look to count as frontal (5-50 %)."""
+        with self._lock:
+            self._want[camera] = "faces"
+        self._q.put(("come", camera, frontal_pct))
+
     def idle(self):
         return self._q.unfinished_tasks == 0
 
@@ -64,9 +71,12 @@ class CameraCommander:
             try:
                 if job is None:
                     return
-                kind, camera, model = job
+                kind, camera, model = job       # model: the ColorModel (follow), frontal % (come)
                 if kind == "leave":
                     self._send(camera, "detect", 1)
+                elif kind == "come":
+                    self._send(camera, "detect", 1)
+                    self._send(camera, "frontal_tol", model)
                 elif self._wanted(camera) == "follow":   # skip a follow already left
                     self._do_follow(camera, model)
             finally:

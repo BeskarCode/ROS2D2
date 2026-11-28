@@ -69,6 +69,21 @@ def test_float_tolerances_are_sent_as_integers():
     assert all(isinstance(v, int) for _, v in cam.calls)
 
 
+def test_come_puts_faces_then_frontal_tol():
+    cam = FakeCamera()
+    run(cam, [lambda c: c.come("cam1", 25)])
+    assert cam.calls == [("detect", 1), ("frontal_tol", 25)]
+
+
+def test_follow_then_come_on_one_camera_ends_in_faces():
+    """follow -> come while the colour is still going out: the colour is skipped or undone,
+    and the last word is faces with the frontal tolerance."""
+    cam = FakeCamera(delay=0.02)
+    results = run(cam, [lambda c: c.follow("cam1", MODEL), lambda c: c.leave("cam1"), lambda c: c.come("cam1", 30)])
+    assert cam.calls[-2:] == [("detect", 1), ("frontal_tol", 30)]
+    assert results == []
+
+
 def test_marker_stale():
     assert not marker_stale(10.0, 11.5)
     assert marker_stale(10.0, 12.5)

@@ -23,6 +23,25 @@ def detect_value(old_mode, new_mode, detect_on_camera):
     return 2 if new_mode == "follow" else 1
 
 
+def frontal_pct(tol):
+    """modes.yaml come.frontal_tol (0.05-0.5) -> the camera's frontal_tol, a whole % from 5 to 50."""
+    return min(max(int(round(100 * float(tol))), 5), 50)
+
+
+def camera_jobs(old_mode, new_mode, follow_cam, follow_on_camera, come_cam, come_on_camera, frontal_tol):
+    """The dome camera commands of a mode change, in the order to queue them (CameraCommander):
+    ("follow", cam) / ("leave", cam) as detect_value says for the follow camera, then
+    ("come", cam, frontal %) on entering come with a camera that searches itself (faces, detect=1).
+    *_on_camera: that camera searches itself (detect: camera in cameras.yaml)."""
+    jobs = []
+    v = detect_value(old_mode, new_mode, follow_on_camera)
+    if v is not None:
+        jobs.append(("follow" if v == 2 else "leave", follow_cam))
+    if come_on_camera and new_mode == "come" and old_mode != "come":
+        jobs.append(("come", come_cam, frontal_pct(frontal_tol)))
+    return jobs
+
+
 def color_controls(model):
     """The camera's /control variables for a ColorModel, in the order to send them."""
     # whole numbers: modes.yaml may hold 12.0, and the camera only takes integers

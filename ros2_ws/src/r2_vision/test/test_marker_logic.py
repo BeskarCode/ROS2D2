@@ -4,8 +4,8 @@ import numpy as np
 
 from r2_vision.color_marker import Marker
 from r2_vision.color_marker import ColorModel
-from r2_vision.marker_logic import (color_controls, colour_on_camera_result, detect_value, marker_json,
-                                   parse_pick, pick_result, wants_video)
+from r2_vision.marker_logic import (camera_jobs, color_controls, colour_on_camera_result, detect_value,
+                                   frontal_pct, marker_json, parse_pick, pick_result, wants_video)
 
 
 def orange_picture():
@@ -34,6 +34,23 @@ def test_detect_value():
     assert detect_value("goto", "patrol", True) is None
     assert detect_value("follow", "follow", True) is None
     assert detect_value("", "follow", False) is None
+
+
+def test_frontal_pct():
+    assert frontal_pct(0.25) == 25 and frontal_pct(0.05) == 5 and frontal_pct(0.5) == 50
+    assert frontal_pct(0.01) == 5 and frontal_pct(0.9) == 50          # the firmware takes 5-50
+
+
+def test_camera_jobs_entering_and_leaving_come():
+    def jobs(old, new, follow_cam="cam1", come_cam="cam1", on=True):
+        return camera_jobs(old, new, follow_cam, on, come_cam, on, 0.25)
+    assert jobs("", "come") == [("come", "cam1", 25)]                              # off -> come
+    assert jobs("follow", "come") == [("leave", "cam1"), ("come", "cam1", 25)]     # leave the colour first
+    assert jobs("come", "follow") == [("follow", "cam1")]                          # the colour, as before
+    assert jobs("come", "") == [] and jobs("come", "come") == []                   # faces already
+    assert jobs("follow", "come", follow_cam="cam2") == [("leave", "cam2"), ("come", "cam1", 25)]
+    assert jobs("", "come", on=False) == []                                        # a camera without /control
+    assert camera_jobs("patrol", "come", "cam1", True, "cam1", True, 0.4) == [("come", "cam1", 40)]
 
 
 def test_parse_pick_clamps_and_rejects():
