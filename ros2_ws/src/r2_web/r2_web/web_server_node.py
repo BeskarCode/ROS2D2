@@ -354,7 +354,7 @@ class WebServerNode(Node):
         Handler.on_remote_saved = staticmethod(lambda: self.pub_remote_reload.publish(Empty()))
         # the Pico firmware (System tab): what it needs to know, from ROS
         self.seen = {}          # topic -> (dict, monotonic time)
-        for topic in ("/pico/state", "/nav/state", "/follow/state"):
+        for topic in ("/pico/state", "/nav/state", "/follow/state", "/come/state"):
             self.create_subscription(String, topic, lambda m, t=topic: self._remember(t, m), 10)
         self.release_client = self.create_client(SetBool, "/pico/release")
         self.stop_motor_client = self.create_client(EmptySrv, "/stop_motor")
@@ -387,7 +387,8 @@ class WebServerNode(Node):
         now = time.monotonic()
         nav, nav_at = self.seen.get("/nav/state", (None, 0.0))
         follow, follow_at = self.seen.get("/follow/state", (None, 0.0))
-        return autonomous_active(nav, now - nav_at, follow, now - follow_at)
+        come, come_at = self.seen.get("/come/state", (None, 0.0))
+        return autonomous_active(nav, now - nav_at, follow, now - follow_at, come, now - come_at)
 
     def _release(self, on):
         """Ask the Pico bridge for the Pico's port (True) or give it back (False). From an HTTP

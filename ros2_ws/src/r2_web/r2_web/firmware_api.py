@@ -23,12 +23,13 @@ STEPS = {"pulling": "Getting the new firmware from GitHub", "compiling": "Buildi
          "waiting": "Waiting for the Pico to come back", "done": "Flashed", "failed": "Failed"}
 
 
-def autonomous_active(nav, nav_age, follow, follow_age):
+def autonomous_active(nav, nav_age, follow, follow_age, come=None, come_age=float("inf")):
     """An automatic mode drives the feet: the navigator (/nav/state) busy in the last 2 s, or
-    the colour follower (/follow/state, only published while it is on) in the last 1 s."""
+    the colour follower (/follow/state) or Come here (/come/state) in the last 1 s: those two
+    publish only while their mode is on, whatever their state (waiting too: it may start at once)."""
     if nav is not None and nav_age <= 2.0 and nav.get("state") not in ("idle", "gave up", "manual", "arrived"):
         return True
-    return follow is not None and follow_age <= 1.0
+    return (follow is not None and follow_age <= 1.0) or (come is not None and come_age <= 1.0)
 
 
 def same_commit(a, b):

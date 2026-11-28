@@ -12,6 +12,10 @@ def test_autonomous_active():
     assert not autonomous_active({"state": "going"}, 2.5, None, 99)          # the navigator went quiet
     assert autonomous_active(None, 99, {"state": "waiting"}, 0.3)              # follow publishes only while on
     assert not autonomous_active(None, 99, {"state": "following"}, 1.5)
+    # Come here counts like follow: /come/state is published only while come is on, any state
+    assert autonomous_active(None, 99, None, 99, {"state": "waiting"}, 0.3)
+    assert autonomous_active(None, 99, None, 99, {"state": "arrived"}, 0.3)
+    assert not autonomous_active(None, 99, None, 99, {"state": "approaching"}, 1.5)  # come went quiet
 
 
 def test_compare():

@@ -64,15 +64,6 @@ export const COME_LIMITS = {
   search_s: [0, 20], still_frac: [0.01, 0.15],
 };
 
-/** The first Come here setting out of its range, in modes.py's words, or null. */
-export function comeProblem(block) {
-  for (const [k, [lo, hi]] of Object.entries(COME_LIMITS)) {
-    const v = block[k];
-    if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) return `come.${k}: must be a number from ${lo} to ${hi}`;
-  }
-  return null;
-}
-
 function value(v) {
   if (v === null || v === undefined) return 'null';
   if (typeof v === 'string') return /^[A-Za-z][A-Za-z0-9_]*$/.test(v) && !/^(null|true|false|yes|no|on|off|y|n)$/i.test(v)

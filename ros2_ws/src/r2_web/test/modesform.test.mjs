@@ -107,7 +107,7 @@ test('Free roam: the last mode, with its label and icon; Patrol has its new icon
   assert.deepEqual(owners.find(([n]) => n === 'FOOT_DOWN_L1'), ['FOOT_DOWN_L1', 'free']);
 });
 
-import { COME_LIMITS, comeProblem } from '../www/modesform.js';
+import { COME_LIMITS } from '../www/modesform.js';
 test('Come here: label, last place and its settings in modes.yaml', () => {
   assert.equal(MODE_LABELS.come, 'Come here');
   const c = cfg();
@@ -119,8 +119,11 @@ test('Come here: label, last place and its settings in modes.yaml', () => {
   assert.ok(y.indexOf('  still_frac: 0.04') > y.indexOf('  search_s: 5', y.indexOf('\ncome:')));
   assert.deepEqual(Object.keys(COME_LIMITS), ['stare_s', 'cooldown_s', 'max_call_m', 'distance', 'max_speed', 'search_s', 'still_frac']);
 });
-test('Come here: a value out of its range is refused with the range', () => {
-  assert.equal(comeProblem({ ...cfg().come, stare_s: 3 }), null);
-  assert.equal(comeProblem({ ...cfg().come, stare_s: 10 }), 'come.stare_s: must be a number from 1 to 6');
-  assert.equal(comeProblem({ ...cfg().come, max_speed: 0.4 }), 'come.max_speed: must be a number from 0.05 to 0.35');
+test('Come here: frontal_tol (no slider, the camera\'s) survives a save, after the known fields', () => {
+  const c = cfg();
+  c.come.frontal_tol = 0.3;
+  const y = toYaml(c);
+  const come = y.slice(y.indexOf('\ncome:'));
+  assert.match(come, /\n {2}frontal_tol: 0\.3\n/);
+  assert.ok(come.indexOf('  frontal_tol:') > come.indexOf('  still_frac:'));
 });
