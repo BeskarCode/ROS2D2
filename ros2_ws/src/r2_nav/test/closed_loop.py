@@ -140,3 +140,48 @@ def wander_run(world, sensors, mode, seconds=180.0, seed=1, dt=0.1, cfg=None):
                      math.hypot(world.pose[0] - x0, world.pose[1] - y0), bump, v, out.state))
         t += dt
     return rows
+
+
+def come_run(world, sensors, person, seconds=20.0, seed=1, dt=0.1, hfov=60.0, ccfg=None, cfg=None, dome_deg=0.0):
+    """Come here round the simulated room: a person at person=(x, y) stares at R2 (a 0.4 m wide
+    post for the lidar and the distance sensors; a face for the camera, which looks where the dome
+    points (it starts at dome_deg), its angle worked out from the DM: speeds like the real estimate). Rows: (t, state, x, y,
+    heading deg, distance to the person, bearing to the person in deg (+ = right), bump, v, dome deg)."""
+    from r2_dome_tracker.control import DomeEstimate
+    from r2_nav.come_core import FACE_M, Comer
+    cfg = cfg or parse_nav("")
+    ccfg = ccfg or parse_modes("")["come"]
+    world.apply({"op": "add", "kind": "post", "x": person[0], "y": person[1], "r": 0.2, "height": 1.7})
+    com = Comer(ccfg, cfg, sensors, hfov)
+    sim = SensorSim(seed)
+    dome = DomeEstimate()
+    dome.angle = dome_deg
+    lidar = next(s for s in sensors.values() if s["type"] == "rplidar_c1")
+    com.start(0.0)
+    rows = []
+    t = 0.0
+    while t < seconds:
+        pose = tuple(world.pose)
+        dx, dy = person[0] - pose[0], person[1] - pose[1]
+        dist = math.hypot(dx, dy)
+        bearing = -math.degrees(math.atan2(dy, dx) - pose[2])
+        bearing = (bearing + 180.0) % 360.0 - 180.0
+        rel = bearing - dome.angle
+        faces = []
+        if abs(rel) <= hfov / 2:
+            size = FACE_M / (2 * dist * math.tan(math.radians(hfov / 2)))
+            faces = [(t, bearing, size, True, 0.5 + rel / hfov, 0.4)]
+        ranges = {n: sim.range_of(world, pose, s) for n, s in sensors.items() if s["type"] != "rplidar_c1"}
+        d = com.step(t, faces, dome.angle, lidar_points(sim, world, pose, lidar), ranges)
+        drive_u, turn_u = twist_to_units(d.v, d.w, DRIVE, TURN, MAX_LIN, MAX_ANG)
+        v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)
+        dome.update(d.dome, True, dt)
+        nxt = step_pose(world.pose, v, w, dt)
+        bump = blocked_move(world, nxt) and v != 0
+        if bump:
+            nxt = (world.pose[0], world.pose[1], nxt[2])
+        world.pose = list(nxt)
+        rows.append((round(t, 1), d.state, world.pose[0], world.pose[1], math.degrees(world.pose[2]),
+                     math.hypot(person[0] - world.pose[0], person[1] - world.pose[1]), bearing, bump, v, dome.angle))
+        t += dt
+    return rows

@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 world_mod = pytest.importorskip("r2_sim.world")
 pytest.importorskip("r2_shadow_bridge.protocol")
-from closed_loop import drive, follow, wander_run  # noqa: E402
+from closed_loop import come_run, drive, follow, wander_run  # noqa: E402
 from r2_sensors.config import load_sensors  # noqa: E402
 
 SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
@@ -133,3 +133,25 @@ def test_free_roam_keeps_moving(seed):
     trace = wander_run(_room(), SENSORS, "free", seconds=180, seed=seed)
     walked = sum(math.hypot(b[2] - a[2], b[3] - a[3]) for a, b in zip(trace, trace[1:]))
     assert walked > 3.0, walked
+
+
+def test_come_from_the_side():
+    # a person 3 m away at 60 degrees to the right stares at R2: he turns, lines the dome up, checks with
+    # the lidar and ends about 1 m from them facing them, never inside the safety circle of a wall
+    from r2_nav.nav_core import parse_nav
+    w = world_mod.World.empty()
+    start = (-1.5, 1.2)
+    w.pose = [start[0], start[1], 0.0]
+    a = -math.radians(60)
+    person = (start[0] + 3 * math.cos(a), start[1] + 3 * math.sin(a))
+    # the camera is on the dome and sees 30 deg to each side: the dome was left looking that way
+    rows = come_run(w, SENSORS, person, seconds=20, dome_deg=40)
+    last = rows[-1]
+    assert last[1] == "arrived", last
+    # the lidar sees the person's front, so the 1 m is to their surface (the post is 0.2 m in radius)
+    assert 0.85 <= last[5] - 0.2 <= 1.15, last
+    assert abs(last[6]) <= 15, last
+    assert not any(r[7] for r in rows)
+    x0, x1, y0, y1 = w.room
+    r = parse_nav("")["safety_radius"]
+    assert min(min(row[2] - x0, x1 - row[2], row[3] - y0, y1 - row[3]) for row in rows) >= r
