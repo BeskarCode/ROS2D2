@@ -1,0 +1,247 @@
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+"""Come here, without ROS: someone stares at R2 and he comes to stop in front of them.
+
+States:
+  waiting      still; the dome follows one face, calmly (FaceLock). The same face, looking
+               straight at the camera (frontal), still and no farther than max_call_m, for
+               stare_s s is a call
+  called       one tick: sound_called
+  turning      the body turns to the face while the dome keeps it centred; done when the dome is
+               back near the front with the face centred. Then the lidar must see somebody ahead,
+               else lost. Longer than TURN_TIMEOUT: lost
+  approaching  Follow a colour's Follower drives to the face (all its safety) and stops `distance`
+               m in front: arrived. Losing the face goes on only while the lidar still has
+               somebody along that bearing
+  arrived      still, the dome on the face (sound_arrived). Back to waiting once the face has
+               looked away (or gone) and cooldown_s have passed: so he is not called again at once
+  lost         still (sound_lost), the dome looks around for search_s, then waiting
+
+A face: (t, bearing_deg, size, frontal, cx, cy). bearing_deg from the body's front, + = right (the
+dome estimate + the camera's bearing); size, cx, cy fractions of the picture's width / height;
+frontal True / False / None (a camera that does not say).
+The dome speeds are ShadowMD DM: units, as the dome tracker sends them.
+"""
+
+import math
+from dataclasses import dataclass
+
+from r2_dome_tracker.control import REF_HALF_FOV, DomeTracker, FaceLock, Gains, SoundGate
+from r2_nav.follow_core import CONE, NEAR, STALE, Follower, sweep
+from r2_nav.nav_core import as_points
+
+FACE_M = 0.16               # m: about how wide a face is
+ALIGN_DOME_DEG = 6.0        # the turn is done with the dome this near the front ...
+ALIGN_ERR = 0.1             # ... and the face this near the picture's centre (dome tracker error)
+TURN_TIMEOUT = 8.0          # s: turning longer than this is lost
+CONFIRM_MIN = 0.3           # m: the lidar's "somebody ahead" from here to max_call_m + CONFIRM_EXTRA
+CONFIRM_EXTRA = 0.5
+SOUND_GAP = 3.0             # s: the same sound not twice within this
+STATES = ("waiting", "called", "turning", "approaching", "arrived", "lost")
+
+
+def min_size(max_call_m, hfov_deg):
+    """A face's size (fraction of the picture's width) at max_call_m: smaller ones are farther."""
+    return FACE_M / (2 * max_call_m * math.tan(math.radians(hfov_deg) / 2))
+
+
+def _wrap(a):
+    return (a + 180.0) % 360.0 - 180.0
+
+
+@dataclass
+class ComeDecision:
+    v: float = 0.0
+    w: float = 0.0
+    dome: int = 0
+    state: str = "waiting"
+    why: str = ""
+    stare: float = 0.0              # s of staring so far
+    distance: float | None = None   # m to the face's bearing by the lidar
+    sound: str | None = None        # the modes.yaml key of the sound to play (sound_called, ...)
+
+
+class Comer:
+    def __init__(self, come_cfg, nav_cfg, sensors, hfov_deg):
+        self.cfg, self.nav_cfg, self.sensors, self.hfov = come_cfg, nav_cfg, sensors, hfov_deg
+        self.lock = FaceLock()
+        # the turn ends with the face within ALIGN_ERR: the dome must not rest further off than that
+        self.tracker = DomeTracker(Gains(deadzone=ALIGN_ERR))
+        self.gates = {}
+        self.start(0.0)
+
+    def start(self, now):
+        """The mode has just been switched on."""
+        self.state = "waiting"
+        self.lock.reset()
+        self.tracker.reset()
+        self.follower = Follower(self._follow_cfg(), self.nav_cfg, self.sensors)
+        self.stare = 0.0
+        self.prev = None            # the locked face last tick, for "still"
+        self.fed_t = None           # the picture time last given to the dome tracker
+        self.target = None          # deg, + = right: where the face is (or was) from the body's front
+        self.since = now            # when the state began
+        self.looked_away = False
+        self.last_t = None
+        self.last_w = 0.0
+
+    def reconfigure(self, come_cfg=None, nav_cfg=None, sensors=None):
+        self.cfg = come_cfg or self.cfg
+        self.nav_cfg = nav_cfg or self.nav_cfg
+        self.sensors = self.sensors if sensors is None else sensors   # {} = every sensor ignored
+        self.follower.reconfigure(self._follow_cfg(), self.nav_cfg, self.sensors)
+
+    def _follow_cfg(self):
+        c = self.cfg
+        f = {"distance": c["distance"], "max_speed": c["max_speed"], "search_s": c["search_s"], "area_ref": None}
+        if self.state != "approaching":
+            # turning: the Follower only turns to the face (it drives when the person is farther than
+            # `distance`, never with an infinite one), with all its safety (sensor lost, no data, room)
+            f["distance"] = math.inf
+        return f
+
+    def _sound(self, key, now):
+        gate = self.gates.setdefault(key, SoundGate(SOUND_GAP))
+        return key if gate.ready(now) else None
+
+    def _go(self, state, now):
+        self.state, self.since = state, now
+        self.stare, self.prev = 0.0, None
+
+    # ---- what the camera says
+    def _see(self, now, faces, dome_deg, dt):
+        """The locked face (or None) and its dome tracker error; feeds the dome tracker and
+        keeps self.target up to date (turned with the body while the face is not seen)."""
+        fresh = [f for f in faces if now - f[0] <= STALE]
+        face, new, _ = self.lock.update(fresh, now)
+        if new:
+            self.stare, self.prev = 0.0, None
+        err = None
+        if face is None:
+            self.tracker.no_face()
+            if self.target is not None:
+                self.target = _wrap(self.target + math.degrees(self.last_w * dt))   # w + = left, bearing + = right
+        else:
+            err = _wrap(face[1] - dome_deg) / REF_HALF_FOV
+            if face[0] != self.fed_t:
+                self.tracker.face(err, face[0])
+                self.fed_t = face[0]
+            self.target = face[1]
+        return face, err, fresh
+
+    def _still(self, face):
+        """The face's box moved less than still_frac of the picture since last tick (sideways by its
+        bearing, so the dome turning does not count as the face moving)."""
+        p = self.prev
+        if p is None:
+            return True
+        dx = _wrap(face[1] - p[1]) / self.hfov
+        return math.hypot(dx, face[5] - p[5]) < self.cfg["still_frac"]
+
+    def _marker(self, now, face):
+        return {"seen": True, "bearing": -math.radians(self.target), "t": now,
+                "area": face[2] ** 2 if face is not None else None}
+
+    def _lidar_ahead(self, scan_xy):
+        """Somebody ahead: a lidar point within CONE of the front, CONFIRM_MIN to max_call_m + CONFIRM_EXTRA away."""
+        if scan_xy is None:
+            return False
+        p = as_points(scan_xy)
+        d = (p[:, 0] ** 2 + p[:, 1] ** 2) ** 0.5
+        a = abs((p[:, 1] / d.clip(1e-9)))   # sin of the angle off the front
+        ok = (p[:, 0] > 0) & (a <= math.sin(CONE)) & (d >= CONFIRM_MIN) & (d <= self.cfg["max_call_m"] + CONFIRM_EXTRA)
+        return bool(ok.any())
+
+    def step(self, now, faces, dome_deg, scan_xy, ranges, lost=()):
+        dt = 0.1 if self.last_t is None else max(0.0, min(0.5, now - self.last_t))
+        self.last_t = now
+        face, err, fresh = self._see(now, faces, dome_deg, dt)
+        d = getattr(self, "_" + self.state)(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
+        d.state, d.stare = self.state, self.stare
+        if self.target is not None:
+            d.distance = self.follower.lidar_distance(-math.radians(self.target), scan_xy)
+        self.last_w = d.w
+        return d
+
+    # ---- the states: each returns this tick's decision (state, stare, distance filled in by step)
+    def _waiting(self, now, face, err, fresh, dome_deg, scan_xy, ranges, lost):
+        d = ComeDecision(dome=self.tracker.speed(now))
+        if fresh and all(f[3] is None for f in fresh):
+            self.stare, self.prev = 0.0, None
+            d.why = "no frontal data"
+            return d
+        if face is None:
+            self.stare, self.prev = 0.0, None
+            d.why = "no face"
+            return d
+        staring = face[3] is True and face[2] >= min_size(self.cfg["max_call_m"], self.hfov) and self._still(face)
+        if staring and self.prev is not None:
+            self.stare += now - self.prev[0]
+        elif not staring:
+            self.stare = 0.0
+        self.prev = (now,) + tuple(face[1:]) if staring else None
+        if self.stare >= self.cfg["stare_s"]:
+            stare = self.stare
+            self._go("called", now)
+            self.stare = stare
+            d.sound = self._sound("sound_called", now)
+            d.why = "stared at"
+        return d
+
+    def _called(self, now, face, err, fresh, dome_deg, scan_xy, ranges, lost):
+        self._go("turning", now)
+        self.follower = Follower(self._follow_cfg(), self.nav_cfg, self.sensors)   # fresh ramps
+        return self._turning(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
+
+    def _drive(self, now, face, scan_xy, ranges, lost):
+        """One Follower step towards self.target; the dome stays on the face unless the Follower
+        moves it (its side to side when blocked)."""
+        fd = self.follower.step(now, self._marker(now, face), scan_xy, ranges, lost)
+        d = ComeDecision(v=fd.v, w=fd.w, dome=fd.dome or self.tracker.speed(now))
+        if fd.state not in ("following", "waiting"):
+            d.why = fd.state
+        return d, fd
+
+    def _turning(self, now, face, err, fresh, dome_deg, scan_xy, ranges, lost):
+        if now - self.since > TURN_TIMEOUT + 1e-9:
+            return self._lose(now, "turn took too long")
+        if face is not None and abs(dome_deg) <= ALIGN_DOME_DEG and abs(err) <= ALIGN_ERR:
+            if not self._lidar_ahead(scan_xy):
+                return self._lose(now, "lidar sees nobody ahead")
+            self._go("approaching", now)
+            self.follower.reconfigure(follow_cfg=self._follow_cfg())
+            return self._approaching(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
+        return self._drive(now, face, scan_xy, ranges, lost)[0]
+
+    def _approaching(self, now, face, err, fresh, dome_deg, scan_xy, ranges, lost):
+        bearing = -math.radians(self.target)
+        if face is None and self.follower.lidar_distance(bearing, scan_xy) is None:
+            return self._lose(now, "lost the face and the lidar has nobody there")
+        d, fd = self._drive(now, face, scan_xy, ranges, lost)
+        dist = self.follower.lidar_distance(bearing, scan_xy)
+        if fd.state == "waiting" and fd.v == 0 and dist is not None and dist <= self.cfg["distance"] + NEAR:
+            self._go("arrived", now)
+            self.looked_away = False
+            return ComeDecision(dome=self.tracker.speed(now), sound=self._sound("sound_arrived", now), why="arrived")
+        return d
+
+    def _arrived(self, now, face, err, fresh, dome_deg, scan_xy, ranges, lost):
+        if face is None or face[3] is False:
+            self.looked_away = True
+        if self.looked_away and now - self.since >= self.cfg["cooldown_s"] - 1e-9:
+            self._go("waiting", now)
+            return self._waiting(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
+        return ComeDecision(dome=self.tracker.speed(now))
+
+    def _lose(self, now, why):
+        self._go("lost", now)
+        self.tracker.reset()
+        return ComeDecision(dome=sweep(0.0, self.cfg["search_s"]) if self.cfg["search_s"] > 0 else 0,
+                            sound=self._sound("sound_lost", now), why=why)
+
+    def _lost(self, now, face, err, fresh, dome_deg, scan_xy, ranges, lost):
+        e = now - self.since
+        if e < self.cfg["search_s"] - 1e-9:
+            return ComeDecision(dome=sweep(e, self.cfg["search_s"]), why="searching")
+        self._go("waiting", now)
+        self.target = None
+        return self._waiting(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)

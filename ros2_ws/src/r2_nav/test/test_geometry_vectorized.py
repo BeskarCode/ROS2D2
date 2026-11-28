@@ -121,7 +121,7 @@ def test_follow_distance_same_as_the_plain_python_one(seed):
     f = Follower({"distance": 1.2}, {}, {})
     for bearing in (0.0, rng.uniform(-math.pi, math.pi), math.pi, -math.pi + 1e-9):
         old = old_lidar_distance(bearing, [tuple(p) for p in pts])
-        new = f._lidar_distance(bearing, pts)
+        new = f.lidar_distance(bearing, pts)
         assert (old is None) == (new is None)
         if old is not None:
             assert new == pytest.approx(old, abs=1e-12)
@@ -130,10 +130,10 @@ def test_follow_distance_same_as_the_plain_python_one(seed):
 def test_follow_distance_empty_none_and_nothing_in_the_cone():
     from r2_nav.follow_core import Follower
     f = Follower({"distance": 1.2}, {}, {})
-    assert f._lidar_distance(0.0, None) is None
-    assert f._lidar_distance(0.0, np.empty((0, 2))) is None
-    assert f._lidar_distance(0.0, np.array([[0.0, 2.0], [-1.0, 0.0], [5.0, 0.0]])) is None   # beside, behind, too far
-    assert f._lidar_distance(0.0, [(1.5, 0.05)]) == pytest.approx(math.hypot(1.5, 0.05))       # a list works too
+    assert f.lidar_distance(0.0, None) is None
+    assert f.lidar_distance(0.0, np.empty((0, 2))) is None
+    assert f.lidar_distance(0.0, np.array([[0.0, 2.0], [-1.0, 0.0], [5.0, 0.0]])) is None   # beside, behind, too far
+    assert f.lidar_distance(0.0, [(1.5, 0.05)]) == pytest.approx(math.hypot(1.5, 0.05))       # a list works too
 
 
 def test_points_from_lidar_and_sensors_together():

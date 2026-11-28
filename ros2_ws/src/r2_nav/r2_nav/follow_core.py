@@ -76,7 +76,7 @@ class Follower:
     def _front(self):
         return [n for n, s in self.sensors.items() if not is_lidar(s) and not is_floor(s) and abs(s["yaw_deg"]) < 90]
 
-    def _lidar_distance(self, bearing, scan_xy):
+    def lidar_distance(self, bearing, scan_xy):
         """The nearest lidar point within CONE of the bearing and CONE_MAX of R2, or None. With
         numpy (the scan comes as an N x 2 array); the answer of the last scan is kept, as the node
         asks again for the same tick's state."""
@@ -100,7 +100,7 @@ class Follower:
         size = None
         if f.get("area_ref") and area and area > 0:
             size = f["distance"] * math.sqrt(f["area_ref"] / area)
-        lidar = self._lidar_distance(bearing, scan_xy)
+        lidar = self.lidar_distance(bearing, scan_xy)
         # something much nearer than the marker's size says is in the way, not the person
         if lidar is not None and size is not None and lidar < f["distance"] and size > 2 * lidar:
             return size

@@ -1,0 +1,294 @@
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+"""Come here (come_core.Comer) on a tiny pretend world: one person standing still somewhere, R2's
+body turning and driving with the decisions, the dome turning with the DM: speeds (as DomeEstimate
+works it out), the lidar seeing the person as a few points across a 0.4 m wide body."""
+import math
+import os
+
+from r2_dome_tracker.control import DomeEstimate
+from r2_nav.come_core import ALIGN_DOME_DEG, TURN_TIMEOUT, Comer, min_size
+from r2_nav.follow_core import DOME_SEARCH, NEAR
+from r2_nav.modes import parse_modes
+from r2_nav.nav_core import parse_nav
+from r2_sensors.config import load_sensors
+
+SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
+FLOOR = 0.28 / math.sin(math.radians(40))      # what the floor ToF reads on a flat floor
+DT = 0.1
+HFOV = 60.0
+FACE_M = 0.16                                   # a face is about this wide
+
+
+def come_cfg(**over):
+    c = parse_modes("")["come"]
+    c.update(over)
+    return c
+
+
+def clear_ranges(**over):
+    r = {n: None for n in SENSORS if n != "lidar"}
+    r["tof_floor"] = FLOOR
+    r.update(over)
+    return r
+
+
+def comer(**over):
+    c = Comer(come_cfg(**over), parse_nav(""), SENSORS, HFOV)
+    c.start(0.0)
+    return c
+
+
+class World:
+    """A person `dist` m away at `bearing_deg` (+ = right) from R2's front; the dome looking ahead."""
+
+    def __init__(self, dist, bearing_deg, dome_deg=0.0):
+        a = -math.radians(bearing_deg)
+        self.px, self.py = dist * math.cos(a), dist * math.sin(a)
+        self.x = self.y = self.yaw = 0.0
+        self.dome = DomeEstimate()
+        self.dome.angle = dome_deg
+        self.wheels = True          # False: the feet do not move whatever they are told
+        self.frontal = True
+        self.visible = True
+        self.lidar = True
+        self.wobble = 0.0           # deg the face jumps side to side every tick
+
+    def body(self):
+        dx, dy = self.px - self.x, self.py - self.y
+        c, s = math.cos(-self.yaw), math.sin(-self.yaw)
+        return c * dx - s * dy, s * dx + c * dy
+
+    def dist(self):
+        return math.hypot(*self.body())
+
+    def bearing(self):
+        bx, by = self.body()
+        return -math.degrees(math.atan2(by, bx))
+
+    def scan(self):
+        if not self.lidar:
+            return []
+        bx, by = self.body()
+        d, a = math.hypot(bx, by), math.atan2(by, bx)
+        half = math.atan2(0.2, d)
+        return [(d * math.cos(a + k * half / 4), d * math.sin(a + k * half / 4)) for k in range(-4, 5)]
+
+    def faces(self, t, i=0):
+        if not self.visible:
+            return []
+        b = self.bearing() + (self.wobble if i % 2 else -self.wobble)
+        rel = b - self.dome.angle
+        if abs(rel) > HFOV / 2:
+            return []
+        size = FACE_M / (2 * self.dist() * math.tan(math.radians(HFOV / 2)))
+        return [(t, b, size, self.frontal, 0.5 + rel / HFOV, 0.4)]
+
+    def move(self, d, dt=DT):
+        if self.wheels:
+            self.yaw += d.w * dt
+            self.x += d.v * math.cos(self.yaw) * dt
+            self.y += d.v * math.sin(self.yaw) * dt
+        self.dome.update(d.dome, True, dt)       # the dome tracker's gains turn the other way (invert)
+
+
+def run(c, w, steps, t0=0.0, extra=lambda t: [], lost=(), ranges=None, until=None):
+    """Steps the world; returns [(t, decision)]. Stops early once until(decision) is true."""
+    out = []
+    for i in range(steps):
+        t = t0 + i * DT
+        d = c.step(t, w.faces(t, i) + extra(t), w.dome.angle, w.scan(), clear_ranges() if ranges is None else ranges,
+                   lost)
+        w.move(d)
+        out.append((t, d))
+        if until is not None and until(d):
+            break
+    return out
+
+
+def states(out):
+    return [d.state for _, d in out]
+
+
+def first(out, state):
+    return next(i for i, (_, d) in enumerate(out) if d.state == state)
+
+
+def called(c, w, **kw):
+    """Stares until R2 is called; returns the decisions up to and including the 'called' one."""
+    out = run(c, w, 100, until=lambda d: d.state == "called", **kw)
+    assert out[-1][1].state == "called"
+    return out
+
+
+def test_min_size_is_a_face_at_max_call_m():
+    assert abs(min_size(4.0, HFOV) - FACE_M / (2 * 4.0 * math.tan(math.radians(HFOV / 2)))) < 1e-12
+    assert min_size(2.0, HFOV) > min_size(4.0, HFOV)
+
+
+def test_stare_calls_after_stare_s():
+    c, w = comer(), World(2.0, 20)
+    out = called(c, w)
+    t, d = out[-1]
+    assert abs(t - 2.5) <= 2 * DT and d.sound == "sound_called"
+    assert all(x.state == "waiting" and x.v == 0 and x.w == 0 and x.sound is None for _, x in out[:-1])
+    assert any(x.dome != 0 for _, x in out)                         # the dome went to look at the face
+    stares = [x.stare for _, x in out[:-1]]
+    assert stares == sorted(stares) and stares[-1] > 2.0
+    nxt = c.step(t + DT, w.faces(t + DT), w.dome.angle, w.scan(), clear_ranges())
+    assert nxt.state == "turning" and nxt.sound is None
+
+
+def test_moving_face_does_not_call():
+    c, w = comer(), World(2.0, 0)
+    w.wobble = 0.05 * HFOV / 2                       # the box jumps 0.05 of the picture every tick
+    out = run(c, w, 80)
+    assert set(states(out)) == {"waiting"} and all(d.stare < 0.5 for _, d in out)
+
+
+def test_side_face_does_not_call():
+    c, w = comer(), World(2.0, 0)
+    w.frontal = False
+    out = run(c, w, 80)
+    assert set(states(out)) == {"waiting"} and all(d.stare == 0 for _, d in out)
+
+
+def test_far_face_does_not_call():
+    c, w = comer(max_call_m=4.0), World(5.0, 0)
+    out = run(c, w, 80)
+    assert set(states(out)) == {"waiting"} and all(d.stare == 0 for _, d in out)
+    c, w = comer(max_call_m=4.0), World(3.5, 0)
+    assert called(c, w)[-1][1].state == "called"
+
+
+def test_passer_by_does_not_steal_the_call():
+    c, w = comer(), World(2.0, 10)
+
+    def passer(t):           # a bigger face walking past on the left, not looking, from 1 to 2 s
+        if 1.0 <= t < 2.0:
+            return [(t, -40 + 20 * (t - 1.0), 0.2, False, 0.2, 0.4)]
+        return []
+    out = called(c, w, extra=passer)
+    assert abs(out[-1][0] - 2.5) <= 2 * DT
+    turn = run(c, w, 5, t0=out[-1][0] + DT)
+    assert all(d.state == "turning" for _, d in turn) and turn[-1][1].w < 0          # to the right, to him
+
+
+def test_turn_brings_dome_to_front():
+    c, w = comer(), World(2.0, 60, dome_deg=50)
+    t0 = called(c, w)[-1][0]
+    out = run(c, w, 120, t0=t0 + DT, until=lambda d: d.state != "turning")
+    turning = [d for _, d in out if d.state == "turning"]
+    assert out[-1][1].state == "approaching"
+    assert len(turning) * DT < TURN_TIMEOUT
+    assert all(d.v == 0 for d in turning) and turning[5].w < 0                     # turns right, does not drive
+    assert abs(w.dome.angle) <= ALIGN_DOME_DEG + 1 and abs(w.bearing()) < 10      # body and dome to the face
+
+
+def test_lidar_does_not_confirm():
+    c, w = comer(), World(2.0, 30)
+    w.lidar = False                                   # a picture of a face on the wall: nobody there
+    t0 = called(c, w)[-1][0]
+    out = run(c, w, 120, t0=t0 + DT, until=lambda d: d.state != "turning")
+    d = out[-1][1]
+    assert d.state == "lost" and d.sound == "sound_lost" and d.why == "lidar sees nobody ahead"
+    assert d.v == 0 and d.w == 0
+    assert all(x.v == 0 for _, x in out)
+
+
+def test_turn_timeout():
+    c, w = comer(), World(2.0, 60, dome_deg=50)
+    t0 = called(c, w)[-1][0]
+    w.wheels = False                                   # the feet do not turn: the face never comes ahead
+    out = run(c, w, 120, t0=t0 + DT, until=lambda d: d.state != "turning")
+    t, d = out[-1]
+    assert d.state == "lost" and d.sound == "sound_lost" and d.v == 0 and d.w == 0
+    assert abs(t - t0 - TURN_TIMEOUT) <= 2 * DT
+
+
+def approach(c, w, steps=300, **kw):
+    """Calls R2 and runs until it arrives (or steps run out); returns everything after the call."""
+    t0 = called(c, w)[-1][0]
+    return run(c, w, steps, t0=t0 + DT, until=lambda d: d.state not in ("turning", "approaching"), **kw)
+
+
+def test_approach_stops_at_distance():
+    c, w = comer(distance=1.0), World(3.0, 0)
+    out = approach(c, w)
+    d = out[-1][1]
+    assert d.state == "arrived" and d.sound == "sound_arrived" and d.v == 0 and d.w == 0
+    assert any(x.state == "approaching" and x.v > 0 for _, x in out)
+    assert all(x.v >= 0 for _, x in out)
+    assert 1.0 - 0.1 <= w.dist() <= 1.0 + NEAR + 0.05
+    assert d.distance is not None and abs(d.distance - w.dist()) < 0.1
+
+
+def test_looking_away_while_coming_keeps_coming():
+    c, w = comer(), World(3.0, 0)
+    t0 = called(c, w)[-1][0]
+    out = run(c, w, 20, t0=t0 + DT)
+    assert states(out)[-1] == "approaching"
+    w.frontal = False                                  # looks away: still coming
+    out = run(c, w, 10, t0=t0 + 2.1)
+    assert set(states(out)) == {"approaching"}
+    w.visible = False                                  # turned round, no face at all: the lidar still has him
+    out = run(c, w, 300, t0=t0 + 3.1, until=lambda d: d.state != "approaching")
+    assert out[-1][1].state == "arrived" and w.dist() <= 1.0 + NEAR + 0.05
+
+
+def test_lost_without_lidar_point():
+    c, w = comer(search_s=5), World(3.0, 0)
+    t0 = called(c, w)[-1][0]
+    run(c, w, 20, t0=t0 + DT)
+    w.visible = w.lidar = False                        # gone
+    out = run(c, w, 80, t0=t0 + 2.1)
+    i = first(out, "lost")
+    assert i == 0 and out[0][1].sound == "sound_lost" and out[0][1].v == 0 and out[0][1].w == 0
+    lost = [d for _, d in out if d.state == "lost"]
+    assert abs(len(lost) * DT - 5) <= 2 * DT
+    assert {d.dome for d in lost} == {DOME_SEARCH, -DOME_SEARCH}
+    assert all(d.v == 0 and d.w == 0 for d in lost)
+    assert out[-1][1].state == "waiting" and out[-1][1].dome == 0
+
+
+def test_no_recall_without_looking_away():
+    c, w = comer(cooldown_s=5, stare_s=2.5), World(1.6, 0)
+    out = approach(c, w)
+    t = out[-1][0]
+    assert out[-1][1].state == "arrived"
+    keep = run(c, w, 100, t0=t + DT)                       # keeps staring 10 s: he stays, no new call
+    assert set(states(keep)) == {"arrived"} and all(d.sound is None and d.v == 0 and d.w == 0 for _, d in keep)
+    w.frontal = False
+    away = run(c, w, 2, t0=t + 10.1)                        # looks away (cooldown long passed)
+    w.frontal = True
+    assert away[-1][1].state == "waiting"
+    again = run(c, w, 40, t0=t + 10.3, until=lambda d: d.state == "called")
+    assert again[-1][1].state == "called" and abs(again[-1][0] - (t + 10.3) - 2.5) <= 2 * DT
+
+
+def test_cooldown_after_looking_away():
+    c, w = comer(cooldown_s=5), World(1.6, 0)
+    t = approach(c, w)[-1][0]
+    w.frontal = False
+    out = run(c, w, 70, t0=t + DT)                          # looked away at once: waits the cooldown
+    i = first(out, "waiting")
+    assert abs(out[i][0] - t - 5) <= 2 * DT and all(d.state == "arrived" for _, d in out[:i])
+
+
+def test_without_frontal_field():
+    c, w = comer(), World(2.0, 0)
+    w.frontal = None                                    # an old camera firmware: no "frontal" at all
+    out = run(c, w, 80)
+    assert set(states(out)) == {"waiting"} and all(d.why == "no frontal data" and d.stare == 0 for _, d in out)
+
+
+def test_sensor_lost_stops():
+    c, w = comer(), World(3.0, 0)
+    t0 = called(c, w)[-1][0]
+    out = run(c, w, 20, t0=t0 + DT)
+    assert out[-1][1].state == "approaching" and out[-1][1].v > 0
+    out = run(c, w, 5, t0=t0 + 2.1, lost=("tof_front",))
+    assert all(d.v == 0 and d.w == 0 and d.state == "approaching" and d.why == "sensor lost" for _, d in out)
+    c, w = comer(), World(2.0, 60, dome_deg=50)                      # while turning too
+    t0 = called(c, w)[-1][0]
+    out = run(c, w, 5, t0=t0 + DT, lost=("tof_front",))
+    assert all(d.v == 0 and d.w == 0 and d.state == "turning" for _, d in out)
