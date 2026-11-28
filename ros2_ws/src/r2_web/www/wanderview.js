@@ -16,3 +16,17 @@ export function headLabel(st) {
   if (!st || !st.state) return '';
   return HEAD[st.state] || st.state;
 }
+
+const COME = { waiting: 'waiting for someone to stare', called: 'called', turning: 'turning to you',
+  approaching: 'coming', arrived: 'arrived', lost: 'lost you' };
+
+/** Come here's state in words, from /come/state ({state, why, stare, distance}); '' with no state.
+ *  While waiting it says how long the stare has lasted; while coming, how far the lidar says you are. */
+export function comeLabel(st) {
+  if (!st || !st.state) return '';
+  let t = COME[st.state] || st.state;
+  if (st.state === 'waiting' && st.stare > 0) t += ` (stare ${st.stare.toFixed(1)} s)`;
+  else if (st.distance != null && ['called', 'turning', 'approaching'].includes(st.state)) t += ` · ${st.distance.toFixed(1)} m`;
+  if (st.why && st.state !== 'arrived') t += ` · ${st.why}`;
+  return t;
+}

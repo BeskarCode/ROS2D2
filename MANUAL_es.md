@@ -75,7 +75,7 @@ el camino que ha hecho R2. R2 solo va allí con el modo automático encendido (G
 sensores antes de montarlos (en el droide, sin encoders en las ruedas, su posición deriva).
 
 **PS + L2 starts** (también en la Console, en la tarjeta del Mega): eliges qué modo arranca PS + L2
-en el mando del foot (Go to a point, Go forward, Patrol, Follow a colour, Free roam); el texto en verde dice cuál
+en el mando del foot (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here); el texto en verde dice cuál
 está en marcha. Encender un modo solo se puede desde el mando: así siempre hay alguien con el mando
 en la mano cuando R2 empieza a moverse solo. **Stop** lo apaga desde la página. Elegir un modo aquí
 es lo mismo que darle PS + L2 en [Modes](#setup--modes): el modo que tenía PS + L2 se queda con la
@@ -377,7 +377,7 @@ cuanto cambia (`remote.yaml`).
 |---|---|
 | ![Go to a point](ros2_ws/src/r2_web/www/img/modes/goto.svg) | ![Go forward](ros2_ws/src/r2_web/www/img/modes/forward.svg) |
 | ![Patrol](ros2_ws/src/r2_web/www/img/modes/patrol.svg) | ![Follow a colour](ros2_ws/src/r2_web/www/img/modes/follow.svg) |
-| ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | |
+| ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | ![Come here](ros2_ws/src/r2_web/www/img/modes/come.svg) |
 
 **Follow a colour**: ponte algo de un color claro, **haz clic sobre él en la imagen de la cámara** y
 mira cuánto de la imagen coincide (lo que coincide se pinta en magenta). Sus deslizadores ajustan lo
@@ -388,6 +388,23 @@ cámaras lo busca la Pi en el vídeo, como antes.
 
 La pestaña va en tres columnas: los modos, cada uno con su combinación y un dibujo pequeño de lo que
 hace; la imagen de la cámara para hacer clic en el color; y los ajustes del color.
+
+**R2 ven** (*Come here* en la consola): míralo fijamente y viene hacia ti. Necesita la cámara del dome
+ESP32-P4 (`firmware/r2_domecam_p4`), la única que dice si una cara mira de frente; la consola dibuja
+en azul los recuadros de esas caras en la imagen de la cámara. Cuando alguien lo ha mirado durante
+*stare time* (2,5 s por defecto) sin moverse (*how still the stare must be*), R2 gira el cuerpo hacia
+esa persona, alinea el dome, comprueba con el lidar que hay alguien donde dice la cara (si falla,
+vuelve a esperar; mira a otro lado y vuelve a mirarlo para llamarlo otra vez) y avanza hasta
+detenerse a *stops in front of you* (1 m) de ti, sin pasar de *max speed* (0,3 m/s). Ignora a quien
+esté más lejos de *farthest he answers* (4 m) y, cuando ha llegado, espera *wait to be called again*
+(5 s) antes de atender otra mirada. Si te pierde por el camino, te busca con el dome durante *search
+time* y se para. Como todos los modos, solo arranca desde el mando: R2 ven no tiene combinación hasta
+que le das una (o lo eliges en *PS + L2 starts*), y tocar el stick te devuelve el control al
+instante. Los sonidos (al arrancar, al parar, al ser llamado, al llegar y al perderte) se ajustan en
+`modes.yaml` (pestaña File). Mientras está encendido, la tarjeta dice qué está haciendo (*waiting for
+someone to stare*, *turning to you*, *coming*, *arrived*, *lost you*), y la página Navigation también,
+bajo el estado de la navegación. La seguridad no cambia: el círculo de seguridad, el frenado y el
+sensor de suelo funcionan como en cualquier modo y R2 nunca marcha atrás.
 
 ### Setup → System
 

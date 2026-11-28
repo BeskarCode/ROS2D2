@@ -76,7 +76,7 @@ click; set the lidar (motor, scan mode, blind sectors) and read what it says abo
 |---|---|
 | ![Go to a point](ros2_ws/src/r2_web/www/img/modes/goto.svg) | ![Go forward](ros2_ws/src/r2_web/www/img/modes/forward.svg) |
 | ![Patrol](ros2_ws/src/r2_web/www/img/modes/patrol.svg) | ![Follow a colour](ros2_ws/src/r2_web/www/img/modes/follow.svg) |
-| ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | |
+| ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | ![Come here](ros2_ws/src/r2_web/www/img/modes/come.svg) |
 
 ## Hardware
 

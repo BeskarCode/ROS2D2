@@ -12,7 +12,7 @@ import { GROUPS, FIELDS, changedKeys, getK, liveParam, setK, toNavYaml } from '.
 import { call } from './rosbridge.js';
 import { freeText, nearestPoint } from './sensormath.js';
 import { onSaveKey, toast } from './savekey.js';
-import { headLabel } from './wanderview.js';
+import { comeLabel, headLabel } from './wanderview.js';
 
 const $ = (id) => document.getElementById(id);
 const COL = { rplidar_c1: '#39c5cf', vl53l0x: '#a371f7', hcsr04: '#f0b429' };
@@ -77,6 +77,11 @@ subscribe('/scan', 'sensor_msgs/msg/LaserScan', (m) => {
 subscribe('/wander/state', 'std_msgs/msg/String', (m) => {
   try { P.wander = JSON.parse(m.data); P.wanderAt = performance.now(); } catch { /* ignore */ }
 });
+// Come here (the follow node, /come/state): what it is doing, only while it publishes
+subscribe('/come/state', 'std_msgs/msg/String', (m) => {
+  try { P.come = JSON.parse(m.data); P.comeAt = performance.now(); } catch { /* ignore */ }
+});
+const comeNow = () => (P.come && performance.now() - P.comeAt < 1000 ? P.come : null);
 const wanderNow = () => (P.wander && performance.now() - P.wanderAt < 1000 ? P.wander : null);
 subscribe('/nav/state', 'std_msgs/msg/String', (m) => {
   P.state = JSON.parse(m.data);
@@ -255,8 +260,9 @@ function telemetry() {
   oe.textContent = oa == null ? 'odom: none' : `odom ${oa.toFixed(2)} s`;
   oe.style.color = odomOk ? '' : 'var(--red)';
   $('navstate').querySelector('.big').textContent = state;
-  const head = wanderNow();
+  const head = wanderNow(), come = comeNow();
   $('navstate').querySelector('.why').textContent = (st.why || '')
+    + (come ? ` · Come here: ${comeLabel(come)}` : '')
     + (head ? ` · ${headLabel(head)}${head.home_dist != null && head.radius ? ` · ${head.home_dist.toFixed(1)} of ${head.radius} m from the start` : ''}` : '');
   $('hz').textContent = `${P.stateTimes.length / 2} Hz`;
 }

@@ -35,7 +35,7 @@ from std_msgs.msg import String
 from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithPose
 
 from r2_vision.image_utils import image_to_bgr, pixelate
-from r2_vision.remote_faces import control_url, iter_lines, marker_raw_json, orient_box, parse_line
+from r2_vision.remote_faces import box_colour, control_url, iter_lines, marker_raw_json, orient_box, parse_line
 
 
 class RemoteFacesNode(Node):
@@ -126,7 +126,7 @@ class RemoteFacesNode(Node):
         width, height = d["w"], d["h"]
         for x, y, w, h, score, frontal in d["faces"]:
             x, y, w, h, width, height = orient_box(x, y, w, h, d["w"], d["h"], rotate, self.param("flip"))
-            turned.append((x, y, w, h, score))
+            turned.append((x, y, w, h, score, frontal))
             det = Detection2D()
             det.header = out.header
             det.bbox.center.position.x = x + w / 2
@@ -167,11 +167,11 @@ class RemoteFacesNode(Node):
         faces, fw, fh = self._latest
         sx, sy = frame.shape[1] / fw, frame.shape[0] / fh
         img = frame.copy()
-        for i, (x, y, w, h, score) in enumerate(faces):
+        for i, (x, y, w, h, score, frontal) in enumerate(faces):
             x, y, w, h = int(x * sx), int(y * sy), int(w * sx), int(h * sy)
             if self.param("pixelate"):
                 pixelate(img, x, y, w, h)
-            colour = (0, 255, 0) if i == 0 else (0, 200, 255)   # green = the one R2 looks at
+            colour = box_colour(i, frontal)   # blue = looks straight at the camera; green = the one R2 looks at
             cv2.rectangle(img, (x, y), (x + w, y + h), colour, 2)
             cv2.putText(img, f"{score:.2f}", (x, max(y - 6, 12)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1, cv2.LINE_AA)

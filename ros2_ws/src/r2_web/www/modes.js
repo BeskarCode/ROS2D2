@@ -9,7 +9,8 @@
 import { toast } from './savekey.js';
 import { publish, subscribe } from './rosbridge.js';
 import { showStream, stopStream } from './mjpeg.js';
-import { COMBOS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, losesAction, pickToColor, toYaml } from './modesform.js';
+import { comeLabel } from './wanderview.js';
+import { COMBOS, COME_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, losesAction, pickToColor, toYaml } from './modesform.js';
 
 const $ = (id) => document.getElementById(id);
 const FOLLOW_SLIDERS = [
@@ -19,6 +20,16 @@ const FOLLOW_SLIDERS = [
   ['distance', 'distance', 'fa-ruler-horizontal', 0.8, 4, 0.1, (v) => `${v.toFixed(1)} m`],
   ['max_speed', 'max speed', 'fa-gauge-high', 0.05, 0.4, 0.05, (v) => `${v.toFixed(2)} m/s`],
   ['search_s', 'search time', 'fa-magnifying-glass', 0, 20, 1, (v) => `${v} s`],
+];
+const COME_SLIDERS = [
+  // key, label, icon, step, how it reads (min and max are COME_LIMITS')
+  ['stare_s', 'stare time', 'fa-eye', 0.5, (v) => `${v.toFixed(1)} s`],
+  ['cooldown_s', 'wait to be called again', 'fa-hourglass-half', 1, (v) => `${v} s`],
+  ['max_call_m', 'farthest he answers', 'fa-arrows-left-right', 0.5, (v) => `${v.toFixed(1)} m`],
+  ['distance', 'stops in front of you', 'fa-ruler-horizontal', 0.1, (v) => `${v.toFixed(1)} m`],
+  ['max_speed', 'max speed', 'fa-gauge-high', 0.05, (v) => `${v.toFixed(2)} m/s`],
+  ['search_s', 'search time', 'fa-magnifying-glass', 1, (v) => `${v} s`],
+  ['still_frac', 'how still the stare must be', 'fa-crosshairs', 0.01, (v) => `${Math.round(v * 100)} % of the picture`],
 ];
 const MASK_STALE_MS = 2500;     // no painted picture for this long: show the plain camera instead
 
@@ -58,6 +69,7 @@ export function createModesTab({ status }) {
   function render() {
     renderList();
     renderFollow();
+    renderCome();
   }
 
   function renderList() {
@@ -139,6 +151,37 @@ export function createModesTab({ status }) {
     showColor(null);
   }
 
+  // Come here's card: its camera and numbers (the same kind of sliders as Follow's)
+  function renderCome() {
+    const c = cfg ? cfg.come : null;
+    const camSel = $('m-come-camera');
+    camSel.textContent = '';
+    for (const n of new Set([...(c ? [c.camera] : []), ...cameras])) camSel.add(new Option(n, n));
+    if (c) camSel.value = c.camera;
+    camSel.disabled = locked;
+    const box = $('m-come-sliders');
+    box.textContent = '';
+    for (const [key, label, icon, step, fmt] of COME_SLIDERS) {
+      const [min, max] = COME_LIMITS[key];
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<label><i class="fa-solid ${icon}"></i>${label}</label>
+        <div class="slider"><input type="range" min="${min}" max="${max}" step="${step}" data-k="${key}"><b></b></div>`;
+      const input = row.querySelector('input');
+      const out = row.querySelector('b');
+      input.value = c ? c[key] : min;
+      input.disabled = locked;
+      out.textContent = fmt(Number(input.value));
+      input.addEventListener('input', () => {
+        const n = Number(input.value);
+        cfg.come[key] = n;
+        out.textContent = fmt(n);
+        touched();
+      });
+      box.append(row);
+    }
+  }
+
   // The colour panel: from a fresh pick (result) or the saved colour
   function showColor(result) {
     const f = cfg ? cfg.follow : null;
@@ -190,6 +233,7 @@ export function createModesTab({ status }) {
   function tick() {
     if (!visible) return;
     publish('/marker/preview', 'std_msgs/msg/Bool', { data: true });   // again, in case a node restarted
+    if ($('m-comestate') && Date.now() - comeAt > 1500) $('m-comestate').hidden = true;
     const img = $('m-pic');
     const cam = cfg ? cfg.follow.camera : null;
     if (!cam || Date.now() - maskAt < MASK_STALE_MS || img.dataset.stream) return;
@@ -238,6 +282,18 @@ export function createModesTab({ status }) {
       row.classList.toggle('active', MODES[i] === active);
       row.querySelector('.mon').hidden = MODES[i] !== active;
     });
+  }
+
+  // /come/state: what Come here is doing, only while it publishes (5 Hz)
+  let comeAt = 0;
+  function onCome(msg) {
+    let st;
+    try { st = JSON.parse(msg.data); } catch { return; }
+    comeAt = Date.now();
+    const el = $('m-comestate');
+    el.hidden = false;
+    el.className = 'mmatch ' + (st.state === 'lost' ? 'bad' : 'ok');
+    el.textContent = comeLabel(st);
   }
 
   function touched() {
@@ -297,6 +353,7 @@ export function createModesTab({ status }) {
       subscribe('/marker/mask/compressed', 'sensor_msgs/msg/CompressedImage', onMask, 200);
       subscribe('/marker/pick_result', 'std_msgs/msg/String', onPickResult);
       subscribe('/r2/mode', 'std_msgs/msg/String', onMode);
+      subscribe('/come/state', 'std_msgs/msg/String', onCome, 200);
     }
     clearInterval(ticker);
     ticker = setInterval(tick, 1000);
@@ -324,6 +381,10 @@ export function createModesTab({ status }) {
     stopStream($('m-pic'));
     touched();
     status('Changed the camera: Save first, then click on the colour in its picture.', 'warn');
+  });
+  $('m-come-camera').addEventListener('change', (e) => {
+    cfg.come.camera = e.target.value;
+    touched();
   });
   // Leaving the page with the tab open: the camera need not keep sending for the preview
   window.addEventListener('pagehide', () => { if (visible) publish('/marker/preview', 'std_msgs/msg/Bool', { data: false }); });

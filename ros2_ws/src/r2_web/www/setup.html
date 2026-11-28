@@ -600,7 +600,7 @@
   <section id="modes" hidden>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">Each mode starts with a combination on the controller; pressing it again switches the mode off.
       A combination given to a mode <b>no longer plays its MarcDuino action</b>. Dome PS + L2 is face tracking and cannot be
-      given to a mode. For <b>Follow a colour</b>, wear something of a clear colour, click on it in the picture and check
+      given to a mode. For <b>Come here</b>, stare at the dome camera until R2 turns and comes to you; its settings are in its card. For <b>Follow a colour</b>, wear something of a clear colour, click on it in the picture and check
       how much of the picture it matches. <b>Save</b> applies at once: the Mega gets the new combinations.</p></details>
     <p class="status bad" id="m-locked" hidden><i class="fa-solid fa-triangle-exclamation"></i>modes.yaml has a
       mistake, so this view only shows it: fix the file in the <b>File</b> tab and Save.</p>
@@ -622,6 +622,14 @@
         <div class="mwarning" id="m-warning" hidden></div>
         <div class="row"><label><i class="fa-solid fa-video"></i>camera</label><select id="m-camera"></select></div>
         <div id="m-sliders" style="display:grid;gap:8px"></div>
+      </div>
+      <div class="mcard" id="m-come">
+        <h4><i class="fa-solid fa-hand"></i>Come here</h4>
+        <p class="help">Someone stares at R2 (the dome camera sees the face looking straight at it): he turns, lines the dome up,
+          checks with the lidar and stops in front of them. Only a camera that marks the face as frontal (the ESP32-P4 dome camera) can call him.</p>
+        <div class="mmatch" id="m-comestate" hidden></div>
+        <div class="row"><label><i class="fa-solid fa-video"></i>camera</label><select id="m-come-camera"></select></div>
+        <div id="m-come-sliders" style="display:grid;gap:8px"></div>
       </div>
       <div class="mcard" id="m-remote">
         <h4><i class="fa-solid fa-mobile-screen"></i>Remote and phone</h4>

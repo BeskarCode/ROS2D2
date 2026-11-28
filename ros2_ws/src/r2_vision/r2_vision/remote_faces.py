@@ -66,6 +66,14 @@ def parse_line(line):
         return None
 
 
+def box_colour(i, frontal):
+    """BGR colour of a face's box in the console's picture: blue when it looks straight at the camera
+    (Come here's stare), else green for the face R2 looks at (the first) and amber for the others."""
+    if frontal:
+        return (255, 160, 0)
+    return (0, 255, 0) if i == 0 else (0, 200, 255)
+
+
 def orient_box(x, y, w, h, width, height, rotate=0, flip="none"):
     """A box in the sensor's picture -> the same box in the turned picture.
 

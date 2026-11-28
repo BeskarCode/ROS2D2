@@ -3,9 +3,9 @@
 // combinations each mode can take, modes.yaml as text, and a colour picked on the camera.
 // Names and order are r2_nav/modes.py's (and the firmware's ROS_COMBO_NAMES).
 
-export const MODES = ['goto', 'forward', 'patrol', 'follow', 'free'];
-export const MODE_LABELS = { goto: 'Go to a point', forward: 'Go forward', patrol: 'Patrol', follow: 'Follow a colour', free: 'Free roam' };
-export const MODE_ICONS = { goto: 'fa-location-crosshairs', forward: 'fa-arrow-up', patrol: 'fa-bullseye', follow: 'fa-shirt', free: 'fa-shuffle' };
+export const MODES = ['goto', 'forward', 'patrol', 'follow', 'free', 'come'];
+export const MODE_LABELS = { goto: 'Go to a point', forward: 'Go forward', patrol: 'Patrol', follow: 'Follow a colour', free: 'Free roam', come: 'Come here' };
+export const MODE_ICONS = { goto: 'fa-location-crosshairs', forward: 'fa-arrow-up', patrol: 'fa-bullseye', follow: 'fa-shirt', free: 'fa-shuffle', come: 'fa-hand' };
 
 const DIRS = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
 export const COMBOS = [
@@ -49,6 +49,8 @@ const FIELDS = {
   free: ['combo', 'sound_on', 'sound_off'],
   follow: ['combo', 'sound_on', 'sound_off', 'sound_lost', 'camera', 'color', 'hue_tol', 'light_tol',
            'area_ref', 'distance', 'max_speed', 'search_s'],
+  come: ['combo', 'sound_on', 'sound_off', 'sound_lost', 'sound_called', 'sound_arrived', 'camera', 'stare_s',
+         'cooldown_s', 'max_call_m', 'distance', 'max_speed', 'search_s', 'still_frac'],
 };
 const NOTES = {
   color: 'OpenCV h 0-179, s and v 0-255, picked on the camera',
@@ -56,6 +58,20 @@ const NOTES = {
   area_ref: 'fraction of the picture it filled when picked',
   distance: 'm, 0.8-4', max_speed: 'm/s, 0.05-0.4', search_s: 's searching with the dome, 0-20',
 };
+// Come here's numbers: [min, max] (r2_nav/modes.py COME_RANGES; frontal_tol is the firmware's and is kept as is)
+export const COME_LIMITS = {
+  stare_s: [1, 6], cooldown_s: [0, 30], max_call_m: [1, 4], distance: [0.6, 2.5], max_speed: [0.05, 0.35],
+  search_s: [0, 20], still_frac: [0.01, 0.15],
+};
+
+/** The first Come here setting out of its range, in modes.py's words, or null. */
+export function comeProblem(block) {
+  for (const [k, [lo, hi]] of Object.entries(COME_LIMITS)) {
+    const v = block[k];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) return `come.${k}: must be a number from ${lo} to ${hi}`;
+  }
+  return null;
+}
 
 function value(v) {
   if (v === null || v === undefined) return 'null';
@@ -75,7 +91,10 @@ export function toYaml(cfg) {
     const block = cfg[m] || {};
     out += `${m}:\n`;
     const keys = [...FIELDS[m].filter((k) => k in block), ...Object.keys(block).filter((k) => !FIELDS[m].includes(k))];
-    for (const k of keys) out += `  ${k}: ${value(block[k])}${NOTES[k] ? `   # ${NOTES[k]}` : ''}\n`;
+    for (const k of keys) {
+      const note = m === 'come' ? (COME_LIMITS[k] ? `${COME_LIMITS[k][0]}-${COME_LIMITS[k][1]}` : '') : NOTES[k];
+      out += `  ${k}: ${value(block[k])}${note ? `   # ${note}` : ''}\n`;
+    }
   }
   return out;
 }

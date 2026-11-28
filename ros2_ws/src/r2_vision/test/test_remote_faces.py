@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 import pytest
 
-from r2_vision.remote_faces import (control_url, faces_url, iter_lines, marker_raw_json, orient_box,
+from r2_vision.remote_faces import (box_colour, control_url, faces_url, iter_lines, marker_raw_json, orient_box,
                                    orient_point, parse_line)
 
 ROTATIONS = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
@@ -120,3 +120,10 @@ def test_marker_raw_json_turns_the_blob():
     assert m["cx"] == pytest.approx(0.75)
     d["marker"] = None
     assert json.loads(marker_raw_json(d, 0, "none"))["seen"] is False
+
+
+def test_box_colour_frontal_is_another_colour():
+    # BGR: green = the face R2 looks at, amber = the others, blue = looking straight at the camera
+    assert box_colour(0, None) == (0, 255, 0)
+    assert box_colour(1, 0) == (0, 200, 255)
+    assert box_colour(0, 1) == box_colour(2, 1) == (255, 160, 0)

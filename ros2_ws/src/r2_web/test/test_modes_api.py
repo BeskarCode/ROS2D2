@@ -65,6 +65,7 @@ def test_the_form_writes_a_valid_file():
     assert cfg["follow"]["color"] == {"h": 104, "s": 201, "v": 88}
     assert cfg["follow"]["area_ref"] == 0.07123 and cfg["follow"]["max_speed"] == 0.25
     assert cfg["forward"]["sound_on"] == "MD:$PS1" and cfg["goto"]["combo"] == "FOOT_PS_L2"
+    assert cfg["come"]["stare_s"] == 3 and cfg["come"]["combo"] is None and cfg["come"]["max_speed"] == 0.3
 
 
 # ---------- which mode PS + L2 starts (Console / Navigation) ----------

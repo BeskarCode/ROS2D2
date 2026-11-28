@@ -73,7 +73,7 @@ a point is for the simulator: to try the sensors' layout before building it (on 
 encoders, its position drifts).
 
 **PS + L2 starts** (also on the Console, in the Mega card): pick which mode PS + L2 on the foot
-controller starts (Go to a point, Go forward, Patrol, Follow a colour, Free roam); the green text says which one
+controller starts (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here); the green text says which one
 is on. Only the controller switches a mode on: that keeps someone with the controller in hand
 whenever R2 starts moving by itself. **Stop** switches it off from the page. Picking a mode here is
 the same as giving it PS + L2 in [Modes](#setup--modes): the mode that had PS + L2 gets the picked
@@ -358,7 +358,7 @@ default; below 15 % the foot stick would stay inside ShadowMD's dead zone), the 
 |---|---|
 | ![Go to a point](ros2_ws/src/r2_web/www/img/modes/goto.svg) | ![Go forward](ros2_ws/src/r2_web/www/img/modes/forward.svg) |
 | ![Patrol](ros2_ws/src/r2_web/www/img/modes/patrol.svg) | ![Follow a colour](ros2_ws/src/r2_web/www/img/modes/follow.svg) |
-| ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | |
+| ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | ![Come here](ros2_ws/src/r2_web/www/img/modes/come.svg) |
 
 **Follow a colour**: wear something of a clear colour, **click on it in the camera picture** and
 check how much of the picture it matches (the matches are painted magenta). Its sliders set how
@@ -369,6 +369,22 @@ the video, as before.
 
 The tab has three columns: the modes, each with its combination and a small picture of what it does;
 the camera picture to click the colour on; and the colour's settings.
+
+**Come here**: stare at R2 and he comes to you. It needs the ESP32-P4 dome camera (`firmware/r2_domecam_p4`),
+the only one that says whether a face looks straight at it; the console draws those faces' boxes in
+blue in the camera picture. When someone has stared for *stare time* (2.5 s by default) without moving
+(*how still the stare must be*), R2 turns his body towards them, lines the dome up, checks with the
+lidar that there is somebody where the face says (a miss sends him back to waiting; look away and
+stare again to call him once more) and drives up to stop *stops in front of you* (1 m) from them,
+never faster than *max speed* (0.3 m/s). He ignores anyone farther than *farthest he answers* (4 m)
+and, once he has arrived, waits *wait to be called again* (5 s) before he will answer another stare.
+If he loses you on the way he searches with the dome for *search time* and stops. Like every mode it
+starts only from the controller: Come here has no combination until you give it one (or pick it in
+*PS + L2 starts*), and touching the stick takes the control back at once. The sound settings
+(starting, stopping, called, arrived, lost) are in `modes.yaml` (File tab). While it is on, the card
+says what it is doing (*waiting for someone to stare*, *turning to you*, *coming*, *arrived*, *lost you*),
+and so does the Navigation page under the nav state. Safety does not change: the safety circle,
+braking and the floor sensor work as in every mode and R2 never reverses.
 
 ### Setup → System
 

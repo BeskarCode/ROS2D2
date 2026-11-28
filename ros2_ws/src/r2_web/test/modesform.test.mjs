@@ -11,6 +11,9 @@ const DEFAULTS = {
   follow: { combo: null, sound_on: 'S1:$12', sound_off: 'S1:$13', sound_lost: 'S1:$22', camera: 'cam1', color: null,
             hue_tol: 12, light_tol: 70, area_ref: null, distance: 1.5, max_speed: 0.3, search_s: 5 },
   free: { combo: null, sound_on: '', sound_off: '' },
+  come: { combo: null, sound_on: 'S1:$12', sound_off: 'S1:$13', sound_lost: 'S1:$22', sound_called: 'S1:$12',
+          sound_arrived: 'S1:$13', camera: 'cam1', stare_s: 2.5, cooldown_s: 5, max_call_m: 4, distance: 1,
+          max_speed: 0.3, search_s: 5, still_frac: 0.04 },
 };
 const cfg = () => JSON.parse(JSON.stringify(DEFAULTS));
 
@@ -21,6 +24,7 @@ function fixedCfg() {
   c.patrol.combo = 'DOME_LEFT_L2_CROSS';
   c.free.combo = 'FOOT_DOWN_L1';
   c.forward.sound_on = 'MD:$PS1';
+  c.come.stare_s = 3;
   Object.assign(c.follow, { hue_tol: 8, light_tol: 55, distance: 2.2, max_speed: 0.25, search_s: 0 });
   c = pickToColor({ h: 104, s: 201, v: 87.6, rgb: [20, 60, 88], warning: '', match: 0.21, area: 0.0712345 }, c);
   return c;
@@ -95,10 +99,28 @@ test('startMode: the mode PS + L2 starts, or null', () => {
 
 import { MODES, MODE_LABELS, MODE_ICONS } from '../www/modesform.js';
 test('Free roam: the last mode, with its label and icon; Patrol has its new icon', () => {
-  assert.equal(MODES.at(-1), 'free');
+  assert.equal(MODES.at(-1), 'come');
   assert.equal(MODE_LABELS.free, 'Free roam');
   assert.deepEqual(MODE_ICONS, { goto: 'fa-location-crosshairs', forward: 'fa-arrow-up', patrol: 'fa-bullseye',
-    follow: 'fa-shirt', free: 'fa-shuffle' });
+    follow: 'fa-shirt', free: 'fa-shuffle', come: 'fa-hand' });
   const owners = comboChoices(fixedCfg(), 'goto').filter((c) => c.taken_by).map((c) => [c.name, c.taken_by]);
   assert.deepEqual(owners.find(([n]) => n === 'FOOT_DOWN_L1'), ['FOOT_DOWN_L1', 'free']);
+});
+
+import { COME_LIMITS, comeProblem } from '../www/modesform.js';
+test('Come here: label, last place and its settings in modes.yaml', () => {
+  assert.equal(MODE_LABELS.come, 'Come here');
+  const c = cfg();
+  c.come.stare_s = 3;
+  const y = toYaml(c);
+  assert.match(y, /\ncome:\n  combo: null\n/);
+  assert.match(y, /\n  stare_s: 3 /);
+  // every field of the block is written, in order, and nothing is lost
+  assert.ok(y.indexOf('  still_frac: 0.04') > y.indexOf('  search_s: 5', y.indexOf('\ncome:')));
+  assert.deepEqual(Object.keys(COME_LIMITS), ['stare_s', 'cooldown_s', 'max_call_m', 'distance', 'max_speed', 'search_s', 'still_frac']);
+});
+test('Come here: a value out of its range is refused with the range', () => {
+  assert.equal(comeProblem({ ...cfg().come, stare_s: 3 }), null);
+  assert.equal(comeProblem({ ...cfg().come, stare_s: 10 }), 'come.stare_s: must be a number from 1 to 6');
+  assert.equal(comeProblem({ ...cfg().come, max_speed: 0.4 }), 'come.max_speed: must be a number from 0.05 to 0.35');
 });
