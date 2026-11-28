@@ -47,3 +47,23 @@ def test_course_fresh():
     assert not course_fresh(None, 10.0, 2.0)               # no course yet: stand still
     assert course_fresh((9.0, 0.5), 10.0, 2.0)
     assert not course_fresh((7.5, 0.5), 10.0, 2.0)         # the wander node went quiet
+
+
+def _faces_msg(classes_per_face, cx=0.75, w=640, h=480):
+    """A Detection2DArray look-alike (vision_msgs is not installed off the Pi)."""
+    from types import SimpleNamespace as N
+    dets = []
+    for classes in classes_per_face:
+        dets.append(N(bbox=N(center=N(position=N(x=cx * w, y=0.5 * h)), size_x=0.1 * w),
+                      results=[N(hypothesis=N(class_id=c)) for c in classes]))
+    return N(detections=dets)
+
+
+def test_faces_from_msg():
+    from r2_nav.come_inputs import faces_from_msg
+    f = faces_from_msg(_faces_msg([["face", "frontal"]]), 5.0, 640, 480, 0.0, 50.0, 20.0)[0]
+    assert f[0] == 5.0 and abs(f[1] - 32.5) < 1e-6 and abs(f[2] - 0.1) < 1e-9
+    assert f[3] is True and abs(f[4] - 0.75) < 1e-9 and abs(f[5] - 0.5) < 1e-9
+    assert faces_from_msg(_faces_msg([["face"]]), 0, 640, 480, 0.0, 50.0, 20.0)[0][3] is False
+    assert faces_from_msg(_faces_msg([["face", "frontal_unknown"]]), 0, 640, 480, 0.0, 50.0, 20.0)[0][3] is None
+    assert faces_from_msg(_faces_msg([["face"]]), 0, 0, 480, 0.0, 50.0, 20.0) == []     # no picture size yet
