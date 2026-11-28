@@ -8,7 +8,11 @@ tracker and the web console do not notice the difference.
 
 Topics (relative to the node, e.g. /cameras/cam2/...):
   out  faces                         vision_msgs/Detection2DArray  (pixels of the turned
-                                                                   picture, biggest face first)
+                                                                   picture, biggest face first;
+                                                                   results[0] "face", then "frontal"
+                                                                   when it looks straight at the camera,
+                                                                   or "frontal_unknown" if the camera
+                                                                   does not say)
   out  faces/image/compressed        sensor_msgs/CompressedImage   the camera picture with the
                                                                    boxes drawn, only when watched
   out  marker_raw                    std_msgs/String               the colour blob the camera found
@@ -120,7 +124,7 @@ class RemoteFacesNode(Node):
         out.header.frame_id = self.param("frame_id")
         turned = []
         width, height = d["w"], d["h"]
-        for x, y, w, h, score in d["faces"]:
+        for x, y, w, h, score, frontal in d["faces"]:
             x, y, w, h, width, height = orient_box(x, y, w, h, d["w"], d["h"], rotate, self.param("flip"))
             turned.append((x, y, w, h, score))
             det = Detection2D()
@@ -133,6 +137,12 @@ class RemoteFacesNode(Node):
             hyp.hypothesis.class_id = "face"
             hyp.hypothesis.score = score
             det.results.append(hyp)
+            # frontal: looks straight at the camera (1.0); frontal_unknown: the camera does not say
+            if frontal is None or frontal:
+                extra = ObjectHypothesisWithPose()
+                extra.hypothesis.class_id = "frontal" if frontal else "frontal_unknown"
+                extra.hypothesis.score = 1.0
+                det.results.append(extra)
             out.detections.append(det)
         if not d["faces"]:
             width, height = orient_box(0, 0, 0, 0, d["w"], d["h"], rotate)[4:]

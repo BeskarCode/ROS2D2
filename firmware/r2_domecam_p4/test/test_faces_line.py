@@ -27,7 +27,13 @@ def test_faces_line_is_read_by_the_pi(cli):
     d = parse_line(line)
     assert d["mode"] == "faces" and d["marker"] is None
     assert d["w"] == 640 and d["h"] == 480 and d["rot"] == 90 and d["lat_ms"] == 48
-    assert d["faces"] == [(10, 20, 30, 40, 0.91), (100, 120, 50, 60, 0.5)]
+    assert d["faces"] == [(10, 20, 30, 40, 0.91, 0), (100, 120, 50, 60, 0.5, 0)]
+
+
+def test_faces_line_with_frontal(cli):
+    line = run(cli, ["faces_frontal"]).rstrip("\n")
+    assert '"faces":[[10,20,30,40,0.91,1]]' in line
+    assert parse_line(line)["faces"] == [(10, 20, 30, 40, 0.91, 1)]
 
 
 def test_colour_line_with_blob(cli):

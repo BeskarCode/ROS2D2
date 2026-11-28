@@ -1,6 +1,6 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // One line of :82/faces, the same format as the ESP32-S3 camera plus the mode and the colour blob:
-//   {"seq":12,"lat_ms":48,"w":640,"h":480,"rot":0,"mode":"faces","faces":[[x,y,w,h,score],...]}
+//   {"seq":12,"lat_ms":48,"w":640,"h":480,"rot":0,"mode":"faces","faces":[[x,y,w,h,score,frontal],...]}
 //   {"seq":13,"lat_ms":30,"w":320,"h":240,"rot":0,"mode":"color","faces":[],"marker":[cx,cy,area]}
 // marker is null when the colour is not seen. Plain C: tested on the PC against the Pi's parser.
 #pragma once
@@ -15,6 +15,7 @@ extern "C" {
 typedef struct {
   int x, y, w, h;
   float score;
+  int frontal;   // 1 looks straight at the camera, 0 not (face_frontal)
 } face_box_t;
 
 enum { DETECT_NONE = 0, DETECT_FACES = 1, DETECT_COLOR = 2 };

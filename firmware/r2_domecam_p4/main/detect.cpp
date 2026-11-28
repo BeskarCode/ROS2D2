@@ -11,6 +11,7 @@
 #include "config.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "face_pose.h"
 #include "faces_line.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -28,6 +29,8 @@ static color_model_t s_color = {0, 0, 0, 10, 60};
 // %, MSR and MNP thresholds. 30/40 measured on the droid 2026-11-21 (OV5647, home lamps): 50/50 found
 // a face at 1 m in 13 % of frames, 30/40 in 100 %. Applied on the first frame, then via /control.
 static volatile int s_score1 = 30, s_score2 = 40;
+// % of the eye distance the nose may sit off the middle of the eyes and still count as frontal
+static volatile int s_frontal_tol = 25;
 static volatile bool s_scores_changed = true;
 static SemaphoreHandle_t s_lock;
 static char s_line[LINE_SIZE];   // the newest line, guarded by s_lock
@@ -94,7 +97,8 @@ static void detect_task(void *arg) {
       for (auto &r : res) {
         if (l.n_faces == MAX_FACES) break;
         r.limit_box(f.width, f.height);
-        boxes[l.n_faces++] = {r.box[0], r.box[1], r.box[2] - r.box[0], r.box[3] - r.box[1], r.score};
+        int frontal = r.keypoint.size() >= 10 && face_frontal(r.keypoint.data(), s_frontal_tol / 100.0f);
+        boxes[l.n_faces++] = {r.box[0], r.box[1], r.box[2] - r.box[0], r.box[3] - r.box[1], r.score, frontal};
       }
       l.faces = boxes;
     } else {
@@ -173,6 +177,12 @@ static int set_score(volatile int *s, int v) {
 static int set_score1(int v) { return set_score(&s_score1, v); }
 static int set_score2(int v) { return set_score(&s_score2, v); }
 
+static int set_frontal_tol(int v) {   // 5-50 %
+  if (v < 5 || v > 50) return -1;
+  s_frontal_tol = v;
+  return 0;
+}
+
 static int set_color_field(uint8_t color_model_t::*field, int v) {
   if (v < 0 || v > 255) return -1;
   color_model_t m = s_color;
@@ -190,9 +200,9 @@ static int set_color_ltol(int v) { return set_color_field(&color_model_t::ltol, 
 static int add_status(char *out, size_t size) {
   color_model_t m = s_color;
   return snprintf(out, size,
-                  ",\"detect\":%d,\"faces_fps\":%.1f,\"faces_clients\":%d,\"score1\":%d,\"score2\":%d,"
+                  ",\"detect\":%d,\"faces_fps\":%.1f,\"faces_clients\":%d,\"score1\":%d,\"score2\":%d,\"frontal_tol\":%d,"
                   "\"color\":[%d,%d,%d,%d,%d]",
-                  s_mode, (double)s_fps, s_clients, s_score1, s_score2, m.h, m.s, m.v, m.htol, m.ltol);
+                  s_mode, (double)s_fps, s_clients, s_score1, s_score2, s_frontal_tol, m.h, m.s, m.v, m.htol, m.ltol);
 }
 
 void detect_start(void) {
@@ -200,6 +210,7 @@ void detect_start(void) {
   web_register_control("detect", set_detect);
   web_register_control("score1", set_score1);
   web_register_control("score2", set_score2);
+  web_register_control("frontal_tol", set_frontal_tol);
   web_register_control("color_h", set_color_h);
   web_register_control("color_s", set_color_s);
   web_register_control("color_v", set_color_v);

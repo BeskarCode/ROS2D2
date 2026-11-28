@@ -74,11 +74,14 @@ A task on the second core searches every new picture for **faces** (Espressif's
 picture (an empty line every 2 s keeps the connection alive):
 
 ```
-{"seq":12,"lat_ms":48,"w":640,"h":480,"rot":0,"mode":"faces","faces":[[x,y,w,h,score],...]}
+{"seq":12,"lat_ms":48,"w":640,"h":480,"rot":0,"mode":"faces","faces":[[x,y,w,h,score,frontal],...]}
 {"seq":13,"lat_ms":30,"w":320,"h":240,"rot":0,"mode":"color","faces":[],"marker":[cx,cy,area]}
 ```
 
-Boxes in pixels of the searched picture (turned `rot` degrees clockwise), biggest first. `marker`
+Boxes in pixels of the searched picture (turned `rot` degrees clockwise), biggest first. `frontal` is
+1 when the face looks straight at the camera, 0 when not: the nose is within `frontal_tol` of the eye
+distance from the middle of the eyes and between the eye line and the mouth line (from the detector's 5
+points; the Pi reads it as a `frontal` hypothesis, `frontal_unknown` from a camera that does not send it). `marker`
 is the centre and area of the colour blob as fractions of the picture, or `null` when not seen.
 `lat_ms` is how old the picture is.
 
@@ -86,12 +89,13 @@ is the centre and area of the colour blob as fractions of the picture, or `null`
 |-----------------|--------|
 | `detect` | 0 nothing, 1 faces, 2 colour |
 | `score1`, `score2` | face detector thresholds, 1-99 % (default 30 and 40, measured on the droid; 50/50 missed most faces) |
+| `frontal_tol` | how far the nose may be off-centre to count as frontal, 5-50 % of the eye distance (default 25) |
 | `color_h` | hue 0-179 (OpenCV scale) |
 | `color_s`, `color_v` | 0-255 |
 | `color_htol` | hue tolerance 2-40 |
 | `color_ltol` | saturation/brightness tolerance 10-120 |
 
-`/status` adds `detect`, `faces_fps`, `faces_clients`, `score1`, `score2` and `color`
+`/status` adds `detect`, `faces_fps`, `faces_clients`, `score1`, `score2`, `frontal_tol` and `color`
 (`[h,s,v,htol,ltol]`). The serial port warns once a minute if faces drop under 10 per second:
 then lower `DETECT_FACE_WIDTH` in `config.h`.
 

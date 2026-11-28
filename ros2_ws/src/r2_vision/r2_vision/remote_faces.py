@@ -35,11 +35,13 @@ def iter_lines(stream):
 
 
 def parse_line(line):
-    """One line from /faces -> dict(lat_ms, w, h, rot, mode, faces=[(x, y, w, h, score), ...],
+    """One line from /faces -> dict(lat_ms, w, h, rot, mode, faces=[(x, y, w, h, score, frontal), ...],
     marker=(cx, cy, area) or None) or None.
 
     mode: "faces" or "color" (cameras that only find faces send no mode: "faces"). In colour mode
     marker is the blob the camera found, centre and area as fractions of the picture, or None.
+
+    frontal: 1 the face looks straight at the camera, 0 not, None the camera does not say (older firmware).
 
     rot: the camera already turned the picture this much (clockwise) before searching it, so
     w, h and the boxes are those of the turned picture. Empty lines are the camera's keep-alive.
@@ -57,7 +59,8 @@ def parse_line(line):
             "w": int(d["w"]),
             "h": int(d["h"]),
             "rot": int(d.get("rot", 0)) % 360,
-            "faces": [tuple(float(v) for v in f[:5]) for f in d.get("faces", [])],
+            "faces": [tuple(float(v) for v in f[:5]) + (int(f[5]) if len(f) > 5 else None,)
+                      for f in d.get("faces", [])],
         }
     except (ValueError, KeyError, TypeError, IndexError):
         return None

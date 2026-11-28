@@ -19,7 +19,17 @@ def test_faces_url_from_stream():
 def test_parse_line():
     d = parse_line('{"seq":3,"lat_ms":66,"w":320,"h":240,"faces":[[10,20,30,40,0.91],[1,2,3,4,0.5]]}\n')
     assert d["lat_ms"] == 66 and d["w"] == 320 and d["h"] == 240 and d["rot"] == 0
-    assert d["faces"] == [(10, 20, 30, 40, 0.91), (1, 2, 3, 4, 0.5)]
+    assert d["faces"] == [(10, 20, 30, 40, 0.91, None), (1, 2, 3, 4, 0.5, None)]
+
+
+def test_old_line_has_no_frontal():
+    d = parse_line('{"lat_ms":5,"w":320,"h":240,"faces":[[10,20,30,40,0.91]]}')
+    assert d["faces"][0][5] is None
+
+
+def test_frontal_flag_is_read():
+    d = parse_line('{"lat_ms":5,"w":320,"h":240,"faces":[[10,20,30,40,0.91,1],[1,2,3,4,0.5,0]]}')
+    assert [f[5] for f in d["faces"]] == [1, 0]
 
 
 def test_parse_rot():

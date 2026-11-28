@@ -18,7 +18,8 @@ int faces_line_format(char *out, size_t size, const faces_line_t *l) {
       l->mode == DETECT_COLOR ? "color" : "faces");
   for (int i = 0; l->mode != DETECT_COLOR && i < l->n_faces; i++) {
     const face_box_t *f = &l->faces[i];
-    ADD("%s[%d,%d,%d,%d,%.2f]", i ? "," : "", f->x, f->y, f->w, f->h, (double)f->score);
+    ADD("%s[%d,%d,%d,%d,%.2f,%d]", i ? "," : "", f->x, f->y, f->w, f->h, (double)f->score,
+        f->frontal ? 1 : 0);
   }
   ADD("]");
   if (l->mode == DETECT_COLOR) {
