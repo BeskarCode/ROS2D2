@@ -85,8 +85,41 @@ def test_nav_mode_the_navigator_runs():
 
 def test_free_roam_mode():
     from r2_nav.modes import NAV_MODES, WANDER_MODES, nav_mode
-    assert MODES[-1] == "free"                       # after follow, like the firmware's MODE_FREE
+    assert MODES[-2:] == ("free", "come")            # in the firmware's order: MODE_FREE, MODE_COME
     assert parse_modes("")["free"]["combo"] is None  # no combo by default
     assert bindings(parse_modes("free: {combo: FOOT_UP_PS}")) == {"FOOT_PS_L2": "goto", "FOOT_UP_PS": "free"}
     assert nav_mode("free") == "free" and "free" in NAV_MODES
     assert WANDER_MODES == ("patrol", "free")
+
+
+def test_come_mode():
+    from r2_nav.modes import COME_RANGES, drives_in, nav_mode
+    assert MODES[-1] == "come"                       # after free, like the firmware's MODE_COME
+    cfg = parse_modes("")
+    c = cfg["come"]
+    assert c["combo"] is None and c["distance"] == 1.0 and c["camera"] == "cam1"
+    assert (c["stare_s"], c["cooldown_s"], c["max_call_m"]) == (2.5, 5, 4.0)
+    assert (c["max_speed"], c["search_s"], c["still_frac"], c["frontal_tol"]) == (0.3, 5, 0.04, 0.25)
+    assert (c["sound_on"], c["sound_off"], c["sound_lost"]) == ("S1:$12", "S1:$13", "S1:$22")
+    assert (c["sound_called"], c["sound_arrived"]) == ("S1:$12", "S1:$13")
+    assert COME_RANGES["stare_s"] == (1, 6) and COME_RANGES["distance"] == (0.6, 2.5)
+    assert bindings(parse_modes("come: {combo: FOOT_UP_PS}")) == {"FOOT_PS_L2": "goto", "FOOT_UP_PS": "come"}
+    assert nav_mode("come") is None                  # the follow node drives it, not the navigator
+    assert drives_in("come", "follow") and drives_in("follow", "follow")
+    assert not drives_in("come", "goto") and not drives_in("goto", "follow")
+
+
+@pytest.mark.parametrize("key,bad", [("stare_s", 0.5), ("stare_s", 7), ("cooldown_s", 31), ("max_call_m", 0.5),
+                                      ("distance", 0.5), ("distance", 2.6), ("max_speed", 0.4),
+                                      ("search_s", 21), ("still_frac", 0.2), ("frontal_tol", 0.6)])
+def test_come_out_of_range_names_the_key(key, bad):
+    with pytest.raises(ModesConfigError, match=f"come.{key}"):
+        parse_modes(f"come: {{{key}: {bad}}}")
+
+
+def test_come_sounds_are_validated():
+    for k in ("sound_called", "sound_arrived"):
+        with pytest.raises(ModesConfigError, match=f"come.{k}"):
+            parse_modes(f"come: {{{k}: nope}}")
+    with pytest.raises(ModesConfigError, match="come.camera"):
+        parse_modes("come: {camera: ''}")

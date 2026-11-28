@@ -17,3 +17,19 @@ follow:
   max_speed: 0.3        # m/s, 0.05-0.4
   search_s: 5           # s searching with the dome before giving up, 0-20
 free:    {combo: null, sound_on: "", sound_off: ""}   # Free roam: Patrol without the radius
+come:                   # R2 comes to whoever stares at him; started by the controller combo only
+  combo: null
+  sound_on: "S1:$12"
+  sound_off: "S1:$13"
+  sound_lost: "S1:$22"
+  sound_called: "S1:$12"   # when he sets off towards you (same clip as follow until you pick)
+  sound_arrived: "S1:$13"  # when he reaches you
+  camera: cam1
+  stare_s: 2.5          # s of staring before he comes, 1-6
+  cooldown_s: 5         # s before he can be called again, 0-30
+  max_call_m: 4.0       # m, ignores people farther than this, 1-4
+  distance: 1.0         # m from you where he stops, 0.6-2.5
+  max_speed: 0.3        # m/s, 0.05-0.35
+  search_s: 5           # s searching with the dome before giving up, 0-20
+  still_frac: 0.04      # box centre movement as a fraction of picture width, 0.01-0.15
+  frontal_tol: 0.25     # nose offset / eye distance (firmware side), 0.05-0.5

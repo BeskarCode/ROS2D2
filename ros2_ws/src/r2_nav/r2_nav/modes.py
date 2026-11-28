@@ -15,7 +15,7 @@ import yaml
 from r2_nav.nav_core import SOUND
 
 USER_MODES = os.path.expanduser("~/.config/ros2d2/modes.yaml")
-MODES = ("goto", "forward", "patrol", "follow", "free")      # free last, like the firmware's MODE_FREE
+MODES = ("goto", "forward", "patrol", "follow", "free", "come")      # come last, like the firmware's MODE_COME
 _DIRS = ("UP", "DOWN", "LEFT", "RIGHT")
 COMBOS = (("FOOT_PS_L2",)
           + tuple(f"FOOT_{d}{s}" for d in _DIRS for s in ("", "_CROSS", "_CIRCLE", "_L1", "_PS", "_L3"))
@@ -28,14 +28,20 @@ DEFAULTS = {
     "forward": dict(_COMMON),
     "patrol": dict(_COMMON),
     "free": dict(_COMMON),
+    "come": dict(_COMMON, sound_on="S1:$12", sound_off="S1:$13", sound_lost="S1:$22", sound_called="S1:$12",
+                 sound_arrived="S1:$13", camera="cam1", stare_s=2.5, cooldown_s=5, max_call_m=4.0, distance=1.0,
+                 max_speed=0.3, search_s=5, still_frac=0.04, frontal_tol=0.25),
     "follow": dict(_COMMON, sound_on="S1:$12", sound_off="S1:$13", sound_lost="S1:$22", camera="cam1",
                    color=None, hue_tol=12, light_tol=70, area_ref=None, distance=1.5, max_speed=0.3,
                    search_s=5),
 }
 FOLLOW_RANGES = {"hue_tol": (2, 40), "light_tol": (10, 120), "distance": (0.8, 4), "max_speed": (0.05, 0.4),
                  "search_s": (0, 20)}
+COME_RANGES = {"stare_s": (1, 6), "cooldown_s": (0, 30), "max_call_m": (1, 4), "distance": (0.6, 2.5),
+               "max_speed": (0.05, 0.35), "search_s": (0, 20), "still_frac": (0.01, 0.15),
+               "frontal_tol": (0.05, 0.5)}
 _COLOR_MAX = {"h": 179, "s": 255, "v": 255}
-_SOUNDS = ("sound_on", "sound_off", "sound_lost")
+_SOUNDS = ("sound_on", "sound_off", "sound_lost", "sound_called", "sound_arrived")
 
 
 class ModesConfigError(ValueError):
@@ -84,6 +90,12 @@ def parse_modes(text):
                     c[k] = ""
                 if not isinstance(c[k], str) or (c[k] and not SOUND.match(c[k])):
                     raise ModesConfigError(f"{mode}.{k}: must be empty or a command like S1:$12")
+    co = cfg["come"]
+    for k, (lo, hi) in COME_RANGES.items():
+        if not _number(co[k]) or not lo <= co[k] <= hi:
+            raise ModesConfigError(f"come.{k}: must be a number from {lo} to {hi}")
+    if not isinstance(co["camera"], str) or not co["camera"]:
+        raise ModesConfigError("come.camera: must be a camera name")
     f = cfg["follow"]
     for k, (lo, hi) in FOLLOW_RANGES.items():
         if not _number(f[k]) or not lo <= f[k] <= hi:
@@ -116,11 +128,16 @@ def modes_path(default):
     return USER_MODES if os.path.isfile(USER_MODES) else default
 
 
+FOLLOW_NODE_MODES = ("follow", "come")             # the modes the follow node runs
+
+
 def drives_in(mode, mine):
     """Does the node of mode `mine` move the droid when /r2/mode says `mode`? None = the mode has
     not arrived (an old bridge never sends it): the navigator then counts as goto, as before."""
     if mode is None:
         return mine == "goto"
+    if mine == "follow":                  # the follow node drives follow and come
+        return mode in FOLLOW_NODE_MODES
     return mode == mine
 
 

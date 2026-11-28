@@ -171,8 +171,13 @@ def test_bind_lines_clear_first():
         "ROS:BIND:CLEAR\n", "ROS:BIND:FOOT_PS_L2,goto\n", "ROS:BIND:FOOT_UP,patrol\n"]
 
 
+def test_bind_lines_take_the_come_mode():
+    assert bind_lines({"FOOT_UP_PS": "come"}) == ["ROS:BIND:CLEAR\n", "ROS:BIND:FOOT_UP_PS,come\n"]
+
+
 def test_parse_bind_reply():
     assert parse_bind_reply("BIND OK FOOT_UP follow") == ("OK", "FOOT_UP", "follow")
+    assert parse_bind_reply("BIND OK FOOT_UP_PS come") == ("OK", "FOOT_UP_PS", "come")
     assert parse_bind_reply("BIND CLEAR") == ("CLEAR",)
     assert parse_bind_reply("BIND RESET") == ("RESET",)
     assert parse_bind_reply("ERR BIND FULL") == ("ERR", "BIND FULL")

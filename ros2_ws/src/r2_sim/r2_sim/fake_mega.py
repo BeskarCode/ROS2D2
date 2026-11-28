@@ -36,7 +36,7 @@ import serial
 
 from r2_nav.modes import COMBOS
 
-MODES = ("goto", "forward", "patrol", "follow", "free")
+MODES = ("goto", "forward", "patrol", "follow", "free", "come")
 MAX_BINDINGS = 8
 DEFAULT_BINDINGS = {"FOOT_PS_L2": "goto"}
 
