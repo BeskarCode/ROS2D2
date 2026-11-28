@@ -10,10 +10,12 @@ States:
                back near the front with the face centred. Then the lidar must see somebody ahead at
                about the distance the face's size says; else stop (sound_lost), straight back to
                waiting, and the face must look away before it can call again. Longer than
-               TURN_TIMEOUT plus what the angle needs at full turn: lost
+               TURN_TIMEOUT plus what the angle needs at full turn: lost. The face lost and the
+               body already turned to where it was: the lidar checks at once (nobody: as above)
   approaching  Follow a colour's Follower drives to the face (all its safety) and stops `distance`
                m in front: arrived. Losing the face goes on only while the lidar still has
-               somebody along that bearing
+               somebody along that bearing. Held still (v 0) short of `distance` for STUCK_S
+               (blocked, a sensor lost): lost, and the face must look away before it can call again
   arrived      still, the dome on the face (sound_arrived). Back to waiting once the face has
                looked away (or gone) for LOOK_AWAY_S and cooldown_s have passed: so he is not
                called again at once
@@ -26,7 +28,7 @@ The dome speeds are ShadowMD DM: units, as the dome tracker sends them.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from r2_dome_tracker.control import REF_HALF_FOV, DomeTracker, FaceLock, Gains, SoundGate
 from r2_nav.follow_core import CONE, NEAR, STALE, Follower, sweep
@@ -40,6 +42,7 @@ TURN_TIMEOUT = 8.0          # s: turning longer than this (plus what the angle n
 CONFIRM = (0.6, 1.6)        # the lidar must see somebody ahead within these times the distance the face's size says
 LOOK_AWAY_S = 0.5           # s the face must look away (or be gone) to count: not one dropped detection
 SOUND_GAP = 3.0             # s: the same sound not twice within this
+STUCK_S = 10.0              # s approaching without moving, short of `distance`: no way through, lost
 STATES = ("waiting", "called", "turning", "approaching", "arrived", "lost")
 
 
@@ -70,11 +73,12 @@ class ComeDecision:
 
 
 class Comer:
-    def __init__(self, come_cfg, nav_cfg, sensors, hfov_deg):
+    def __init__(self, come_cfg, nav_cfg, sensors, hfov_deg, gains=None):
+        """gains: the dome tracker's (its config, invert too); only the dead zone is Comer's own."""
         self.cfg, self.nav_cfg, self.sensors, self.hfov = come_cfg, nav_cfg, sensors, hfov_deg
         self.lock = FaceLock()
         # the turn ends with the face within ALIGN_ERR: the dome must rest inside that
-        self.tracker = DomeTracker(Gains(deadzone=DEADZONE))
+        self.tracker = DomeTracker(replace(gains or Gains(), deadzone=DEADZONE))
         self.gates = {}
         self.start(0.0)
 
@@ -92,6 +96,8 @@ class Comer:
         self.armed = True           # a stare may call: False after arriving / a lidar miss, until it looks away
         self.away_since = None      # since when the face looks away (or is gone)
         self.turn_limit = TURN_TIMEOUT
+        self.stuck_since = None     # approaching: since when v has been 0 short of `distance`
+        self.rearm = True           # lost -> waiting arms the stare again (False: look away first)
         self.last_t = None
         self.last_w = 0.0
 
@@ -116,7 +122,7 @@ class Comer:
 
     def _go(self, state, now):
         self.state, self.since = state, now
-        self.stare, self.anchor = 0.0, None
+        self.stare, self.anchor, self.stuck_since = 0.0, None, None
 
     def _disarm(self):
         self.armed, self.away_since = False, None
@@ -245,16 +251,23 @@ class Comer:
             return self._lose(now, "turn took too long")
         if face is not None and abs(dome_deg) <= ALIGN_DOME_DEG and abs(err) <= ALIGN_ERR:
             if not self._lidar_ahead(scan_xy, face):
-                # a face nobody stands behind (a poster, a screen): stop, back to waiting at once, and
-                # it must look away before it can call again
-                self._go("waiting", now)
-                self._disarm()
-                return ComeDecision(dome=self.tracker.speed(now), sound=self._sound("sound_lost", now),
-                                    why="lidar sees nobody ahead")
+                # a face nobody stands behind (a poster, a screen)
+                return self._miss(now, "lidar sees nobody ahead")
             self._go("approaching", now)
             self.follower.reconfigure(follow_cfg=self._follow_cfg())
             return self._approaching(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
+        if (face is None and self.target is not None and abs(self.target) <= ALIGN_DOME_DEG
+                and self.follower.lidar_distance(-math.radians(self.target), scan_xy) is None):
+            # turned (blind) to where the face was and the lidar has nobody there: no need to wait
+            return self._miss(now, "lost the face and the lidar has nobody there")
         return self._drive(now, face, scan_xy, ranges, lost)[0]
+
+    def _miss(self, now, why):
+        """Nobody where the face is: stop, back to waiting at once, and it must look away first."""
+        self._go("waiting", now)
+        self._disarm()
+        self.target = None
+        return ComeDecision(dome=self.tracker.speed(now), sound=self._sound("sound_lost", now), why=why)
 
     def _approaching(self, now, face, err, fresh, dome_deg, scan_xy, ranges, lost):
         bearing = -math.radians(self.target)
@@ -266,6 +279,12 @@ class Comer:
             self._go("arrived", now)
             self._disarm()
             return ComeDecision(dome=self.tracker.speed(now), sound=self._sound("sound_arrived", now), why="arrived")
+        if d.v == 0 and (dist is None or dist > self.cfg["distance"] + NEAR):
+            self.stuck_since = now if self.stuck_since is None else self.stuck_since
+            if now - self.stuck_since >= STUCK_S - 1e-9:
+                return self._lose(now, "no way through", rearm=False)
+        else:
+            self.stuck_since = None
         return d
 
     def _arrived(self, now, face, err, fresh, dome_deg, scan_xy, ranges, lost):
@@ -274,8 +293,12 @@ class Comer:
             return self._waiting(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
         return ComeDecision(dome=self.tracker.speed(now))
 
-    def _lose(self, now, why):
+    def _lose(self, now, why, rearm=True):
+        """rearm False: back in waiting the face must look away before it can call again."""
         self._go("lost", now)
+        self.rearm = rearm
+        if not rearm:
+            self._disarm()
         self.tracker.reset()
         return ComeDecision(dome=sweep(0.0, self.cfg["search_s"]) if self.cfg["search_s"] > 0 else 0,
                             sound=self._sound("sound_lost", now), why=why)
@@ -286,5 +309,6 @@ class Comer:
             return ComeDecision(dome=sweep(e, self.cfg["search_s"]), why="searching")
         self._go("waiting", now)
         self.target = None
-        self.armed = True           # whoever called is gone: the next stare may call
+        if self.rearm:
+            self.armed = True       # whoever called is gone: the next stare may call
         return self._waiting(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)

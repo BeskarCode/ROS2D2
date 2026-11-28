@@ -143,10 +143,10 @@ def wander_run(world, sensors, mode, seconds=180.0, seed=1, dt=0.1, cfg=None):
 
 
 def come_run(world, sensors, person, seconds=20.0, seed=1, dt=0.1, hfov=60.0, ccfg=None, cfg=None, dome_deg=0.0):
-    """Come here round the simulated room: a person at person=(x, y) stares at R2 (a 0.4 m wide
-    post for the lidar and the distance sensors; a face for the camera, which looks where the dome
-    points (it starts at dome_deg), its angle worked out from the DM: speeds like the real estimate). Rows: (t, state, x, y,
-    heading deg, distance to the person, bearing to the person in deg (+ = right), bump, v, dome deg)."""
+    """Runs Come here in the simulated room with a person at person=(x, y) staring at R2 (a 0.4 m
+    post for the lidar and sensors, a face for the dome camera, the dome starting at dome_deg) and
+    returns rows (t, state, x, y, heading deg, distance and bearing deg (+ = right) to the person,
+    bump, v, dome deg)."""
     from r2_dome_tracker.control import DomeEstimate
     from r2_nav.come_core import FACE_M, Comer
     cfg = cfg or parse_nav("")

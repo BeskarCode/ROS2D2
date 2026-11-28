@@ -378,7 +378,12 @@ lidar that there is somebody where the face says (a miss sends him back to waiti
 stare again to call him once more) and drives up to stop *stops in front of you* (1 m) from them,
 never faster than *max speed* (0.3 m/s). He ignores anyone farther than *farthest he answers* (4 m)
 and, once he has arrived, waits *wait to be called again* (5 s) before he will answer another stare.
-If he loses you on the way he searches with the dome for *search time* and stops. Like every mode it
+If he loses you on the way he searches with the dome for *search time* and stops; if something keeps
+him from getting to you for 10 s (blocked, a sensor lost) he gives up the same way, and you have to
+look away before you can call him again. When Come here starts, the camera goes back to faces and
+gets how straight a face must look to count as staring: `frontal_tol` in `modes.yaml` (File tab;
+0.05-0.5, 0.25 by default, lower is stricter). If the dome's angle stops arriving for more than 1 s
+he ignores the faces and the card says *no dome angle*. Like every mode it
 starts only from the controller: Come here has no combination until you give it one (or pick it in
 *PS + L2 starts*), and touching the stick takes the control back at once. The sound settings
 (starting, stopping, called, arrived, lost) are in `modes.yaml` (File tab). While it is on, the card

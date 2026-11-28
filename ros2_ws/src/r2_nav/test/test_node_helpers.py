@@ -67,3 +67,11 @@ def test_faces_from_msg():
     assert faces_from_msg(_faces_msg([["face"]]), 0, 640, 480, 0.0, 50.0, 20.0)[0][3] is False
     assert faces_from_msg(_faces_msg([["face", "frontal_unknown"]]), 0, 640, 480, 0.0, 50.0, 20.0)[0][3] is None
     assert faces_from_msg(_faces_msg([["face"]]), 0, 0, 480, 0.0, 50.0, 20.0) == []     # no picture size yet
+
+
+def test_faces_for_comer_needs_a_fresh_dome_angle():
+    from r2_nav.come_inputs import faces_for_comer
+    faces = [(5.0, 10.0, 0.1, True, 0.5, 0.5)]
+    assert faces_for_comer(faces, 4.5, 5.0) == (faces, None)
+    assert faces_for_comer(faces, 3.9, 5.0) == ([], "no dome angle")      # the dome tracker stopped
+    assert faces_for_comer(faces, None, 5.0) == ([], "no dome angle")     # never came

@@ -398,7 +398,12 @@ vuelve a esperar; mira a otro lado y vuelve a mirarlo para llamarlo otra vez) y 
 detenerse a *stops in front of you* (1 m) de ti, sin pasar de *max speed* (0,3 m/s). Ignora a quien
 esté más lejos de *farthest he answers* (4 m) y, cuando ha llegado, espera *wait to be called again*
 (5 s) antes de atender otra mirada. Si te pierde por el camino, te busca con el dome durante *search
-time* y se para. Como todos los modos, solo arranca desde el mando: R2 ven no tiene combinación hasta
+time* y se para; si algo le impide llegar hasta ti durante 10 s (un obstáculo, un sensor perdido) se
+rinde igual, y tienes que mirar a otro lado antes de volver a llamarlo. Al arrancar R2 ven, la cámara
+vuelve a buscar caras y recibe cuánto de frente debe mirar una cara para contar: `frontal_tol` en
+`modes.yaml` (pestaña File; 0,05-0,5, 0,25 por defecto, cuanto más bajo, más exigente). Si deja de
+llegar el ángulo del dome durante más de 1 s, no hace caso a las caras y la tarjeta dice *no dome
+angle*. Como todos los modos, solo arranca desde el mando: R2 ven no tiene combinación hasta
 que le das una (o lo eliges en *PS + L2 starts*), y tocar el stick te devuelve el control al
 instante. Los sonidos (al arrancar, al parar, al ser llamado, al llegar y al perderte) se ajustan en
 `modes.yaml` (pestaña File). Mientras está encendido, la tarjeta dice qué está haciendo (*waiting for

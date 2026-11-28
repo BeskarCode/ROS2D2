@@ -8,7 +8,8 @@ the same for the mode come ("Come here": come_core, after the faces of the dome 
   in   /scan              sensor_msgs/LaserScan      the lidar, already cut to what R2 does not hide
   in   /range/<name>      sensor_msgs/Range          each distance sensor of sensors.yaml
   in   /cameras/<come.camera>/faces, camera_info   the faces, only for the camera of modes.yaml come
-  in   /dome/angle_estimate  std_msgs/Float32        the dome's angle (the faces' bearing is from the body)
+  in   /dome/angle_estimate  std_msgs/Float32        the dome's angle (the faces' bearing is from the body);
+                                                    older than 1 s: no faces for come ("no dome angle")
   in   /r2/modes/reload   std_msgs/Empty             re-read modes.yaml and nav.yaml
   out  /foot/cmd_vel      geometry_msgs/Twist        10 Hz while mode == follow; one zero on leaving
   out  /dome/speed_cmd    std_msgs/Int16             DM: units, same
@@ -16,7 +17,9 @@ the same for the mode come ("Come here": come_core, after the faces of the dome 
   out  /follow/state      std_msgs/String            JSON {state, v, w, distance, bearing}, 5 Hz
   out  /come/state        std_msgs/String            JSON {state, why, stare, distance, v, w}, 5 Hz (mode come)
 
-sound_on / sound_off of each mode are played by the Mega bridge when /r2/mode changes, not here.
+Parameters: config (nav.yaml), cameras_config (cameras.yaml), dome_config (the dome tracker's
+gains, invert too, for the dome in come). sound_on / sound_off of each mode are played by the Mega
+bridge when /r2/mode changes, not here.
 
 The ramps are applied by follow_core: what it decides goes out as is.
 
@@ -38,16 +41,16 @@ from vision_msgs.msg import Detection2DArray
 
 from r2_dome_tracker.dome_tracker_node import cameras_from_config
 from r2_nav.come_core import Comer
-from r2_nav.come_inputs import faces_from_msg
+from r2_nav.come_inputs import faces_for_comer, faces_from_msg
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.follow_core import Follower
 from r2_nav.modes import drives_in, load_modes, modes_path
 from r2_nav.nav_core import NavConfigError, config_path, is_lidar, load_nav
 from r2_nav.shaping import SensorInputs, lidar_pose
 from r2_nav.spin import spin
+from r2_nav.wander_node import dome_settings
 from r2_sensors.config import Reloader, in_use
 from r2_sensors.config import config_path as sensors_path
-
 
 
 class FollowNode(Node):
@@ -63,14 +66,16 @@ class FollowNode(Node):
             get_package_share_directory("r2_camera"), "config", "cameras.yaml"))
         self.cams = cameras_from_config(self.get_parameter("cameras_config").value)   # {name: (yaw_deg, hfov_deg)}
         self.faces_sub, self.faces_cam = (), None
-        self.faces, self.dome_deg, self.pic = [], 0.0, {}     # self.pic: camera -> (width, height)
+        self.faces, self.dome_deg, self.dome_at, self.pic = [], 0.0, None, {}  # pic: camera -> (width, height)
+        gains = dome_settings(self.declare_parameter("dome_config", os.path.join(
+            get_package_share_directory("r2_dome_tracker"), "config", "dome_tracker.yaml")).value)[0]
         self._load()
 
         sensors_default = os.path.join(get_package_share_directory("r2_sensors"), "config", "sensors.yaml")
         self.sensors_reloader = Reloader(lambda: sensors_path(sensors_default))
         self.sensors = self.sensors_reloader.poll() or {}
         self.follower = Follower(self.follow_cfg, self.nav_cfg, in_use(self.sensors))
-        self.comer = Comer(self.come_cfg, self.nav_cfg, in_use(self.sensors), self._come_cam()[1])
+        self.comer = Comer(self.come_cfg, self.nav_cfg, in_use(self.sensors), self._come_cam()[1], gains)
         self.gate = LidarGate(motor_policy(in_use(self.sensors)))   # with_modes: wait for the lidar to spin up
 
         self.mode = None
@@ -91,7 +96,7 @@ class FollowNode(Node):
         self.auto_on = False
         self.create_subscription(Bool, "/r2/auto_mode", lambda m: setattr(self, "auto_on", m.data), latched)
         self.create_subscription(String, "/marker", self._on_marker, 10)
-        self.create_subscription(Float32, "/dome/angle_estimate", lambda m: setattr(self, "dome_deg", m.data), 10)
+        self.create_subscription(Float32, "/dome/angle_estimate", self._on_dome, 10)
         self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data)
         self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._load(), 10)
         self._subscribe_ranges()
@@ -176,6 +181,9 @@ class FollowNode(Node):
         yaw, hfov = self._come_cam()
         w, h = self.pic.get(self.faces_cam, (0, 0))
         self.faces = faces_from_msg(m, self._now(), w, h, yaw, hfov, self.dome_deg)
+
+    def _on_dome(self, m):
+        self.dome_deg, self.dome_at = m.data, self._now()
 
     def _now(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -264,9 +272,10 @@ class FollowNode(Node):
                 "distance": None if dist is None else round(dist, 2),
                 "bearing": None if bearing is None else round(bearing, 3)})))
 
-
     def _tick_come(self, now, snap):
-        d = self.comer.step(now, self.faces, self.dome_deg, snap.scan_xy, snap.ranges, lost=snap.lost)
+        faces, why = faces_for_comer(self.faces, self.dome_at, now)
+        d = self.comer.step(now, faces, self.dome_deg, snap.scan_xy, snap.ranges, lost=snap.lost)
+        d.why = why if why and d.why in ("", "no face") else d.why
         t = Twist()
         t.linear.x, t.angular.z = max(0.0, d.v), d.w         # never backwards
         self.pub_cmd.publish(t)

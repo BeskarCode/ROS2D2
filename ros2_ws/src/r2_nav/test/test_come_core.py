@@ -5,8 +5,8 @@ works it out), the lidar seeing the person as a few points across a 0.4 m wide b
 import math
 import os
 
-from r2_dome_tracker.control import DomeEstimate
-from r2_nav.come_core import ALIGN_DOME_DEG, LOOK_AWAY_S, TURN_TIMEOUT, Comer, face_distance, min_size
+from r2_dome_tracker.control import DomeEstimate, Gains
+from r2_nav.come_core import ALIGN_DOME_DEG, LOOK_AWAY_S, STUCK_S, TURN_TIMEOUT, Comer, face_distance, min_size
 from r2_nav.follow_core import DOME_SEARCH, NEAR
 from r2_nav.modes import parse_modes
 from r2_nav.nav_core import parse_nav
@@ -32,8 +32,8 @@ def clear_ranges(**over):
     return r
 
 
-def comer(**over):
-    c = Comer(come_cfg(**over), parse_nav(""), SENSORS, HFOV)
+def comer(gains=None, **over):
+    c = Comer(come_cfg(**over), parse_nav(""), SENSORS, HFOV, gains)
     c.start(0.0)
     return c
 
@@ -54,6 +54,7 @@ class World:
         self.wall = None            # m: the lidar sees something this far along the person's bearing instead
         self.drift = 0.0            # deg the face slides sideways every tick, always the same way
         self.wobble = 0.0           # deg the face jumps side to side every tick
+        self.invert = True          # the dome tracker's invert (its default): which way DM: + turns the dome
 
     def body(self):
         dx, dy = self.px - self.x, self.py - self.y
@@ -91,7 +92,7 @@ class World:
             self.yaw += d.w * dt
             self.x += d.v * math.cos(self.yaw) * dt
             self.y += d.v * math.sin(self.yaw) * dt
-        self.dome.update(d.dome, True, dt)       # the dome tracker's gains turn the other way (invert)
+        self.dome.update(d.dome, self.invert, dt)     # the dome tracker's gains may turn the other way
 
 
 def run(c, w, steps, t0=0.0, extra=lambda t: [], lost=(), ranges=None, until=None):
@@ -344,3 +345,49 @@ def test_one_dropped_detection_is_not_looking_away():
     w.visible = True
     out = run(c, w, 50, t0=t + 0.3)
     assert set(states(out)) == {"arrived"}
+
+
+def test_dome_follows_the_dome_tracker_invert():
+    """A dome wired the other way (dome tracker invert false): the dome still turns to the face."""
+    for invert in (True, False):
+        c, w = comer(gains=Gains(invert=invert)), World(2.0, 20)
+        w.invert = invert
+        out = called(c, w)
+        assert abs(w.dome.angle - 20) < 6, invert                        # the dome came onto the face
+        assert c.tracker.gains.deadzone == 0.1 and c.tracker.gains.invert == invert
+        out = run(c, w, 120, t0=out[-1][0] + DT, until=lambda d: d.state != "turning")
+        assert out[-1][1].state == "approaching"
+
+
+def test_poster_leaves_no_stale_distance():
+    c, w = comer(), World(2.0, 0)
+    w.lidar = False
+    t0 = called(c, w)[-1][0]
+    out = run(c, w, 20, t0=t0 + DT, until=lambda d: d.state != "turning")
+    assert out[-1][1].state == "waiting" and out[-1][1].distance is None and c.target is None
+
+
+def test_face_lost_after_the_turn_checks_the_lidar_at_once():
+    c, w = comer(), World(2.0, 60, dome_deg=50)
+    t0 = called(c, w)[-1][0]
+    w.visible = w.lidar = False                       # gone while he turns
+    out = run(c, w, 200, t0=t0 + DT, until=lambda d: d.state != "turning")
+    t, d = out[-1]
+    assert d.state == "waiting" and d.sound == "sound_lost" and d.v == 0 and d.w == 0
+    assert d.why == "lost the face and the lidar has nobody there"
+    assert t - t0 < TURN_TIMEOUT                                       # long before the turn timeout
+    assert abs(w.bearing()) < ALIGN_DOME_DEG + 5                       # it had turned to where he was
+
+
+def test_no_way_through_while_approaching():
+    c, w = comer(search_s=2), World(3.0, 0)
+    t0 = called(c, w)[-1][0]
+    out = run(c, w, 20, t0=t0 + DT)
+    assert out[-1][1].state == "approaching" and out[-1][1].v > 0
+    out = run(c, w, int(STUCK_S / DT) + 5, t0=t0 + 2.1, lost=("tof_front",), until=lambda d: d.state != "approaching")
+    t, d = out[-1]
+    assert d.state == "lost" and d.sound == "sound_lost" and d.why == "no way through" and d.v == 0 and d.w == 0
+    assert abs(t - (t0 + 2.1) - STUCK_S) <= 2 * DT
+    out = run(c, w, 40, t0=t + DT)                    # he keeps staring: back to waiting, no new call
+    assert states(out)[-1] == "waiting" and all(x.state != "called" for _, x in out)
+    assert out[-1][1].why == "look away first"

@@ -22,3 +22,14 @@ def faces_from_msg(msg, t, width, height, yaw_deg, hfov_deg, dome_deg):
         out.append((t, dome_deg + bearing_deg(face_error(cx, width), yaw_deg, hfov_deg),
                     d.bbox.size_x / width, frontal, cx / width, cy / height))
     return out
+
+
+DOME_STALE = 1.0    # s: /dome/angle_estimate older than this (the dome tracker stopped) is not trusted
+
+
+def faces_for_comer(faces, dome_at, now):
+    """(faces, why): the faces to give Comer, and why none if the dome angle is too old (or never
+    came): their bearing is the dome angle plus the camera's, so without it they point nowhere."""
+    if dome_at is None or now - dome_at > DOME_STALE:
+        return [], "no dome angle"
+    return faces, None
