@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "net.h"
 #include "nvs_flash.h"
+#include "ota.h"
 #include "stream.h"
 #include "web.h"
 
@@ -24,6 +25,8 @@ void app_main(void) {
   camera_start();   // without a camera it says so and the rest keeps working
   httpd_handle_t web = web_start();
   if (!web) ESP_LOGE(TAG, "web server did not start");
+  ota_start(web);
   stream_start(web);
   detect_start();
+  if (web) ota_confirm();   // a firmware that came over the WiFi stays once it is back on it
 }

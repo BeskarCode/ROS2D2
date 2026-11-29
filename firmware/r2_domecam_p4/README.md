@@ -47,6 +47,26 @@ ESP32-P4 chips v3.x and v1.x need different builds. The default is v3.x. Check y
 
 Flash with `idf.py -p COMx flash monitor`, or with esptool from the files in `build/`.
 
+### Updates over the WiFi
+
+The flash has two app partitions (`partitions.csv`), so once this partition table is on the
+board, new firmware goes over the WiFi without opening the dome:
+
+```
+PI=<your-user>@<pi-address> ./ota.sh                        through the Pi (the camera is on the droid's WiFi)
+CAM=10.42.0.61 ./ota.sh build/r2_domecam_p4.bin             straight, from a computer on the droid's WiFi
+```
+
+`ota.sh` posts `build/r2_domecam_p4.bin` to `:80/ota`. The board checks the image, writes it to the
+other partition, restarts into it and waits for that firmware to get onto the WiFi: if it does not
+within 60 s, or it restarts before, the bootloader goes back to the firmware before. `/status`
+says which partition runs (`app`) and whether it is still on trial (`app_pending`). Anyone on the
+droid's WiFi can send firmware, as anyone there can use `/control`: the WiFi password is the lock.
+
+The first time (a board with the old single-app table), flash everything by USB once: the
+bootloader (it does the going back), the partition table, `ota_data_initial.bin` and the app, for
+example `idf.py -p COMx flash`.
+
 ## Camera
 
 The OV5647 runs in its 1280x960 mode with 2x2 binning (45 fps): the only mode that uses the whole
@@ -59,10 +79,11 @@ it (its camera node has the same `rotate`), so it is never turned twice.
 | URL | What |
 |-----|------|
 | `http://r2-domecam1.local/` | page with the video and the status |
-| `/status` | JSON: name, ip, rssi, board, sensor, sensor_mode, framesize, quality, vflip, hmirror, rotate, frames, stream_clients, uptime_s, heap, psram_free |
+| `/status` | JSON: name, ip, rssi, board, sensor, sensor_mode, framesize, quality, vflip, hmirror, rotate, frames, stream_clients, uptime_s, heap, psram_free, app, app_pending |
 | `/capture` | one JPEG |
 | `:81/stream` | MJPEG video, encoded only while someone watches |
 | `/control?var=X&val=N` | framesize (320, 640, 800, 1280), quality (1-100), vflip, hmirror (0/1), rotate (0, 90, 180, 270), brightness, ae_level. xclk, aec2, zoom, gainceiling (ESP32-S3 only) answer 400 |
+| `POST /ota` | new firmware (the `.bin`), see Updates over the WiFi |
 
 The lens focuses by hand: turn it while looking at `:81/stream` with a face at about 2 m.
 
