@@ -116,6 +116,36 @@ def test_clearance_and_heading():
     assert abs(h) >= math.radians(20) and c > 0.6
 
 
+
+def _corner_points(x, y, th, x_wall=3.0, y_wall=2.0, fov_deg=110):
+    """What a lidar at (x, y, th) sees of a room corner: walls at x = x_wall and y = y_wall."""
+    pts = []
+    for k in range(-300, 301):
+        t = k / 100
+        for wx, wy in ((x_wall, t), (t, y_wall)):
+            dx, dy = wx - x, wy - y
+            bx, by = dx * math.cos(th) + dy * math.sin(th), -dx * math.sin(th) + dy * math.cos(th)
+            if abs(math.atan2(by, bx)) <= math.radians(fov_deg):
+                pts.append((bx, by))
+    return pts
+
+
+def test_a_goal_near_the_walls_is_not_avoided_for_the_walls_behind_it():
+    # the nav bench's "goal across the room" (2.2, 1.2), 0.8 m from two walls: from 0.26 m off it, facing
+    # away, the way to the goal is free for 0.99 m, past the goal and its safety circle. The walls beyond
+    # the goal used to make it pick a heading away from it (+50 deg for a goal at -84 deg), so it went
+    # round and round the goal and gave up
+    x, y, th = 1.97, 1.08, math.radians(112)
+    want = wrap(math.atan2(1.2 - y, 2.2 - x) - th)
+    gd = math.hypot(2.2 - x, 1.2 - y)
+    pts = _corner_points(x, y, th)
+    h, c = choose_heading(pts, want, cfg(), goal_dist=gd)
+    assert abs(wrap(h - want)) <= math.radians(10)
+    assert c > gd + cfg()["safety_radius"]
+    # far from any goal (or with none: Go forward, follow) the walls still count from slow_from on
+    h_far, _ = choose_heading(pts, want, cfg())
+    assert h_far > 0
+
 # ---------- the navigator ----------
 
 def test_goes_straight_when_clear():

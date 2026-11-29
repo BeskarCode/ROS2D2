@@ -400,10 +400,15 @@ def inside_ahead(points, radius, cone_deg=60):
     return (float(x[i]), float(y[i]), float(d[i]))
 
 
-def choose_heading(points, goal_bearing, cfg, allowed=None):
+def choose_heading(points, goal_bearing, cfg, allowed=None, goal_dist=None):
     """The heading (-90..+90 deg, 10 deg steps) that best mixes 'towards the goal' and 'free'.
-    allowed(heading) -> bool leaves out the headings no sensor looks along (0.0, 0.0 if none is)."""
+    allowed(heading) -> bool leaves out the headings no sensor looks along (0.0, 0.0 if none is).
+    goal_dist (m, Go to a point): what lies further than the goal plus its safety circle does not
+    count against a heading; without it a goal near a wall looked blocked by that wall behind it
+    and the droid circled round the goal until it gave up."""
     margin = cfg["safety_radius"] + cfg["slow_from"]
+    if goal_dist is not None:
+        margin = min(margin, goal_dist + cfg["safety_radius"])
     best = None
     offsets = [o for o in range(-90, 91, 10) if allowed is None or allowed(math.radians(o))]
     clear = clearances(points, [math.radians(o) for o in offsets])      # all of them in one pass
@@ -681,7 +686,7 @@ class Navigator:
             return d
         want = wrap(math.atan2(gy - y, gx - x) - th)
         pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d)
-        heading, clear = choose_heading(pts, want, cfg, self._sees)
+        heading, clear = choose_heading(pts, want, cfg, self._sees, goal_dist=gd)
 
         R = cfg["safety_radius"]
         wm, vmax = self._limits()
