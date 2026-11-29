@@ -201,7 +201,7 @@ export function createSystemTab() {
     if (!file || !name) return;
     const ok = await confirmDialog({ title: `Update ${name}'s firmware?`, icon: 'fa-video', ok: 'Update firmware',
       lines: [`${file.name} · ${bytes(file.size)}`,
-        'The Pi sends it to the camera over R2's WiFi; the camera checks it, restarts into it and goes back to the firmware it has now if the new one does not get onto the WiFi.'],
+        "The Pi sends it to the camera over R2's WiFi; the camera checks it, restarts into it and goes back to the firmware it has now if the new one does not get onto the WiFi."],
       warn: 'Do not turn R2 off until it says it is done. The camera stops finding faces for about half a minute.' });
     if (!ok) return;
     otaUpload = file;
