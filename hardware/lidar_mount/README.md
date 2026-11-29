@@ -48,15 +48,14 @@ the U keeps its own M3 holes, so it can still be screwed straight to the droid i
 
 The hanger is a slot open at the top, as thick as the U's web plus 0.15 mm each side: the web goes
 down into it and stands on its floor, and the back, the front wall and the two ends keep it from
-moving. The front wall is as high as the web, with two 8.5 mm holes in front of the M3 screws for
-the screwdriver.
+moving. Two versions, to try which one goes better:
 
 | File | Hanger | Print |
 |---|---|---|
-| `lidar-hanger.stl` | Plain: the U stays in by its weight and lifts straight out | Upside down (its top on the bed), already oriented; no supports |
-| `lidar-hanger-snap.stl` | With a snap: a tongue in the front wall clicks over the top edge of the web as the U goes down. To take it out, push the tongue's grip forward and lift | Same |
+| `lidar-hanger.stl` | Plain: the front wall as high as the web, with two 8.5 mm holes in front of the M3 screws for the screwdriver. The U stays in by its weight and lifts straight out | Upside down (its top on the bed), already oriented; no supports |
+| `lidar-hanger-snap.stl` | With a snap: the front wall and the ends only 14 mm high, so the U goes in more easily, and a tongue that clicks over the top edge of the web as the U goes down. To take it out, push the tongue's grip forward and lift | Upside down, already oriented, with supports from the bed under the low front wall and ends |
 
-1. Screw the hanger to the droid (2 x M3 countersunk, through the holes in its front wall).
+1. Screw the hanger to the droid (2 x M3 countersunk; on the plain one, through the holes in its front wall).
 2. Put the lidar on the base and the base in the U, as above.
 3. Drop the U's web into the slot (with the snap: until it clicks).
 

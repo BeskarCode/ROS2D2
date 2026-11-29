@@ -114,8 +114,9 @@ module u() {
 // ---------- hanger (optional): screwed to the droid instead of the U, the U drops into it ----------
 // A slot open at the top, just the U's web thick; the web goes down into it and a tongue in the
 // front wall snaps over the web's top edge. To take the lidar off: push the tongue forward by its
-// grip and lift the U (snap = false: no tongue, the U sits in the slot by its weight and lifts out).
-// The U is the same part, still with its own M3 holes, so it can also be
+// grip and lift the U. Two versions: snap = true, a low front wall and ends (the U goes in easily)
+// and the tongue; snap = false, no tongue, the front wall as high as the web (holes in it for the
+// screwdriver) and the U sits in the slot by its weight. The U is the same part, still with its own M3 holes, so it can also be
 // screwed straight to the droid as before.
 H_FIT    = 0.15;    // play each side of the web (thickness and length)
 H_BACK   = 4;       // plate against the droid
@@ -123,7 +124,9 @@ H_FRONT  = 3;       // front wall
 H_FLOOR  = 3;       // the web stands on it
 H_SIDE   = 3;       // end walls: the web cannot slide left or right
 H_WING   = 0.6;     // front wall to each wing of the U
-H_ACCESS = 8.5;     // holes in the front wall for the screwdriver (and the M3 head) to the droid screws
+H_ACCESS = 8.5;     // plain: holes in the full front wall for the screwdriver (and the M3 head)
+H_LIP    = 14;      // snap: front wall and ends only this high above the floor (below the M3 screws),
+                    // easier to put the U in; only the tongue goes up past the web
 T_W      = 10;      // tongue width
 T_T      = 2.4;     // tongue thickness (its spring)
 T_SLIT   = 1;       // cut around the tongue
@@ -141,6 +144,7 @@ H_Z0 = WEB_Z0 - H_FLOOR;
 H_TOP = snap ? WEB_Z1 + HOOK_UP + HOOK_H + 1 : WEB_Z1;
 FW_X0 = WEB_X0 + EAR_T + H_WING;  FW_X1 = WEB_X1 - EAR_T - H_WING;   // front wall, between the wings
 FW_Y0 = SL_Y0 - H_FRONT;
+W_TOP = snap ? WEB_Z0 + H_LIP : H_TOP;            // top of the front wall and the ends
 
 module hanger() {
     difference() {
@@ -148,8 +152,8 @@ module hanger() {
             translate([H_X0, SL_Y1, H_Z0]) cube([H_X1 - H_X0, H_BACK, H_TOP - H_Z0]);              // back
             translate([H_X0, FW_Y0, H_Z0]) cube([H_X1 - H_X0, SL_Y1 - FW_Y0 + 0.01, H_FLOOR]);   // floor
             for (x = [H_X0, H_X1 - H_SIDE])                                                       // ends
-                translate([x, FW_Y0, H_Z0]) cube([H_SIDE, SL_Y1 - FW_Y0 + 0.01, H_TOP - H_Z0]);
-            translate([FW_X0, FW_Y0, H_Z0]) cube([FW_X1 - FW_X0, H_FRONT + 0.01, H_TOP - H_Z0]); // front
+                translate([x, FW_Y0, H_Z0]) cube([H_SIDE, SL_Y1 - FW_Y0 + 0.01, W_TOP - H_Z0]);
+            translate([FW_X0, FW_Y0, H_Z0]) cube([FW_X1 - FW_X0, H_FRONT + 0.01, W_TOP - H_Z0]); // front
         }
         // the tongue is cut free on three sides, so it bends at the floor
         if (snap) translate([CX - T_W / 2 - T_SLIT, FW_Y0 - 1, H_Z0 + H_FLOOR]) cube([T_W + 2 * T_SLIT, H_FRONT + 1.01, H_TOP]);
@@ -158,7 +162,7 @@ module hanger() {
         for (s = [-1, 1]) translate([CX + s * M3_PITCH / 2, 0, PC_Z]) rotate([-90, 0, 0]) {
             translate([0, 0, SL_Y1 - 1]) cylinder(d = M3, h = H_BACK + 2, $fn = 32);
             translate([0, 0, SL_Y1 - 0.02]) cylinder(d1 = M3_HEAD, d2 = M3, h = (M3_HEAD - M3) / 2, $fn = 32);
-            translate([0, 0, FW_Y0 - 1]) cylinder(d = H_ACCESS, h = H_FRONT + 2, $fn = 48);
+            if (!snap) translate([0, 0, FW_Y0 - 1]) cylinder(d = H_ACCESS, h = H_FRONT + 2, $fn = 48);
         }
     }
     // the tongue: thinner than the wall (its outer face set back), the tooth on its inner face
@@ -190,6 +194,7 @@ else if (part == "u") translate([0, 0, YWEB + WEB_T]) rotate([-90, 0, 0]) u();  
 else if (part == "mount_base") translate([0, CY, PC_Z]) rotate([-tilt, 0, 0]) translate([0, -CY, -PC_Z]) base();
 else if (part == "mount_u") u();
 else if (part == "hanger") translate([0, 0, H_TOP]) rotate([180, 0, 0]) hanger();     // upside down, on its top
+                                        // (snap: supports under the low front wall and ends)
 else if (part == "mount_hanger") color("orange") hanger();
 else if (part == "check_hanger_u") intersection() { hanger(); translate([0, 0, 0.02]) u(); }   // resting on the floor is not a clash
 else if (part == "check_hanger_lift")     // the U lifted 1 mm: the snap's tooth holds it (not empty)

@@ -50,15 +50,14 @@ conserva sus agujeros M3, así que se puede seguir atornillando directamente al 
 
 El colgador es una ranura abierta por arriba, del grosor del alma de la U más 0,15 mm por cada lado:
 el alma baja por ella y se apoya en el fondo, y la parte de atrás, la pared delantera y los dos
-extremos no la dejan moverse. La pared delantera es tan alta como el alma, con dos agujeros de 8,5 mm
-delante de los tornillos M3 para el destornillador.
+extremos no la dejan moverse. Dos versiones, para probar cuál va mejor:
 
 | Fichero | Colgador | Impresión |
 |---|---|---|
-| `lidar-hanger.stl` | Liso: la U se queda por su peso y sale tirando hacia arriba | Boca abajo (la parte de arriba sobre la cama), ya orientado; sin soportes |
-| `lidar-hanger-snap.stl` | Con seguro: una lengüeta de la pared delantera hace clic sobre el borde de arriba del alma al bajar la U. Para sacarla, empuja hacia delante la pestaña de la lengüeta y levanta | Igual |
+| `lidar-hanger.stl` | Liso: la pared delantera tan alta como el alma, con dos agujeros de 8,5 mm delante de los tornillos M3 para el destornillador. La U se queda por su peso y sale tirando hacia arriba | Boca abajo (la parte de arriba sobre la cama), ya orientado; sin soportes |
+| `lidar-hanger-snap.stl` | Con seguro: la pared delantera y los extremos de solo 14 mm, así la U entra más fácil, y una lengüeta que hace clic sobre el borde de arriba del alma al bajar la U. Para sacarla, empuja hacia delante la pestaña de la lengüeta y levanta | Boca abajo, ya orientado, con soportes desde la cama bajo la pared delantera baja y los extremos |
 
-1. Atornilla el colgador al droide (2 x M3 avellanados, por los agujeros de su pared delantera).
+1. Atornilla el colgador al droide (2 x M3 avellanados; en el liso, por los agujeros de su pared delantera).
 2. Pon el lidar en la base y la base en la U, como arriba.
 3. Baja el alma de la U por la ranura (con seguro: hasta que haga clic).
 
