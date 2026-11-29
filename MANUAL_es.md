@@ -468,7 +468,12 @@ al pasar el ratón se ven el rango visto y los límites. **every** elige cada cu
   color) y la señal WiFi. **Details**: cuánto lleva encendida, cuántas veces ha arrancado y por qué
   arrancó la última vez (*crash*, *watchdog* o *brownout* salen en rojo), cuántas veces se le ha
   caído la WiFi y por qué, lo rápido que contesta, qué está buscando y a qué ritmo, sus clientes, la
-  memoria y el firmware. Una cámara con firmware antiguo enseña solo una parte.
+  memoria y el firmware (y la partición desde la que arranca: *on trial* justo después de actualizarla).
+  Una cámara con firmware antiguo enseña solo una parte. **Update firmware** (cámara ESP32-P4): compila
+  `firmware/r2_domecam_p4` en un ordenador, pulsa el botón y elige `build/r2_domecam_p4.bin`. La Pi
+  se lo manda a la cámara por la WiFi de R2; la cámara lo comprueba, arranca con él (medio minuto sin
+  caras) y, si el firmware nuevo no vuelve a la WiFi, vuelve al que tenía. No con un modo automático
+  en marcha. La primera vez la cámara lo necesita por USB (`firmware/r2_domecam_p4/README.md`).
 
 ### Setup → File
 

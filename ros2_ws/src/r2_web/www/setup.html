@@ -722,7 +722,17 @@
     </dialog>
     <dialog class="r2modal" id="dlg-cam" aria-labelledby="dlg-cam-h">
       <h3 id="dlg-cam-h"><i class="fa-solid fa-video"></i><span id="dlg-cam-name">camera</span><button type="button" class="r2modal-x" title="Close (Esc)"><i class="fa-solid fa-xmark"></i></button></h3>
-      <div class="body"><dl class="sysdl" id="cam-info"></dl></div>
+      <div class="body"><dl class="sysdl" id="cam-info"></dl>
+        <h4 class="sysh4"><i class="fa-solid fa-download"></i>Firmware</h4>
+      <div class="sysboard">
+        <p class="help">For an ESP32-P4 dome camera: build its firmware on a computer (<code>firmware/r2_domecam_p4</code>) and pick its <code>build/r2_domecam_p4.bin</code>. The Pi sends it to the camera over R2's WiFi; the first time, the camera needs it by USB.</p>
+        <div class="row"><span></span><span><input type="file" id="ota-file" accept=".bin" hidden>
+          <button class="primary" id="ota-pick" title="Pick the camera's new firmware (.bin) and send it over R2's WiFi (not while an automatic mode drives)"><i class="fa-solid fa-upload"></i>Update firmware</button></span></div>
+        <p class="status" id="ota-step" hidden></p>
+        <div class="fwbar" id="ota-bar" hidden><i id="ota-barfill"></i><span id="ota-barpct"></span></div>
+        <p class="status warn" id="ota-warn" hidden><i class="fa-solid fa-triangle-exclamation"></i>Do not turn R2 off until it says it is done. The camera stops finding faces for about half a minute while it restarts.</p>
+      </div>
+      </div>
     </dialog>
   </section>
 

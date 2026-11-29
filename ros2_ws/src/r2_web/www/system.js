@@ -9,7 +9,7 @@ import { createBoardView } from './boardview.js';
 import { publish, subscribe } from './rosbridge.js';
 import { confirmDialog } from './dialog.js';
 import {
-  CAM_TEMP_ZONES, RSSI_ZONES, TELEMETRY_PERIODS, camLines, flashProgress, wifiRows, CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, bytes, ringBands, ringFill, displayButtons, firmwareText, minMax, pct, throttleText,
+  CAM_TEMP_ZONES, RSSI_ZONES, TELEMETRY_PERIODS, camLines, flashProgress, otaProgress, wifiRows, CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, bytes, ringBands, ringFill, displayButtons, firmwareText, minMax, pct, throttleText,
   uptime, versionText, zone,
 } from './systemfmt.js';
 
@@ -144,7 +144,9 @@ export function createSystemTab() {
     if (!b) return;
     camShown = b.dataset.cam;
     showCamInfo(camShown);
+    showOta();
     $('dlg-cam').showModal();
+    loadOta();
   });
   $('dlg-cam').addEventListener('close', () => { camShown = null; });
   // every modal: its button opens it, the × or a click outside closes it (Esc too, by itself)
@@ -152,6 +154,70 @@ export function createSystemTab() {
   document.querySelectorAll('#system dialog.r2modal').forEach((d) => {
     d.querySelector('.r2modal-x').addEventListener('click', () => d.close());
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  });
+
+  // ---------- a dome camera's firmware over R2's WiFi (POST/GET api/domecam/ota) ----------
+  let ota = null, otaTimer = null, otaStepState = null, otaStepAt = 0, otaUpload = null;
+  const OTA_BUSY = ['starting', 'checking', 'sending', 'restarting'];
+  function showOta() {
+    const state = otaUpload ? 'uploading' : ota && ota.camera === camShown ? ota.state : 'idle';
+    const busy = state === 'uploading' || OTA_BUSY.includes(state);
+    const other = !otaUpload && ota && OTA_BUSY.includes(ota.state) && ota.camera !== camShown;
+    const step = $('ota-step');
+    step.hidden = !(busy || other || ['done', 'failed'].includes(state));
+    step.className = `status ${state === 'failed' ? 'bad' : state === 'done' ? 'ok' : 'warn'}`;
+    step.replaceChildren();      // text from the Pi and the camera goes in as text, never as HTML
+    if (busy) {
+      const spin = document.createElement('i');
+      spin.className = 'fa-solid fa-spinner fa-spin';
+      step.append(spin);
+    }
+    step.append(other ? `Updating ${ota.camera}…`
+      : state === 'uploading' ? `Sending ${otaUpload.name} to the Pi…`
+      : busy ? `${ota.step_text}…`
+      : state === 'failed' ? `Failed: ${ota.error}`
+      : state === 'done' ? `Updated: ${ota.camera} runs the firmware built ${ota.after.built} (${ota.after.app})` : '');
+    if (state !== otaStepState) { otaStepState = state; otaStepAt = Date.now(); }
+    const showBar = busy || state === 'done' || state === 'failed';
+    $('ota-bar').hidden = !showBar;
+    $('ota-warn').hidden = !busy;
+    if (showBar) {
+      const p = state === 'failed' ? 100 : otaProgress(state, (Date.now() - otaStepAt) / 1000);
+      $('ota-barfill').style.width = `${p}%`;
+      $('ota-barpct').textContent = state === 'failed' ? 'failed' : `${p} %`;
+      $('ota-bar').classList.toggle('bad', state === 'failed');
+    }
+    $('ota-pick').disabled = busy || other;
+    clearTimeout(otaTimer);
+    if ((busy || other) && visible) otaTimer = setTimeout(loadOta, 1000);
+  }
+  async function loadOta() {
+    try { ota = await (await fetch('api/domecam/ota', { cache: 'no-store' })).json(); } catch { /* restarting */ }
+    showOta();
+  }
+  $('ota-pick').addEventListener('click', () => { $('ota-file').value = ''; $('ota-file').click(); });
+  $('ota-file').addEventListener('change', async () => {
+    const file = $('ota-file').files[0], name = camShown;
+    if (!file || !name) return;
+    const ok = await confirmDialog({ title: `Update ${name}'s firmware?`, icon: 'fa-video', ok: 'Update firmware',
+      lines: [`${file.name} · ${bytes(file.size)}`,
+        'The Pi sends it to the camera over R2's WiFi; the camera checks it, restarts into it and goes back to the firmware it has now if the new one does not get onto the WiFi.'],
+      warn: 'Do not turn R2 off until it says it is done. The camera stops finding faces for about half a minute.' });
+    if (!ok) return;
+    otaUpload = file;
+    showOta();
+    let res;
+    try {
+      res = await (await fetch(`api/domecam/ota?camera=${encodeURIComponent(name)}`,
+        { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } })).json();
+    } catch { res = { error: 'the Pi does not answer' }; }
+    otaUpload = null;
+    if (res.error) {
+      ota = { camera: name, state: 'failed', error: res.error };
+      showOta();
+      return;
+    }
+    loadOta();
   });
 
   // ---------- R2's own WiFi: the access point's channel (GET api/wifi, POST survey / move) ----------

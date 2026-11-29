@@ -120,6 +120,25 @@ test('dome camera lines and WiFi reasons', async () => {
   assert.equal(zone(82, CAM_TEMP_ZONES).cls, 'bad');
 });
 
+test('dome camera firmware line: the partition it runs from, on trial after an update', async () => {
+  const { camLines } = await import('../www/systemfmt.js');
+  const fwOf = (s) => Object.fromEntries(camLines(s).map(([k, v, c]) => [k, [v, c]])).firmware;
+  const base = { fw: '1', built: 'Nov 29 2026 08:48:57', sensor: 'OV5647', sensor_mode: '1280x960' };
+  assert.equal(fwOf(base)[0], '1 · built Nov 29 2026 08:48:57 · OV5647 1280x960');
+  assert.equal(fwOf({ ...base, app: 'ota_1', app_pending: 0 })[0], '1 · built Nov 29 2026 08:48:57 · ota_1 · OV5647 1280x960');
+  assert.deepEqual(fwOf({ ...base, app: 'ota_0', app_pending: 1 }),
+    ['1 · built Nov 29 2026 08:48:57 · ota_0, on trial · OV5647 1280x960', 'warn']);
+});
+
+test('dome camera update progress: upload, send, restart, 100 when done', async () => {
+  const { otaProgress } = await import('../www/systemfmt.js');
+  assert.equal(otaProgress('done', 0), 100);
+  assert.equal(otaProgress('idle', 3), 0);
+  assert.equal(otaProgress('uploading', 0), 0);
+  assert.ok(otaProgress('sending', 0) >= 20 && otaProgress('sending', 10000) < 75);
+  assert.ok(otaProgress('restarting', 0) >= 75 && otaProgress('restarting', 10000) < 100);
+});
+
 test('flash progress: each step in its slice, creeping with time, 100 when done', async () => {
   const { flashProgress } = await import('../www/systemfmt.js');
   assert.equal(flashProgress('done', 0), 100);

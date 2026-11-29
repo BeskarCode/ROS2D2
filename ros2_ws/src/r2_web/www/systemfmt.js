@@ -115,7 +115,10 @@ export function camLines(s, ms) {
       s.detect === 1 && s.faces_fps < 10 ? 'warn' : ''],
     ['clients', `faces ${s.faces_clients ?? 0} · video ${s.stream_clients ?? 0}`, ''],
     ['memory', `${bytes(s.heap)} internal · ${bytes(s.psram_free)} PSRAM free`, s.heap < 40000 ? 'warn' : ''],
-    ['firmware', `${s.fw || '?'}${s.built ? ` · built ${s.built}` : ''} · ${s.sensor || 'no camera'} ${s.sensor_mode || ''}`.trim(), ''],
+    // app: the partition it runs from (firmware that can be updated over the WiFi); on trial = just
+    // updated, not yet back on the WiFi (it goes back to the one before if it does not get there)
+    ['firmware', `${s.fw || '?'}${s.built ? ` · built ${s.built}` : ''}${s.app ? ` · ${s.app}${s.app_pending ? ', on trial' : ''}` : ''} · ${s.sensor || 'no camera'} ${s.sensor_mode || ''}`.trim(),
+      s.app_pending ? 'warn' : ''],
   ];
   return lines;
 }
@@ -126,8 +129,18 @@ export function camLines(s, ms) {
 const FLASH_STEPS = { starting: [0, 3, 5], pulling: [3, 10, 30], compiling: [10, 80, 240], releasing: [80, 85, 5],
   flashing: [85, 93, 15], waiting: [93, 99, 20] };
 export function flashProgress(state, secs) {
+  return progress(FLASH_STEPS, state, secs);
+}
+// A dome camera's firmware over the WiFi: the browser uploads it to the Pi, the Pi sends it to the
+// camera, the camera restarts and gets back onto the WiFi (GET api/domecam/ota)
+const OTA_STEPS = { uploading: [0, 15, 5], starting: [15, 18, 2], checking: [15, 20, 2], sending: [20, 75, 20],
+  restarting: [75, 99, 20] };
+export function otaProgress(state, secs) {
+  return progress(OTA_STEPS, state, secs);
+}
+function progress(steps, state, secs) {
   if (state === 'done') return 100;
-  const s = FLASH_STEPS[state];
+  const s = steps[state];
   if (!s) return 0;
   const [from, to, expect] = s;
   const f = 1 - Math.exp(-Math.max(0, secs) / expect);   // fast at first, slower as it goes past the usual time

@@ -444,8 +444,13 @@ it is read (1 to 30 s; the Pico is still asked every 2 s so it keeps sending).
   busy each core is (core 0: WiFi and web; core 1: the face or colour finder) and the WiFi signal.
   **Details**: how long it has been up, how many times it has started and why it last did (a
   *crash*, *watchdog* or *brownout* shows in red), how many times the WiFi dropped and why, how fast
-  it answers, what it is finding and how often, its clients, memory and firmware. A camera with older
-  firmware shows only part of it.
+  it answers, what it is finding and how often, its clients, memory and firmware (and the partition it
+  runs from: *on trial* just after an update). A camera with older firmware shows only part of it.
+  **Update firmware** (ESP32-P4 camera): build `firmware/r2_domecam_p4` on a computer, press it and pick
+  `build/r2_domecam_p4.bin`. The Pi sends it to the camera over R2's WiFi; the camera checks it,
+  restarts into it (about half a minute without faces) and, if the new firmware does not get back
+  onto the WiFi, goes back to the one it had. Not while an automatic mode drives. The first time the
+  camera needs it by USB (`firmware/r2_domecam_p4/README.md`).
 
 ### Setup → File
 

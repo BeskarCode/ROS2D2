@@ -43,6 +43,9 @@ and a small HTTP API for what ROS topics cannot do:
                       to the quietest (r2-wifi-channel, setup/install_wifi_channel.sh)
   GET  /api/domecams    each network camera's own /status (temperature, load, WiFi, reboots...),
                       asked now (System tab telemetry)
+  POST /api/domecam/ota?camera=<name>   body: an ESP32-P4 camera's r2_domecam_p4.bin (at most 8 MiB);
+                      the Pi sends it to that camera's :80/ota and waits for it to come back with it
+  GET  /api/domecam/ota  that update's state (System tab)
   GET  /api/lidar/usb   the lidar's USB: connected, disconnected (here, in software) or absent
   POST /api/lidar/usb   {"connected": bool}: unplug it in software (motor stopped first) or plug
                       it back (root script r2-lidar-usb, setup/install_lidar_usb.sh)
@@ -57,6 +60,7 @@ import os
 import subprocess
 import threading
 import time
+import urllib.parse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import rclpy
@@ -80,7 +84,8 @@ from r2_web.lidar_api import lidar_needs_restart
 from r2_web.lidar_usb_api import set_usb, usb_state
 from r2_web.cameras_api import ModesCache, save_cameras
 from r2_web.domecam_api import domecams_payload
-from r2_web.http_body import BadBody, body_length, origin_ok, own_names
+from r2_web.domecam_ota import MAX_FIRMWARE, DomecamOta, base_url
+from r2_web.http_body import MAX_BODY, BadBody, body_length, origin_ok, own_names
 from r2_web.http_cache import cache_control, etag
 from r2_web.ws_probe import probe
 from r2_web import wifi_api
@@ -136,6 +141,7 @@ class Handler(SimpleHTTPRequestHandler):
     on_modes_saved = staticmethod(lambda: None)
     on_remote_saved = staticmethod(lambda: None)
     firmware = None             # FirmwareJob, set by the node
+    domecam_ota = None          # DomecamOta, set by the node
     prev_stat = None            # the last /proc/stat sample, for the CPU %
     stat_lock = threading.Lock()
 
@@ -182,6 +188,23 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _domecam_ota(self, raw):
+        """(code, body) for POST /api/domecam/ota?camera=<name>: start sending raw to that camera."""
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        name = (query.get("camera") or [""])[0]
+        if raw is None:                      # the body did not all arrive
+            return 400, {"error": "the firmware did not arrive whole: try again"}
+        try:
+            cameras = load_cameras(config_path(self.default_config))
+        except (OSError, yaml.YAMLError) as e:
+            return 500, {"error": str(e)}
+        base = base_url((cameras.get(name) or {}).get("source"))
+        if not base:
+            return 400, {"error": f"{name or '?'} is not a network camera in cameras.yaml"}
+        res = self.domecam_ota.start(name, base, raw)
+        why = {"busy": "already updating a camera", "blocked": "stop the automatic mode first"}
+        return (200, {"ok": True}) if res == "ok" else (409, {"error": why.get(res, res)})
+
     def do_GET(self):
         if self.path.split("?")[0] == "/api/nav":
             return self._json(200, nav_payload(self.nav_default, NAV_USER_CONFIG))
@@ -203,6 +226,8 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, yaml.YAMLError) as e:
                 return self._json(500, {"error": str(e)})
             return self._json(200, domecams_payload(cameras))
+        if self.path.split("?")[0] == "/api/domecam/ota":
+            return self._json(200, self.domecam_ota.status())
         if self.path.split("?")[0] == "/api/firmware":
             return self._json(200, self.firmware.status())
         if self.path.split("?")[0] == "/api/ping":
@@ -236,8 +261,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.close_connection = True
             return self._json(403, {"error": "the console only takes orders from its own pages"})
         try:
-            n = body_length(self.headers)
-            raw = self.rfile.read(n)             # every route: the whole body, at most 1 MiB
+            # every route: the whole body, at most 1 MiB; a dome camera's firmware up to 8 MiB
+            n = body_length(self.headers, MAX_FIRMWARE if route == "/api/domecam/ota" else MAX_BODY)
+            raw = self.rfile.read(n)
         except BadBody as e:
             self.close_connection = True         # what is left of it cannot be skipped
             return self._json(400, {"error": str(e)})
@@ -288,6 +314,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, self.firmware.status())
             res = self.firmware.flash() if route.endswith("flash") else self.firmware.retry()
             return self._json(200 if res == "ok" else 409, {"ok": True} if res == "ok" else {"error": res})
+        if route == "/api/domecam/ota":
+            return self._json(*self._domecam_ota(raw if len(raw) == n else None))
         if route in ("/api/wifi/survey", "/api/wifi/move"):
             return self._json(*(wifi_api.survey() if route.endswith("survey") else wifi_api.move()))
         if route == "/api/lidar/usb":
@@ -365,6 +393,7 @@ class WebServerNode(Node):
         self.pub_heartbeat = self.create_publisher(String, "/web/heartbeat", 1)
         self.create_timer(1.0, lambda: self.pub_heartbeat.publish(String(data=str(int(time.time())))))
         threading.Thread(target=self._watch_rosbridge, daemon=True).start()
+        Handler.domecam_ota = DomecamOta(autonomous=self._autonomous)
         Handler.firmware = FirmwareJob(release=self._release, pico_state=lambda: self._latest("/pico/state", 3.0),
                                        autonomous=self._autonomous)
         handler = functools.partial(Handler, directory=root)
