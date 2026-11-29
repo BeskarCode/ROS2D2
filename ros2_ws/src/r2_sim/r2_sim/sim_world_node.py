@@ -26,7 +26,6 @@ import os
 import re
 import time
 
-import rclpy
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
@@ -175,8 +174,10 @@ class SimWorld(Node):
             return "press: button, stick, controller or mode:<goto|forward|patrol|follow|free>"
         try:
             fd = os.open(self.get_parameter("mega_ctl").value, os.O_WRONLY | os.O_NONBLOCK)
-            os.write(fd, (word + "\n").encode())
-            os.close(fd)
+            try:
+                os.write(fd, (word + "\n").encode())
+            finally:
+                os.close(fd)                       # also when the write fails (NAV-12)
         except OSError as e:
             return f"press: the fake Mega is not running ({e.strerror})"
         return None
@@ -249,15 +250,8 @@ class SimWorld(Node):
 
 
 def main():
-    rclpy.init()
-    node = SimWorld()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    from r2_sensors.spin import run      # the EventsExecutor: sim_world is the simulator's busiest node (NAV-8)
+    run(SimWorld)
 
 
 if __name__ == "__main__":

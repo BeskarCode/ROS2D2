@@ -42,7 +42,6 @@ import copy
 import json
 import math
 import os
-import re
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -74,7 +73,7 @@ BLOCKED_MODES = ("turn", "reverse", "wait")
 WANDER_RANGES = {"max_speed": (0.05, 0.4), "radius": (0.5, 10), "pause_chance": (0, 1), "greet_size": (0.02, 0.5),
                  "greet_s": (2, 60), "greet_cooldown_s": (0, 300), "blocked_s": (1, 20), "heading_home_deg": (0, 90)}
 WANDER_PAIRS = {"turn_every_s": (2, 120), "turn_deg": (10, 180), "pause_s": (0.5, 30)}   # [min, max] within these
-SOUND = re.compile(r"^(S1|S3|MD):[ -~]{1,20}$")
+from r2_nav.sound import SOUND  # noqa: E402  (here too: the navigator and older code import it from nav_core)
 
 REVERSE_SPEED = 0.15     # m/s
 OBSTACLE_QUIET = 3.0     # s between two "obstacle" sounds

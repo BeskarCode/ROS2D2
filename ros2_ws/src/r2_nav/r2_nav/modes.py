@@ -12,7 +12,7 @@ import os
 
 import yaml
 
-from r2_nav.nav_core import SOUND
+from r2_nav.sound import SOUND
 
 USER_MODES = os.path.expanduser("~/.config/ros2d2/modes.yaml")
 MODES = ("goto", "forward", "patrol", "follow", "free", "come")      # come last, like the firmware's MODE_COME

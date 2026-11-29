@@ -137,6 +137,7 @@ class World:
         self.next_id = max((o["id"] for o in self.obstacles), default=0) + 1
         self._initial = (copy.deepcopy(self.obstacles), list(self.pose))
         self.name = None                # the preset it came from, if any
+        self._geom_key = self._geom = None     # geometry()'s cache
 
     @classmethod
     def empty(cls):
@@ -257,17 +258,30 @@ class World:
         return best[1] if best else None
 
     # ---------- what a beam hits ----------
-    def cast(self, x, y, angle, max_d, z_at):
+    def geometry(self):
+        """The room's walls and each obstacle's segments (or circle), built once and kept until the
+        room or an obstacle changes (NAV-5: a scan casts 720 rays, and building them for every ray
+        was most of the simulator's work). The key is the values themselves, so a change made
+        in place (the node's "move") is seen too."""
+        key = (tuple(self.room), tuple((o["kind"], o["x"], o["y"], o.get("w"), o.get("h"), o.get("r"), o["height"])
+                                       for o in self.obstacles))
+        if self._geom_key != key:
+            walls = _walls(self.room)
+            things = [(o["height"], o if o["kind"] == "post" else None, None if o["kind"] == "post" else _box_segs(o))
+                      for o in self.obstacles]
+            self._geom_key, self._geom = key, (walls, things)
+        return self._geom
+
+    def cast(self, x, y, angle, max_d, z_at, geom=None):
         """Distance along a ray, or None beyond max_d. z_at(d): the beam's lowest height at
-        distance d; anything lower than that is missed (walls are always hit)."""
+        distance d; anything lower than that is missed (walls are always hit). geom: geometry(),
+        when the caller casts many rays of one moment."""
+        walls, things = geom or self.geometry()
         dx, dy = math.cos(angle), math.sin(angle)
-        best = min(_ray_seg(x, y, dx, dy, s) for s in _walls(self.room))
-        for o in self.obstacles:
-            if o["kind"] == "post":
-                d = _ray_circle(x, y, dx, dy, o)
-            else:
-                d = min(_ray_seg(x, y, dx, dy, s) for s in _box_segs(o))
-            if d < best and z_at(d) <= o["height"]:
+        best = min(_ray_seg(x, y, dx, dy, s) for s in walls)
+        for height, circle, segs in things:
+            d = _ray_circle(x, y, dx, dy, circle) if circle is not None else min(_ray_seg(x, y, dx, dy, s) for s in segs)
+            if d < best and z_at(d) <= height:
                 best = d
         return best if best <= max_d else None
 
@@ -292,9 +306,10 @@ class SensorSim:
         inc = math.radians(step_deg)
         n = int(round(2 * math.pi / inc))
         out = []
+        geom = world.geometry()
         for i in range(n):
             a = -math.pi + i * inc
-            d = world.cast(x, y, a0 + a, lidar["range_max"], lambda _d: lidar["z"])
+            d = world.cast(x, y, a0 + a, lidar["range_max"], lambda _d: lidar["z"], geom)
             if d is not None and world.noise:
                 d = max(lidar["range_min"], d + self.rng.gauss(0, 0.01))
             out.append(math.inf if d is None else d)

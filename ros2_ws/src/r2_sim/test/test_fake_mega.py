@@ -82,3 +82,14 @@ def test_control_mode_word(mega):
     mega.on_control("mode patrol")                 # the same: off
     mega.on_control("mode dance")                  # unknown: nothing
     assert said(mega) == ["AUTO ON forward", "AUTO ON patrol", "AUTO OFF button"]
+
+
+def test_the_log_rolls_over_and_never_grows_without_end(tmp_path):
+    # NAV-12: past its size it starts again; the previous one stays as <log>.1
+    path = str(tmp_path / "mega.log")
+    log = fm.CappedLog(path, max_bytes=100)
+    for i in range(50):
+        log.write(f"line {i:03d}\n")
+    import os
+    assert os.path.getsize(path) <= 100 + 9 and os.path.getsize(path + ".1") <= 100 + 9
+    assert "line 049" in open(path).read()

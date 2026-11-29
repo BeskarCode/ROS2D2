@@ -209,3 +209,43 @@ def test_sensors_to_publish_skips_off():
     s = {"lidar": {"type": "rplidar_c1"}, "tof_front": {"type": "vl53l0x"}, "sonar_rear": {"type": "hcsr04"}}
     assert sorted(sensors_to_publish(s, {"lidar", "sonar_rear"})) == ["tof_front"]
     assert sorted(sensors_to_publish(s, set())) == ["lidar", "sonar_rear", "tof_front"]
+
+
+# ---- NAV-5: the cached geometry gives what rebuilding it on every ray gave, after any change
+def _old_cast(world, x, y, angle, max_d, z_at):
+    from r2_sim.world import _box_segs, _ray_circle, _ray_seg, _walls
+    dx, dy = math.cos(angle), math.sin(angle)
+    best = min(_ray_seg(x, y, dx, dy, s) for s in _walls(world.room))
+    for o in world.obstacles:
+        d = _ray_circle(x, y, dx, dy, o) if o["kind"] == "post" else min(_ray_seg(x, y, dx, dy, s) for s in _box_segs(o))
+        if d < best and z_at(d) <= o["height"]:
+            best = d
+    return best if best <= max_d else None
+
+
+def _same_as_before(world):
+    import random as _r
+    rng = _r.Random(7)
+    for _ in range(300):
+        x, y, a = rng.uniform(-2.5, 2.5), rng.uniform(-1.8, 1.8), rng.uniform(-math.pi, math.pi)
+        z = rng.choice([0.05, 0.2, 0.9])
+        assert world.cast(x, y, a, 6.0, lambda _d: z) == _old_cast(world, x, y, a, 6.0, lambda _d: z)
+
+
+def test_cached_cast_follows_every_change_of_the_room():
+    from r2_sim.world import World
+    w = World.default()
+    _same_as_before(w)
+    w.apply({"op": "add", "kind": "box", "x": 1.5, "y": 1.0})
+    _same_as_before(w)
+    oid = w.obstacles[-1]["id"]
+    w.apply({"op": "move", "id": oid, "x": -1.5, "y": -1.0})
+    _same_as_before(w)
+    w.apply({"op": "remove", "id": 1})
+    _same_as_before(w)
+    w.apply({"op": "room", "name": "living"})
+    _same_as_before(w)
+    w.apply({"op": "reset"})
+    _same_as_before(w)
+    w.obstacles[0]["x"] += 0.3            # changed by hand, as the node's "move" does in place
+    _same_as_before(w)

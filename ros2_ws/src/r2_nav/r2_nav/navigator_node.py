@@ -26,7 +26,6 @@ Parameters: every key of nav.yaml (sounds as sounds.<event>), changeable live; `
 import math
 import os
 
-import rclpy
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped, Twist
 from nav_msgs.msg import Odometry

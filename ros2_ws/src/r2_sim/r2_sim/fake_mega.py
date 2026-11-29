@@ -10,7 +10,8 @@ It speaks the autonomous-mode and face-tracking protocol like the firmware (ENAB
   ROS:BIND:CLEAR / RESET / <COMBO>,<mode|none> -> BIND CLEAR / BIND RESET / BIND OK <COMBO> <mode>,
     or ERR BIND FULL (8 bindings) / ERR unknown combo / ERR unknown mode. Default: FOOT_PS_L2 -> goto.
   The mode that is on shows in the state line: AUTO ON <mode>.
-Every received line goes to the log with a timestamp.
+Every received line goes to the log with a timestamp; past LOG_MAX it starts again and keeps the
+previous one as <log>.1, so it never grows without end.
 
 The controllers are pretend too: write one word per line to the control FIFO
   button           PS + L2 on the foot Nav: presses whatever FOOT_PS_L2 is bound to
@@ -39,6 +40,25 @@ from r2_nav.modes import COMBOS
 MODES = ("goto", "forward", "patrol", "follow", "free", "come")
 MAX_BINDINGS = 8
 DEFAULT_BINDINGS = {"FOOT_PS_L2": "goto"}
+
+LOG_MAX = 5 * 1024 * 1024       # bytes of log before it starts a new one (the old one stays as <log>.1)
+
+
+class CappedLog:
+    """A line-buffered append log that rolls over to <path>.1 past max_bytes (NAV-12: it grew
+    without end, run after run)."""
+
+    def __init__(self, path, max_bytes=LOG_MAX):
+        self.path, self.max = path, max_bytes
+        self.f = open(path, "a", buffering=1)
+
+    def write(self, text):
+        self.f.write(text)
+        if self.f.tell() > self.max:
+            self.f.close()
+            os.replace(self.path, self.path + ".1")
+            self.f = open(self.path, "a", buffering=1)
+
 
 ser = log = None
 auto_on = False
@@ -192,7 +212,7 @@ def main(argv=None):
     if not os.path.exists(ctl_path):
         os.mkfifo(ctl_path)
     ctl = os.open(ctl_path, os.O_RDONLY | os.O_NONBLOCK)
-    log = open(log_path, "a", buffering=1)
+    log = CappedLog(log_path)
     say("AUTO OFF boot")
     say("TRACK OFF boot")
     buf = b""

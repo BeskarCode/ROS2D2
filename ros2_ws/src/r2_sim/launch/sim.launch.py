@@ -24,8 +24,9 @@ def generate_launch_description():
         ExecuteProcess(cmd=["socat", f"pty,raw,echo=0,link={BRIDGE_SIDE}", f"pty,raw,echo=0,link={MEGA_SIDE}"],
                        name="mega_pty", output="log"),
         TimerAction(period=1.0, actions=[
-            ExecuteProcess(cmd=["ros2", "run", "r2_sim", "fake_mega", MEGA_SIDE, MEGA_LOG, MEGA_CTL],
-                           name="fake_mega", output="log"),
+            # its own executable, not through "ros2 run" (that stayed alive beside it: ~15 MB, NAV-17)
+            Node(package="r2_sim", executable="fake_mega", arguments=[MEGA_SIDE, MEGA_LOG, MEGA_CTL],
+                 output="log"),
         ]),
         TimerAction(period=2.0, actions=[
             Node(package="r2_shadow_bridge", executable="mega_bridge", name="mega_bridge",

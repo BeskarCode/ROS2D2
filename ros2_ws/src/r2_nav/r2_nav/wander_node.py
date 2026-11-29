@@ -25,7 +25,6 @@ import math
 import os
 import random
 
-import rclpy
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from nav_msgs.msg import Odometry

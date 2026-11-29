@@ -6,6 +6,7 @@ scan_crop then cuts it to what the droid does not hide, as with the real one.
     ros2 run r2_sensors fake_lidar
 """
 
+import array
 import math
 
 from rclpy.node import Node
@@ -26,6 +27,7 @@ class FakeLidar(Node):
         self.reloader = Reloader(lambda: config_path(default))
         self.pub = self.create_publisher(LaserScan, "scan_raw", 10)
         self.angles = [-math.pi + i * STEP for i in range(RAYS)]
+        self.cache = (None, None)       # (where the lidar is, its ranges): the room never moves (NAV-7)
         self.create_timer(1.0, self.reloader.poll)
         self.create_timer(0.1, self.publish)
         self.reloader.poll()
@@ -44,8 +46,17 @@ class FakeLidar(Node):
         msg.time_increment = 0.1 / RAYS
         msg.range_min = s["range_min"]
         msg.range_max = s["range_max"]
-        msg.ranges = fake_ranges((s["x"], s["y"]), math.radians(s["yaw_deg"]), self.angles, s["range_max"])
+        msg.ranges = self.ranges(s)
         self.pub.publish(msg)
+
+    def ranges(self, s):
+        """The pretend room is fixed: its scan only changes when sensors.yaml moves the lidar. Kept as
+        array('f'), which LaserScan takes without checking every value (a list costs ~30 us more)."""
+        key = (s["x"], s["y"], s["yaw_deg"], s["range_max"])
+        if self.cache[0] != key:
+            self.cache = (key, array.array("f", fake_ranges((s["x"], s["y"]), math.radians(s["yaw_deg"]),
+                                                            self.angles, s["range_max"])))
+        return self.cache[1]
 
 
 def main():

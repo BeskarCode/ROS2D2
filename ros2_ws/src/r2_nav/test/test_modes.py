@@ -123,3 +123,12 @@ def test_come_sounds_are_validated():
             parse_modes(f"come: {{{k}: nope}}")
     with pytest.raises(ModesConfigError, match="come.camera"):
         parse_modes("come: {camera: ''}")
+
+
+def test_modes_does_not_load_numpy():
+    # NAV-17: the fake Mega imports modes.py; numpy (~20 MB) is not needed for its sound check
+    import subprocess
+    import sys
+    code = "import sys, r2_nav.modes; print('numpy' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "False"
