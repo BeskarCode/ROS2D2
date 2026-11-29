@@ -34,6 +34,15 @@ GRACE = 1.0                  # s after start(): no marker yet is not "lost" (the
 STATES = ("following", "waiting", "blocked", "searching", "lost", "recentring", "no data", "sensor lost")
 
 
+def turn_room(pts):
+    """True when nothing is within TURN_ROOM of the centre (no points: room). One numpy pass over
+    the N x 2 points instead of a Python loop over them (NAV-13)."""
+    pts = np.asarray(pts, dtype=float)
+    if not len(pts):
+        return True
+    return bool(np.hypot(pts[:, 0], pts[:, 1]).min() > TURN_ROOM)
+
+
 def sweep(e, length):
     """Dome units for a look round of `length` s, e s in: + a quarter, - half, + a quarter (net 0)."""
     q = length / 4
@@ -220,7 +229,7 @@ class Follower:
         else:
             self.blocked_since = None
 
-        room = all(math.hypot(x, y) > TURN_ROOM for x, y in pts)
+        room = turn_room(pts)
         if blocked or too_close:
             self.v = 0.0                                           # a stop is a stop: no ramp down
             w_want = max(-wm, min(wm, K_TURN * bearing)) if room else 0.0

@@ -152,3 +152,25 @@ def test_points_from_lidar_and_sensors_together():
     assert np.allclose(new, np.array(want), atol=1e-12)
     assert np.allclose(points_from(lidar, ranges, sensors), new)            # a list of points works the same
     assert points_from(None, {}, sensors).shape == (0, 2)
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_turn_room_same_as_the_plain_python_one(seed):
+    # NAV-13: "room to turn" with numpy gives what the per-point loop gave, on random points that
+    # often have something inside TURN_ROOM and often not
+    from r2_nav.follow_core import TURN_ROOM, turn_room
+    rng = random.Random(seed)
+    for _ in range(50):
+        n = rng.choice([1, 2, 10, 410])
+        pts = np.array([(rng.uniform(-3, 3), rng.uniform(-3, 3)) for _ in range(n)])
+        if rng.random() < 0.5:
+            pts *= rng.uniform(0.1, 0.3)
+        old = all(math.hypot(x, y) > TURN_ROOM for x, y in pts)
+        assert turn_room(pts) == old
+
+
+def test_turn_room_with_no_points_and_on_the_edge():
+    from r2_nav.follow_core import TURN_ROOM, turn_room
+    assert turn_room(np.empty((0, 2))) is True
+    assert turn_room(np.array([[TURN_ROOM + 1e-6, 0.0]])) is True
+    assert turn_room(np.array([[0.0, -TURN_ROOM]])) is False      # exactly at it: no room, as before
