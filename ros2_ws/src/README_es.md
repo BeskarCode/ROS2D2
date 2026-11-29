@@ -16,7 +16,7 @@ servicio `r2d2` los arranca todos con un único launch (`r2_bringup`).
 | [`r2_imu_bno085`](r2_imu_bno085) | La IMU Adafruit BNO085 en un UART de la Pi, con la orientación calculada por el propio chip (todavía no va en el launch principal) |
 | [`r2_sensors`](r2_sensors) | Dónde va cada sensor (`sensors.yaml`), el barrido del lidar recortado a lo que R2 no tapa, su motor |
 | [`r2_pico_bridge`](r2_pico_bridge) | Habla con la Pico que lee los sensores de distancia (VL53L0X, HC-SR04) |
-| [`r2_nav`](r2_nav) | Los modos automáticos: ir a un punto, avanzar, patrulla, seguir un color; y la odometría |
+| [`r2_nav`](r2_nav) | Los modos automáticos: ir a un punto, avanzar, patrulla, paseo libre, seguir un color, «R2 ven»; y la odometría |
 | [`r2_sim`](r2_sim) | Una habitación, un R2 y un Mega simulados, para probarlo todo sin el droide |
 | [`r2_web`](r2_web) | La consola web en el puerto 8080 |
 
