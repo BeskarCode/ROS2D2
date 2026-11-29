@@ -7,7 +7,7 @@ odometry, without wheel encoders, is good enough for a straight, closed map of t
     ros2 launch r2_nav mapping.launch.py               # with the droid (or the simulator) running
     ros2 service call /slam_toolbox/save_map slam_toolbox/srv/SaveMap "{name: {data: '/home/fernando/maps/casa'}}"
 
-Needs slam_toolbox (sudo apt install ros-jazzy-slam-toolbox ros-jazzy-nav2-map-server).
+Needs slam_toolbox (sudo apt install ros-$ROS_DISTRO-slam-toolbox ros-$ROS_DISTRO-nav2-map-server).
 """
 
 import os
@@ -25,7 +25,7 @@ def generate_launch_description():
         slam = get_package_share_directory("slam_toolbox")
     except PackageNotFoundError:
         return LaunchDescription([LogInfo(msg="[mapping.launch] slam_toolbox is not installed: "
-                                              "sudo apt install ros-jazzy-slam-toolbox ros-jazzy-nav2-map-server")])
+                                              "sudo apt install ros-$ROS_DISTRO-slam-toolbox ros-$ROS_DISTRO-nav2-map-server")])
     return LaunchDescription([
         DeclareLaunchArgument("slam_params", default_value=params, description="slam_toolbox's parameters"),
         IncludeLaunchDescription(
