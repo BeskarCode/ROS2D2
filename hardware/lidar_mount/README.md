@@ -53,7 +53,13 @@ moving. Two versions, to try which one goes better:
 | File | Hanger | Print |
 |---|---|---|
 | `lidar-hanger.stl` | Plain: the front wall as high as the web, with two 8.5 mm holes in front of the M3 screws for the screwdriver. The U stays in by its weight and lifts straight out | Upside down (its top on the bed), already oriented; no supports |
-| `lidar-hanger-snap.stl` | With a snap: the front wall and the ends only 14 mm high, so the U goes in more easily, and a tongue that clicks over the top edge of the web as the U goes down. To take it out, push the tongue's grip forward and lift | Upside down, already oriented, with supports from the bed under the low front wall and ends |
+| `lidar-hanger-snap-soft.stl`, `-medium.stl`, `-hard.stl` | With a snap: the front wall and the ends only 14 mm high, so the U goes in more easily, and a tongue that clicks over the top edge of the web as the U goes down. To take it out, push the tongue's grip forward and lift. Three clicks, to print all three and keep the one that suits your printer and filament (see below) | Upside down, already oriented, with supports from the bed under the low front wall and ends |
+
+| Click | Tongue (`T_T`) | Tooth over the web (`HOOK_D`) |
+|---|---|---|
+| soft | 1.8 mm | 1.2 mm |
+| medium | 2.4 mm | 1.6 mm |
+| hard | 3.0 mm | 2.0 mm |
 
 1. Screw the hanger to the droid (2 x M3 countersunk; on the plain one, through the holes in its front wall).
 2. Put the lidar on the base and the base in the U, as above.
@@ -73,7 +79,9 @@ openscad -o lidar-base.stl -D 'part="base"' lidar_mount.scad
 openscad -o lidar-u.stl    -D 'part="u"'    lidar_mount.scad
 openscad -o lidar-u-short.stl -D 'part="u"' -D 'STANDOFF=15' lidar_mount.scad
 openscad -o lidar-hanger.stl      -D 'part="hanger"' -D snap=false lidar_mount.scad
-openscad -o lidar-hanger-snap.stl -D 'part="hanger"' lidar_mount.scad
+openscad -o lidar-hanger-snap-soft.stl   -D 'part="hanger"' -D T_T=1.8 -D HOOK_D=1.2 lidar_mount.scad
+openscad -o lidar-hanger-snap-medium.stl -D 'part="hanger"' lidar_mount.scad
+openscad -o lidar-hanger-snap-hard.stl   -D 'part="hanger"' -D T_T=3.0 -D HOOK_D=2.0 lidar_mount.scad
 ```
 
 `part="mount"` gives both parts assembled (no lidar), `part="assembly"` with a rough C1 and

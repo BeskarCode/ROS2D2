@@ -39,9 +39,18 @@ def test_the_u_drops_in_without_touching(snap):
     assert render("check_hanger_u", snap=snap)[0]
 
 
-def test_the_snap_holds_the_u_down_and_the_plain_one_lets_it_lift():
-    assert not render("check_hanger_lift", snap=True)[0]
+CLICKS = {"soft": (1.8, 1.2), "medium": (2.4, 1.6), "hard": (3.0, 2.0)}   # tongue T_T, tooth HOOK_D
+
+
+def test_the_plain_one_lets_the_u_lift():
     assert render("check_hanger_lift", snap=False)[0]
+
+
+@pytest.mark.parametrize("click", CLICKS)
+def test_every_click_holds_the_u_down_and_lets_it_in(click):
+    t, d = CLICKS[click]
+    assert not render("check_hanger_lift", T_T=t, HOOK_D=d)[0]
+    assert render("check_hanger_u", T_T=t, HOOK_D=d)[0]
 
 
 @pytest.mark.parametrize("standoff,tilt", [(25, -27), (25, 45), (15, -14), (15, 45)])

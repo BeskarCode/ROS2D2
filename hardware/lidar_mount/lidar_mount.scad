@@ -8,7 +8,8 @@
 //   openscad -o lidar-u.stl    -D 'part="u"'    lidar_mount.scad
 //   openscad -o lidar-mount-assembled.stl -D 'part="mount"' lidar_mount.scad
 //   openscad -o lidar-hanger.stl      -D 'part="hanger"' -D snap=false lidar_mount.scad
-//   openscad -o lidar-hanger-snap.stl -D 'part="hanger"' lidar_mount.scad
+//   openscad -o lidar-hanger-snap-medium.stl -D 'part="hanger"' lidar_mount.scad   (soft: -D T_T=1.8 -D HOOK_D=1.2,
+//                                                  hard: -D T_T=3.0 -D HOOK_D=2.0)
 //   openscad -o assembly.png   -D 'part="assembly"' -D tilt=-20 lidar_mount.scad
 //
 // Units: mm. X = bolt axis (left-right), Y = towards the droid (+), Z = up.
@@ -21,7 +22,7 @@ part = "assembly";      // "base", "u", "hanger" (in print orientation), "mount"
 tilt = 0;               // assembly and check_hanger_tilt: degrees, + = the lidar's front goes up, - = down
 with_hanger = false;    // assembly: hang the U on the hanger
 u_lift = 0;             // assembly: the U, lidar and base this much higher (to show them going in)
-snap = true;            // hanger: true = a tongue snaps over the U (lidar-hanger-snap.stl), false = the U
+snap = true;            // hanger: true = a tongue snaps over the U (lidar-hanger-snap-*.stl), false = the U
                         // just sits in the slot by its weight (lidar-hanger.stl)
 
 // ---------- the real base (baselidar.stl: 56.35 x 55.15 x 1.55, 4 x M2.5 at 43 x 43) ----------

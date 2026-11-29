@@ -55,7 +55,13 @@ extremos no la dejan moverse. Dos versiones, para probar cuál va mejor:
 | Fichero | Colgador | Impresión |
 |---|---|---|
 | `lidar-hanger.stl` | Liso: la pared delantera tan alta como el alma, con dos agujeros de 8,5 mm delante de los tornillos M3 para el destornillador. La U se queda por su peso y sale tirando hacia arriba | Boca abajo (la parte de arriba sobre la cama), ya orientado; sin soportes |
-| `lidar-hanger-snap.stl` | Con seguro: la pared delantera y los extremos de solo 14 mm, así la U entra más fácil, y una lengüeta que hace clic sobre el borde de arriba del alma al bajar la U. Para sacarla, empuja hacia delante la pestaña de la lengüeta y levanta | Boca abajo, ya orientado, con soportes desde la cama bajo la pared delantera baja y los extremos |
+| `lidar-hanger-snap-soft.stl`, `-medium.stl`, `-hard.stl` | Con seguro: la pared delantera y los extremos de solo 14 mm, así la U entra más fácil, y una lengüeta que hace clic sobre el borde de arriba del alma al bajar la U. Para sacarla, empuja hacia delante la pestaña de la lengüeta y levanta. Tres clics, para imprimir los tres y quedarte con el que vaya mejor con tu impresora y tu filamento (ver abajo) | Boca abajo, ya orientado, con soportes desde la cama bajo la pared delantera baja y los extremos |
+
+| Clic | Lengüeta (`T_T`) | Diente sobre el alma (`HOOK_D`) |
+|---|---|---|
+| suave (soft) | 1,8 mm | 1,2 mm |
+| medio (medium) | 2,4 mm | 1,6 mm |
+| duro (hard) | 3,0 mm | 2,0 mm |
 
 1. Atornilla el colgador al droide (2 x M3 avellanados; en el liso, por los agujeros de su pared delantera).
 2. Pon el lidar en la base y la base en la U, como arriba.
@@ -74,7 +80,9 @@ openscad -o lidar-base.stl -D 'part="base"' lidar_mount.scad
 openscad -o lidar-u.stl    -D 'part="u"'    lidar_mount.scad
 openscad -o lidar-u-short.stl -D 'part="u"' -D 'STANDOFF=15' lidar_mount.scad
 openscad -o lidar-hanger.stl      -D 'part="hanger"' -D snap=false lidar_mount.scad
-openscad -o lidar-hanger-snap.stl -D 'part="hanger"' lidar_mount.scad
+openscad -o lidar-hanger-snap-soft.stl   -D 'part="hanger"' -D T_T=1.8 -D HOOK_D=1.2 lidar_mount.scad
+openscad -o lidar-hanger-snap-medium.stl -D 'part="hanger"' lidar_mount.scad
+openscad -o lidar-hanger-snap-hard.stl   -D 'part="hanger"' -D T_T=3.0 -D HOOK_D=2.0 lidar_mount.scad
 ```
 
 `part="mount"` saca las dos piezas montadas (sin lidar), y `part="assembly"` con un C1 aproximado y
