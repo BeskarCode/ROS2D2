@@ -47,7 +47,7 @@ from r2_nav.follow_core import Follower
 from r2_nav.modes import drives_in, load_modes, modes_path
 from r2_nav.nav_core import NavConfigError, config_path, is_lidar, load_nav
 from r2_nav.shaping import SensorInputs, lidar_pose
-from r2_nav.spin import spin
+from r2_nav.spin import run
 from r2_nav.wander_node import dome_settings
 from r2_sensors.config import Reloader, in_use
 from r2_sensors.config import config_path as sensors_path
@@ -219,6 +219,11 @@ class FollowNode(Node):
         self.inputs.on_range(name, self._now(), r if seen else None, self.nav_cfg["filter"])
 
     # ---------- the 10 Hz loop ----------
+    def on_exit(self):
+        """On the way out (r2_sensors.spin.run): stop what it was driving."""
+        if self.active:
+            self._stop_outputs()
+
     def _stop_outputs(self):
         self.pub_cmd.publish(Twist())
         self.pub_dome.publish(Int16(data=0))
@@ -292,17 +297,7 @@ class FollowNode(Node):
 
 
 def main():
-    rclpy.init()
-    node = FollowNode()
-    try:
-        spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
-        pass
-    finally:
-        if rclpy.ok() and node.active:
-            node._stop_outputs()
-        node.destroy_node()
-        rclpy.try_shutdown()
+    run(FollowNode)
 
 
 if __name__ == "__main__":

@@ -28,6 +28,7 @@ setup(
             "follow = r2_nav.follow_node:main",
             "wander = r2_nav.wander_node:main",
             "dead_reckoning = r2_nav.dead_reckoning_node:main",
+            "nav = r2_nav.nav_node:main",
         ],
     },
 )

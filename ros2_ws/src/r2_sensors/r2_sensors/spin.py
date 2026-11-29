@@ -35,15 +35,22 @@ def spin(*nodes):
 def run(*node_classes, args=None):
     """The whole main() of a node executable: init, build the nodes, spin them together, clean up.
     Several classes put several nodes in one process (one interpreter, rclpy and numpy instead of one
-    each, ~35 MB saved per node on the Pi)."""
+    each, ~35 MB saved per node on the Pi). A node's on_exit(), if it has one, runs before it is
+    destroyed."""
     rclpy.init(args=args)
     nodes = []
     try:
-        nodes = [cls() for cls in node_classes]
+        for cls in node_classes:
+            nodes.append(cls())            # one at a time: if one fails to start, the others still get cleaned up
         spin(*nodes)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         for node in nodes:
-            node.destroy_node()
+            on_exit = getattr(node, "on_exit", None)
+            try:
+                if on_exit is not None and rclpy.ok():
+                    on_exit()              # its last words, while it can still publish
+            finally:
+                node.destroy_node()
         rclpy.try_shutdown()

@@ -42,7 +42,7 @@ from r2_nav.nav_core import (BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Nav
                              config_path, course_fresh, declare_wander, is_lidar, load_nav, state_json,
                              wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
-from r2_nav.spin import spin
+from r2_nav.spin import run
 from r2_sensors.config import Reloader, in_use
 from r2_sensors.config import config_path as sensors_path
 
@@ -275,15 +275,7 @@ class NavigatorNode(Node):
 
 
 def main():
-    rclpy.init()
-    node = NavigatorNode()
-    try:
-        spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    run(NavigatorNode)
 
 
 if __name__ == "__main__":

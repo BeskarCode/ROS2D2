@@ -42,13 +42,12 @@ def generate_launch_description():
                               description="nav.yaml (the one in ~/.config/ros2d2 wins if it exists)"),
         DeclareLaunchArgument("dead_reckoning", default_value="true",
                               description="true: /odom from what went to the Mega + the IMU (false in the simulation)"),
-        Node(package="r2_nav", executable="navigator", name="navigator",
-             parameters=[{"config": LaunchConfiguration("nav_config")}], output="screen"),
-        Node(package="r2_nav", executable="follow", name="follow",
-             parameters=[{"config": LaunchConfiguration("nav_config")}], output="screen"),
-        # the head of Patrol and Free roam (the navigator is their legs)
-        Node(package="r2_nav", executable="wander", name="wander",
-             parameters=[{"config": LaunchConfiguration("nav_config")}], output="screen"),
+        # the navigator, follow and wander (the head of Patrol and Free roam; the navigator is their
+        # legs) share one process (NAV-11): one Python, rclpy and numpy instead of three, ~70 MB less
+        # on the Pi; each node keeps its name. respawn: an error in one of them would stop the three.
+        Node(package="r2_nav", executable="nav", arguments=["navigator", "follow", "wander"],
+             parameters=[{"config": LaunchConfiguration("nav_config")}], output="screen",
+             respawn=True, respawn_delay=2.0),
         Node(package="r2_nav", executable="dead_reckoning", name="dead_reckoning", output="screen",
              condition=IfCondition(LaunchConfiguration("dead_reckoning"))),
         *rf2o,

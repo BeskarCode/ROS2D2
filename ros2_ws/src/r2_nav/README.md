@@ -12,6 +12,10 @@ the Pi goes quiet or the stick is touched.
 | `follow` | **Follow a colour**: drives the feet and the dome after the colour marker (`/marker`, from `r2_vision`), keeping its distance; stops when it loses it. Also **come here**: when someone stares at the dome camera (the same face, still and looking straight at it, for `stare_s` seconds), it turns the body towards them, brings the dome to the centre, checks with the lidar that someone is there and comes to stop in front of them at `distance`, with the same safety as follow a colour |
 | `dead_reckoning` | Odometry without wheel encoders: what really went to the Mega, plus the IMU's heading and the lidar's odometry (`rf2o_laser_odometry`) when they are there. Not used in the simulator, which has its own |
 
+`nav.launch.py` runs `navigator`, `follow` and `wander` together in one process (the `nav` executable,
+`ros2 run r2_nav nav navigator follow wander`): one Python instead of three, about 70 MB less on the
+Pi. Each node keeps its own name, parameters and topics; `dead_reckoning` stays apart.
+
 The modes only drive where a sensor looks, and a sensor that stops answering counts as "something
 there", never as "the way is clear".
 

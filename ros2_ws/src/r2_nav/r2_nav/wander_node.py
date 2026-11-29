@@ -40,7 +40,7 @@ from vision_msgs.msg import Detection2DArray
 from r2_dome_tracker.control import Gains, bearing_deg, face_error
 from r2_dome_tracker.dome_tracker_node import cameras_from_config
 from r2_nav.nav_core import NavConfigError, config_path, declare_wander, load_nav, wander_param_error
-from r2_nav.spin import spin
+from r2_nav.spin import run
 from r2_nav.wander_core import Wander, head_plan, wander_active
 
 ODOM_STALE = 0.5     # s
@@ -109,6 +109,11 @@ class WanderNode(Node):
                                      lambda m, c=cam: self.width.__setitem__(c, m.width), sensor_qos)
         self.create_timer(1.0 / RATE_HZ, self._tick)
         self.get_logger().info(f"wander ready (cameras: {', '.join(self.cams) or 'none'})")
+
+    def on_exit(self):
+        """On the way out (r2_sensors.spin.run): the dome stops."""
+        if self.head_mode is not None:
+            self.pub_dome.publish(Int16(data=0))
 
     def _now(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -179,17 +184,7 @@ class WanderNode(Node):
 
 
 def main():
-    rclpy.init()
-    node = WanderNode()
-    try:
-        spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
-        pass
-    finally:
-        if rclpy.ok() and node.head_mode is not None:
-            node.pub_dome.publish(Int16(data=0))
-        node.destroy_node()
-        rclpy.try_shutdown()
+    run(WanderNode)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,10 @@ de hablar o se toca el stick.
 | `follow` | **Seguir un color**: mueve los pies y el dome detrás del marcador de color (`/marker`, de `r2_vision`), guardando la distancia; se para cuando lo pierde. También **«R2 ven»**: cuando alguien mira fijo a la cámara del dome (la misma cara, quieta y de frente, durante `stare_s` segundos), gira el cuerpo hacia esa persona, trae el dome al centro, comprueba con el lidar que hay alguien y viene a pararse delante a `distance`, con la misma seguridad que seguir un color |
 | `dead_reckoning` | Odometría sin encoders en las ruedas: lo que de verdad se mandó al Mega, más el rumbo de la IMU y la odometría del lidar (`rf2o_laser_odometry`) si están. No se usa en el simulador, que tiene la suya |
 
+`nav.launch.py` lanza `navigator`, `follow` y `wander` juntos en un solo proceso (el ejecutable `nav`,
+`ros2 run r2_nav nav navigator follow wander`): un Python en vez de tres, unos 70 MB menos en la Pi.
+Cada nodo conserva su nombre, sus parámetros y sus topics; `dead_reckoning` va aparte.
+
 Los modos solo conducen hacia donde mira algún sensor, y un sensor que deja de contestar cuenta como
 "hay algo", nunca como "el camino está libre".
 
