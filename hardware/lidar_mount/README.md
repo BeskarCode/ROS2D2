@@ -16,13 +16,15 @@ Two printed parts:
 | `lidar-base.stl` | The lidar base (the C1's 4 x M2.5 holes, 43 x 43 mm) with two ears on top, each with a long arc slot | Plate on the bed, ears up |
 | `lidar-u.stl` | The U: its web screws to the droid (2 x M3 countersunk, 30 mm apart), its wings, also slotted, go outside the ears. 72.6 mm long | Web on the bed, already oriented |
 | `lidar-u-short.stl` | The same U, 1 cm shorter (62.6 mm), for where the long one does not fit (inside the skirt) | Web on the bed, already oriented |
+| `lidar-u-short-near.stl` | The short U's size (62.6 mm), with the wings' slot 1 cm nearer the web: the lidar sits 1 cm nearer the droid | Web on the bed, already oriented |
 
-Pick one of the two U's:
+Pick one of the U's:
 
 | U | Length | Tilts up | Tilts down (front to the floor) |
 |---|---|---|---|
 | `lidar-u.stl` | 72.6 mm (stands 25 mm off the base) | 45° and more | about 27° |
 | `lidar-u-short.stl` | 62.6 mm (stands 15 mm off the base) | 45° and more | about 14° |
+| `lidar-u-short-near.stl` | 62.6 mm (stands 5 mm off the base) | 45° and more | about 12° screwed on; about 8° on the near hanger (4° on the others) |
 
 The slots (4.4 mm wide, for the M4) run 125° around the pivot, 75° of it towards the U, so they
 are not what stops the tilt. Tilting the front down swings the bottom of the (upside down) lidar
@@ -55,6 +57,7 @@ moving. Two versions, to try which one goes better:
 | File | Hanger | Print |
 |---|---|---|
 | `lidar-hanger.stl` | Plain: the front wall as high as the web, with two 8.5 mm holes in front of the M3 screws for the screwdriver. The U stays in by its weight and lifts straight out | Upside down (its top on the bed), already oriented; no supports |
+| `lidar-hanger-near.stl`, `lidar-hanger-near-snap.stl` | For `lidar-u-short-near.stl`: plain and with the snap, the front wall and the tongue 1.5 mm thick (3 mm on the others) so the lidar, that much nearer, can still tilt about 8° down; the tongue is 20 mm wide (10) for about the same click. They also take the other U's | As the others |
 | `lidar-hanger-snap-soft.stl`, `-medium.stl`, `-hard.stl` | With a snap: the front wall and the ends only 14 mm high, so the U goes in more easily, and a tongue that clicks over the top edge of the web as the U goes down. To take it out, push the tongue's grip forward and lift. Three clicks, to print all three and keep the one that suits your printer and filament (see below) | Upside down, already oriented, with supports from the bed under the low front wall and ends |
 
 | Click | Tongue (`T_T`) | Tooth over the web (`HOOK_D`) |
@@ -80,6 +83,9 @@ play between ear and wing, how far the U stands off the droid, the M3 spacing. I
 openscad -o lidar-base.stl -D 'part="base"' lidar_mount.scad
 openscad -o lidar-u.stl    -D 'part="u"'    lidar_mount.scad
 openscad -o lidar-u-short.stl -D 'part="u"' -D 'STANDOFF=15' lidar_mount.scad
+openscad -o lidar-u-short-near.stl -D 'part="u"' -D STANDOFF=5 -D SLOT_SHIFT=10 lidar_mount.scad
+openscad -o lidar-hanger-near.stl -D 'part="hanger"' -D snap=false -D STANDOFF=5 -D SLOT_SHIFT=10 -D H_FRONT=1.5 lidar_mount.scad
+openscad -o lidar-hanger-near-snap.stl -D 'part="hanger"' -D STANDOFF=5 -D SLOT_SHIFT=10 -D H_FRONT=1.5 -D T_T=1.5 -D T_W=20 lidar_mount.scad
 openscad -o lidar-hanger.stl      -D 'part="hanger"' -D snap=false lidar_mount.scad
 openscad -o lidar-hanger-snap-soft.stl   -D 'part="hanger"' -D T_T=1.8 -D HOOK_D=1.2 lidar_mount.scad
 openscad -o lidar-hanger-snap-medium.stl -D 'part="hanger"' lidar_mount.scad
