@@ -1,0 +1,12 @@
+# ROS2D2 test bench + the EXPERIMENT of branch nav2-explora: slam_toolbox (and later Nav2) on top of
+# ros2d2-dev. A separate image, so the usual bench stays as it is.
+#
+#   docker build -t ros2d2-dev ROS2D2/docker                               (first, the usual one)
+#   docker build -t ros2d2-nav2 -f ROS2D2/docker/Dockerfile.nav2 ROS2D2/docker
+
+FROM ros2d2-dev
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ros-jazzy-slam-toolbox \
+      ros-jazzy-nav2-map-server \
+    && rm -rf /var/lib/apt/lists/*
