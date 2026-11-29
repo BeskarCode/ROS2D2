@@ -389,6 +389,8 @@ cámaras lo busca la Pi en el vídeo, como antes.
 La pestaña va en tres columnas: los modos, cada uno con su combinación y un dibujo pequeño de lo que
 hace; la imagen de la cámara para hacer clic en el color; y los ajustes del color.
 
+<img src="media/manual/setup-modes-come.png" alt="Setup, Modes: la tarjeta Come here" width="460">
+
 **R2 ven** (*Come here* en la consola): míralo fijamente y viene hacia ti. Necesita la cámara del dome
 ESP32-P4 (`firmware/r2_domecam_p4`), la única que dice si una cara mira de frente; la consola dibuja
 en azul los recuadros de esas caras en la imagen de la cámara. Cuando alguien lo ha mirado durante
@@ -474,6 +476,8 @@ al pasar el ratón se ven el rango visto y los límites. **every** elige cada cu
   se lo manda a la cámara por la WiFi de R2; la cámara lo comprueba, arranca con él (medio minuto sin
   caras) y, si el firmware nuevo no vuelve a la WiFi, vuelve al que tenía. No con un modo automático
   en marcha. La primera vez la cámara lo necesita por USB (`firmware/r2_domecam_p4/README.md`).
+
+  <img src="media/manual/setup-system-camera-firmware.png" alt="Details de una cámara del dome: su firmware y Update firmware" width="560">
 
 ### Setup → File
 

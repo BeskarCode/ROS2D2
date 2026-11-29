@@ -370,6 +370,8 @@ the video, as before.
 The tab has three columns: the modes, each with its combination and a small picture of what it does;
 the camera picture to click the colour on; and the colour's settings.
 
+<img src="media/manual/setup-modes-come.png" alt="Setup, Modes: the Come here card" width="460">
+
 **Come here**: stare at R2 and he comes to you. It needs the ESP32-P4 dome camera (`firmware/r2_domecam_p4`),
 the only one that says whether a face looks straight at it; the console draws those faces' boxes in
 blue in the camera picture. When someone has stared for *stare time* (2.5 s by default) without moving
@@ -451,6 +453,8 @@ it is read (1 to 30 s; the Pico is still asked every 2 s so it keeps sending).
   restarts into it (about half a minute without faces) and, if the new firmware does not get back
   onto the WiFi, goes back to the one it had. Not while an automatic mode drives. The first time the
   camera needs it by USB (`firmware/r2_domecam_p4/README.md`).
+
+  <img src="media/manual/setup-system-camera-firmware.png" alt="A dome camera's Details: its firmware and Update firmware" width="560">
 
 ### Setup → File
 
