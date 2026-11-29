@@ -35,3 +35,14 @@ def driver_params(sensors):
     return {"serial_port": s.get("port", "/dev/r2-lidar"), "serial_baudrate": 460800,
             "frame_id": f"{name or 'lidar'}_link", "scan_mode": s.get("scan_mode", LIDAR_DEFAULTS["scan_mode"]),
             "inverted": s.get("inverted", LIDAR_DEFAULTS["inverted"]), "angle_compensate": True}
+
+
+def sensor_node_names(driver, crop):
+    """The nodes of the shared sensors process: the poses always; the crop when there is a /scan_raw
+    to crop; the motor when that lidar is a real one."""
+    names = ["sensor_tf"]
+    if crop:
+        names.append("scan_crop")
+    if crop and driver != "fake":
+        names.append("lidar_motor")
+    return names

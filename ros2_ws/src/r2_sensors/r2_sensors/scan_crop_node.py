@@ -9,7 +9,6 @@ front foot and only sees ahead. The angle comes from the lidar's fov_deg in sens
 import array
 import math
 
-import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
@@ -53,15 +52,8 @@ class ScanCrop(Node):
 
 
 def main():
-    rclpy.init()
-    node = ScanCrop()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    from r2_sensors.spin import run
+    run(ScanCrop)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,6 @@ sensors.yaml. Saving the file from the web console moves them within a second.
 
 import os
 
-import rclpy
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TransformStamped
 from rclpy.node import Node
@@ -59,15 +58,8 @@ class SensorTf(Node):
 
 
 def main():
-    rclpy.init()
-    node = SensorTf()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    from r2_sensors.spin import run
+    run(SensorTf)
 
 
 if __name__ == "__main__":

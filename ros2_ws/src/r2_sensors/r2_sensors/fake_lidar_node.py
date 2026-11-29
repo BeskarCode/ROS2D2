@@ -8,7 +8,6 @@ scan_crop then cuts it to what the droid does not hide, as with the real one.
 
 import math
 
-import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import LaserScan
 
@@ -50,15 +49,8 @@ class FakeLidar(Node):
 
 
 def main():
-    rclpy.init()
-    node = FakeLidar()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    from r2_sensors.spin import run
+    run(FakeLidar)
 
 
 if __name__ == "__main__":

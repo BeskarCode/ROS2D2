@@ -13,6 +13,10 @@ Sensors): each sensor's type, position, where it points, field of view, range, w
 | `lidar_motor` | Spins the lidar's motor as `sensors.yaml` says: `always`, `with_modes` (only while a mode is on) or `off` |
 | `fake_lidar` | A pretend lidar (`lidar:=sim`): a small room with a chair leg, seen from where the lidar is |
 
+`sensors.launch.py` runs `sensor_tf`, `scan_crop` and `lidar_motor` together in one process (the
+`sensors` executable, `ros2 run r2_sensors sensors sensor_tf scan_crop lidar_motor`): one Python
+instead of three, about 70 MB less on the Pi. Each node keeps its own name and topics.
+
 ```
 ros2 launch r2_sensors sensors.launch.py
 ros2 launch r2_sensors lidar_driver.launch.py     # the RPLIDAR C1 (sllidar_ros2); the r2d2-lidar service runs it

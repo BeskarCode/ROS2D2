@@ -28,6 +28,7 @@ setup(
             "fake_lidar = r2_sensors.fake_lidar_node:main",
             "scan_crop = r2_sensors.scan_crop_node:main",
             "lidar_motor = r2_sensors.lidar_motor_node:main",
+            "sensors = r2_sensors.sensors_node:main",
         ],
     },
 )

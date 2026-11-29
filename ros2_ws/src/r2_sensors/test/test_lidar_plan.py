@@ -38,3 +38,22 @@ def test_driver_params_default_on_broken_file():
     assert driver_params({}) == {"serial_port": "/dev/r2-lidar", "serial_baudrate": 460800,
                                  "frame_id": "lidar_link", "scan_mode": "Standard", "inverted": False,
                                  "angle_compensate": True}
+
+
+def test_the_shared_sensors_process_runs_what_the_lidar_plan_needs():
+    # NAV-15: one process; the poses always, the crop with something to crop, the motor only for a real lidar
+    from r2_sensors.lidar_plan import sensor_node_names
+    assert sensor_node_names(None, False) == ["sensor_tf"]                           # lidar:=off
+    assert sensor_node_names("fake", True) == ["sensor_tf", "scan_crop"]              # lidar:=sim: no motor
+    assert sensor_node_names("sllidar", True) == ["sensor_tf", "scan_crop", "lidar_motor"]
+    assert sensor_node_names(None, True) == ["sensor_tf", "scan_crop", "lidar_motor"]  # driver in r2d2-lidar.service
+
+
+def test_sensors_executable_takes_node_names():
+    import pytest
+    from r2_sensors.sensors_node import pick
+    assert pick(["lidar_motor", "sensor_tf"]) == ["sensor_tf", "lidar_motor"]
+    with pytest.raises(SystemExit):
+        pick([])
+    with pytest.raises(SystemExit):
+        pick(["sensor_tf", "navigator"])

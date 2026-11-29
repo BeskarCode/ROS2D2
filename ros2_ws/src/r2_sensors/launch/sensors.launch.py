@@ -24,7 +24,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 from r2_sensors.config import config_path, load_sensors
-from r2_sensors.lidar_plan import SERVICE_FILE, driver_params, lidar_plan
+from r2_sensors.lidar_plan import SERVICE_FILE, driver_params, lidar_plan, sensor_node_names
 
 
 def lidar_settings(config):
@@ -49,7 +49,7 @@ def sllidar_node(params):
     )
 
 
-def lidar_nodes(context):
+def sensor_nodes(context):
     config = LaunchConfiguration("sensors_config").perform(context)
     mode = LaunchConfiguration("lidar").perform(context)
     params = [{"config": config}]
@@ -66,13 +66,11 @@ def lidar_nodes(context):
         print(f"[sensors.launch] the lidar driver runs in r2d2-lidar.service while {port} is plugged in")
     elif mode == "auto":
         print(f"[sensors.launch] no lidar at {port} (lidar:=sim to pretend one)")
-    if crop:
-        nodes.append(Node(package="r2_sensors", executable="scan_crop", name="scan_crop",
-                          parameters=params, output="screen"))
-    if crop and driver != "fake":
-        # spins the motor as sensors.yaml's lidar motor says (always / with_modes / off)
-        nodes.append(Node(package="r2_sensors", executable="lidar_motor", name="lidar_motor",
-                          parameters=params, output="screen"))
+    # sensor_tf, scan_crop and lidar_motor (it spins the motor as sensors.yaml's lidar motor says)
+    # share one process (NAV-15): one Python, rclpy and numpy instead of three, ~70 MB less on the
+    # Pi; each node keeps its name. respawn: an error in one of them would stop the three.
+    nodes.append(Node(package="r2_sensors", executable="sensors", arguments=sensor_node_names(driver, crop),
+                      parameters=params, output="screen", respawn=True, respawn_delay=2.0))
     return nodes
 
 
@@ -83,7 +81,5 @@ def generate_launch_description():
                               description="sensors.yaml (the one in ~/.config/ros2d2 wins if it exists)"),
         DeclareLaunchArgument("lidar", default_value="auto", choices=["auto", "sim", "off"],
                               description="auto: the real lidar if plugged in; sim: a pretend one; off"),
-        Node(package="r2_sensors", executable="sensor_tf", name="sensor_tf",
-             parameters=[{"config": LaunchConfiguration("sensors_config")}], output="screen"),
-        OpaqueFunction(function=lidar_nodes),
+        OpaqueFunction(function=sensor_nodes),
     ])
