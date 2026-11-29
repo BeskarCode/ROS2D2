@@ -133,7 +133,7 @@ export function flashProgress(state, secs) {
 }
 // A dome camera's firmware over the WiFi: the browser uploads it to the Pi, the Pi sends it to the
 // camera, the camera restarts and gets back onto the WiFi (GET api/domecam/ota)
-const OTA_STEPS = { uploading: [0, 15, 5], starting: [15, 18, 2], checking: [15, 20, 2], sending: [20, 75, 20],
+const OTA_STEPS = { uploading: [0, 15, 5], starting: [15, 18, 2], checking: [15, 20, 2], sending: [20, 75, 60],
   restarting: [75, 99, 20] };
 export function otaProgress(state, secs) {
   return progress(OTA_STEPS, state, secs);
