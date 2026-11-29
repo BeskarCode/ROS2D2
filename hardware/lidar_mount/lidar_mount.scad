@@ -43,6 +43,9 @@ GUSSET   = 5;       // stiffening fillet at the root of each ear (inside)
 
 // ---------- U ----------
 STANDOFF = 25;      // from the base's back edge to the U's web (lidar clears the droid down to about -30)
+SLOT_SHIFT = 0;     // the wings' arc slot this much nearer the web, the U as long as before (its wings
+                    // reach this much further out in front): lidar-u-short-near is STANDOFF=5 SLOT_SHIFT=10,
+                    // the short U's size with the lidar 1 cm nearer the droid
 WEB_T    = 4;
 M3       = 3.4;     // droid screws, countersunk
 M3_HEAD  = 6.5;
@@ -92,7 +95,7 @@ module base() {
 module wing_2d() {
     difference() {
         hull() {
-            translate([CY, PC_Z]) circle(r = EAR_HALF);
+            translate([CY - SLOT_SHIFT, PC_Z]) circle(r = EAR_HALF);
             translate([YWEB, PC_Z - EAR_HALF]) square([0.01, 2 * EAR_HALF]);
         }
         arc_slot();

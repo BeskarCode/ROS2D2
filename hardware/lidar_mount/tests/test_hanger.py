@@ -57,3 +57,42 @@ def test_every_click_holds_the_u_down_and_lets_it_in(click):
 def test_the_lidar_tilts_as_far_as_before(standoff, tilt):
     # the README's limits (long U about 27 deg down, short about 14), and 45 up
     assert render("check_hanger_tilt", STANDOFF=standoff, tilt=tilt)[0]
+
+
+# ---- near: the short U's size with its slot 1 cm nearer the web (STANDOFF=5 SLOT_SHIFT=10), and its
+# hanger with a 1.5 mm front wall and tongue (a wider tongue for the same click)
+NEAR = {"STANDOFF": 5, "SLOT_SHIFT": 10}
+NEAR_HANGER = {"H_FRONT": 1.5, "T_T": 1.5, "T_W": 20}
+
+
+def test_near_u_is_as_long_as_the_short_one():
+    import re
+    def size(log_defs):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d) / "u.stl"
+            args = [OPENSCAD, "-o", str(out), "-D", 'part="u"']
+            for k, v in log_defs.items():
+                args += ["-D", f"{k}={v}"]
+            subprocess.run(args + [str(SCAD)], capture_output=True, text=True, timeout=600, check=True)
+            zs = [float(m.group(1)) for m in re.finditer(r"vertex \S+ \S+ (\S+)", out.read_text())]
+            return round(max(zs) - min(zs), 2)
+    assert size(NEAR) == size({"STANDOFF": 15})
+
+
+@pytest.mark.parametrize("snap", [True, False])
+def test_near_u_drops_into_the_near_hanger(snap):
+    assert render("check_hanger_u", snap=snap, **NEAR, **NEAR_HANGER)[0]
+
+
+def test_near_click_holds_the_u_down():
+    assert not render("check_hanger_lift", **NEAR, **NEAR_HANGER)[0]
+
+
+@pytest.mark.parametrize("snap,tilt", [(True, -8), (False, -8), (True, 45), (False, 45)])
+def test_near_lidar_tilts_with_the_near_hanger(snap, tilt):
+    assert render("check_hanger_tilt", snap=snap, tilt=tilt, **NEAR, **NEAR_HANGER)[0]
+
+
+def test_near_lidar_hits_the_usual_hanger_sooner():
+    # why the near U needs the near hanger: the 3 mm front wall stops it at about -4
+    assert not render("check_hanger_tilt", tilt=-6, **NEAR)[0]

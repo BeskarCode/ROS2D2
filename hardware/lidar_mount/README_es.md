@@ -16,13 +16,15 @@ Dos piezas impresas:
 | `lidar-base.stl` | La base del lidar (los 4 agujeros M2.5 del C1, 43 x 43 mm) con dos orejas arriba, cada una con una ranura larga en arco | La placa sobre la cama, orejas arriba |
 | `lidar-u.stl` | La U: su alma se atornilla al droide (2 x M3 avellanados, a 30 mm), sus alas, también ranuradas, van por fuera de las orejas. 72,6 mm de largo | El alma sobre la cama, ya orientada |
 | `lidar-u-short.stl` | La misma U, 1 cm más corta (62,6 mm), para donde la larga no cabe (dentro de la falda) | El alma sobre la cama, ya orientada |
+| `lidar-u-short-near.stl` | Del tamaño de la U corta (62,6 mm), con la ranura de las alas 1 cm más cerca del alma: el lidar queda 1 cm más cerca del droide | El alma sobre la cama, ya orientada |
 
-Elige una de las dos U:
+Elige una de las U:
 
 | U | Largo | Inclina hacia arriba | Inclina hacia abajo (el frente al suelo) |
 |---|---|---|---|
 | `lidar-u.stl` | 72,6 mm (se separa 25 mm de la base) | 45° y más | unos 27° |
 | `lidar-u-short.stl` | 62,6 mm (se separa 15 mm de la base) | 45° y más | unos 14° |
+| `lidar-u-short-near.stl` | 62,6 mm (se separa 5 mm de la base) | 45° y más | unos 12° atornillada; unos 8° en el colgador near (4° en los otros) |
 
 Las ranuras (4,4 mm de ancho, para el M4) recorren 125° alrededor del eje, 75° de ellos hacia la U, así
 que no son lo que limita la inclinación. Al bajar el frente, la parte de abajo del lidar (que va boca
@@ -57,6 +59,7 @@ extremos no la dejan moverse. Dos versiones, para probar cuál va mejor:
 | Fichero | Colgador | Impresión |
 |---|---|---|
 | `lidar-hanger.stl` | Liso: la pared delantera tan alta como el alma, con dos agujeros de 8,5 mm delante de los tornillos M3 para el destornillador. La U se queda por su peso y sale tirando hacia arriba | Boca abajo (la parte de arriba sobre la cama), ya orientado; sin soportes |
+| `lidar-hanger-near.stl`, `lidar-hanger-near-snap.stl` | Para `lidar-u-short-near.stl`: liso y con el seguro, con la pared delantera y la lengüeta de 1,5 mm (3 mm en los otros) para que el lidar, que queda más cerca, aún pueda bajar unos 8°; la lengüeta mide 20 mm de ancho (10) para un clic parecido. También valen para las otras U | Como los otros |
 | `lidar-hanger-snap-soft.stl`, `-medium.stl`, `-hard.stl` | Con seguro: la pared delantera y los extremos de solo 14 mm, así la U entra más fácil, y una lengüeta que hace clic sobre el borde de arriba del alma al bajar la U. Para sacarla, empuja hacia delante la pestaña de la lengüeta y levanta. Tres clics, para imprimir los tres y quedarte con el que vaya mejor con tu impresora y tu filamento (ver abajo) | Boca abajo, ya orientado, con soportes desde la cama bajo la pared delantera baja y los extremos |
 
 | Clic | Lengüeta (`T_T`) | Diente sobre el alma (`HOOK_D`) |
@@ -81,6 +84,9 @@ hecho sobre `baselidar.stl`, la base del lidar de la que partió.
 openscad -o lidar-base.stl -D 'part="base"' lidar_mount.scad
 openscad -o lidar-u.stl    -D 'part="u"'    lidar_mount.scad
 openscad -o lidar-u-short.stl -D 'part="u"' -D 'STANDOFF=15' lidar_mount.scad
+openscad -o lidar-u-short-near.stl -D 'part="u"' -D STANDOFF=5 -D SLOT_SHIFT=10 lidar_mount.scad
+openscad -o lidar-hanger-near.stl -D 'part="hanger"' -D snap=false -D STANDOFF=5 -D SLOT_SHIFT=10 -D H_FRONT=1.5 lidar_mount.scad
+openscad -o lidar-hanger-near-snap.stl -D 'part="hanger"' -D STANDOFF=5 -D SLOT_SHIFT=10 -D H_FRONT=1.5 -D T_T=1.5 -D T_W=20 lidar_mount.scad
 openscad -o lidar-hanger.stl      -D 'part="hanger"' -D snap=false lidar_mount.scad
 openscad -o lidar-hanger-snap-soft.stl   -D 'part="hanger"' -D T_T=1.8 -D HOOK_D=1.2 lidar_mount.scad
 openscad -o lidar-hanger-snap-medium.stl -D 'part="hanger"' lidar_mount.scad
