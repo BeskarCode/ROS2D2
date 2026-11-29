@@ -40,6 +40,30 @@ afloja, pon el ángulo y aprieta.
 Tornillería: 4 x M2.5 para el lidar, 2 x M3 avellanados para el droide, 2 x M4 x ~16 mm con tuercas de
 mariposa.
 
+## Colgarlo en vez de atornillarlo (opcional)
+
+![El colgador: liso y con el seguro, la U entrando, colgada](renders/lidar_hanger.png)
+
+Para quitar el lidar sin destornillador, atornilla un **colgador** al droide en el sitio de la U (los
+mismos 2 x M3, a 30 mm) y deja caer la U dentro. La U y la base son las mismas piezas de arriba: la U
+conserva sus agujeros M3, así que se puede seguir atornillando directamente al droide.
+
+El colgador es una ranura abierta por arriba, del grosor del alma de la U más 0,15 mm por cada lado:
+el alma baja por ella y se apoya en el fondo, y la parte de atrás, la pared delantera y los dos
+extremos no la dejan moverse. La pared delantera es tan alta como el alma, con dos agujeros de 8,5 mm
+delante de los tornillos M3 para el destornillador.
+
+| Fichero | Colgador | Impresión |
+|---|---|---|
+| `lidar-hanger.stl` | Liso: la U se queda por su peso y sale tirando hacia arriba | Boca abajo (la parte de arriba sobre la cama), ya orientado; sin soportes |
+| `lidar-hanger-snap.stl` | Con seguro: una lengüeta de la pared delantera hace clic sobre el borde de arriba del alma al bajar la U. Para sacarla, empuja hacia delante la pestaña de la lengüeta y levanta | Igual |
+
+1. Atornilla el colgador al droide (2 x M3 avellanados, por los agujeros de su pared delantera).
+2. Pon el lidar en la base y la base en la U, como arriba.
+3. Baja el alma de la U por la ranura (con seguro: hasta que haga clic).
+
+No quita inclinación: el lidar toca el droide antes que el colgador, con cualquiera de las dos U.
+
 ## Cambiarlo
 
 `lidar_mount.scad` (OpenSCAD) tiene todas las medidas arriba: alto de las orejas, ancho y ángulo de las
@@ -50,10 +74,15 @@ hecho sobre `baselidar.stl`, la base del lidar de la que partió.
 openscad -o lidar-base.stl -D 'part="base"' lidar_mount.scad
 openscad -o lidar-u.stl    -D 'part="u"'    lidar_mount.scad
 openscad -o lidar-u-short.stl -D 'part="u"' -D 'STANDOFF=15' lidar_mount.scad
+openscad -o lidar-hanger.stl      -D 'part="hanger"' -D snap=false lidar_mount.scad
+openscad -o lidar-hanger-snap.stl -D 'part="hanger"' lidar_mount.scad
 ```
 
 `part="mount"` saca las dos piezas montadas (sin lidar), y `part="assembly"` con un C1 aproximado y
-`tilt=<grados>` para comprobar las holguras.
+`tilt=<grados>` para comprobar las holguras (`with_hanger=true` añade el colgador, `u_lift=<mm>` saca
+la U de él). Las medidas del colgador (holgura, paredes, lengüeta, diente) están en el apartado
+«hanger» del fichero; `tests/test_hanger.py` (pytest, necesita OpenSCAD) comprueba que la U entra sin
+tocar, que el seguro la sujeta y que el lidar se inclina lo mismo que sin él.
 
 Notas:
 

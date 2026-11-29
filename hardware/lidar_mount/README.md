@@ -38,6 +38,31 @@ wing: loosen, set the angle, tighten.
 
 Hardware: 4 x M2.5 for the lidar, 2 x M3 countersunk for the droid, 2 x M4 x ~16 mm with wing nuts.
 
+## Hanging it instead of screwing it (optional)
+
+![The hanger: plain and with the snap, the U going in, hung](renders/lidar_hanger.png)
+
+To take the lidar off without a screwdriver, screw a **hanger** to the droid in the U's place (the
+same 2 x M3, 30 mm apart) and drop the U into it. The U and the base are the same parts as above:
+the U keeps its own M3 holes, so it can still be screwed straight to the droid instead.
+
+The hanger is a slot open at the top, as thick as the U's web plus 0.15 mm each side: the web goes
+down into it and stands on its floor, and the back, the front wall and the two ends keep it from
+moving. The front wall is as high as the web, with two 8.5 mm holes in front of the M3 screws for
+the screwdriver.
+
+| File | Hanger | Print |
+|---|---|---|
+| `lidar-hanger.stl` | Plain: the U stays in by its weight and lifts straight out | Upside down (its top on the bed), already oriented; no supports |
+| `lidar-hanger-snap.stl` | With a snap: a tongue in the front wall clicks over the top edge of the web as the U goes down. To take it out, push the tongue's grip forward and lift | Same |
+
+1. Screw the hanger to the droid (2 x M3 countersunk, through the holes in its front wall).
+2. Put the lidar on the base and the base in the U, as above.
+3. Drop the U's web into the slot (with the snap: until it clicks).
+
+It does not take away any tilt: the lidar touches the droid before it touches the hanger, with
+either U.
+
 ## Changing it
 
 `lidar_mount.scad` (OpenSCAD) has every size at the top: ear height, slot width and angle, the
@@ -48,10 +73,15 @@ play between ear and wing, how far the U stands off the droid, the M3 spacing. I
 openscad -o lidar-base.stl -D 'part="base"' lidar_mount.scad
 openscad -o lidar-u.stl    -D 'part="u"'    lidar_mount.scad
 openscad -o lidar-u-short.stl -D 'part="u"' -D 'STANDOFF=15' lidar_mount.scad
+openscad -o lidar-hanger.stl      -D 'part="hanger"' -D snap=false lidar_mount.scad
+openscad -o lidar-hanger-snap.stl -D 'part="hanger"' lidar_mount.scad
 ```
 
 `part="mount"` gives both parts assembled (no lidar), `part="assembly"` with a rough C1 and
-`tilt=<degrees>` to check the clearances.
+`tilt=<degrees>` to check the clearances (`with_hanger=true` adds the hanger, `u_lift=<mm>` lifts
+the U out of it). The hanger's sizes (play, walls, tongue, tooth) are under "hanger" in the file;
+`tests/test_hanger.py` (pytest, needs OpenSCAD) checks that the U fits it without touching, that the
+snap holds it down and that the lidar tilts as far as without it.
 
 Notes:
 

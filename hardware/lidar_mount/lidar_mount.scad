@@ -7,13 +7,22 @@
 //   openscad -o lidar-base.stl -D 'part="base"' lidar_mount.scad
 //   openscad -o lidar-u.stl    -D 'part="u"'    lidar_mount.scad
 //   openscad -o lidar-mount-assembled.stl -D 'part="mount"' lidar_mount.scad
+//   openscad -o lidar-hanger.stl      -D 'part="hanger"' -D snap=false lidar_mount.scad
+//   openscad -o lidar-hanger-snap.stl -D 'part="hanger"' lidar_mount.scad
 //   openscad -o assembly.png   -D 'part="assembly"' -D tilt=-20 lidar_mount.scad
 //
 // Units: mm. X = bolt axis (left-right), Y = towards the droid (+), Z = up.
 
-part = "assembly";      // "base", "u" (in print orientation), "mount" (base + U, no lidar, no bolts),
-                        // "mount_base" / "mount_u" (each alone, in the mount's position) or "assembly"
-tilt = 0;               // assembly only: degrees, + = the lidar's front goes up, - = down
+part = "assembly";      // "base", "u", "hanger" (in print orientation), "mount" (base + U, no lidar, no bolts),
+                        // "mount_base" / "mount_u" / "mount_hanger" (each alone, in the mount's position),
+                        // "assembly"; checks (empty when fine): "check_hanger_u" (hanger vs U, web in),
+                        // "check_hanger_tilt" (hanger vs the tilted base and lidar); "check_hanger_lift"
+                        // (the U lifted 1 mm: NOT empty with snap = true, the tooth holds it)
+tilt = 0;               // assembly and check_hanger_tilt: degrees, + = the lidar's front goes up, - = down
+with_hanger = false;    // assembly: hang the U on the hanger
+u_lift = 0;             // assembly: the U, lidar and base this much higher (to show them going in)
+snap = true;            // hanger: true = a tongue snaps over the U (lidar-hanger-snap.stl), false = the U
+                        // just sits in the slot by its weight (lidar-hanger.stl)
 
 // ---------- the real base (baselidar.stl: 56.35 x 55.15 x 1.55, 4 x M2.5 at 43 x 43) ----------
 BASE_W = 56.349;  BASE_D = 55.146;  BASE_T = 1.549;
@@ -102,6 +111,67 @@ module u() {
     }
 }
 
+// ---------- hanger (optional): screwed to the droid instead of the U, the U drops into it ----------
+// A slot open at the top, just the U's web thick; the web goes down into it and a tongue in the
+// front wall snaps over the web's top edge. To take the lidar off: push the tongue forward by its
+// grip and lift the U (snap = false: no tongue, the U sits in the slot by its weight and lifts out).
+// The U is the same part, still with its own M3 holes, so it can also be
+// screwed straight to the droid as before.
+H_FIT    = 0.15;    // play each side of the web (thickness and length)
+H_BACK   = 4;       // plate against the droid
+H_FRONT  = 3;       // front wall
+H_FLOOR  = 3;       // the web stands on it
+H_SIDE   = 3;       // end walls: the web cannot slide left or right
+H_WING   = 0.6;     // front wall to each wing of the U
+H_ACCESS = 8.5;     // holes in the front wall for the screwdriver (and the M3 head) to the droid screws
+T_W      = 10;      // tongue width
+T_T      = 2.4;     // tongue thickness (its spring)
+T_SLIT   = 1;       // cut around the tongue
+HOOK_D   = 1.6;     // how far the tongue's tooth reaches over the web (from the slot's front face)
+HOOK_UP  = 0.3;     // tooth's holding face above the web's top edge
+HOOK_H   = 3;       // tooth's ramp, which the web pushes aside going in
+GRIP     = 3;       // grip at the top of the tongue, to push it forward with a finger
+
+WEB_X0 = XW_L;  WEB_X1 = XW_R + EAR_T;           // the U's web, in the mount's place
+WEB_Z0 = PC_Z - EAR_HALF;  WEB_Z1 = PC_Z + EAR_HALF;
+SL_Y0 = YWEB - H_FIT;  SL_Y1 = YWEB + WEB_T + H_FIT;    // the slot
+H_X0 = WEB_X0 - H_FIT - H_SIDE;  H_X1 = WEB_X1 + H_FIT + H_SIDE;
+H_Z0 = WEB_Z0 - H_FLOOR;
+// every wall this high (the web's top, or above the tongue's tooth): printed upside down, flat on the bed
+H_TOP = snap ? WEB_Z1 + HOOK_UP + HOOK_H + 1 : WEB_Z1;
+FW_X0 = WEB_X0 + EAR_T + H_WING;  FW_X1 = WEB_X1 - EAR_T - H_WING;   // front wall, between the wings
+FW_Y0 = SL_Y0 - H_FRONT;
+
+module hanger() {
+    difference() {
+        union() {
+            translate([H_X0, SL_Y1, H_Z0]) cube([H_X1 - H_X0, H_BACK, H_TOP - H_Z0]);              // back
+            translate([H_X0, FW_Y0, H_Z0]) cube([H_X1 - H_X0, SL_Y1 - FW_Y0 + 0.01, H_FLOOR]);   // floor
+            for (x = [H_X0, H_X1 - H_SIDE])                                                       // ends
+                translate([x, FW_Y0, H_Z0]) cube([H_SIDE, SL_Y1 - FW_Y0 + 0.01, H_TOP - H_Z0]);
+            translate([FW_X0, FW_Y0, H_Z0]) cube([FW_X1 - FW_X0, H_FRONT + 0.01, H_TOP - H_Z0]); // front
+        }
+        // the tongue is cut free on three sides, so it bends at the floor
+        if (snap) translate([CX - T_W / 2 - T_SLIT, FW_Y0 - 1, H_Z0 + H_FLOOR]) cube([T_W + 2 * T_SLIT, H_FRONT + 1.01, H_TOP]);
+        // the droid's 2 x M3 (the U's own places), heads sunk flush on the slot side, and the
+        // holes in front for the screwdriver
+        for (s = [-1, 1]) translate([CX + s * M3_PITCH / 2, 0, PC_Z]) rotate([-90, 0, 0]) {
+            translate([0, 0, SL_Y1 - 1]) cylinder(d = M3, h = H_BACK + 2, $fn = 32);
+            translate([0, 0, SL_Y1 - 0.02]) cylinder(d1 = M3_HEAD, d2 = M3, h = (M3_HEAD - M3) / 2, $fn = 32);
+            translate([0, 0, FW_Y0 - 1]) cylinder(d = H_ACCESS, h = H_FRONT + 2, $fn = 48);
+        }
+    }
+    // the tongue: thinner than the wall (its outer face set back), the tooth on its inner face
+    if (snap) {
+    translate([CX - T_W / 2, SL_Y0 - T_T, H_Z0]) cube([T_W, T_T, H_TOP - H_Z0]);
+    translate([CX - T_W / 2, 0, 0]) rotate([90, 0, 90]) linear_extrude(T_W)
+        polygon([[SL_Y0 - 0.01, WEB_Z1 + HOOK_UP], [SL_Y0 + HOOK_D, WEB_Z1 + HOOK_UP],
+                 [SL_Y0 - 0.01, WEB_Z1 + HOOK_UP + HOOK_H]]);
+    // the grip, sticking out forward at the top
+    translate([CX - T_W / 2, SL_Y0 - T_T - GRIP, H_TOP - 2]) cube([T_W, GRIP + 0.01, 2]);
+    }
+}
+
 // rough RPLIDAR C1 (55.6 x 55.6 x 41.3), upside down under the base, for the assembly only
 module lidar() {
     color("gray", 0.35) translate([CX, CY, 0]) {
@@ -119,9 +189,19 @@ if (part == "base") base();
 else if (part == "u") translate([0, 0, YWEB + WEB_T]) rotate([-90, 0, 0]) u();   // web on the bed
 else if (part == "mount_base") translate([0, CY, PC_Z]) rotate([-tilt, 0, 0]) translate([0, -CY, -PC_Z]) base();
 else if (part == "mount_u") u();
+else if (part == "hanger") translate([0, 0, H_TOP]) rotate([180, 0, 0]) hanger();     // upside down, on its top
+else if (part == "mount_hanger") color("orange") hanger();
+else if (part == "check_hanger_u") intersection() { hanger(); translate([0, 0, 0.02]) u(); }   // resting on the floor is not a clash
+else if (part == "check_hanger_lift")     // the U lifted 1 mm: the snap's tooth holds it (not empty)
+    intersection() { hanger(); translate([0, 0, HOOK_UP + 0.7]) u(); }
+else if (part == "check_hanger_tilt")
+    intersection() { hanger(); translate([0, CY, PC_Z]) rotate([-tilt, 0, 0]) translate([0, -CY, -PC_Z]) { base(); lidar(); } }
 else if (part == "mount") { translate([0, CY, PC_Z]) rotate([-tilt, 0, 0]) translate([0, -CY, -PC_Z]) base(); u(); }
 else {
-    color("limegreen") translate([0, CY, PC_Z]) rotate([-tilt, 0, 0]) translate([0, -CY, -PC_Z]) { base(); lidar(); }
-    color("royalblue") u();
-    bolts();
+    translate([0, 0, u_lift]) {
+        color("limegreen") translate([0, CY, PC_Z]) rotate([-tilt, 0, 0]) translate([0, -CY, -PC_Z]) { base(); lidar(); }
+        color("royalblue") u();
+        bolts();
+    }
+    if (with_hanger) color("orange") hanger();
 }
