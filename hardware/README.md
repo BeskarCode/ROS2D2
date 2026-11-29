@@ -3,7 +3,7 @@
 *En castellano: [README_es.md](README_es.md)*
 
 The parts of ROS2D2 you print or order. The full parts list (Pi, sensors, cables...) is in
-[HARDWARE.md](../HARDWARE.md).
+[HARDWARE.md](../HARDWARE.md). The printed parts are also on Thingiverse, in the [ROS2D2 collection](https://www.thingiverse.com/Magodcito/collections/44491354/things).
 
 | Folder | What it is |
 |---|---|

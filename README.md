@@ -13,7 +13,7 @@ motors, sounds and lights. **The controller always wins.**
 
 ![The web console: R2 navigating with the lidar and its sensors](media/console-navigation-modes.gif)
 
-[Video](https://youtu.be/Smfn6zQICm0) · [Build thread on astromech.net](https://astromech.net/forums/showthread.php?47099) · [User manual](MANUAL.md) ([castellano](MANUAL_es.md)) · [Hardware](HARDWARE.md) · [The box](hardware/ros2_box_rack_v3)
+[Video](https://youtu.be/Smfn6zQICm0) · [Build thread on astromech.net](https://astromech.net/forums/showthread.php?47099) · [User manual](MANUAL.md) ([castellano](MANUAL_es.md)) · [Hardware](HARDWARE.md) · [The box](hardware/ros2_box_rack_v3) · [Printed parts on Thingiverse](https://www.thingiverse.com/Magodcito/collections/44491354/things)
 
 ## What it does
 

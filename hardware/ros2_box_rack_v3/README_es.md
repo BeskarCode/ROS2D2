@@ -2,6 +2,8 @@
 
 *In English: [README.md](README.md)*
 
+Los STL están también en Thingiverse: <https://www.thingiverse.com/thing:7442546> (todas las piezas de ROS2D2: [colección ROS2D2](https://www.thingiverse.com/Magodcito/collections/44491354/things)).
+
 La caja del sistema ROS 2 del R2 (Raspberry Pi 4 o Pi 5, placa de la Pico, convertidor
 24 → 5 V, XT60E-F e interruptor): las placas van **de pie, en paralelo, como cuchillas de un rack**.
 

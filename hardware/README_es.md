@@ -3,7 +3,7 @@
 *In English: [README.md](README.md)*
 
 Las piezas de ROS2D2 que se imprimen o se encargan. La lista completa de material (Pi, sensores,
-cables...) está en [HARDWARE.md](../HARDWARE.md).
+cables...) está en [HARDWARE.md](../HARDWARE.md). Las piezas impresas están también en Thingiverse, en la [colección ROS2D2](https://www.thingiverse.com/Magodcito/collections/44491354/things).
 
 | Carpeta | Qué es |
 |---|---|

@@ -2,6 +2,8 @@
 
 *In English: [README.md](README.md)*
 
+Los STL están también en Thingiverse: <https://www.thingiverse.com/thing:7442545> (todas las piezas de ROS2D2: [colección ROS2D2](https://www.thingiverse.com/Magodcito/collections/44491354/things)).
+
 Soportes para fijar los sensores de ROS2D2 (5 HC-SR04 y 4 VL53L0X) al R2, en el faldón o en las patas,
 y poder **inclinar cada sensor después de montado**. Cada soporte son dos piezas: una **base** plana
 que se atornilla al R2 y una **cuna** donde se pega la placa del sensor y que gira sobre las dos orejas

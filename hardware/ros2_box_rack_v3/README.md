@@ -2,6 +2,8 @@
 
 *En castellano: [README_es.md](README_es.md)*
 
+The STLs are also on Thingiverse: <https://www.thingiverse.com/thing:7442546> (all the ROS2D2 parts: [ROS2D2 collection](https://www.thingiverse.com/Magodcito/collections/44491354/things)).
+
 The box for the R2's ROS 2 system (Raspberry Pi 4 or Pi 5, Pico board, 24 → 5 V converter, XT60E-F
 and switch): the boards stand **on edge, side by side, like the blades of a rack**.
 

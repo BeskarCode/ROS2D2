@@ -2,6 +2,8 @@
 
 *In English: [README.md](README.md)*
 
+Los STL están también en Thingiverse: <https://www.thingiverse.com/thing:7442514> (todas las piezas de ROS2D2: [colección ROS2D2](https://www.thingiverse.com/Magodcito/collections/44491354/things)).
+
 Un soporte para el RPLIDAR C1, colgado boca abajo del droide, con inclinación ajustable para nivelar
 el barrido del lidar o apuntarlo un poco al suelo.
 

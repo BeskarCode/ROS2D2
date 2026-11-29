@@ -2,6 +2,8 @@
 
 *En castellano: [README_es.md](README_es.md)*
 
+The STLs are also on Thingiverse: <https://www.thingiverse.com/thing:7442545> (all the ROS2D2 parts: [ROS2D2 collection](https://www.thingiverse.com/Magodcito/collections/44491354/things)).
+
 Mounts to fix ROS2D2's sensors (5 HC-SR04 and 4 VL53L0X) to the R2, on the skirt or on the legs, and
 **tilt each sensor after it is mounted**. Each mount is two parts: a flat **base** screwed to the R2 and a
 **cradle** the sensor board is glued to, pivoting on the base's two ears.

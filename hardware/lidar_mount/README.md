@@ -2,6 +2,8 @@
 
 *En castellano: [README_es.md](README_es.md)*
 
+The STLs are also on Thingiverse: <https://www.thingiverse.com/thing:7442514> (all the ROS2D2 parts: [ROS2D2 collection](https://www.thingiverse.com/Magodcito/collections/44491354/things)).
+
 A mount for the RPLIDAR C1, hanging upside down from the droid, with an adjustable tilt to level
 the lidar's scan or aim it a little at the floor.
 
