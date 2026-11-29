@@ -60,15 +60,15 @@ extremos no la dejan moverse. Dos versiones, para probar cuál va mejor:
 |---|---|---|
 | `lidar-hanger.stl` | Liso: la pared delantera tan alta como el alma, con dos agujeros de 8,5 mm delante de los tornillos M3 para el destornillador. La U se queda por su peso y sale tirando hacia arriba | Boca abajo (la parte de arriba sobre la cama), ya orientado; sin soportes |
 | `lidar-hanger-near.stl`, `lidar-hanger-near-snap.stl` | Para `lidar-u-short-near.stl`: liso y con el seguro, con la pared delantera y la lengüeta de 1,5 mm (3 mm en los otros) para que el lidar, que queda más cerca, aún pueda bajar unos 8°; la lengüeta mide 20 mm de ancho (10) para un clic parecido. También valen para las otras U | Como los otros |
-| `lidar-hanger-snap-soft.stl`, `-medium.stl`, `-hard.stl` | Con seguro: la pared delantera y los extremos de solo 14 mm, así la U entra más fácil, y una lengüeta que hace clic sobre el borde de arriba del alma al bajar la U. Para sacarla, empuja hacia delante la pestaña de la lengüeta y levanta. Tres clics, para imprimir los tres y quedarte con el que vaya mejor con tu impresora y tu filamento (ver abajo) | Boca abajo, ya orientado, con soportes desde la cama bajo la pared delantera baja y los extremos |
+| `lidar-hanger-snap-soft.stl`, `-medium.stl`, `-hard.stl` | Con seguro: la pared delantera y los extremos de solo 14 mm (18 en el duro), así la U entra más fácil, con una hendidura en cada tornillo para que pasen las cabezas de los M3 y el destornillador, y una lengüeta que hace clic sobre el borde de arriba del alma al bajar la U. Para sacarla, empuja hacia delante el tirador de la lengüeta (7 mm) y levanta. Tres clics, para imprimir los tres y quedarte con el que vaya mejor con tu impresora y tu filamento (ver abajo) | Boca abajo, ya orientado, con soportes desde la cama bajo la pared delantera baja y los extremos |
 
 | Clic | Lengüeta (`T_T`) | Diente sobre el alma (`HOOK_D`) |
 |---|---|---|
 | suave (soft) | 1,8 mm | 1,2 mm |
 | medio (medium) | 2,4 mm | 1,6 mm |
-| duro (hard) | 3,0 mm | 2,0 mm |
+| duro (hard) | 3,0 mm | 3,0 mm (pared delantera y extremos de 18 mm) |
 
-1. Atornilla el colgador al droide (2 x M3 avellanados; en el liso, por los agujeros de su pared delantera).
+1. Atornilla el colgador al droide (2 x M3 avellanados; en el liso, por los agujeros de su pared delantera; en los de seguro, por las hendiduras).
 2. Pon el lidar en la base y la base en la U, como arriba.
 3. Baja el alma de la U por la ranura (con seguro: hasta que haga clic).
 
@@ -90,7 +90,7 @@ openscad -o lidar-hanger-near-snap.stl -D 'part="hanger"' -D STANDOFF=5 -D SLOT_
 openscad -o lidar-hanger.stl      -D 'part="hanger"' -D snap=false lidar_mount.scad
 openscad -o lidar-hanger-snap-soft.stl   -D 'part="hanger"' -D T_T=1.8 -D HOOK_D=1.2 lidar_mount.scad
 openscad -o lidar-hanger-snap-medium.stl -D 'part="hanger"' lidar_mount.scad
-openscad -o lidar-hanger-snap-hard.stl   -D 'part="hanger"' -D T_T=3.0 -D HOOK_D=2.0 lidar_mount.scad
+openscad -o lidar-hanger-snap-hard.stl   -D 'part="hanger"' -D T_T=3.0 -D HOOK_D=3.0 -D H_LIP=18 lidar_mount.scad
 ```
 
 `part="mount"` saca las dos piezas montadas (sin lidar), y `part="assembly"` con un C1 aproximado y

@@ -9,7 +9,7 @@
 //   openscad -o lidar-mount-assembled.stl -D 'part="mount"' lidar_mount.scad
 //   openscad -o lidar-hanger.stl      -D 'part="hanger"' -D snap=false lidar_mount.scad
 //   openscad -o lidar-hanger-snap-medium.stl -D 'part="hanger"' lidar_mount.scad   (soft: -D T_T=1.8 -D HOOK_D=1.2,
-//                                                  hard: -D T_T=3.0 -D HOOK_D=2.0)
+//                                                  hard: -D T_T=3.0 -D HOOK_D=3.0 -D H_LIP=18)
 //   openscad -o assembly.png   -D 'part="assembly"' -D tilt=-20 lidar_mount.scad
 //
 // Units: mm. X = bolt axis (left-right), Y = towards the droid (+), Z = up.
@@ -17,7 +17,8 @@
 part = "assembly";      // "base", "u", "hanger" (in print orientation), "mount" (base + U, no lidar, no bolts),
                         // "mount_base" / "mount_u" / "mount_hanger" (each alone, in the mount's position),
                         // "assembly"; checks (empty when fine): "check_hanger_u" (hanger vs U, web in),
-                        // "check_hanger_tilt" (hanger vs the tilted base and lidar); "check_hanger_lift"
+                        // "check_hanger_tilt" (hanger vs the tilted base and lidar), "check_hanger_screws" (the M3
+                        // heads reach their seats from the front); "check_hanger_lift"
                         // (the U lifted 1 mm: NOT empty with snap = true, the tooth holds it)
 tilt = 0;               // assembly and check_hanger_tilt: degrees, + = the lidar's front goes up, - = down
 with_hanger = false;    // assembly: hang the U on the hanger
@@ -128,7 +129,8 @@ H_FRONT  = 3;       // front wall
 H_FLOOR  = 3;       // the web stands on it
 H_SIDE   = 3;       // end walls: the web cannot slide left or right
 H_WING   = 0.6;     // front wall to each wing of the U
-H_ACCESS = 8.5;     // plain: holes in the full front wall for the screwdriver (and the M3 head)
+H_ACCESS = 8.5;     // plain: holes in the full front wall for the screwdriver (and the M3 head);
+                    // snap: notches this wide down from the low wall's top, the M3 heads hit it
 H_LIP    = 14;      // snap: front wall and ends only this high above the floor (below the M3 screws),
                     // easier to put the U in; only the tongue goes up past the web
 T_W      = 10;      // tongue width
@@ -137,7 +139,7 @@ T_SLIT   = 1;       // cut around the tongue
 HOOK_D   = 1.6;     // how far the tongue's tooth reaches over the web (from the slot's front face)
 HOOK_UP  = 0.3;     // tooth's holding face above the web's top edge
 HOOK_H   = 3;       // tooth's ramp, which the web pushes aside going in
-GRIP     = 3;       // grip at the top of the tongue, to push it forward with a finger
+GRIP     = 7;       // grip at the top of the tongue, to push it forward with a finger (3 was too short)
 
 WEB_X0 = XW_L;  WEB_X1 = XW_R + EAR_T;           // the U's web, in the mount's place
 WEB_Z0 = PC_Z - EAR_HALF;  WEB_Z1 = PC_Z + EAR_HALF;
@@ -167,6 +169,11 @@ module hanger() {
             translate([0, 0, SL_Y1 - 1]) cylinder(d = M3, h = H_BACK + 2, $fn = 32);
             translate([0, 0, SL_Y1 - 0.02]) cylinder(d1 = M3_HEAD, d2 = M3, h = (M3_HEAD - M3) / 2, $fn = 32);
             if (!snap) translate([0, 0, FW_Y0 - 1]) cylinder(d = H_ACCESS, h = H_FRONT + 2, $fn = 48);
+            // snap: the low front wall stops just under the screws, a U-shaped notch lets head and screwdriver through
+            else translate([0, 0, FW_Y0 - 1]) hull() {
+                cylinder(d = H_ACCESS, h = H_FRONT + 2, $fn = 48);
+                translate([-H_ACCESS / 2, -H_ACCESS, 0]) cube([H_ACCESS, 1, H_FRONT + 2]);
+            }
         }
     }
     // the tongue: thinner than the wall (its outer face set back), the tooth on its inner face
@@ -201,6 +208,9 @@ else if (part == "hanger") translate([0, 0, H_TOP]) rotate([180, 0, 0]) hanger()
                                         // (snap: supports under the low front wall and ends)
 else if (part == "mount_hanger") color("orange") hanger();
 else if (part == "check_hanger_u") intersection() { hanger(); translate([0, 0, 0.02]) u(); }   // resting on the floor is not a clash
+else if (part == "check_hanger_screws")   // each M3 head (and the screwdriver) going in from the front to its seat
+    intersection() { hanger(); for (sx = [-1, 1]) translate([CX + sx * M3_PITCH / 2, FW_Y0 - 10, PC_Z]) rotate([-90, 0, 0])
+        cylinder(d = M3_HEAD, h = SL_Y1 - FW_Y0 + 10 - 0.05, $fn = 32); }
 else if (part == "check_hanger_lift")     // the U lifted 1 mm: the snap's tooth holds it (not empty)
     intersection() { hanger(); translate([0, 0, HOOK_UP + 0.7]) u(); }
 else if (part == "check_hanger_tilt")

@@ -39,7 +39,31 @@ def test_the_u_drops_in_without_touching(snap):
     assert render("check_hanger_u", snap=snap)[0]
 
 
-CLICKS = {"soft": (1.8, 1.2), "medium": (2.4, 1.6), "hard": (3.0, 2.0)}   # tongue T_T, tooth HOOK_D
+CLICKS = {"soft": (1.8, 1.2), "medium": (2.4, 1.6), "hard": (3.0, 3.0)}   # tongue T_T, tooth HOOK_D
+
+
+@pytest.mark.parametrize("snap", [True, False])
+def test_the_m3_heads_reach_their_seats(snap):
+    # the snap's low front wall stopped 2 mm above the screws' axis and the heads hit it: notches now
+    assert render("check_hanger_screws", snap=snap)[0]
+
+
+# the hard one, as printed: its front wall and ends 4 mm higher (18), the notches still clear the M3 heads
+HARD = {"T_T": 3.0, "HOOK_D": 3.0, "H_LIP": 18}
+
+
+@pytest.mark.parametrize("check", ["check_hanger_screws", "check_hanger_u"])
+def test_hard_with_the_higher_wall_lets_screws_and_u_in(check):
+    assert render(check, **HARD)[0]
+
+
+def test_hard_with_the_higher_wall_holds_the_u_down():
+    assert not render("check_hanger_lift", **HARD)[0]
+
+
+@pytest.mark.parametrize("standoff,tilt", [(25, -27), (15, -14), (15, 45)])
+def test_hard_with_the_higher_wall_lets_the_lidar_tilt(standoff, tilt):
+    assert render("check_hanger_tilt", STANDOFF=standoff, tilt=tilt, **HARD)[0]
 
 
 def test_the_plain_one_lets_the_u_lift():
