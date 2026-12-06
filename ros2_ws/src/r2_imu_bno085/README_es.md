@@ -59,7 +59,7 @@ ros2 launch r2_imu_bno085 imu.launch.py
 | Topic | Tipo | Qué es |
 |---|---|---|
 | `/imu/data` | `sensor_msgs/Imu` | Orientación (del chip), velocidad de giro y aceleración (m/s²) |
-| `/imu/tilt` | `std_msgs/Float32` | Grados de inclinación respecto a la horizontal |
+| `/imu/tilt` | `std_msgs/Float32` | Grados de inclinación respecto a la horizontal, 10 veces por segundo |
 
 - El modo RVC no manda la velocidad de giro: el nodo la calcula con la diferencia entre dos
   tramas seguidas (el tiempo sale del contador de tramas, no de cuándo llegan).

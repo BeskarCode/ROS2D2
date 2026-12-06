@@ -59,7 +59,7 @@ ros2 launch r2_imu_bno085 imu.launch.py
 | Topic | Type | What it is |
 |---|---|---|
 | `/imu/data` | `sensor_msgs/Imu` | Orientation (from the chip), turn rate and acceleration (m/s²) |
-| `/imu/tilt` | `std_msgs/Float32` | Degrees from level |
+| `/imu/tilt` | `std_msgs/Float32` | Degrees from level, 10 times a second |
 
 - RVC mode sends no turn rate: the node works it out from two frames in a row (the time comes from
   the frame counter, not from when they arrive).
