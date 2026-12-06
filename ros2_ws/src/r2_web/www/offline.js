@@ -14,7 +14,7 @@ const PING_TIMEOUT_MS = 2500;
 
 let webOk = true, rosOk = true, rosDownAt = 0, webFails = 0;
 let downSince = 0, shown = false, goTo = null, cover = null, timer = null;
-let planned = null;            // {title, what}: the Pi was shut down or restarted on purpose (expectDown)
+let planned = null;            // {title, what, onBack}: the Pi was shut down or restarted on purpose (expectDown)
 
 function ensureCover() {
   if (cover) return cover;
@@ -55,6 +55,7 @@ function render() {
     const was = shown;
     downSince = 0;
     shown = false;
+    if (was && planned && planned.onBack) planned.onBack();
     if (was) planned = null;     // down and back: a later cut is an ordinary one (a ping that still
                                  // answers just after Restart or Shut down must not forget it)
     if (cover) cover.hidden = true;
@@ -99,9 +100,10 @@ async function tick() {
 }
 
 /** The Pi is being shut down or restarted on purpose: while it does not answer, the cover says so
- * (title, what to do) instead of the usual "not answering", and shows at once. */
-export function expectDown(title, what) {
-  planned = { title, what };
+ * (title, what to do) instead of the usual "not answering", and shows at once; onBack runs when it
+ * answers again. */
+export function expectDown(title, what, onBack) {
+  planned = { title, what, onBack };
   downSince = 0;
 }
 

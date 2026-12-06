@@ -26,7 +26,7 @@ test('system.js asks first and says what to do next', () => {
 
 test('the not-answering cover says why when the Pi was shut down on purpose', () => {
   const o = read('offline.js');
-  assert.match(o, /export function expectDown\(title, what\)/);
+  assert.match(o, /export function expectDown\(title, what(, onBack)?\)/);
   assert.ok(o.includes('planned ? planned.title'), 'the planned title replaces the usual one');
   const j = read('system.js');
   assert.match(j, /import \{ expectDown \} from '\.\/offline\.js'/);
@@ -37,6 +37,14 @@ test('a ping that still answers right after the request does not forget the plan
   const o = read('offline.js');
   assert.ok(o.includes('if (was) planned = null;'), 'only forgotten once the Pi was down and came back');
   assert.ok(!/\n\s*planned = null;/.test(o), 'never cleared unconditionally');
+});
+
+test('back after a restart: the buttons work again and the note goes', () => {
+  const o = read('offline.js');
+  assert.match(o, /export function expectDown\(title, what, onBack\)/);
+  assert.ok(o.includes('if (was && planned && planned.onBack) planned.onBack();'));
+  const j = read('system.js');
+  assert.ok(j.includes("$('sys-pi-restart').disabled = $('sys-pi-off').disabled = false;"));
 });
 
 test('both manuals explain it', () => {
