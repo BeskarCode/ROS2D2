@@ -158,7 +158,7 @@ g.STEPS = [
             "the other 4 pockets take a blank with its 2 screws. Then screw the box to the R2 through the 4 lugs."}},
 ]
 g.STEPS.append(
-    {"n": 9, "extra_views": ["shell_fan"],
+    {"n": 9, "extra_views": ["shell_fan", "oled_imu"],
      "es": {"title": "Opcional: ventilador e IMU",
             "hw": ["4× M3 × 12", "4× tuerca M3", "2× separador M2.5 × 10", "6× M2.5 × 6"],
             "text": "Con `shell_fan.stl` en lugar de `shell.stl`, el ventilador de 30 mm va en el lateral justo encima del "
@@ -169,7 +169,11 @@ g.STEPS.append(
             "del lado de los USB: cambia sus tornillos por los 2 separadores, atornilla el soporte encima con 2 M2.5 y "
             "la placa de la IMU (en azul) con 4 M2.5 × 6 en el sitio que quede plano: **en el brazo** con la caja "
             "tumbada, **colgando bajo la bandeja** con la caja de pie. Hazlo antes del paso 7: con la tapa puesta no se "
-            "llega. Boca abajo o unos grados torcida da igual: se pone a cero desde la consola."},
+            "llega. Boca abajo o unos grados torcida da igual: se pone a cero desde la consola. **Comprobarla:** con R2 "
+            "quieto en suelo plano, en la consola **Setup → IMU** pulsa **Level here** (si R2 oscila, no guarda nada y "
+            "te pide repetirlo con **Level again**). Luego pulsa DISPLAY hasta pasar US5: la página **IMU** de la "
+            "pantalla (firmware de la Pico 0.4.0) debe decir *levelled* y marcar unos 0° (izquierda en la imagen). Si "
+            "dice NOT CONNECTED (derecha), la Pi no recibe nada de la IMU: revisa el cable y el puerto en Setup → IMU."},
      "en": {"title": "Optional: fan and IMU",
             "hw": ["4× M3 × 12", "4× M3 nut", "2× M2.5 × 10 standoff", "6× M2.5 × 6"],
             "text": "With `shell_fan.stl` instead of `shell.stl`, the 30 mm fan goes on the side right over the Pi's "
@@ -180,7 +184,11 @@ g.STEPS.append(
             "their screws for the 2 standoffs, screw the bracket onto them with 2 M2.5 and the IMU board (blue) with 4 "
             "M2.5 × 6 where it lies flat: **on the arm** with the box lying, **hanging under the shelf** with the box "
             "standing. Do it before step 7: with the shell on you cannot reach it. Upside down or a few degrees off "
-            "does not matter: it is zeroed from the console."}})
+            "does not matter: it is zeroed from the console. **Check it:** with R2 still on a flat floor, press **Level "
+            "here** in the console's **Setup → IMU** (if R2 sways it saves nothing and asks you to **Level again**). "
+            "Then press DISPLAY past US5: the display's **IMU** page (Pico firmware 0.4.0) should say *levelled* and "
+            "read about 0° (left in the picture). If it says NOT CONNECTED (right), the Pi gets nothing from the IMU: "
+            "check the wire and the port in Setup → IMU."}})
 g.NAMES = dict(g.NAMES, ins_m25=("Inserto térmico M2,5 (5 mm de largo, agujero de 3,6 mm)", "M2.5 heat-set insert (5 mm long, 3.6 mm hole)"),
                m25x6=("Tornillo M2.5 × 6", "M2.5 × 6 screw"))
 g.SHORT = dict(g.SHORT, ins_m25="inserto M2,5")
