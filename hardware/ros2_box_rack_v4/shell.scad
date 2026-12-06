@@ -9,6 +9,9 @@ slot_w = 2;  slot_pitch = 4.5;
 roof_vent = [[8, W - 5], [24, 71.5]];            // x range, y range
 right_vent_y = [24, 78];
 right_bands = [[8, pi_z0() + pi_w - 2], [conv_p0()[2] + 2, H - 8]];      // by the Pi, by the converter
+// printed standing, the side's slats are tall and thin and wobble: a rib across the middle of each band ties them
+rib_h = 3;
+function band_parts(b) = let(m = (b[0] + b[1]) / 2) [[b[0], m - rib_h / 2], [m + rib_h / 2, b[1]]];
 roof_screws = [[wall + 5, 75], [wall + 5, 20], [(div_x[0] + div_x[1]) / 2, 20], [(div_x[0] + div_x[1]) / 2, 75]];
 side_screw_y = [15, 86];
 function side_screw_z() = wall + 9.5 / 2;
@@ -26,7 +29,8 @@ module tapa_vents(fan = false) {
         translate([x, roof_vent[1][0], H - wall - 1]) cube([slot_w, roof_vent[1][1] - roof_vent[1][0], wall + 2]);
     for (i = [0 : len(right_bands) - 1]) for (y = [right_vent_y[0] : slot_pitch : right_vent_y[1] - slot_w])
         if (!(fan && i == 0 && under_fan(y)))
-            translate([W - wall - 1, y, right_bands[i][0]]) cube([wall + 2, slot_w, right_bands[i][1] - right_bands[i][0]]);
+            for (p = band_parts(right_bands[i]))
+                translate([W - wall - 1, y, p[0]]) cube([wall + 2, slot_w, p[1] - p[0]]);
 }
 
 // the fan's opening on the right side: the circle, its 4 screw holes, and the wire slot (upwards, towards the
@@ -63,7 +67,7 @@ module tapa(fan = false) {
 function count_slots(a, b) = floor((b - a - slot_w) / slot_pitch) + 1;
 module echo_vents() {
     echo("top_mm2", count_slots(roof_vent[0][0], roof_vent[0][1]) * slot_w * (roof_vent[1][1] - roof_vent[1][0]));
-    echo("right_mm2", count_slots(right_vent_y[0], right_vent_y[1]) * slot_w * ((right_bands[0][1] - right_bands[0][0]) + (right_bands[1][1] - right_bands[1][0])));
+    echo("right_mm2", count_slots(right_vent_y[0], right_vent_y[1]) * slot_w * ((right_bands[0][1] - right_bands[0][0]) + (right_bands[1][1] - right_bands[1][0]) - 2 * rib_h));
     echo("front_mm2", count_slots(front_vent[0][0], front_vent[0][1]) * slot_w * (front_vent[1][1] - front_vent[1][0]));
     cube(0.01);
 }
