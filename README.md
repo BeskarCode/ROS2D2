@@ -1,5 +1,10 @@
 # ROS2D2
 
+> [!IMPORTANT]
+> **Featured in the ROS newsletter.** Open Robotics picked ROS2D2 in its weekly
+> [ROS News for the week of November 16th, 2026](https://discourse.openrobotics.org/t/ros-news-for-the-week-of-november-16th-2026/60053).
+> Thank you! The project's thread on ROS Discourse: <https://discourse.openrobotics.org/t/59920>.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/ros2d2-logo-dark.png">
   <img src="media/ros2d2-logo.png" alt="ROS2D2: R2-D2 come to life" width="600">
