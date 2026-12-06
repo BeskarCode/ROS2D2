@@ -29,12 +29,12 @@ import serial
 from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
-from sensor_msgs.msg import Range
+from sensor_msgs.msg import Imu, Range
 from std_msgs.msg import Bool, String
 from std_srvs.srv import SetBool
 
 from r2_pico_bridge import board_settings
-from r2_pico_bridge.protocol import cfg_line, parse, split_lines
+from r2_pico_bridge.protocol import cfg_line, imu_line, parse, split_lines
 from r2_sensors.config import Reloader, config_path
 
 STATES = {"O": "ok", "N": "not_responding"}
@@ -76,7 +76,12 @@ class PicoBridge(Node):
         self.board_seen = None      # (path, mtime) of the file last read
         self.ui_pending = False     # a UI line sent, its answer not seen yet
         self.settings_supported = None   # None = not known yet; False = old firmware (ERR unknown)
-        self.display = None         # what the board's display shows (DS): off, logo, all, VL1..US5
+        self.display = None         # what the board's display shows (DS): off, logo, all, VL1..US5, IMU
+        # the IMU page (fw 0.4.0): the last /imu/data and /imu/status, sent as IMU lines while DS IMU
+        self.imu_msg = None
+        self.imu_at = 0.0           # when the last /imu/data came (monotonic)
+        self.imu_connected = False
+        self.imu_levelled = False
         # the board mirror (MIR, proto 3): asked for by the console every ~2 s while System shows it
         self.mir_asked_at = 0.0     # last request (monotonic), 0 = not asked
         self.mir_sent_at = 0.0      # last MIR 1 written (monotonic), 0 = off
@@ -98,6 +103,8 @@ class PicoBridge(Node):
         self.create_subscription(String, "/pico/command", self.on_command, 10)
         self.create_subscription(Bool, "/pico/mirror_request", self.on_mirror_request, 10)
         self.pub_mirror = self.create_publisher(String, "/pico/mirror", 10)
+        self.create_subscription(Imu, "/imu/data", self.on_imu, qos_profile_sensor_data)
+        self.create_subscription(String, "/imu/status", self.on_imu_status, 10)
         # flashing: the web console asks for the port (BOOT, then it stays closed) and gives it back
         self.released = False
         self.create_service(SetBool, "/pico/release", self.on_release)
@@ -105,6 +112,7 @@ class PicoBridge(Node):
         self.reload(force=True)
         self.create_timer(1.0, self.tick)
         self.create_timer(0.2, self.check_connected)
+        self.create_timer(0.2, self.send_imu)
         self.reopen_at = 0.0             # the port may be opened again from then (monotonic s)
         self._stop = threading.Event()
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
@@ -253,6 +261,7 @@ class PicoBridge(Node):
             self.publish_mirror(btn=msg[1])
         elif kind == "ds":
             self.display = msg[1]
+            self.send_imu()          # the page has numbers at once
         elif kind == "tm":
             self.telemetry, self.telemetry_at = msg[1], time.monotonic()
         elif kind == "cfg_ok":
@@ -352,6 +361,33 @@ class PicoBridge(Node):
             return
         if self.settings_supported is not False:
             self._write(msg.data + NL)
+
+    # ---- the IMU page ----
+    def on_imu(self, msg):
+        self.imu_msg, self.imu_at = msg, time.monotonic()
+
+    def on_imu_status(self, msg):
+        try:
+            st = json.loads(msg.data)
+        except ValueError:
+            return
+        if isinstance(st, dict):
+            self.imu_connected = bool(st.get("connected"))
+            self.imu_levelled = bool(st.get("levelled"))
+
+    def send_imu(self):
+        """5 times a second, only while the board shows its IMU page. No /imu/data for over 1 s (or
+        the IMU node says not connected): the connected flag goes clear and the page says so."""
+        if self.display != "IMU" or self.ser is None:
+            return
+        m = self.imu_msg
+        fresh = m is not None and time.monotonic() - self.imu_at < 1.0
+        if fresh:
+            o = m.orientation
+            q, rate = (o.x, o.y, o.z, o.w), m.angular_velocity.z
+        else:
+            q, rate = (0.0, 0.0, 0.0, 1.0), 0.0
+        self._write(imu_line(q, rate, fresh and self.imu_connected, self.imu_levelled))
 
     def on_release(self, request, response):
         """/pico/release true: restart the Pico into its USB loader (BOOT) and leave its port

@@ -12,7 +12,7 @@ import tty
 import pytest
 import rclpy
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
-from sensor_msgs.msg import Range
+from sensor_msgs.msg import Imu, Range
 from std_msgs.msg import Bool, String
 
 import r2_sensors.config
@@ -55,6 +55,8 @@ class Bench:
         self.ask_tm = self.ear.create_publisher(Bool, "/pico/telemetry_request", 10)
         self.cmd = self.ear.create_publisher(String, "/pico/command", 10)
         self.ask_mir = self.ear.create_publisher(Bool, "/pico/mirror_request", 10)
+        self.imu_data = self.ear.create_publisher(Imu, "/imu/data", 10)
+        self.imu_status = self.ear.create_publisher(String, "/imu/status", 10)
         self.mirror = []
         self.ear.create_subscription(String, "/pico/mirror", lambda m: self.mirror.append(json.loads(m.data)), 10)
         self.ear.create_subscription(
@@ -523,3 +525,42 @@ def test_a_failed_write_waits_before_opening_again(bench):
     assert bench.node.ser is None
     assert bench.spin_until(lambda: bench.node.ser is not None, 4)
     assert time.monotonic() - t0 >= 0.18
+
+
+# --- the IMU page (fw 0.4.0): the bridge sends the IMU line only while the board shows it ---
+
+def imu_lines(b):
+    return [l for l in b.pico.lines if l.startswith("IMU ")]
+
+
+def feed_imu(b, connected=True, levelled=True):
+    b.imu_status.publish(String(data=json.dumps({"connected": connected, "levelled": levelled})))
+    m = Imu()
+    m.orientation.w = 1.0
+    b.imu_data.publish(m)
+
+
+def test_no_imu_line_while_the_display_shows_something_else(bench):
+    assert bench.spin_until(lambda: bench.state and bench.state.get("display") == "off")
+    bench.cmd.publish(String(data="DISP on all"))
+    assert bench.spin_until(lambda: bench.state.get("display") == "all")
+    end = time.monotonic() + 0.8
+    bench.spin_until(lambda: feed_imu(bench) or time.monotonic() > end, 2.0)
+    assert imu_lines(bench) == []
+
+
+def test_imu_line_while_the_imu_page_shows(bench):
+    assert bench.spin_until(lambda: bench.state and bench.state.get("display") == "off")
+    bench.cmd.publish(String(data="DISP on IMU"))
+    assert bench.spin_until(lambda: bench.state.get("display") == "IMU")
+    assert bench.spin_until(lambda: feed_imu(bench) or any(l.endswith(" 3") for l in imu_lines(bench)))
+    assert imu_lines(bench)[-1] == "IMU 0 0 0 0 0 3"
+
+
+def test_imu_silent_for_a_second_sends_not_connected(bench):
+    assert bench.spin_until(lambda: bench.state and bench.state.get("display") == "off")
+    bench.cmd.publish(String(data="DISP on IMU"))
+    assert bench.spin_until(lambda: bench.state.get("display") == "IMU")
+    assert bench.spin_until(lambda: feed_imu(bench) or any(l.endswith(" 3") for l in imu_lines(bench)))
+    n = len(imu_lines(bench))
+    assert bench.spin_until(lambda: any(int(l.split()[6]) & 1 == 0 for l in imu_lines(bench)[n:]), 3.0)

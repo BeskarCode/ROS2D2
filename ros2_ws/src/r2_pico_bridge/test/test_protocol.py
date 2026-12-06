@@ -1,7 +1,8 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+import math
 import os
 
-from r2_pico_bridge.protocol import cfg_line, parse
+from r2_pico_bridge.protocol import cfg_line, imu_line, parse
 from r2_sensors.config import load_sensors
 
 PACKAGE_YAML = os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml")
@@ -101,3 +102,46 @@ def test_parse_acks_of_the_mirror():
     assert parse("MIR OK") == ("ack", "MIR", True, None)
     assert parse("PRESS OK") == ("ack", "PRESS", True, None)
     assert parse("PRESS ERR bad press") == ("ack", "PRESS", False, "bad press")
+
+
+# --- the IMU page's line (fw 0.4.0) ---------------------------------------------
+
+def _q_yaw(deg):
+    h = math.radians(deg) / 2
+    return (0.0, 0.0, math.sin(h), math.cos(h))
+
+
+def _q_pitch(deg):
+    h = math.radians(deg) / 2
+    return (0.0, math.sin(h), 0.0, math.cos(h))
+
+
+def test_imu_line_level():
+    assert imu_line((0.0, 0.0, 0.0, 1.0), 0.0, True, True) == "IMU 0 0 0 0 0 3\n"
+
+
+def test_imu_line_signs_and_wrap():
+    f = imu_line(_q_yaw(-10.0), 0.0, True, True).split()
+    assert f[3] == "3500"
+    f = imu_line(_q_pitch(5.0), 0.0, True, True).split()
+    assert f[1] == "50" and f[2] == "0" and f[5] == "50"
+    f = imu_line(_q_pitch(-5.0), 0.0, True, False).split()
+    assert f[1] == "-50" and f[6] == "1"
+
+
+def test_imu_line_heading_never_3600():
+    assert imu_line(_q_yaw(-0.01), 0.0, True, True).split()[3] == "0"
+
+
+def test_imu_line_rate():
+    assert imu_line((0.0, 0.0, 0.0, 1.0), 0.1, True, True).split()[4] == "57"
+    assert imu_line((0.0, 0.0, 0.0, 1.0), -1000.0, True, True).split()[4] == "-32000"
+
+
+def test_imu_line_not_connected():
+    assert imu_line((0.0, 0.0, 0.0, 1.0), 0.0, False, False).split()[6] == "0"
+    assert imu_line((0.0, 0.0, 0.0, 1.0), 0.0, False, True).split()[6] == "2"
+
+
+def test_ds_imu():
+    assert parse("DS IMU") == ("ds", "IMU")

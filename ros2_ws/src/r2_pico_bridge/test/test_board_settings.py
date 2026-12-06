@@ -64,3 +64,8 @@ def test_power_saving_must_be_true_or_false():
     import pytest
     with pytest.raises(BoardSettingsError):
         parse("power_saving: maybe\n")
+
+
+def test_command_disp_on_imu():
+    assert command_ok("DISP on IMU")
+    assert not command_ok("DISP on IMX") and not command_ok("ID IMU")

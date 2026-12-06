@@ -14,6 +14,7 @@ console) and publishes what each one reads:
 | `/pico/connected` | `std_msgs/Bool` | latched |
 | `/pico/state` | `std_msgs/String` | JSON every second and on change: firmware, each sensor's state, the display, the telemetry; the console reads it |
 | `/pico/command` | `std_msgs/String` | in: board commands from the console (display on/off, identify a connector, `BOOT` to flash) |
+| `/imu/data`, `/imu/status` | `sensor_msgs/Imu`, `std_msgs/String` | in: the BNO085's readings and status; while the board's display shows its IMU page (`DS IMU`, firmware 0.4.0) the bridge sends them to the Pico as an `IMU` line 5 times a second (no `/imu/data` for 1 s: the page says NOT CONNECTED) |
 | `/pico/telemetry_request`, `/pico/mirror_request` | `std_msgs/Bool` | in: the console asks for the telemetry and the live copy of the board while System is open |
 | `/pico/mirror` | `std_msgs/String` | out: the board's LEDs and display, for the copy in Setup → System |
 | `/pico/release` | `std_srvs/SetBool` | service: let go of the port (to flash the Pico) and take it back |

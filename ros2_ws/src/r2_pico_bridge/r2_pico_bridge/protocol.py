@@ -14,11 +14,15 @@ Pi -> Pico:
   UI t=<s> b=<0-3> led=<auto|on|off|err|conn>
                               the carrier board's display timeout, brightness and LED mode
                               (sent after every CFG and when pico_board.yaml changes)
-  DISP on [all|VL1..US5] / DISP off    the display on or off now
+  DISP on [all|VL1..US5|IMU] / DISP off    the display on or off now (IMU: fw 0.4.0)
   ID <VL1..US5>               that connector's LED blinks fast for 5 s
   MIR 1 / MIR 0               the board mirror on / off (proto 3; off on its own 5 s after the
                               last MIR 1, so the bridge renews it every 2 s)
   PRESS short / PRESS long    the DISPLAY button pressed / held 3 s, from the console (proto 3)
+  IMU <pitch> <roll> <heading> <rate> <tilt> <flags>
+                              the IMU page's numbers (fw 0.4.0), 5 times a second only while it
+                              says DS IMU: tenths of a degree and of degrees a second; flags bit 0
+                              connected, bit 1 levelled; answers only IMU ERR <why>
                               UI, DISP, ID, MIR and PRESS answer <word> OK or <word> ERR <why>; a firmware
                               before 0.2.0 answers ERR unknown
 
@@ -30,7 +34,7 @@ Pico -> Pi:
                               with TM 1, every second: each core's load, the I2C bus held (and
                               by the display), the longest a VL53L0X waited for it, the chip's
                               temperature, seconds up, readings per second of each sensor
-  DS <off|logo|all|VL1..US5>  what the display shows, when it changes (and after HELLO)
+  DS <off|logo|all|VL1..US5|IMU>  what the display shows, when it changes (and after HELLO)
   LED <10 digits 0/1>         with MIR 1: each connector LED's level, VL1..US5, then the Pico's
                               own green LED (an early 0.3.0 sends only the 9)
   FB <base64> / FB off        with MIR 1: the display's picture (8 SSD1306 pages, 1024 bytes)
@@ -40,6 +44,7 @@ Pico -> Pi:
 
 import base64
 import binascii
+import math
 import re
 
 from r2_sensors.config import PICO_PINS
@@ -49,7 +54,7 @@ FB_BYTES = 1024
 _HB = re.compile(r"^HB (\d+)(?: (-|[ON]*))?$")    # no states: CFG with no sensors
 _R_ITEM = re.compile(r"^(\d+):(-?\d+)$")
 _HELLO = re.compile(r"^PICO r2_pico_sensors (\S+) proto (\d+)(?: commit (\S+))?$")
-_DS = re.compile(r"^DS (off|logo|all|VL[1-4]|US[1-5])$")
+_DS = re.compile(r"^DS (off|logo|all|VL[1-4]|US[1-5]|IMU)$")
 _ACK = re.compile(r"^(UI|DISP|ID|MIR|PRESS) (OK|ERR)(?: (.+))?$")
 _LED = re.compile(r"^LED ([01]{9,10})$")      # 10th: the Pico's own LED (0.3.0 builds after it)
 _BTN = re.compile(r"^BTN (short|long)$")
@@ -77,6 +82,26 @@ def _fb(text):
     except (binascii.Error, ValueError):
         return None
     return ("fb", data) if len(data) == FB_BYTES else None
+
+
+def _tenths(v, lo, hi):
+    return max(lo, min(hi, int(round(v * 10))))
+
+
+def imu_line(q, rate_z, connected, levelled):
+    """The IMU page's line for the Pico from an /imu/data orientation (x, y, z, w), its turn rate
+    about z (rad/s) and the IMU's status. Angles as the IMU node makes them (yaw, then pitch, then
+    roll); heading 0..359.9, pitch positive = front down, as the console shows them."""
+    x, y, z, w = q
+    yaw = math.degrees(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
+    pitch = math.degrees(math.asin(max(-1.0, min(1.0, 2 * (w * y - z * x)))))
+    roll = math.degrees(math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)))
+    heading = _tenths(yaw % 360.0, 0, 3600) % 3600       # 359.96 rounds to 360.0: that is 0
+    c = math.cos(math.radians(pitch)) * math.cos(math.radians(roll))
+    tilt = math.degrees(math.acos(max(-1.0, min(1.0, c))))
+    flags = (1 if connected else 0) | (2 if levelled else 0)
+    return (f"IMU {_tenths(pitch, -900, 900)} {_tenths(roll, -900, 900)} {heading} "
+            f"{_tenths(math.degrees(rate_z), -32000, 32000)} {_tenths(tilt, 0, 1800)} {flags}\n")
 
 
 def parse(line):

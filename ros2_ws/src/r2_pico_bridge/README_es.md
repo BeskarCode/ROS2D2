@@ -14,6 +14,7 @@ consola) y publica lo que lee cada uno:
 | `/pico/connected` | `std_msgs/Bool` | latched |
 | `/pico/state` | `std_msgs/String` | JSON cada segundo y en cada cambio: firmware, estado de cada sensor, la pantalla, la telemetría; lo lee la consola |
 | `/pico/command` | `std_msgs/String` | entra: órdenes a la placa desde la consola (pantalla, identificar un conector, `BOOT` para grabarla) |
+| `/imu/data`, `/imu/status` | `sensor_msgs/Imu`, `std_msgs/String` | entran: lo que mide la BNO085 y su estado; mientras la pantalla de la placa enseña la página IMU (`DS IMU`, firmware 0.4.0) el puente se lo manda a la Pico en una línea `IMU` 5 veces por segundo (sin `/imu/data` en 1 s: la página dice NOT CONNECTED) |
 | `/pico/telemetry_request`, `/pico/mirror_request` | `std_msgs/Bool` | entra: la consola pide la telemetría y la copia en directo de la placa mientras System está abierta |
 | `/pico/mirror` | `std_msgs/String` | sale: los LEDs y la pantalla de la placa, para la copia de Setup → System |
 | `/pico/release` | `std_srvs/SetBool` | servicio: soltar el puerto (para grabar la Pico) y volver a cogerlo |
