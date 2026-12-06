@@ -33,6 +33,12 @@ test('the not-answering cover says why when the Pi was shut down on purpose', ()
   assert.ok(j.includes("expectDown(off ? 'The Pi is shutting down' : 'The Pi is restarting'"));
 });
 
+test('a ping that still answers right after the request does not forget the planned notice', () => {
+  const o = read('offline.js');
+  assert.ok(o.includes('if (was) planned = null;'), 'only forgotten once the Pi was down and came back');
+  assert.ok(!/\n\s*planned = null;/.test(o), 'never cleared unconditionally');
+});
+
 test('both manuals explain it', () => {
   for (const [f, words] of [['MANUAL.md', ['Shut down', 'Restart', 'starts again on its own']],
     ['MANUAL_es.md', ['Shut down', 'Restart', 'arranca sola']]]) {

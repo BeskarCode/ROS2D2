@@ -55,7 +55,8 @@ function render() {
     const was = shown;
     downSince = 0;
     shown = false;
-    planned = null;              // back: a later cut is an ordinary one
+    if (was) planned = null;     // down and back: a later cut is an ordinary one (a ping that still
+                                 // answers just after Restart or Shut down must not forget it)
     if (cover) cover.hidden = true;
     if (goTo) { const u = goTo; goTo = null; location.href = u; return; }
     if (was) toast('ROS2D2 is back: connection recovered', 'ok');
