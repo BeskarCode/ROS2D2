@@ -131,7 +131,8 @@ def test_a_sensor_that_answers_publishes_its_range(bench):
     assert m.header.frame_id == "tof_front_left_link"
     assert m.max_range == pytest.approx(1.2)
     assert m.field_of_view == pytest.approx(math.radians(25))
-    assert sensors(bench)["tof_front_left"] == "ok"
+    # the state goes out on the next heartbeat, which may come after the first reading
+    assert bench.spin_until(lambda: sensors(bench).get("tof_front_left") == "ok")
 
 
 def test_nothing_in_range_is_infinity(bench):
