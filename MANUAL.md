@@ -431,7 +431,11 @@ the value in its range's colour; hover it for the range seen and the limits. **e
 it is read (1 to 30 s; the Pico is still asked every 2 s so it keeps sending).
 
 - **Raspberry Pi**: free SD, free RAM, CPU (and each core) and temperature, with its normal, warm and
-  throttling zones; a voltage warning shows under them. **Details**: its name, how long it has been
+  throttling zones; a voltage warning shows under them. **Restart** and **Shut down** (each asks
+  first; not while an automatic mode drives; the lidar's motor stops first): after Shut down, wait
+  until the Pi's green LED stops blinking (about 20 s) before cutting the battery, never cut it with
+  the Pi on (the microSD can get damaged). To switch it on there is nothing to do: it
+  starts again on its own when the power comes back. Needs `setup/install_power.sh` run once on the Pi. **Details**: its name, how long it has been
   up, its addresses (cable and R2's WiFi), the system and ROS 2 versions, the software version, and
   **R2's WiFi**: R2's own access point (the one the dome camera joins) picks the quietest of channels
   1, 6 and 11 each time it starts; a bar per channel shows how busy it is (green clear, amber busy,

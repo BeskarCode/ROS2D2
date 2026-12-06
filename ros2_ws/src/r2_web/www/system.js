@@ -259,6 +259,32 @@ export function createSystemTab() {
     } catch { showWifi(null, 'the Pi does not answer'); }
   });
 
+  // ---------- the Pi's power: Restart, Shut down ----------
+  async function power(action) {
+    const off = action === 'poweroff';
+    const ok = await confirmDialog(off
+      ? { title: 'Shut the Pi down?', icon: 'fa-power-off', ok: 'Shut down',
+        lines: ['ROS2D2 stops and the Pi shuts down. To switch it on again, cut the power and give it back: it starts on its own.'],
+        warn: "Cut the battery only once the Pi's green LED has stopped blinking." }
+      : { title: 'Restart the Pi?', icon: 'fa-rotate-right', ok: 'Restart',
+        lines: ['ROS2D2 stops and the Pi restarts; the console comes back in about a minute.'] });
+    if (!ok) return;
+    const note = $('sys-pi-power');
+    let r;
+    try {
+      r = await (await fetch('api/system/power', { method: 'POST', body: JSON.stringify({ action }) })).json();
+    } catch { r = { error: 'the Pi does not answer' }; }
+    note.hidden = false;
+    note.classList.toggle('bad', !!r.error);
+    if (r.error) { note.textContent = `Not done: ${r.error}`; return; }
+    $('sys-pi-restart').disabled = $('sys-pi-off').disabled = true;
+    note.textContent = off
+      ? "Shutting down. Wait until the Pi's green LED stops blinking (about 20 s), then cut the power. It starts again on its own when the power comes back."
+      : 'Restarting: the console comes back in about a minute.';
+  }
+  $('sys-pi-restart').addEventListener('click', () => power('reboot'));
+  $('sys-pi-off').addEventListener('click', () => power('poweroff'));
+
   // ---------- the Pico board ----------
   function showPico() {
     if (!visible) return;

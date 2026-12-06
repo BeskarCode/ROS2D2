@@ -240,6 +240,7 @@
   .systop > details.howto { margin: 0; flex: 1 1 100%; }
   .systop .systog { margin: 0; }
   .sysblock { margin: 0 0 4px; }
+  .sysh .sysmore + .sysmore { margin-left: 6px; }
   .sysh .sysmore { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: var(--fs-s); padding: 3px 10px; }
   .sysdl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: var(--fs); }
   .sysdl dt { color: var(--muted); } .sysdl dd { margin: 0; overflow-wrap: anywhere; }
@@ -662,9 +663,12 @@
     </div>
     <div class="sysblock">
     <h3 class="sysh"><i class="fa-brands fa-raspberry-pi"></i>Raspberry Pi <span class="sub">software <b id="sys-pi-version">…</b></span>
+      <button type="button" class="sysmore" id="sys-pi-restart" title="Restart the Pi (asks first; not while an automatic mode drives)"><i class="fa-solid fa-rotate-right"></i>Restart</button>
+      <button type="button" class="sysmore" id="sys-pi-off" title="Shut the Pi down before cutting the power (asks first; not while an automatic mode drives)"><i class="fa-solid fa-power-off"></i>Shut down</button>
       <button type="button" class="sysmore" data-dlg="dlg-pi" title="The Pi's addresses, system and R2's WiFi"><i class="fa-solid fa-sliders"></i>Details</button></h3>
     <div class="rings stale" id="sys-pi"></div>
     <p class="status bad" id="sys-pi-warn" hidden></p>
+    <p class="status" id="sys-pi-power" hidden></p>
     </div>
     <div class="sysblock">
     <h3 class="sysh"><i class="fa-solid fa-microchip"></i>Pico board <span class="sub">firmware <b id="sys-pico-version">…</b></span>

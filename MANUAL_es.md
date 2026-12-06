@@ -452,7 +452,12 @@ al pasar el ratón se ven el rango visto y los límites. **every** elige cada cu
 30 s; a la Pico se le sigue pidiendo cada 2 s para que no deje de mandarla).
 
 - **Raspberry Pi**: SD libre, RAM libre, CPU (y cada núcleo) y temperatura, con sus zonas normal,
-  caliente y de freno; debajo sale el aviso de tensión si lo hay. **Details**: su nombre, cuánto
+  caliente y de freno; debajo sale el aviso de tensión si lo hay. **Restart** (reiniciar) y **Shut
+  down** (apagar), cada uno pregunta antes, no funcionan mientras conduce un modo automático y paran
+  antes el motor del lidar: después de Shut down, espera a que el LED verde de la Pi deje de
+  parpadear (unos 20 s) antes de cortar la batería; nunca la cortes con la Pi encendida (se puede
+  estropear la microSD). Para encenderla no hay que hacer nada: arranca sola al volver la corriente.
+  Hace falta ejecutar una vez `setup/install_power.sh` en la Pi. **Details**: su nombre, cuánto
   lleva encendida, sus direcciones (cable y WiFi de R2), las versiones del sistema y de ROS 2, la del
   software, y **R2's WiFi**: el punto de acceso propio de R2 (al que se conecta la cámara del dome)
   elige el canal más tranquilo entre el 1, el 6 y el 11 cada vez que arranca; una barra por canal

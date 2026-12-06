@@ -1,0 +1,33 @@
+// ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+// node --test ros2_ws/src/r2_web/test/*.mjs — Setup → System: Restart and Shut down for the Pi
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8');
+const md = (f) => readFileSync(new URL(`../../../../${f}`, import.meta.url), 'utf8');
+
+test('the Raspberry Pi block has Restart and Shut down', () => {
+  const h = read('setup.html');
+  const a = h.indexOf('fa-raspberry-pi"></i>Raspberry Pi <span');
+  const block = h.slice(a, h.indexOf('</div>', h.indexOf('id="sys-pi"', a)) + 200);
+  assert.match(block, /id="sys-pi-restart"[^>]*><i class="fa-solid fa-rotate-right"><\/i>Restart/);
+  assert.match(block, /id="sys-pi-off"[^>]*><i class="fa-solid fa-power-off"><\/i>Shut down/);
+  assert.ok(block.includes('id="sys-pi-power"'), 'the notice line');
+});
+
+test('system.js asks first and says what to do next', () => {
+  const j = read('system.js');
+  assert.ok(j.includes("'api/system/power'"));
+  assert.ok(j.includes("title: 'Shut the Pi down?'") && j.includes("title: 'Restart the Pi?'"));
+  assert.ok(j.includes("Shutting down. Wait until the Pi's green LED stops blinking (about 20 s), then cut the power. It starts again on its own when the power comes back."));
+  assert.ok(j.includes('Restarting: the console comes back in about a minute.'));
+});
+
+test('both manuals explain it', () => {
+  for (const [f, words] of [['MANUAL.md', ['Shut down', 'Restart', 'starts again on its own']],
+    ['MANUAL_es.md', ['Shut down', 'Restart', 'arranca sola']]]) {
+    const t = md(f);
+    for (const w of words) assert.ok(t.includes(w), `${f}: ${w}`);
+  }
+});
