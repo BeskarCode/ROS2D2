@@ -251,9 +251,9 @@ void drawImu(uint32_t now) {
   if (fresh) {
     canvas.setCursor(80, 0);
     canvas.print(v.flags & 2 ? "levelled" : " not lvl");
-    canvas.setCursor(0, 14);
+    canvas.setCursor(0, 18);         // the yellow band is rows 0-15: only the title there
     canvas.printf("P %+.1f%c  R %+.1f%c", v.pitch / 10.0, deg, v.roll / 10.0, deg);
-    canvas.setCursor(0, 26);
+    canvas.setCursor(0, 28);
     canvas.printf("H %.0f%c  turn %+.0f%c/s", v.heading / 10.0, deg, v.rate / 10.0, deg);
     canvas.drawRect(0, 38, 128, 7, 1);
     canvas.fillRect(0, 38, tiltBar(v.tilt, 128), 7, 1);
