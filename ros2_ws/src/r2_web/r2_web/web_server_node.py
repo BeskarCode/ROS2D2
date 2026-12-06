@@ -46,6 +46,8 @@ and a small HTTP API for what ROS topics cannot do:
   POST /api/domecam/ota?camera=<name>   body: an ESP32-P4 camera's r2_domecam_p4.bin (at most 8 MiB);
                       the Pi sends it to that camera's :80/ota and waits for it to come back with it
   GET  /api/domecam/ota  that update's state (System tab)
+  POST /api/system/power   {"action": "poweroff"|"reboot"}: shut the Pi down or restart it (root script
+                      r2-power, setup/install_power.sh); refused while an automatic mode drives
   GET  /api/lidar/usb   the lidar's USB: connected, disconnected (here, in software) or absent
   POST /api/lidar/usb   {"connected": bool}: unplug it in software (motor stopped first) or plug
                       it back (root script r2-lidar-usb, setup/install_lidar_usb.sh)
@@ -82,6 +84,7 @@ from r2_web.modes_api import modes_payload, save_modes, set_start_mode
 from r2_web.nav_api import nav_payload, save_nav
 from r2_web.lidar_api import lidar_needs_restart
 from r2_web.lidar_usb_api import set_usb, usb_state
+from r2_web.power_api import PowerJob
 from r2_web.cameras_api import ModesCache, save_cameras
 from r2_web.domecam_api import domecams_payload
 from r2_web.domecam_ota import MAX_FIRMWARE, DomecamOta, base_url
@@ -318,6 +321,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(*self._domecam_ota(raw if len(raw) == n else None))
         if route in ("/api/wifi/survey", "/api/wifi/move"):
             return self._json(*(wifi_api.survey() if route.endswith("survey") else wifi_api.move()))
+        if route == "/api/system/power":
+            try:
+                action = json.loads(raw)["action"]
+            except (ValueError, KeyError, TypeError) as e:
+                return self._json(400, {"error": f"not done: {e}"})
+            return self._json(*self.power.request(action))
         if route == "/api/lidar/usb":
             try:
                 connected = json.loads(raw)["connected"]
@@ -387,6 +396,7 @@ class WebServerNode(Node):
         self.release_client = self.create_client(SetBool, "/pico/release")
         self.stop_motor_client = self.create_client(EmptySrv, "/stop_motor")
         Handler.stop_lidar_motor = staticmethod(self._stop_lidar_motor)
+        Handler.power = PowerJob(autonomous=self._autonomous, stop_motor=self._stop_lidar_motor)
         # rosbridge watchdog: a heartbeat every second, and every 15 s a check that rosbridge
         # still passes it on (it can stay alive and silent after an rclpy race when a page closes)
         self.declare_parameter("ws_port", 9090)

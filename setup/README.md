@@ -10,11 +10,12 @@ Scripts to prepare the Raspberry Pi and keep it up to date. Run on the Pi unless
 | `setup_droid_wifi.sh` | Turns the Pi's built-in WiFi into R2's own network (`R2D2`, the Pi at `10.42.0.1`): the dome camera and a phone join it, so the droid works the same at home and at an event. At home, reach the Pi by cable |
 | `install_wifi_channel.sh` | Once, after the WiFi: the access point picks the quietest channel (1, 6 or 11) every time it starts, and the console can show and move it. Installs `r2-wifi-channel` |
 | `install_pico_toolchain.sh` | Once, as the ROS2D2 user: what the console needs to build and flash the Pico firmware itself (`arduino-cli`, about 2 GB). Installs `r2-pico-flash` with a sudoers rule for that one script |
+| `install_power.sh` | Once: lets the console restart and shut the Pi down (Setup → System). Installs `r2-power` |
 | `install_lidar_usb.sh` | Once: lets the console unplug the lidar's USB in software and plug it back. Installs `r2-lidar-usb` |
 | `deploy.sh` | **On the computer** (Git Bash): copies `ros2_ws/src` (all of it, or the packages named) to the Pi, rebuilds them and writes `~/r2_ws/VERSION` for the console. `PI=<user>@<pi> setup/deploy.sh r2_web` |
 | `r2d2.service`, `r2d2-lidar.service` | The systemd services: ROS2D2 at boot (`r2_bringup`, arguments in `R2D2_ARGS`), and the lidar driver while the lidar is plugged in |
 | `r2-usb-names.sh` | Fixed names for the USB serial devices: `/dev/r2-mega`, `/dev/r2-lidar`, `/dev/r2-pico` |
-| `r2-wifi-channel`, `r2-pico-flash`, `r2-lidar-usb` | The small helpers the install scripts put in `/usr/local/sbin`, run by the console with sudo |
+| `r2-wifi-channel`, `r2-pico-flash`, `r2-lidar-usb`, `r2-power` | The small helpers the install scripts put in `/usr/local/sbin`, run by the console with sudo |
 | `test/` | Tests of `r2-wifi-channel` (pytest) |
 
 After a change to Python code, `sudo systemctl restart r2d2` (deploy.sh rebuilds, the service picks

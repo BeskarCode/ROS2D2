@@ -1,0 +1,16 @@
+#!/bin/sh
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+# Installed as /usr/local/sbin/r2-power by setup/install_power.sh; run with sudo by the web console
+# (Setup -> System -> Raspberry Pi: Restart, Shut down). After poweroff, wait until the Pi's green
+# LED stops blinking before cutting the power; it starts again on its own when the power comes back.
+# Arguments: check | poweroff | reboot. Exit 0 = done; else one line saying why.
+set -u
+
+[ "$(id -u)" = 0 ] || { echo "r2-power: run it with sudo"; exit 1; }
+
+case "${1:-}" in
+  check) exit 0 ;;
+  poweroff) exec systemctl poweroff ;;
+  reboot) exec systemctl reboot ;;
+  *) echo "r2-power: use check, poweroff or reboot"; exit 1 ;;
+esac
