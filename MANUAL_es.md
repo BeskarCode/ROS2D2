@@ -431,7 +431,8 @@ real, a escala y con cada pieza en su sitio del PCB: los conectores, la Pico, el
 la pantalla de 0,96" en su módulo, a su tamaño. Mientras la pantalla enseña un sensor, su conector
 lleva un marco amarillo y una flecha lo señala (en la pantalla *all*, todos los conectores con
 sensor), para seguir fácilmente los pasos del botón DISPLAY. El LED de cada conector se enciende y
-parpadea como el real, con la lectura del sensor al lado; también el LED verde de la propia Pico; la
+parpadea como el real, con la lectura del sensor al lado; también el LED verde de la propia Pico
+(parpadea hasta que la Pi está, luego queda fijo: firmware de la Pico 0.4.1); la
 pantalla enseña la imagen de la pantalla real, píxel a píxel. El botón **DISPLAY** funciona como el
 real: un clic es una pulsación y mantenerlo 3 s apaga la pantalla (mientras lo mantienes se llena
 una barra). El ciclo del botón: logo → todos los sensores → VL1 … US5 → IMU → todos los sensores (firmware de la

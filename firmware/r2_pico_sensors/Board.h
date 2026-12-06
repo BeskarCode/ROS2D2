@@ -57,6 +57,10 @@ inline bool ledOn(bool configured, State s, bool onDisplay, uint32_t now, LedMod
   return on;
 }
 
+// The Pico's own green LED: blinking (half a second on, half off) until the Pi is there (its port
+// open and the sensors sent, linked), then steady on; it goes back to blinking when the Pi goes
+inline bool picoLedOn(bool linked, uint32_t now) { return linked || now % 1000 < 500; }
+
 // Display: off; a press shows the logo; the next one every sensor at once; then each press one
 // connector, VL1 to US5, then the IMU (its numbers come from the Pi), then every sensor again. Held for 3 s, or 30 s without a
 // press (Ui::awake_ms, the Pi's UI t=...; 0 = never): off again (display and LEDs).

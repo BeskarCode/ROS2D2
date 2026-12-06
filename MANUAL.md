@@ -412,7 +412,8 @@ to scale and with each part where it is on the PCB: the connectors, the Pico, th
 the 0.96" display on its module, at its real size. While the display shows one sensor, its
 connector gets a yellow frame and an arrow points at it (on the *all* screen, every connector
 with a sensor), so the DISPLAY button's steps are easy to follow. Each connector's LED lights and
-blinks as the real one, with the sensor's reading beside it; the Pico's own green LED too; the
+blinks as the real one, with the sensor's reading beside it; the Pico's own green LED too (blinking until
+the Pi is there, then steady: Pico firmware 0.4.1); the
 display shows the real display's picture, pixel for pixel. The **DISPLAY** button works like the
 real one: a click is a press, holding it 3 s turns the display off (a bar fills while you hold).
 The button's cycle: logo → every sensor → VL1 … US5 → IMU → every sensor (Pico firmware 0.4.0). The

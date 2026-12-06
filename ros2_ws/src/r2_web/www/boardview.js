@@ -47,7 +47,7 @@ function boardHtml() {
   return holes + us + vl
     // the Pico 2 (21 x 51 mm) on its two sockets, USB at the top; its own LED next to the USB
     + `<div class="pcb-pico" style="${box(29.5, 2.1, 50.5, 53.1)}"><small>USB</small><span>Pico 2</span></div>`
-    + `<span class="pcb-led pico" id="bv-picoled" style="${at(36.5, 5)}" title="The Pico's own LED: a slow blink = waiting for the Pi; on with a short blink every second = measuring"></span>`
+    + `<span class="pcb-led pico" id="bv-picoled" style="${at(36.5, 5)}" title="The Pico's own LED: blinking = waiting for the Pi; steady = the Pi is there (firmware 0.4.1)"></span>`
     // power: terminal block, USB-C, PWR LED (D4)
     + `<div class="pcb-term" style="${box(1.5, 56.5, 11.5, 67.5)}"><i></i><i></i></div>`
     + `<b class="pcb-txt" style="${at(13, 58.6)}">+5V</b><b class="pcb-txt" style="${at(13, 63.8)}">GND</b>`

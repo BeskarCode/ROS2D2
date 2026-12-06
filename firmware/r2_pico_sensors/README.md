@@ -64,8 +64,10 @@ and after it every sensor again. Held for 3 s, or 30 s without a press: off. `wo
 
 ## LED
 
-- Slow blink (once a second): running, but the Pi has not sent the sensors yet.
-- On, off for a moment once a second (with the heartbeat): measuring. On without the blink: running, but no sensor answers.
+The Pico's own green LED (0.4.1):
+
+- Blinking (half a second on, half off): running, waiting for the Pi (its port not open, or the sensors not sent yet). It blinks again if the Pi stops or shuts down.
+- Steady on: the Pi is there and has sent the sensors. Whether each sensor answers shows on the carrier board's LEDs and the display.
 
 ## Build and flash
 

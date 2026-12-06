@@ -14,13 +14,13 @@
 #include "Display.h"
 #include "Mirror.h"
 
-#define FW_VERSION "0.4.0"
+#define FW_VERSION "0.4.1"
 #ifndef FW_COMMIT
 #define FW_COMMIT "unknown"     // build.sh passes the git commit of firmware/r2_pico_sensors
 #endif
 
 constexpr uint8_t LED = LED_BUILTIN;   // GP25 on the Pico 2
-constexpr uint32_t HB_MS = 1000, R_MS = 50, FLICKER_MS = 100;
+constexpr uint32_t HB_MS = 1000, R_MS = 50;
 constexpr size_t LINE_MAX = 200;
 
 SensorCfg cfg[MAX_SENSORS];
@@ -38,8 +38,7 @@ static struct I2cLockInit {
 char line[LINE_MAX + 1];
 size_t lineLen = 0;
 bool tooLong = false;
-uint32_t lastHb = 0, lastR = 0, flickerUntil = 0;
-bool readSinceHb = false;        // an R line went out since the last heartbeat (the LED blinks once)
+uint32_t lastHb = 0, lastR = 0;
 bool picoLed = false;            // the Pico's own LED as last written (for the mirror)
 const char* lastDs = nullptr;    // the display's screen as last told to the Pi (DS line)
 mirror::State mir;               // the board mirror for the web console (MIR, Mirror.h)
@@ -195,9 +194,6 @@ void sendHeartbeat(uint32_t now) {
     lastDs = ds;
     Serial.printf("DS %s\n", ds);
   }
-  // the LED's one blink a second, if readings went out since the last heartbeat
-  if (readSinceHb) flickerUntil = now + FLICKER_MS;
-  readSinceHb = false;
 }
 
 void sendReadings(uint32_t now) {
@@ -210,7 +206,6 @@ void sendReadings(uint32_t now) {
   }
   if (len == 1) return;
   Serial.println(out);
-  readSinceHb = true;
 }
 
 // The board mirror (MIR): the LEDs, the display's picture and the button, while the Pi asks
@@ -244,9 +239,16 @@ void sendMirror(uint32_t now) {
   fbOnSeen = on;
 }
 
-// Short flash once a second: waiting for the Pi's CFG. On, off for a moment once a second: measuring.
+// Blinking until the Pi is there, then steady (Board.h picoLedOn). The Pi is there while its end of
+// the USB port is open (DTR: the bridge holds it open; it drops when the bridge stops or the Pi shuts
+// down) and it has sent the sensors (CFG).
 void led(uint32_t now) {
-  bool on = configured ? (int32_t)(now - flickerUntil) >= 0 : now % 1000 < 200;
+#ifdef WOKWI
+  bool linked = configured;          // no Pi in Wokwi: the sketch configures itself
+#else
+  bool linked = configured && Serial;
+#endif
+  bool on = picoLedOn(linked, now);
   digitalWrite(LED, on);
   picoLed = on;
 }

@@ -26,6 +26,12 @@ int main() {
   check(connectorOf({'S', 11, 12}) == -1, "TRIG GP11 is no connector");
   check(connectorOf({'S', 10, 13}) == -1, "US1 with the wrong ECHO is no connector");
 
+  // The Pico's own LED: blinking (500 ms on, 500 off) until the Pi is there, then steady on
+  check(picoLedOn(false, 0) && picoLedOn(false, 499), "no Pi: on the first half second");
+  check(!picoLedOn(false, 500) && !picoLedOn(false, 999), "no Pi: off the second half");
+  check(picoLedOn(false, 1000), "no Pi: on again");
+  for (uint32_t t : {0u, 250u, 500u, 750u, 999u, 123456u}) check(picoLedOn(true, t), "with the Pi: always on");
+
   Ui ui;
   check(ui.screen == Screen::Off, "starts off");
   uiPress(ui, 1000);
