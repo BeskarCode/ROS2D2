@@ -14,6 +14,7 @@ const PING_TIMEOUT_MS = 2500;
 
 let webOk = true, rosOk = true, rosDownAt = 0, webFails = 0;
 let downSince = 0, shown = false, goTo = null, cover = null, timer = null;
+let planned = null;            // {title, what}: the Pi was shut down or restarted on purpose (expectDown)
 
 function ensureCover() {
   if (cover) return cover;
@@ -37,7 +38,7 @@ function ensureCover() {
   cover.setAttribute('role', 'alertdialog');
   cover.setAttribute('aria-live', 'assertive');
   cover.innerHTML = `<div class="card"><div class="big"><i class="fa-solid fa-plug-circle-exclamation"></i></div>
-    <h3>The ROS2D2 system is not answering</h3><p class="what"></p>
+    <h3></h3><p class="what"></p>
     <p><i class="fa-solid fa-spinner fa-spin"></i> Waiting for it to come back… <span class="secs"></span></p>
     <p class="go" hidden></p>
     <button type="button"><i class="fa-solid fa-rotate-right"></i>Reload now</button></div>`;
@@ -54,16 +55,18 @@ function render() {
     const was = shown;
     downSince = 0;
     shown = false;
+    planned = null;              // back: a later cut is an ordinary one
     if (cover) cover.hidden = true;
     if (goTo) { const u = goTo; goTo = null; location.href = u; return; }
     if (was) toast('ROS2D2 is back: connection recovered', 'ok');
     return;
   }
   // a short cut shows nothing; a page change waiting on it shows at once
-  if (!shown && now - downSince < GRACE_MS && !goTo) return;
+  if (!shown && now - downSince < GRACE_MS && !goTo && !planned) return;
   shown = true;
   const c = ensureCover();
-  c.querySelector('.what').textContent = !webOk
+  c.querySelector('h3').textContent = planned ? planned.title : 'The ROS2D2 system is not answering';
+  c.querySelector('.what').textContent = planned ? planned.what : !webOk
     ? "The Pi's web server does not answer: the Pi may be off, restarting, or out of WiFi range."
     : 'The Pi answers, but ROS does not (ROS2D2 is restarting, or its bridge to the browser is down).';
   c.querySelector('.secs').textContent = `(${Math.round((now - downSince) / 1000)} s)`;
@@ -92,6 +95,13 @@ async function tick() {
     render();
   }
   timer = setTimeout(tick, webOk && rosOk ? PING_MS : RETRY_MS);
+}
+
+/** The Pi is being shut down or restarted on purpose: while it does not answer, the cover says so
+ * (title, what to do) instead of the usual "not answering", and shows at once. */
+export function expectDown(title, what) {
+  planned = { title, what };
+  downSince = 0;
 }
 
 /** The rosbridge socket opened (true) or closed (false). */

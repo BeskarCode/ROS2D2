@@ -24,6 +24,15 @@ test('system.js asks first and says what to do next', () => {
   assert.ok(j.includes('Restarting: the console comes back in about a minute.'));
 });
 
+test('the not-answering cover says why when the Pi was shut down on purpose', () => {
+  const o = read('offline.js');
+  assert.match(o, /export function expectDown\(title, what\)/);
+  assert.ok(o.includes('planned ? planned.title'), 'the planned title replaces the usual one');
+  const j = read('system.js');
+  assert.match(j, /import \{ expectDown \} from '\.\/offline\.js'/);
+  assert.ok(j.includes("expectDown(off ? 'The Pi is shutting down' : 'The Pi is restarting'"));
+});
+
 test('both manuals explain it', () => {
   for (const [f, words] of [['MANUAL.md', ['Shut down', 'Restart', 'starts again on its own']],
     ['MANUAL_es.md', ['Shut down', 'Restart', 'arranca sola']]]) {

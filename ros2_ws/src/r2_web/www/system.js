@@ -8,6 +8,7 @@ import { CONNECTORS, OPTIONS, toYaml } from './boardform.js';
 import { createBoardView } from './boardview.js';
 import { publish, subscribe } from './rosbridge.js';
 import { confirmDialog } from './dialog.js';
+import { expectDown } from './offline.js';
 import {
   CAM_TEMP_ZONES, RSSI_ZONES, TELEMETRY_PERIODS, camLines, flashProgress, otaProgress, wifiRows, CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, bytes, ringBands, ringFill, displayButtons, firmwareText, minMax, pct, throttleText,
   uptime, versionText, zone,
@@ -281,6 +282,7 @@ export function createSystemTab() {
     note.textContent = off
       ? "Shutting down. Wait until the Pi's green LED stops blinking (about 20 s), then cut the power. It starts again on its own when the power comes back."
       : 'Restarting: the console comes back in about a minute.';
+    expectDown(off ? 'The Pi is shutting down' : 'The Pi is restarting', note.textContent);
   }
   $('sys-pi-restart').addEventListener('click', () => power('reboot'));
   $('sys-pi-off').addEventListener('click', () => power('poweroff'));
