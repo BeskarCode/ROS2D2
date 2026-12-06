@@ -319,7 +319,8 @@ export function createSystemTab() {
   sel('brd-bright', 'brightness');
   sel('brd-leds', 'leds');
   $('brd-screen').innerHTML = '<option value="all">every sensor</option>' +
-    CONNECTORS.map((c) => `<option value="${c}">${c}</option>`).join('');
+    CONNECTORS.map((c) => `<option value="${c}">${c}</option>`).join('') +
+    '<option value="IMU">IMU</option>';      // the IMU page (Pico fw 0.4.0; an older one answers DISP ERR)
   $('brd-identify').innerHTML = CONNECTORS.map((c) => `<button data-c="${c}" title="Blink ${c}'s LED on the board for 5 s, to find the connector">${c}</button>`).join('');
 
   function boardEnabled() {

@@ -434,7 +434,11 @@ sensor), para seguir fácilmente los pasos del botón DISPLAY. El LED de cada co
 parpadea como el real, con la lectura del sensor al lado; también el LED verde de la propia Pico; la
 pantalla enseña la imagen de la pantalla real, píxel a píxel. El botón **DISPLAY** funciona como el
 real: un clic es una pulsación y mantenerlo 3 s apaga la pantalla (mientras lo mantienes se llena
-una barra). Si pulsas el botón de la placa, la copia lo sigue. PWR se enciende cuando responde algún
+una barra). El ciclo del botón: logo → todos los sensores → VL1 … US5 → IMU → todos los sensores (firmware de la
+Pico 0.4.0). La página IMU enseña el cabeceo, el alabeo, el rumbo, lo rápido que gira y la inclinación
+de la BNO085, con una barra de inclinación, que la Pi le manda mientras se ve; sin la IMU dice NOT
+CONNECTED. *IMU* también está en el selector de pantallas.
+Si pulsas el botón de la placa, la copia lo sigue. PWR se enciende cuando responde algún
 HC-SR04 (necesitan sus 5 V); si no responde ninguno sale punteado, porque la Pico no lo puede saber.
 La placa solo manda esto mientras esta pestaña está abierta.
 

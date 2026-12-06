@@ -415,6 +415,9 @@ with a sensor), so the DISPLAY button's steps are easy to follow. Each connector
 blinks as the real one, with the sensor's reading beside it; the Pico's own green LED too; the
 display shows the real display's picture, pixel for pixel. The **DISPLAY** button works like the
 real one: a click is a press, holding it 3 s turns the display off (a bar fills while you hold).
+The button's cycle: logo → every sensor → VL1 … US5 → IMU → every sensor (Pico firmware 0.4.0). The
+IMU page shows the BNO085's pitch, roll, heading, turn rate and tilt, with a tilt bar, sent by the Pi
+while it shows; without the IMU it says NOT CONNECTED. *IMU* is in the screen picker too.
 Press the real button and the copy follows. PWR lights when an HC-SR04 answers (they need its 5 V);
 with none answering it shows dashed, as the Pico cannot tell. The board only sends this while this
 tab is open.
