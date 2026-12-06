@@ -105,7 +105,8 @@ def level_from(samples):
     pitch = _circular_mean([s[1] for s in samples])
     spread = max(max(abs(_wrap(s[0] - roll)), abs(_wrap(s[1] - pitch))) for s in samples)
     if spread > LEVEL_STILL_DEG:
-        return None, f"keep R2 still on a flat floor (it moved {spread:.1f}° in the last second)"
+        return None, (f"R2 moved {spread:.1f}° in the last second: nothing saved, the old levelling stays. "
+                      "Let it stand still on a flat floor and level again")
     return {"roll_deg": round(roll, 2), "pitch_deg": round(pitch, 2)}, ""
 
 

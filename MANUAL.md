@@ -327,7 +327,9 @@ the pills say **not connected** and the buttons wait.
   the board's arrows points to **R2's front**, and **turning left makes heading go up** (untick it if it
   goes down). Each change is saved at once by the IMU node in `~/.config/ros2d2/imu.yaml`.
 - **Level here**: with R2 **still on a flat floor**, the tilt the box sits at (about 10°, or upside down
-  with the box lying) becomes 0, and is saved. If R2 moves it says so and keeps the old one. A warning
+  with the box lying) becomes 0, and is saved. It looks at the last second: if R2
+  moved or swayed more than 1°, nothing is saved, the old one stays and a dialog offers **Level again** to
+  try once it stands still. A warning
   shows if the levelling does not match the box chosen.
 - **Heading to 0**: where R2 points now is heading 0, **until the IMU node restarts** (the chip counts
   heading from when it powers up, so it is not saved).

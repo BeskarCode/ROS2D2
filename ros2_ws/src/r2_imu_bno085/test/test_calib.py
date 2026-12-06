@@ -66,7 +66,7 @@ def test_level_from_needs_frames():
 
 def test_level_from_refuses_when_moving():
     lv, err = level_from([(0.0, 0.0)] * 30 + [(3.0, 0.0)] * 30)
-    assert lv is None and "still" in err
+    assert lv is None and "still" in err and "level again" in err and "nothing saved" in err
 
 
 @pytest.mark.parametrize("name,value", [("box", "sideways"), ("front", "z"), ("port", ""),

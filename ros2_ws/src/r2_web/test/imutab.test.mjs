@@ -31,6 +31,13 @@ test('the tab talks to the node by its names', () => {
     assert.ok(j.includes(k), k);
 });
 
+test('a refused Level here opens a dialog that offers to level again', () => {
+  const j = read('imu.js');
+  assert.match(j, /title: 'Not levelled'/);
+  assert.match(j, /ok: 'Level again'/);
+  assert.match(j, /if \(again\) level\(\)/);
+});
+
 test('setParam can send text (port, box, front)', () => assert.match(read('rosbridge.js'), /string_value/));
 
 test('the manual has Setup → IMU in both languages', () => {

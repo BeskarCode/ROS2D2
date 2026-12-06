@@ -345,8 +345,9 @@ sin placa, las píldoras dicen **not connected** y los botones esperan.
   tabique), qué flecha de la placa apunta al **frente de R2** y **girar a la izquierda sube el rumbo**
   (desmárcalo si baja). Cada cambio lo guarda al momento el nodo de la IMU en `~/.config/ros2d2/imu.yaml`.
 - **Level here** (nivelar aquí): con R2 **quieto en suelo plano**, la inclinación con la que queda la caja
-  (unos 10°, o boca abajo con la caja tumbada) pasa a ser 0, y se guarda. Si R2 se mueve lo dice y deja la
-  anterior. Si lo nivelado no encaja con la postura elegida, sale un aviso.
+  (unos 10°, o boca abajo con la caja tumbada) pasa a ser 0, y se guarda. Mira el último segundo: si R2 se ha
+  movido u oscila más de 1°, no guarda nada, deja la anterior y sale un aviso con **Level again** para
+  repetirlo cuando se quede quieto. Si lo nivelado no encaja con la postura elegida, sale un aviso.
 - **Heading to 0** (rumbo a 0): hacia donde apunta R2 ahora es el rumbo 0, **hasta que el nodo de la IMU
   se reinicie** (el chip cuenta el rumbo desde que se enciende, así que no se guarda).
 - **Forget the calibration** (pregunta antes): vuelve a la inclinación en bruto de la placa.

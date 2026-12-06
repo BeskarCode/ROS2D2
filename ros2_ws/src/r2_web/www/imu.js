@@ -138,7 +138,16 @@ export function createImuTab() {
     if (r) toast(r.message, r.success ? 'ok' : 'bad', 5000);
     else toast('No answer from the IMU node', 'bad');
   }
-  $('imu-level').addEventListener('click', () => trigger('/imu/level_here'));
+  // Level here: if R2 was swaying the node saves nothing; say so plainly and offer to try again
+  async function level() {
+    const r = await call('/imu/level_here', 'std_srvs/srv/Trigger', {});
+    if (!r) return toast('No answer from the IMU node', 'bad');
+    if (r.success) return toast(r.message, 'ok', 5000);
+    const again = await confirmDialog({ title: 'Not levelled', icon: 'fa-triangle-exclamation', ok: 'Level again',
+      lines: [r.message] });
+    if (again) level();
+  }
+  $('imu-level').addEventListener('click', level);
   $('imu-heading').addEventListener('click', () => trigger('/imu/heading_zero'));
   $('imu-forget').addEventListener('click', async () => {
     const yes = await confirmDialog({ title: 'Forget the calibration?', icon: 'fa-rotate-left', ok: 'Forget',
