@@ -44,8 +44,9 @@ estar en el grupo `dialout`.
 - Con el polímetro (DC, negra en GND de la placa): VIN, P0 y SDA unos 3,2 V; P1 0 V.
 - `sudo grep "^3:" /proc/tty/driver/ttyAMA`: el contador `rx:` tiene que subir unos 1900 bytes por segundo.
 
-**Dónde montarlo:** en la caja ROS2, con el soporte `imu_bracket` que va atornillado a la Pi (ver
-`hardware/ros2_box_rack_v3`), o en el cuerpo, plano, centrado y lo más cerca posible del eje del foot, con
+**Dónde montarlo:** en la caja ROS2: en la caja v4, en sus propios apoyos de la base (el suelo con la
+caja de pie, el tabique con la caja tumbada; ver `hardware/ros2_box_rack_v4`, paso 9); en la caja v3, en el
+soporte `imu_bracket` atornillado a la Pi (`hardware/ros2_box_rack_v3`). O en el cuerpo, plano, centrado y lo más cerca posible del eje del foot, con
 la flecha X mirando hacia delante. Sujeto con cinta de doble cara gruesa o espuma para que no le
 llegue la vibración de los motores.
 

@@ -94,9 +94,13 @@ def test_every_step_image_is_rendered_from_the_v4_scene():
     """step9.png and shell_fan.png were copies from v3 (the IMU on the Pi): every step image must be a view."""
     import build_docs
     VIEWS = build_docs.g.VIEWS
+    screens = {"oled_imu"}      # not a render: the display's real screens (the IMU check in step 9)
     for s in STEPS:
         for v in [f"step{s['n']}"] + s.get("extra_views", []):
-            assert v in VIEWS, v
+            if v in screens:
+                assert (build_docs.g.IMG / f"{v}.png").exists(), v
+            else:
+                assert v in VIEWS, v
     assert "imu" in VIEWS["step9"][0] or "step=9" in VIEWS["step9"][0]
 
 

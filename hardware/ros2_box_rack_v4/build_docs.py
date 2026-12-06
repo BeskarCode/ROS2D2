@@ -166,7 +166,7 @@ g.STEPS = [
             "the other 4 pockets take a blank with its 2 screws. Then screw the box to the R2 through the 4 lugs."}},
 ]
 g.STEPS.append(
-    {"n": 9, "extra_views": ["shell_fan"],
+    {"n": 9, "extra_views": ["shell_fan", "oled_imu"],
      "es": {"title": "Opcional: ventilador e IMU",
             "hw": ["4× M3 × 12", "4× tuerca M3", "4× M2.5 × 6"],
             "text": "Con `shell_fan.stl` en lugar de `shell.stl`, el ventilador de 30 mm va en el lateral justo encima del "
@@ -175,7 +175,12 @@ g.STEPS.append(
             "(5 V) de la Pi y negro al pin 6 (GND). Con la caja tumbada sobre ese lateral queda tapado: úsalo con la caja "
             "de pie. La IMU BNO085 va en la base, bajo la mitad de atrás de la Pi, con 4 M2.5 × 6 en el sitio que "
             "quede plano: **en el suelo** con la caja de pie, **en el tabique** con la caja tumbada; su cable va a "
-            "la Pi. Hazlo antes del paso 3: con la Pi puesta no se llega bien."},
+            "la Pi. Hazlo antes del paso 3: con la Pi puesta no se llega bien. Boca abajo o unos grados torcida da "
+            "igual: se pone a cero desde la consola. **Comprobarla:** con R2 quieto en suelo plano, en la consola "
+            "**Setup → IMU** pulsa **Level here** (si R2 oscila, no guarda nada y te pide repetirlo con **Level "
+            "again**). Luego pulsa DISPLAY hasta pasar US5: la página **IMU** de la pantalla (firmware de la Pico "
+            "0.4.0) debe decir *levelled* y marcar unos 0° (izquierda en la imagen). Si dice NOT CONNECTED "
+            "(derecha), la Pi no recibe nada de la IMU: revisa el cable y el puerto en Setup → IMU."},
      "en": {"title": "Optional: fan and IMU",
             "hw": ["4× M3 × 12", "4× M3 nut", "4× M2.5 × 6"],
             "text": "With `shell_fan.stl` instead of `shell.stl`, the 30 mm fan goes on the side right over the Pi's "
@@ -184,7 +189,12 @@ g.STEPS.append(
             "(5 V), black to pin 6 (GND). With the box lying on that side it is covered: use it with the box standing. "
             "The BNO085 IMU goes in the base, under the Pi's back half, with 4 M2.5 × 6 where it "
             "lies flat: **on the floor** with the box standing, **on the divider** with the box lying; its wire goes "
-            "to the Pi. Do it before step 3: with the Pi in place it is hard to reach."}})
+            "to the Pi. Do it before step 3: with the Pi in place it is hard to reach. Upside down or a few degrees "
+            "off does not matter: it is zeroed from the console. **Check it:** with R2 still on a flat floor, press "
+            "**Level here** in the console's **Setup → IMU** (if R2 sways it saves nothing and asks you to **Level "
+            "again**). Then press DISPLAY past US5: the display's **IMU** page (Pico firmware 0.4.0) should say "
+            "*levelled* and read about 0° (left in the picture). If it says NOT CONNECTED (right), the Pi gets "
+            "nothing from the IMU: check the wire and the port in Setup → IMU."}})
 g.NAMES = dict(g.NAMES, ins_m25=("Inserto térmico M2,5 (5 mm de largo, agujero de 3,6 mm)", "M2.5 heat-set insert (5 mm long, 3.6 mm hole)"),
                m25x6=("Tornillo M2.5 × 6", "M2.5 × 6 screw"))
 g.SHORT = dict(g.SHORT, ins_m25="inserto M2,5")

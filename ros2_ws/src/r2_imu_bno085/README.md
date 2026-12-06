@@ -44,8 +44,9 @@ Reboot and check its name: `ls /dev/ttyAMA*`. On a Pi 4 with Ubuntu it is `/dev/
 - With a multimeter (DC, black on the board's GND): VIN, P0 and SDA about 3.2 V; P1 0 V.
 - `sudo grep "^3:" /proc/tty/driver/ttyAMA`: the `rx:` count must go up about 1900 bytes a second.
 
-**Where to mount it:** in the ROS2 box, on the `imu_bracket` screwed to the Pi (see
-`hardware/ros2_box_rack_v3`), or in the body, flat, centred and as close to the foot's axis as possible, with
+**Where to mount it:** in the ROS2 box: in the v4 box, on its own bosses in the base (the floor with the
+box standing, the divider with it lying; see `hardware/ros2_box_rack_v4`, step 9); in the v3 box, on the
+`imu_bracket` screwed to the Pi (`hardware/ros2_box_rack_v3`). Or in the body, flat, centred and as close to the foot's axis as possible, with
 the X arrow pointing forward. Held with thick double-sided tape or foam so the motors' vibration
 does not reach it.
 
