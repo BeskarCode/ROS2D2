@@ -14,7 +14,7 @@
 #include "Display.h"
 #include "Mirror.h"
 
-#define FW_VERSION "0.3.0"
+#define FW_VERSION "0.4.0"
 #ifndef FW_COMMIT
 #define FW_COMMIT "unknown"     // build.sh passes the git commit of firmware/r2_pico_sensors
 #endif
@@ -124,6 +124,10 @@ void onLine(const char* l) {
       display::requestDisplay(on, screen);
       Serial.println("DISP OK");
     }
+  } else if (strncmp(l, "IMU ", 4) == 0) {
+    // 5 times a second while the IMU page shows: no answer unless it is wrong
+    const char* err = parseImu(l + 3, display::imu, millis());
+    if (err) Serial.printf("IMU ERR %s\n", err);
   } else if (strncmp(l, "ID ", 3) == 0) {
     int c = parseConnector(l + 3);
     if (c < 0) {

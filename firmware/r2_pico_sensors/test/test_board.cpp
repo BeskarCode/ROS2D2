@@ -41,7 +41,9 @@ int main() {
   for (int i = 0; i < 7; i++) uiPress(ui, 5000 + i * 1000);
   check(ui.screen == Screen::Sensor && ui.shown == 8, "up to US5");
   uiPress(ui, 12000);
-  check(ui.screen == Screen::All, "after US5, every sensor again");
+  check(ui.screen == Screen::Imu && strcmp(screenName(ui), "IMU") == 0, "after US5, the IMU page");
+  uiPress(ui, 12500);
+  check(ui.screen == Screen::All, "after the IMU, every sensor again");
   uiPress(ui, 13000);
   check(ui.screen == Screen::Sensor && ui.shown == 0, "and then VL1 again");
   uiTick(ui, 13000 + AWAKE_MS - 1);

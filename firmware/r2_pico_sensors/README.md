@@ -58,7 +58,8 @@ therefore reserved too, which leaves GP2-5, GP10-15 and GP18-21 for sensors. See
 
 The display: off until the button is pressed; then the logo; the next press every sensor at
 once, one bar each (taller the nearer the obstacle); then each press one connector, VL1 to US5,
-and after US5 every sensor again. Held for 3 s, or 30 s without a press: off. `wokwi/` runs it in the browser
+then the IMU (pitch, roll, heading, turn rate and tilt the Pi sends; NOT CONNECTED without them),
+and after it every sensor again. Held for 3 s, or 30 s without a press: off. `wokwi/` runs it in the browser
 ([online demo](https://wokwi.com/projects/479319770579184641); see its README).
 
 ## LED
@@ -116,7 +117,8 @@ Pi → Pico:
 | `BOOT` | none: the Pico restarts into its USB loader (for flashing) |
 | `TM 1` / `TM 0` | `TM OK`: telemetry on / off (off after a restart). The Pi asks for it only while the console's System tab shows it. |
 | `UI t=<s> b=<0-3> led=<auto\|on\|conn\|off\|err>` | `UI OK` or `UI ERR <why>`: the display's timeout (10, 30, 60, 300 s; 0 = never), brightness and the status LEDs' mode (auto = only with the display on, on, conn = only those measuring, off, err = only those not responding). Any of them, any order. The Pico keeps none: the Pi (`pico_board.yaml`) sends them after every `CFG`. |
-| `DISP on [all\|VL1..US5]` / `DISP off` | `DISP OK`: the display on (every sensor, or one) or off, now |
+| `DISP on [all\|VL1..US5\|IMU]` / `DISP off` | `DISP OK`: the display on (every sensor, one, or the IMU page, 0.4.0) or off, now |
+| `IMU <pitch> <roll> <heading> <rate> <tilt> <flags>` | nothing (`IMU ERR bad IMU line` if wrong): the IMU page's numbers, sent by the Pi 5 times a second while `DS IMU`; tenths of a degree (pitch, roll -900..900, heading 0..3599, tilt 0..1800) and of °/s (rate -32000..32000); flags bit 0 connected, bit 1 levelled; none for 2 s: NOT CONNECTED (0.4.0) |
 | `ID <VL1..US5>` | `ID OK`: that connector's LED blinks at 5 Hz for 5 s, whatever the LED mode |
 | `MIR 1` / `MIR 0` | `MIR OK`: the board mirror for the console's System tab on / off (0.3.0). Off on its own 5 s after the last `MIR 1`; the Pi renews it every 2 s while the tab is open. |
 | `PRESS short` / `PRESS long` | `PRESS OK` (or `PRESS ERR bad press`): the DISPLAY button pressed from the console, the same as a press of the real one / holding it 3 s (0.3.0) |
@@ -129,7 +131,7 @@ Pico → Pi:
 |---|---|
 | `HB <ms> <states>` | every second. `<states>` is `-` with no `CFG` yet, else one letter per sensor: `O` answers, `N` not answering. E.g. `HB 12034 NNNNNNN`. |
 | `R <i>:<mm> <i>:<mm> …` | every 50 ms, the sensors with a new reading since the last `R`. `-1` = answers, nothing in range. |
-| `DS <off\|logo\|all\|VL1..US5>` | what the display shows, when it changes and after `HELLO` (the console's buttons follow it) |
+| `DS <off\|logo\|all\|VL1..US5\|IMU>` | what the display shows, when it changes and after `HELLO` (the console's buttons follow it) |
 | `LED <10 digits 0/1>` | with `MIR 1`: each connector LED's level, VL1..US5, then the Pico's own green LED, when one changes and every second |
 | `FB <base64>` / `FB off` | with `MIR 1`: the display's picture (the 8 SSD1306 pages, 1024 bytes: a byte per column, LSB on top) when it changed, at most every 200 ms; `FB off` once when it goes off |
 | `BTN short` / `BTN long` | with `MIR 1`: the real button was pressed / held until the display went off |

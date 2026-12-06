@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "Board.h"
+#include "Imu.h"
 #include "Logo.h"
 #include "Readings.h"
 #include "Settings.h"
@@ -37,7 +38,9 @@ uint32_t lastProbe = 0, lastFrame = 0, lastLeds = 0, lastRefresh = 0;
 constexpr int8_t REQ_NONE = -3, REQ_OFF = -2, REQ_ALL = -1;
 UiCfg uiCfg;
 volatile bool uiCfgChanged = false;
-volatile int8_t dispReq = REQ_NONE;        // REQ_OFF, REQ_ALL or a connector 0..8
+volatile int8_t dispReq = REQ_NONE;        // REQ_OFF, REQ_ALL, a connector 0..8 or IMU_SCREEN
+// The Pi's last IMU line (core 0 writes it, core 1 draws it; a torn read shows for one frame at most)
+ImuView imu{};
 volatile int8_t identifyConn = -1;
 volatile uint32_t identifyUntil = 0;
 // What the display shows now (screenName), read by core 0 for the DS line
@@ -234,6 +237,41 @@ void drawSensor(uint32_t now) {
   canvas.printf("%d/%d", c + 1, N_CONN);
 }
 
+// The IMU page: pitch, roll, heading, turn rate and tilt from the Pi's IMU line. Without a line for
+// 2 s, or with the IMU not connected on the Pi: NOT CONNECTED, as a sensor that does not answer.
+void drawImu(uint32_t now) {
+  canvas.fillScreen(0);
+  canvas.setTextSize(1);
+  canvas.cp437(true);
+  const char deg = (char)0xF8;
+  ImuView v = imu;
+  bool fresh = imuFresh(v, now);
+  canvas.setCursor(0, 0);
+  canvas.print("IMU BNO085");
+  if (fresh) {
+    canvas.setCursor(80, 0);
+    canvas.print(v.flags & 2 ? "levelled" : " not lvl");
+    canvas.setCursor(0, 14);
+    canvas.printf("P %+.1f%c  R %+.1f%c", v.pitch / 10.0, deg, v.roll / 10.0, deg);
+    canvas.setCursor(0, 26);
+    canvas.printf("H %.0f%c  turn %+.0f%c/s", v.heading / 10.0, deg, v.rate / 10.0, deg);
+    canvas.drawRect(0, 38, 128, 7, 1);
+    canvas.fillRect(0, 38, tiltBar(v.tilt, 128), 7, 1);
+    canvas.setCursor(0, 47);
+    canvas.printf("tilt %.1f%c", v.tilt / 10.0, deg);
+    canvas.setCursor(0, 56);
+    canvas.print("OK");
+  } else {
+    canvas.setTextSize(2);
+    canvas.setCursor(0, 18);
+    canvas.print("NOT\nCONNECTED");
+    canvas.setTextSize(1);
+  }
+  canvas.setCursor(98, 56);
+  canvas.printf("%d/%d", N_CONN + 1, N_CONN + 1);
+  canvas.cp437(false);
+}
+
 void drawLeds(uint32_t now) {
   uint16_t levels = 0;
   for (int c = 0; c < N_CONN; c++) {
@@ -290,8 +328,8 @@ void applyRequests(uint32_t now) {
     ui.screen = Screen::Off;
     return;
   }
-  ui.screen = req == REQ_ALL ? Screen::All : Screen::Sensor;
-  if (req >= 0) ui.shown = req;
+  ui.screen = req == REQ_ALL ? Screen::All : req == IMU_SCREEN ? Screen::Imu : Screen::Sensor;
+  if (req >= 0 && req < N_CONN) ui.shown = req;
   ui.lastPress = now;            // the timeout counts from here, as after a press
   ui.pressedOnce = true;
 }
@@ -332,6 +370,7 @@ void loop() {
     }
     if (ui.screen == Screen::Splash) drawSplash();
     else if (ui.screen == Screen::All) drawAll(now);
+    else if (ui.screen == Screen::Imu) drawImu(now);
     else drawSensor(now);
     if (mirrorWanted) copyForMirror();
     for (int page = 0; page < 8 && present; page++) {

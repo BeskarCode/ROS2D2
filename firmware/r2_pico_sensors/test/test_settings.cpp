@@ -53,6 +53,8 @@ int main() {
   check(parseDisp(" on", on, screen) == nullptr && on && screen == -1, "DISP on = every sensor");
   check(parseDisp(" on all", on, screen) == nullptr && on && screen == -1, "DISP on all");
   check(parseDisp(" on US3", on, screen) == nullptr && on && screen == 6, "DISP on US3");
+  check(parseDisp(" on IMU", on, screen) == nullptr && on && screen == IMU_SCREEN, "DISP on IMU");
+  check(parseDisp(" on IMX", on, screen) != nullptr && strcmp(parseDisp(" on IMX", on, screen), "bad connector") == 0, "DISP on IMX");
   check(parseDisp(" off", on, screen) == nullptr && !on, "DISP off");
   check(parseDisp(" on XX9", on, screen) != nullptr, "DISP on a bad connector");
   check(parseDisp(" maybe", on, screen) != nullptr, "DISP rubbish");

@@ -58,9 +58,10 @@ inline bool ledOn(bool configured, State s, bool onDisplay, uint32_t now, LedMod
 }
 
 // Display: off; a press shows the logo; the next one every sensor at once; then each press one
-// connector, VL1 to US5, and after US5 every sensor again. Held for 3 s, or 30 s without a
+// connector, VL1 to US5, then the IMU (its numbers come from the Pi), then every sensor again. Held for 3 s, or 30 s without a
 // press (Ui::awake_ms, the Pi's UI t=...; 0 = never): off again (display and LEDs).
-enum class Screen { Off, Splash, All, Sensor };
+enum class Screen { Off, Splash, All, Sensor, Imu };
+constexpr int IMU_SCREEN = N_CONN;     // the screen parseDisp gives for DISP on IMU
 constexpr uint32_t AWAKE_MS = 30000, HOLD_MS = 3000, DEBOUNCE_MS = 50;
 
 struct Ui {
@@ -84,8 +85,10 @@ inline void uiPress(Ui& ui, uint32_t now) {
   } else if (ui.screen == Screen::All) {
     ui.screen = Screen::Sensor;
     ui.shown = 0;
-  } else if (ui.shown == N_CONN - 1) {
+  } else if (ui.screen == Screen::Imu) {
     ui.screen = Screen::All;
+  } else if (ui.shown == N_CONN - 1) {
+    ui.screen = Screen::Imu;
   } else {
     ui.shown++;
   }
@@ -114,12 +117,13 @@ inline void uiHold(Ui& ui, uint32_t now) {
   ui.screen = Screen::Off;
 }
 
-// What the display shows, for the Pi (DS line): off, logo, all, or a connector's name
+// What the display shows, for the Pi (DS line): off, logo, all, IMU or a connector's name
 inline const char* screenName(const Ui& ui) {
   switch (ui.screen) {
     case Screen::Off: return "off";
     case Screen::Splash: return "logo";
     case Screen::All: return "all";
+    case Screen::Imu: return "IMU";
     default: return CONN_NAME[ui.shown];
   }
 }

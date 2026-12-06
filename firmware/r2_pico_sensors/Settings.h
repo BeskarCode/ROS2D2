@@ -3,7 +3,7 @@
 // again after every CFG):
 //   UI t=<s> b=<0-3> led=<auto|on|conn|off|err>   display timeout (10, 30, 60, 300; 0 = never),
 //                                            brightness, LED mode; any of them, any order
-//   DISP on [all|VL1..US5] / DISP off         the display on (every sensor, or one) or off
+//   DISP on [all|VL1..US5|IMU] / DISP off     the display on (every sensor, one, or the IMU page) or off
 //   ID <VL1..US5>                             that connector's LED blinks fast for 5 s
 // Plain C++: test/test_settings.cpp runs anywhere.
 #pragma once
@@ -87,7 +87,7 @@ inline const char* parseDisp(const char* args, bool& on, int& screen) {
     screen = -1;
     return nullptr;
   }
-  int c = parseConnector(what);
+  int c = strcmp(what, "IMU") == 0 ? IMU_SCREEN : parseConnector(what);
   if (c < 0) return "bad connector";
   on = true;
   screen = c;
