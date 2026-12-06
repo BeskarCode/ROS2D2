@@ -99,12 +99,14 @@ g.STEPS = [
      "es": {"title": "Raspberry Pi, marco y HDMI", "text": "Pi 4 o Pi 5 sobre sus 4 columnas, abajo, con los USB y el "
             "Ethernet en la ventana de la trasera y el USB-C abajo. Pincha el USB-C **recto** (5 V del convertidor: su "
             "cable sale hacia delante por debajo de la Pi y sube por la frontal) y la cabeza **recta** del kit FPC en el "
-            "HDMI 0: su cinta va por debajo de la Pi hasta el conector de panel de la trasera. Ninguno es acodado: debajo "
+            "HDMI 0: su cinta se dobla hacia el lado de la tapa y va por debajo de la Pi, a unos 2 cm del suelo (por encima "
+            "de la IMU del suelo y apartada de la del tabique), hasta la trasera, y sube al conector de panel. Ninguno es acodado: debajo "
             "de la Pi hay 30 mm. Atornilla desde fuera el marco de tu Pi (`frame_pi4` o `frame_pi5`) y el conector HDMI de panel."},
      "en": {"title": "Raspberry Pi, frame and HDMI", "text": "Pi 4 or Pi 5 on its 4 standoffs, low down, USB and Ethernet "
             "in the back window, USB-C at the bottom. Plug in the **straight** USB-C (5 V from the converter: its cable leaves "
             "forwards under the Pi and goes up by the front) and the FPC kit's **straight** head into HDMI 0: its ribbon "
-            "runs under the Pi to the panel jack on the back. Neither is angled: there are 30 mm under the Pi. "
+            "folds towards the shell side and runs under the Pi, about 2 cm off the floor (over the floor IMU, clear of the "
+            "divider one), to the back, then up to the panel jack. Neither is angled: there are 30 mm under the Pi. "
             "Screw on, from outside, the frame for your Pi (`frame_pi4` or `frame_pi5`) and the HDMI panel jack."}},
     {"n": 4,
      "es": {"title": "XT60 e interruptor en la frontal", "text": "En la frontal estrecha, que es parte de la base, en el lado "

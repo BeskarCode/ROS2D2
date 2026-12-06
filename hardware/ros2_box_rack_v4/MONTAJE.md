@@ -108,7 +108,7 @@ De pie, arriba del todo, con la base contra el tabique, las aletas hacia fuera y
 
 **Necesitas:** 4× M2.5 × 6, 4× M3 × 6
 
-Pi 4 o Pi 5 sobre sus 4 columnas, abajo, con los USB y el Ethernet en la ventana de la trasera y el USB-C abajo. Pincha el USB-C **recto** (5 V del convertidor: su cable sale hacia delante por debajo de la Pi y sube por la frontal) y la cabeza **recta** del kit FPC en el HDMI 0: su cinta va por debajo de la Pi hasta el conector de panel de la trasera. Ninguno es acodado: debajo de la Pi hay 30 mm. Atornilla desde fuera el marco de tu Pi (`frame_pi4` o `frame_pi5`) y el conector HDMI de panel.
+Pi 4 o Pi 5 sobre sus 4 columnas, abajo, con los USB y el Ethernet en la ventana de la trasera y el USB-C abajo. Pincha el USB-C **recto** (5 V del convertidor: su cable sale hacia delante por debajo de la Pi y sube por la frontal) y la cabeza **recta** del kit FPC en el HDMI 0: su cinta se dobla hacia el lado de la tapa y va por debajo de la Pi, a unos 2 cm del suelo (por encima de la IMU del suelo y apartada de la del tabique), hasta la trasera, y sube al conector de panel. Ninguno es acodado: debajo de la Pi hay 30 mm. Atornilla desde fuera el marco de tu Pi (`frame_pi4` o `frame_pi5`) y el conector HDMI de panel.
 
 ## 4 · XT60 e interruptor en la frontal
 

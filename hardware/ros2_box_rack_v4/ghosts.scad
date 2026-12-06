@@ -95,6 +95,17 @@ module ghost_straight_plugs() {
     }
 }
 
+// v4: the FPC HDMI ribbon's way under the Pi (flat: 15 wide, 1 thick). It leaves the straight head towards
+// the back, folds sideways and runs to the back 20 mm off the floor: over the floor IMU, beside the divider
+// IMU, under the Pi; then up by the back to the panel jack, as in v3 (not drawn: that part is unchanged).
+ribbon_z = 20;  ribbon_w = 15;
+function ribbon_y0() = pi_y0() + pi_hdmi0 + fpc_head[1] / 2;
+module ghost_ribbon() {
+    cx = pi_xp() + 1.6;  x1 = W - wall - 4.5;
+    box_from([cx - 3, ribbon_y0(), ribbon_z - 0.5], [x1, ribbon_y0() + 2, ribbon_z + 0.5]);
+    box_from([x1 - ribbon_w, ribbon_y0() + 2, ribbon_z - 0.5], [x1, 85, ribbon_z + 0.5]);
+}
+
 module ghost_hdmi() hdmi_turned() {        // the panel jack's body inside the back, Pico side
     box_from([hdmi_c[0] - hdmi_body[0] / 2, D - wall - hdmi_depth, hdmi_c[1] - hdmi_body[1] / 2],
              [hdmi_c[0] + hdmi_body[0] / 2, D - wall, hdmi_c[1] + hdmi_body[1] / 2]);

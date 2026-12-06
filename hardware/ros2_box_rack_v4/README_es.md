@@ -37,7 +37,8 @@ Todos los tornillos van a **insertos térmicos**, también los de las placas (M2
   sube y se dobla bajo el techo hacia la muesca de la trasera.
 - **Tabique central**: sujeta la Pi (columnas con insertos M2,5) y el convertidor (insertos M3).
   Tiene dos pasos de cables: arriba, donde salen los 5 V del convertidor hacia el lado de la Pico; y
-  abajo, bajo la Pi, para el HDMI (y el USB-C si se quiere llevar por ahí).
+  abajo, bajo la mitad delantera de la Pi, para cualquier cable entre los dos lados (detrás, el tabique
+  es macizo: ahí van los soportes de la IMU para la caja tumbada).
 - **Raspberry Pi 4 o Pi 5**: de pie, **abajo**, con los USB y el Ethernet en la ventana de la
   trasera y el USB-C hacia abajo (30 mm libres para el USB-C y el micro-HDMI rectos).
 - **Convertidor**: de pie, **arriba**, con 5 mm de aire sobre la Pi y los cables hacia delante.

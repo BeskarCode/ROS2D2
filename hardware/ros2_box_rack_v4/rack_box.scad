@@ -178,9 +178,13 @@ else if (part == "check_plugs_vs_box") intersection() { ghost_straight_plugs(); 
 else if (part == "check_conv_vs_switch") intersection() { ghost_conv(); ghost_switch(); }
 else if (part == "check_switch_pico_side") intersection() { ghost_switch(); union() { pared(); pared(leds = true); ghost("pico"); ghost("usb"); ghost("cables"); ghost("leds"); ear_pockets(1); } }
 // v4: 1 mm of wall behind every letter of the logo (each variant's depth + 1 mm) never meets a cut from inside
-else if (part == "check_logo_skin") intersection() {
-    logo_svg("todo", (kind == "no_ams" ? na_depth : kind == "mono" ? logo_depth_mono : logo_depth) + 1, false);
-    usb_recess_cut();
+// v4: behind the letters, 1 mm of the face is solid in each variant (any void there: the letters print thin)
+else if (part == "check_logo_skin") {
+    d = kind == "no_ams" ? na_depth : kind == "mono" ? logo_depth_mono : logo_depth;
+    difference() {
+        intersection() { logo_svg("todo", d + 1, kind == "no_ams"); translate([d + 0.01, -1, -1]) cube([0.98, D + 2, H + 2]); }
+        if (kind == "no_ams") pared_no_ams(); else pared(d);
+    }
 }
 // v4: the Pico's micro-USB plug 1 mm towards the face still clears it (at least 1 mm of air)
 else if (part == "check_usb_air") intersection() { translate([-1, 0, 0]) ghost("usb"); pared(); }
@@ -195,6 +199,16 @@ else if (part == "check_imu_mounts_each_other") union() {
     intersection() { imu_wall_bosses(); ghost_imu_floor(); }
 }
 else if (part == "check_imu_holes_open") intersection() { base(); imu_boss_hole_axes(); }
+// each divider boss has divider behind its whole root (none starts in mid-air over the bottom cable pass)
+else if (part == "check_imu_wall_boss_root") difference() {
+    at_imu_wall() translate([[-1, -1, 1, 1][bi] * imu_holes[0] / 2, [-1, 1, -1, 1][bi] * imu_holes[1] / 2, -0.5]) cylinder(d = imu_boss_d, h = 0.4, $fn = 24);
+    divider();
+}
+else if (part == "ghost_ribbon") ghost_ribbon();
+else if (part == "check_ribbon_vs_imu") intersection() {
+    ghost_ribbon();
+    union() { base(); imu_floor_bosses(); imu_wall_bosses(); ghost_imu_floor(); ghost_imu_wall(); ghost_pi_pcb(); pi_ports(model = "pi4"); pi_ports(model = "pi5"); }
+}
 else if (part == "check_imu_bosses_in_base") intersection() { base(); union() { imu_floor_bosses(); imu_wall_bosses(); } }
 else if (part == "echo_v4") { echo("H", H); echo("wall", wall); echo("pi_z0", pi_z0()); echo("plug_bottom", pi_z0() - max(usbc_straight[2], fpc_head[2])); echo("rod_out", rod_proud); dot(); }
 else if (part == "echo_fan") { echo("fan_c", fan_c()); echo("pi_y", [pi_y0(), pi_y0() + pi_l]); echo("pi_z", [pi_z0(), pi_z0() + pi_w]); echo("conv_z0", conv_p0()[2]); echo("gap_inside", W - wall - fan_t - pi_xp()); echo("open_to_hole", (fan_pitch / 2) * sqrt(2) - fan_hole_d / 2 - fan_open_d / 2); dot(); }

@@ -40,7 +40,7 @@ pico_y_hi = 90;                      // y of the board's bx = 0 edge (bx grows t
 
 // --- central divider: holds the Pi and the converter -----------------------------------------
 div_x = [wall + pico_gap + pcb_t + 3.5, wall + pico_gap + pcb_t + 3.5 + 6.4];   // 0.5 behind the Pico board's leads (3); 6.4 thick for M3 inserts
-div_pass = [0, 62, 13];              // cable pass at the bottom, under the Pi (USB-C, HDMI): y from, y to, height
+div_pass = [0, 50, 13];              // cable pass at the bottom, under the Pi: y from, y to, height (v4: ends before the IMU's divider bosses, y 53)
 div_pass_top = [0, 10, 20, 45];      // pass for the converter's wires, in front of the Pico board: y from, y to, z from / to over the converter's bottom
 
 // --- Pi 4: blade on the divider, parts towards +X, jacks flush with the back ----------------------

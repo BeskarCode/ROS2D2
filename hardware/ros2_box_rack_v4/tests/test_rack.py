@@ -348,5 +348,21 @@ def test_imu_boss_holes_open():
     assert is_empty("check_imu_holes_open")
 
 
+@pytest.mark.parametrize("bi", [0, 1, 2, 3])
+def test_imu_wall_bosses_stand_on_the_divider(bi):
+    # the base prints floor down: a boss over the bottom cable pass would start in mid-air
+    assert is_empty("check_imu_wall_boss_root", {"bi": bi})
+
+
 def test_imu_bosses_are_part_of_the_base():
     assert not is_empty("check_imu_bosses_in_base")
+
+
+# --- v4: the HDMI ribbon's way under the Pi (flat, 15 wide, 1 thick), clear of both IMU places ---------------
+def test_hdmi_ribbon_ghost_runs_under_the_pi_to_the_back():
+    lo, hi = stl_bbox(run_scad("ghost_ribbon"))
+    assert hi[1] >= 85 - 0.01 and hi[2] <= 32.5 and lo[2] >= 12.5        # to the back, under the Pi, over the floor IMU
+
+
+def test_hdmi_ribbon_clear_of_the_imu_and_the_base():
+    assert is_empty("check_ribbon_vs_imu")

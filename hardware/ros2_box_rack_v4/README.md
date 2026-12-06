@@ -37,7 +37,8 @@ Every screw goes into a **heat-set insert**, the boards' too (M2.5 for the Pi, M
   roof towards the notch in the back.
 - **Central divider**: holds the Pi (standoffs with M2.5 inserts) and the converter (M3 inserts). It has
   two cable passes: at the top, where the converter's 5 V go to the Pico's side; and at the bottom,
-  under the Pi, for the HDMI (and the USB-C if you want to run it there).
+  under the front half of the Pi, for any wire between both sides (behind it the divider is solid: the
+  IMU's bosses for the box lying).
 - **Raspberry Pi 4 or Pi 5**: on edge, **low down**, USB and Ethernet in the back window and USB-C
   downwards (30 mm free for the straight USB-C and micro-HDMI).
 - **Converter**: on edge, **high up**, 5 mm of air above the Pi, wires to the front. Its heat rises out

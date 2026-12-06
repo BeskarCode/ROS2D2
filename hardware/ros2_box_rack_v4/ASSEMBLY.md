@@ -108,7 +108,7 @@ On edge, at the very top, its base plate against the divider, fins outwards, wir
 
 **You need:** 4× M2.5 × 6, 4× M3 × 6
 
-Pi 4 or Pi 5 on its 4 standoffs, low down, USB and Ethernet in the back window, USB-C at the bottom. Plug in the **straight** USB-C (5 V from the converter: its cable leaves forwards under the Pi and goes up by the front) and the FPC kit's **straight** head into HDMI 0: its ribbon runs under the Pi to the panel jack on the back. Neither is angled: there are 30 mm under the Pi. Screw on, from outside, the frame for your Pi (`frame_pi4` or `frame_pi5`) and the HDMI panel jack.
+Pi 4 or Pi 5 on its 4 standoffs, low down, USB and Ethernet in the back window, USB-C at the bottom. Plug in the **straight** USB-C (5 V from the converter: its cable leaves forwards under the Pi and goes up by the front) and the FPC kit's **straight** head into HDMI 0: its ribbon folds towards the shell side and runs under the Pi, about 2 cm off the floor (over the floor IMU, clear of the divider one), to the back, then up to the panel jack. Neither is angled: there are 30 mm under the Pi. Screw on, from outside, the frame for your Pi (`frame_pi4` or `frame_pi5`) and the HDMI panel jack.
 
 ## 4 · XT60 and switch on the front
 

@@ -99,21 +99,26 @@ module wiring() {
     xt = [xt60_c[0], wall + xt60_depth - xt60_flange_t, xt60_c[1]];      // back of the XT60's body (on the front)
     sw = [sw_c()[0], wall + sw_depth, sw_c()[1]];                            // back of the switch
     tp = (div_x[0] + div_x[1]) / 2;                                      // through the divider
-    // 24 V, all on the Pi's side by the front: XT60 + -> switch -> converter IN+ ; XT60 - -> IN-
-    cable([xt + [3.2, 0, 0], xt + [6, 3, 14], sw + [4, 0, -8], sw + [4, 0, 0]], RED);
-    cable([sw + [-4, 0, 0], sw + [-6, 3, -8], cw(0) + [0, -4, 0], cw(0)], RED);
+    // 24 V (v4: the switch is on the Pico's side): XT60 + -> the divider's top pass -> switch -> back through
+    // the pass -> converter IN+ ; XT60 - -> IN-, on the Pi's side
+    zp0 = conv_p0()[2] + div_pass_top[2];                                   // the top pass: y 0-10, from this z up
+    cable([xt + [3.2, 0, 0], xt + [3.2, 3, 8], [tp, 4, zp0 + 6], [sw[0] + 4, 4, zp0 + 10], sw + [4, 0, -6], sw + [4, 0, 0]], RED);
+    cable([sw + [-4, 0, 0], sw + [-4, 0, -8], [tp, 7, zp0 + 3], [cw(0)[0], 7, cw(0)[2]], cw(0)], RED);
     cable([xt + [-3.2, 0, 0], xt + [-4, 3, 10], cw(1) + [0, -4, 0], cw(1)], BLK);
-    // 5 V: converter OUT -> down in front of the Pi -> its angled USB-C ; and -> top pass -> over the Pico board -> J1
-    pc = [pi_xp() + 4, pi_y0() + 11.2, pi_z0() - 9];
-    for (k = [0, 1]) cable([cw(2 + k), cw(2 + k) + [0, -1, -6], [45 + 2 * k, 10, pi_z0() + pi_w], [45 + 2 * k, 10, pc[2]], pc + [2 * k, -5, 0], pc + [2 * k, 0, 0]], [YEL, BLK][k], 2.6);
+    // 5 V: converter OUT -> down between the front and the Pi's front edge -> under the Pi -> the straight
+    // USB-C's cable (v4) ; and -> top pass -> over the Pico board -> J1
+    pc = [pi_xp() + 1.6, pi_y0() + 11.2 - usbc_straight[1] / 2, pi_z0() - usbc_straight[2] + 3];   // where its cable leaves the plug
+    yf = (wall + pi_y0()) / 2;                                              // in front of the Pi
+    for (k = [0, 1]) cable([cw(2 + k), cw(2 + k) + [0, -1, -6], [45 + 2 * k, yf, pi_z0() + pi_w], [pc[0] - 1 + 2 * k, yf, pc[2]], pc + [-1 + 2 * k, 0, 0]], [YEL, BLK][k], 2.2);
     // ... and through the divider's top pass, behind the Pico board, round its bx = 0 edge to J1
     j1 = pico2world(0, 59) + [-5, 0.8, 0];
     zp = cw(2)[2] + 8;
     for (k = [0, 1]) cable([cw(2 + k), cw(2 + k) + [0, -2, 6 + 2 * k], [tp, 6 + k, zp + 2 * k], [19.5 + k, 8 + k, zp + 2 * k],
                             [19.5 + k, 91 - k, zp + 2 * k], [19.5 + k, 91 - k, j1[2] + 8], [j1[0], 91 - k, j1[2] + 4], j1 + [0, 0, -1.5 + 3 * k]], [YEL, BLK][k], 1.8);
-    // HDMI: the Pi's micro-HDMI 0 -> under the Pi -> up beside the converter -> the panel jack on the back
-    ph = [pi_xp() + 4, pi_y0() + pi_hdmi0, pi_z0() - 9];
-    cable([ph, ph + [0, 0, -4], [57, ph[1], wall + 3], [57, 83.5, wall + 3], [57, 83.5, hdmi_c[1]], [hdmi_c[0], D - wall - hdmi_depth + 3, hdmi_c[1]]], BLK, 5);
+    // HDMI (v4): the FPC ribbon from the straight head -> 20 mm off the floor to the back (over the floor
+    // IMU, beside the divider IMU: ghost_ribbon) -> up by the back -> the panel jack
+    ph = [pi_xp() + 1.6, ribbon_y0() + 1, ribbon_z];  xr = W - wall - 4.5 - ribbon_w / 2;
+    cable([ph, [xr, ph[1], ribbon_z], [xr, 85, ribbon_z], [57, 85, ribbon_z], [57, 85, hdmi_c[1]], [hdmi_c[0], D - wall - hdmi_depth + 3, hdmi_c[1]]], BLK, 3);
     // the Pico's micro-USB: straight up from the Pico, bent under the roof, along to the back notch
     u = pico2world(40, 0) + [-usb_plug[2], 0, 0];
     zb = u[2] + pico_usb_clear - 8;

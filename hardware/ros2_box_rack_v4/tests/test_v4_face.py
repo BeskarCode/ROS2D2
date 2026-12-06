@@ -87,5 +87,10 @@ def test_logo_keeps_a_skin(kind):
     assert is_empty("check_logo_skin", {"kind": kind})
 
 
+def test_logo_skin_check_catches_a_recess():
+    # the check is not vacuous: v3's micro-USB recess behind "OS" shows up in it
+    assert not is_empty("check_logo_skin", {"kind": "no_ams", "usb_recess": 1.0})
+
+
 def test_usb_plug_has_air():
     assert is_empty("check_usb_air")
