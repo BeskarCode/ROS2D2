@@ -424,15 +424,11 @@ class MegaBridgeNode(Node):
 
 
 def main():
-    rclpy.init()
-    node = MegaBridgeNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    # The EventsExecutor (r2_nav.spin): with ~10 subscriptions and two timers (25 and 15 a second)
+    # the default executor rebuilt its wait set in Python on every wake-up, ~20 % of a Pi 4 core
+    # even with no Mega plugged in.
+    from r2_nav.spin import run
+    run(MegaBridgeNode)
 
 
 if __name__ == "__main__":
