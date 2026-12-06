@@ -4,7 +4,7 @@
 Topics:
   out  /imu/data    sensor_msgs/Imu    R2's attitude (fused by the chip, corrected to R2's axes), turn
                                        rate (worked out from the angles: RVC sends none), acceleration
-  out  /imu/tilt    std_msgs/Float32   degrees from level
+  out  /imu/tilt    std_msgs/Float32   degrees from level, 10 times a second
   out  /imu/status  std_msgs/String    JSON twice a second for the console (Setup → IMU)
 Services (std_srvs/Trigger, the message is the console's toast):
   /imu/level_here          R2 still on a flat floor: its tilt now is 0 (saved)
@@ -13,17 +13,22 @@ Services (std_srvs/Trigger, the message is the console's toast):
 
 Settings: ~/.config/ros2d2/imu.yaml (the console writes it) wins over the package's config/imu.yaml.
 in_use, port, box, front and invert_yaw change live (set_parameters) and are saved. With in_use false
-the node keeps reading and reporting but publishes no /imu/data nor /imu/tilt.
+the node keeps reading and reporting but publishes no /imu/data nor /imu/tilt. The other parameters
+are read once, at start.
 
 The same /imu/data as r2_imu (MPU6050 + Madgwick), so whatever uses it does not care which IMU R2 has.
 Heading starts at 0 where R2 points when the node starts (zero_yaw): RVC's yaw counts from power-on.
 simulate:=true: no board, a pretend IMU, to try the console.
+
+Cheap on the Pi 4: a reader thread sleeps in the serial read until a frame's bytes are there (~100
+wake-ups a second instead of a 200 Hz timer through the executor), and the node spins in the
+EventsExecutor (r2_sensors.spin).
 """
 
 import os
+import threading
 import time
 
-import rclpy
 from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 from rclpy.node import Node
 from rclpy.parameter import Parameter
@@ -33,13 +38,21 @@ from std_srvs.srv import Trigger
 
 from r2_imu_bno085.calib import Mount, check_setting, level_from, load_user, save_user
 from r2_imu_bno085.imustate import Stats, sim_sample, status
-from r2_imu_bno085.rvc import RvcParser, quaternion, tilt_deg, yaw_rate
+from r2_imu_bno085.rvc import FRAME_LEN, RvcParser, quaternion, tilt_deg, yaw_rate
 
 # Rough noise, as variances for the message (to tune on the droid)
 ORIENT_VAR = 0.01 ** 2     # rad^2
 RATE_VAR = 0.02 ** 2       # (rad/s)^2, from differences of 0.01 degree steps
 ACCEL_VAR = 0.05 ** 2      # (m/s^2)^2
 LIVE = ("in_use", "port", "box", "front", "invert_yaw")     # the console changes these, and they are saved
+TILT_EVERY = 0.1           # s between /imu/tilt messages (nobody needs it faster)
+
+
+def _diag(v):
+    return [v, 0.0, 0.0, 0.0, v, 0.0, 0.0, 0.0, v]
+
+
+ORIENT_COV, RATE_COV, ACCEL_COV = _diag(ORIENT_VAR), _diag(RATE_VAR), _diag(ACCEL_VAR)
 
 
 def _wrap(d):
@@ -65,6 +78,15 @@ class Bno085Node(Node):
         p("stale_sec", 0.5, ParameterDescriptor(description="No frame this long = warn"))
         p("reconnect_sec", 5.0)
 
+        # read once (the live ones are in self.cfg): no parameter lookups 100 times a second
+        self.baud = self.param("baud")
+        self.rate_hz = self.param("rate_hz")
+        self.frame_id = self.param("frame_id")
+        self.zero_yaw = self.param("zero_yaw")
+        self.tilt_warn = self.param("tilt_warn_deg")
+        self.stale_sec = self.param("stale_sec")
+        self.reconnect_sec = self.param("reconnect_sec")
+
         # the user's file wins: load it, and put its values in the parameters before anyone can change them
         self.user_file = os.path.expanduser(self.param("user_file"))
         self.cfg, self.file_error = load_user(self.user_file)
@@ -81,6 +103,8 @@ class Bno085Node(Node):
         self.create_service(Trigger, "/imu/heading_zero", self._heading_zero)
         self.create_service(Trigger, "/imu/forget_calibration", self._forget)
 
+        # the reader thread and the executor (services, parameters, status) share what follows
+        self.lock = threading.RLock()
         self.ser = None
         self.parser = RvcParser()
         self.stats = Stats()
@@ -89,15 +113,19 @@ class Bno085Node(Node):
         self.last_r2_yaw = None
         self.yaw0 = None
         self.last_at = None
+        self.tilt_at = 0.0
         self.next_try = 0.0
         self.bad_logged = 0
+        self._stop = threading.Event()
+        self._reader = None
         self.simulate = self.param("simulate")
         if self.simulate:
             self.sim_t0, self.sim_i = time.monotonic(), 0
             self.create_timer(0.01, self._sim_tick)
             self.get_logger().info("simulate: a pretend BNO085, no board needed")
         else:
-            self.create_timer(0.005, self._tick)
+            self._reader = threading.Thread(target=self._read_loop, daemon=True)
+            self._reader.start()
         self.create_timer(0.5, self._status)
 
     def param(self, name):
@@ -114,19 +142,20 @@ class Bno085Node(Node):
                 changes[prm.name] = prm.value
         if not changes:
             return SetParametersResult(successful=True)
-        new = dict(self.cfg, **changes)
-        try:
-            save_user(self.user_file, new)
-        except OSError as e:
-            return SetParametersResult(successful=False, reason=f"cannot save {self.user_file}: {e}")
-        port_changed = new["port"] != self.cfg["port"]
-        self.cfg = new
-        self.file_error = ""
-        if "front" in changes:
-            self._new_mount()
-        if port_changed and self.ser is not None:
-            self.ser.close()
-            self.ser, self.next_try = None, 0.0          # _tick opens the new port
+        with self.lock:
+            new = dict(self.cfg, **changes)
+            try:
+                save_user(self.user_file, new)
+            except OSError as e:
+                return SetParametersResult(successful=False, reason=f"cannot save {self.user_file}: {e}")
+            port_changed = new["port"] != self.cfg["port"]
+            self.cfg = new
+            self.file_error = ""
+            if "front" in changes:
+                self._new_mount()
+            if port_changed and self.ser is not None:
+                self.ser.close()
+                self.ser, self.next_try = None, 0.0          # the reader opens the new port
         return SetParametersResult(successful=True)
 
     def _new_mount(self):
@@ -140,37 +169,40 @@ class Bno085Node(Node):
 
     # ---- services ----
     def _level_here(self, _req, res):
-        lv, why = level_from(self.stats.last_second(time.monotonic()))
-        if lv is None:
-            res.success, res.message = False, why
-            return res
-        try:
-            save_user(self.user_file, dict(self.cfg, level=lv))
-        except OSError as e:
-            res.success, res.message = False, f"cannot save {self.user_file}: {e}"
-            return res
-        self.cfg["level"] = lv
-        self._new_mount()
+        with self.lock:
+            lv, why = level_from(self.stats.last_second(time.monotonic()))
+            if lv is None:
+                res.success, res.message = False, why
+                return res
+            try:
+                save_user(self.user_file, dict(self.cfg, level=lv))
+            except OSError as e:
+                res.success, res.message = False, f"cannot save {self.user_file}: {e}"
+                return res
+            self.cfg["level"] = lv
+            self._new_mount()
         res.success = True
         res.message = f"Levelled: roll {lv['roll_deg']:.1f}°, pitch {lv['pitch_deg']:.1f}° are now 0"
         return res
 
     def _heading_zero(self, _req, res):
-        if self.last_r2_yaw is None:
-            res.success, res.message = False, "no frames from the IMU (is it connected?)"
-            return res
-        self.yaw0 = self.last_r2_yaw
+        with self.lock:
+            if self.last_r2_yaw is None:
+                res.success, res.message = False, "no frames from the IMU (is it connected?)"
+                return res
+            self.yaw0 = self.last_r2_yaw
         res.success, res.message = True, "Heading 0 is where R2 points now (until the node restarts)"
         return res
 
     def _forget(self, _req, res):
-        try:
-            save_user(self.user_file, dict(self.cfg, level=None))
-        except OSError as e:
-            res.success, res.message = False, f"cannot save {self.user_file}: {e}"
-            return res
-        self.cfg["level"] = None
-        self._new_mount()
+        with self.lock:
+            try:
+                save_user(self.user_file, dict(self.cfg, level=None))
+            except OSError as e:
+                res.success, res.message = False, f"cannot save {self.user_file}: {e}"
+                return res
+            self.cfg["level"] = None
+            self._new_mount()
         res.success, res.message = True, "Calibration forgotten"
         return res
 
@@ -178,43 +210,56 @@ class Bno085Node(Node):
     def _open(self):
         try:
             import serial
-            self.ser = serial.Serial(self.cfg["port"], self.param("baud"), timeout=0)
+            # read() waits up to 0.1 s for the bytes asked for: the thread sleeps between frames
+            ser = serial.Serial(self.cfg["port"], self.baud, timeout=0.1)
         except (OSError, ImportError) as e:      # serial.SerialException is an OSError
             self.get_logger().warning(f"cannot open {self.cfg['port']} ({e}); retrying every "
-                                      f"{self.param('reconnect_sec')} s", throttle_duration_sec=60.0)
+                                      f"{self.reconnect_sec} s", throttle_duration_sec=60.0)
             return False
+        self.ser = ser
         self.parser = RvcParser()
         self.prev, self.yaw0, self.last_at = None, None, time.monotonic()
-        self.get_logger().info(f"listening for the BNO085 on {self.cfg['port']} at {self.param('baud')} baud")
+        self.get_logger().info(f"listening for the BNO085 on {self.cfg['port']} at {self.baud} baud")
         return True
 
-    def _tick(self):
-        now = time.monotonic()
-        if self.ser is None:
-            if now >= self.next_try and not self._open():
-                self.next_try = now + self.param("reconnect_sec")
-            return
-        try:
-            data = self.ser.read(self.ser.in_waiting or 1)
-        except OSError as e:
-            self.get_logger().error(f"lost {self.cfg['port']}: {e}")
-            self.ser = None
-            return
-        for s in self.parser.feed(data):
-            self.last_at = now
-            self._publish(s, now)
-        if self.parser.bad > self.bad_logged:
-            self.get_logger().warning(f"{self.parser.bad} frames with a wrong checksum so far "
-                                      "(baud rate or wiring?)", throttle_duration_sec=10.0)
-            self.bad_logged = self.parser.bad
-        if now - self.last_at > self.param("stale_sec"):
-            self.get_logger().warning(f"no BNO085 frames for {now - self.last_at:.1f} s "
-                                      "(P0 to 3V3 for RVC mode? SDA to the Pi's RX?)", throttle_duration_sec=10.0)
+    def _read_loop(self):
+        while not self._stop.is_set():
+            ser = self.ser
+            if ser is None:
+                with self.lock:
+                    now = time.monotonic()
+                    if self.ser is None and now >= self.next_try and not self._open():
+                        self.next_try = now + self.reconnect_sec
+                if self.ser is None:
+                    self._stop.wait(0.1)
+                continue
+            try:
+                data = ser.read(max(ser.in_waiting, FRAME_LEN))
+            except (OSError, TypeError, AttributeError) as e:     # also: closed under us by a port change
+                with self.lock:
+                    if self.ser is ser:
+                        self.get_logger().error(f"lost {self.cfg['port']}: {e}")
+                        self.ser = None
+                continue
+            if not data:
+                continue
+            now = time.monotonic()
+            with self.lock:
+                if self.ser is not ser:
+                    continue                     # the port changed while reading: not its bytes
+                for s in self.parser.feed(data):
+                    self.last_at = now
+                    self._publish(s, now)
+                if self.parser.bad > self.bad_logged:
+                    self.get_logger().warning(f"{self.parser.bad} frames with a wrong checksum so far "
+                                              "(baud rate or wiring?)", throttle_duration_sec=10.0)
+                    self.bad_logged = self.parser.bad
 
     def _sim_tick(self):
         now = time.monotonic()
-        self.last_at = now
-        self._publish(sim_sample(now - self.sim_t0, self.sim_i), now)
+        with self.lock:
+            self.last_at = now
+            self._publish(sim_sample(now - self.sim_t0, self.sim_i), now)
         self.sim_i += 1
 
     def _publish(self, s, now):
@@ -223,7 +268,7 @@ class Bno085Node(Node):
         y, pitch, roll = self.mount.to_r2(s.yaw, s.pitch, s.roll)
         self.last_r2_yaw = y
         if self.yaw0 is None:
-            self.yaw0 = y if self.param("zero_yaw") else 0.0
+            self.yaw0 = y if self.zero_yaw else 0.0
         sign = -1.0 if self.cfg["invert_yaw"] else 1.0
         yaw = sign * _wrap(y - self.yaw0)
         accel = self.mount.vec(s.accel)
@@ -232,7 +277,7 @@ class Bno085Node(Node):
         msg = Imu()
         if self.prev is not None:
             # time between frames from their index (one per frame), not from when they arrived
-            dt = ((s.index - self.prev[0]) % 256) / self.param("rate_hz")
+            dt = ((s.index - self.prev[0]) % 256) / self.rate_hz
             msg.angular_velocity.x = yaw_rate(self.prev[3], roll, dt)
             msg.angular_velocity.y = yaw_rate(self.prev[2], pitch, dt)
             msg.angular_velocity.z = sign * yaw_rate(self.prev[1], y, dt)
@@ -241,41 +286,52 @@ class Bno085Node(Node):
             return
 
         msg.header.stamp = self.get_clock().now().to_msg()
-        msg.header.frame_id = self.param("frame_id")
+        msg.header.frame_id = self.frame_id
         o = msg.orientation
         o.x, o.y, o.z, o.w = quaternion(yaw, pitch, roll)
         msg.linear_acceleration.x, msg.linear_acceleration.y, msg.linear_acceleration.z = accel
-        for i in (0, 4, 8):
-            msg.orientation_covariance[i] = ORIENT_VAR
-            msg.angular_velocity_covariance[i] = RATE_VAR
-            msg.linear_acceleration_covariance[i] = ACCEL_VAR
+        msg.orientation_covariance = ORIENT_COV
+        msg.angular_velocity_covariance = RATE_COV
+        msg.linear_acceleration_covariance = ACCEL_COV
         self.pub_imu.publish(msg)
 
+        if now - self.tilt_at < TILT_EVERY:
+            return
+        self.tilt_at = now
         tilt = tilt_deg(pitch, roll)
         self.pub_tilt.publish(Float32(data=tilt))
-        if tilt > self.param("tilt_warn_deg"):
+        if tilt > self.tilt_warn:
             self.get_logger().warning(f"tilted {tilt:.0f} degrees", throttle_duration_sec=2.0)
 
     def _status(self):
         now = time.monotonic()
-        age = None if self.last_at is None else now - self.last_at
-        connected = age is not None and age <= self.param("stale_sec") and (self.simulate or self.ser is not None)
-        self.pub_status.publish(String(data=status(
-            connected=connected, port="simulated" if self.simulate else self.cfg["port"],
-            fps=self.stats.fps(now), bad_frames=self.parser.bad, cfg=self.cfg, last_frame_age=age,
-            bump=self.stats.bump(now), simulate=self.simulate, error=self.file_error)))
+        with self.lock:
+            age = None if self.last_at is None else now - self.last_at
+            reading = self.simulate or self.ser is not None
+            connected = age is not None and age <= self.stale_sec and reading
+            text = status(
+                connected=connected, port="simulated" if self.simulate else self.cfg["port"],
+                fps=self.stats.fps(now), bad_frames=self.parser.bad, cfg=self.cfg, last_frame_age=age,
+                bump=self.stats.bump(now), simulate=self.simulate, error=self.file_error)
+        if reading and not self.simulate and age is not None and age > self.stale_sec:
+            self.get_logger().warning(f"no BNO085 frames for {age:.1f} s "
+                                      "(P0 to 3V3 for RVC mode? SDA to the Pi's RX?)", throttle_duration_sec=10.0)
+        self.pub_status.publish(String(data=text))
+
+    def destroy_node(self):
+        self._stop.set()
+        if self._reader is not None:
+            self._reader.join(timeout=1.0)
+        with self.lock:
+            if self.ser is not None:
+                self.ser.close()
+                self.ser = None
+        return super().destroy_node()
 
 
 def main():
-    rclpy.init()
-    node = Bno085Node()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    from r2_sensors.spin import run      # the EventsExecutor where this ROS has it
+    run(Bno085Node)
 
 
 if __name__ == "__main__":

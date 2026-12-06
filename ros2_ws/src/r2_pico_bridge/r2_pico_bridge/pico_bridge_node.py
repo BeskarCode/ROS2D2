@@ -24,7 +24,6 @@ import os
 import threading
 import time
 
-import rclpy
 import serial
 from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
@@ -47,6 +46,12 @@ def default_config():
 
 def default_board_config():
     return f"{get_package_share_directory('r2_pico_bridge')}/config/pico_board.yaml"
+
+
+def range_fixed(name, s):
+    """What a sensor's Range messages always carry: worked out once per sensors.yaml, not per reading."""
+    radiation = Range.ULTRASOUND if s["type"] == "hcsr04" else Range.INFRARED
+    return (f"{name}_link", radiation, math.radians(s["fov_deg"]), float(s["range_min"]), float(s["range_max"]))
 
 
 class PicoBridge(Node):
@@ -90,6 +95,7 @@ class PicoBridge(Node):
         self.config_error = None
         self.last_hb = 0.0
         self.sensors = {}           # name -> settings, as last sent to the Pico
+        self.range_fixed = {}       # name -> what its Range messages always carry (range_fixed)
         self.names = []             # the Pico's index -> name
         self.line = "CFG\n"
         self.status = {}            # name -> ok | not_responding | waiting
@@ -103,7 +109,7 @@ class PicoBridge(Node):
         self.create_subscription(String, "/pico/command", self.on_command, 10)
         self.create_subscription(Bool, "/pico/mirror_request", self.on_mirror_request, 10)
         self.pub_mirror = self.create_publisher(String, "/pico/mirror", 10)
-        self.create_subscription(Imu, "/imu/data", self.on_imu, qos_profile_sensor_data)
+        self.imu_sub = None         # /imu/data (100 a second): only while the board shows its IMU page
         self.create_subscription(String, "/imu/status", self.on_imu_status, 10)
         # flashing: the web console asks for the port (BOOT, then it stays closed) and gives it back
         self.released = False
@@ -144,6 +150,7 @@ class PicoBridge(Node):
             by_place = dict(zip(names, self.status.values())) if not resend and len(self.names) == len(names) else {}
             self.line, self.names = line, names
             self.sensors = {n: self.reloader.sensors[n] for n in names}
+            self.range_fixed = {n: range_fixed(n, s) for n, s in self.sensors.items()}
             self.status = {n: old.get(n, by_place.get(n, "waiting")) for n in names}
         if resend:
             self.send_cfg()
@@ -310,20 +317,16 @@ class PicoBridge(Node):
     def on_readings(self, items):
         stamp = self.get_clock().now().to_msg()
         with self.lock:
-            names, status, sensors = self.names, self.status, self.sensors
+            names, status, fixed = self.names, self.status, self.range_fixed
         for i, mm in items:
             if i >= len(names) or status.get(names[i]) != "ok" or mm < -1:
                 continue
             name = names[i]
-            s = sensors[name]
-            m = Range()
+            frame_id, radiation, fov, rmin, rmax = fixed[name]
+            m = Range(radiation_type=radiation, field_of_view=fov, min_range=rmin, max_range=rmax,
+                      range=math.inf if mm == -1 else max(mm / 1000.0, rmin))
             m.header.stamp = stamp
-            m.header.frame_id = f"{name}_link"
-            m.radiation_type = Range.ULTRASOUND if s["type"] == "hcsr04" else Range.INFRARED
-            m.field_of_view = math.radians(s["fov_deg"])
-            m.min_range = float(s["range_min"])
-            m.max_range = float(s["range_max"])
-            m.range = math.inf if mm == -1 else max(mm / 1000.0, m.min_range)
+            m.header.frame_id = frame_id
             self.pub_range[name].publish(m)
 
     # --- the carrier board's settings (pico_board.yaml) and actions -------------------
@@ -377,8 +380,15 @@ class PicoBridge(Node):
 
     def send_imu(self):
         """5 times a second, only while the board shows its IMU page. No /imu/data for over 1 s (or
-        the IMU node says not connected): the connected flag goes clear and the page says so."""
-        if self.display != "IMU" or self.ser is None:
+        the IMU node says not connected): the connected flag goes clear and the page says so.
+        /imu/data is listened to only while the page shows: 100 messages a second otherwise wasted."""
+        want = self.display == "IMU" and self.ser is not None
+        if want and self.imu_sub is None:
+            self.imu_sub = self.create_subscription(Imu, "/imu/data", self.on_imu, qos_profile_sensor_data)
+        elif not want and self.imu_sub is not None:
+            self.destroy_subscription(self.imu_sub)
+            self.imu_sub, self.imu_msg = None, None
+        if not want:
             return
         m = self.imu_msg
         fresh = m is not None and time.monotonic() - self.imu_at < 1.0
@@ -496,16 +506,8 @@ class PicoBridge(Node):
 
 
 def main():
-    rclpy.init()
-    node = PicoBridge()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+    from r2_sensors.spin import run      # the EventsExecutor where this ROS has it
+    run(PicoBridge)
 
 
 if __name__ == "__main__":
