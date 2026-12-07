@@ -3,7 +3,7 @@
 // cover and what they miss, and save sensors.yaml (the TF follows at once on the Pi).
 // Sensors are kept as in sensors.yaml (metres, degrees, ROS axes: + yaw = left).
 import { MODELS } from './models.js';
-import { call, publish, subscribe } from './rosbridge.js';
+import { call, publish, subscribe, unsubscribe } from './rosbridge.js';
 import { createSensorMap } from './sensormap.js';
 import { createSensorView3d } from './sensorview3d.js';
 import { OFF_COLOUR, isConnected, liveName, picoPill, sensorBadge } from './picostate.js';
@@ -57,7 +57,7 @@ export function createSensorsTab({ status }) {
   let picoAt = 0;
   let simWorld = false;     // the navigation simulator publishes the /range topics instead
   const ranges = {};        // name -> { range (m, Infinity = nothing in range), at }
-  const rangeSubs = new Set();
+  const rangeSubs = new Map();   // name -> its callback, subscribed only while the tab is on screen
 
   const map = createSensorMap($('smap'), {
     onSelect: (name) => { selected = name; renderList(); redraw(); },
@@ -162,7 +162,9 @@ export function createSensorsTab({ status }) {
   // The lidar's points, at most twice a second, in base_link from where the lidar is now. The raw
   // scan, so the points the droid ignores (outside the field of view, in a blind sector, past the
   // range: what scan_crop cuts) show too, grey; the rest by the safety circle.
-  subscribe('/scan_raw', 'sensor_msgs/msg/LaserScan', (m) => {
+  // Only while this tab is on screen (show/hide): rosbridge deserializes every scan of a topic it
+  // is subscribed to, even the ones the 500 ms throttle then drops
+  function onScanRaw(m) {
     const s = sensors.find(isLidar);
     if (!s || !visible) return;
     const pts = [];
@@ -188,7 +190,7 @@ export function createSensorsTab({ status }) {
     scanAt = Date.now();
     if (first) renderList();
     redraw();
-  }, 500);
+  }
   setInterval(() => { if (scan && Date.now() - scanAt > 3000) { scan = null; scanTurns = null; renderList(); redraw(); } }, 1000);
   // what the lidar says about itself (the driver publishes it once, latched); fills the scan modes
   subscribe('/lidar/info', 'std_msgs/msg/String', (m) => {
@@ -317,17 +319,25 @@ export function createSensorsTab({ status }) {
   }
   // so a Pico or a reading that went quiet shows it
   setInterval(() => { showPico(); live(); }, 1000);
+  // Each sensor's /range only while this tab is on screen (9 of them came to ~105 messages a second)
   function subscribeRanges() {
+    if (!visible) return;
     for (const s of sensors) {
       if (isLidar(s) || rangeSubs.has(liveName(s))) continue;
       const name = liveName(s);
-      rangeSubs.add(name);
       // rosbridge sends inf (nothing in range) as null
-      subscribe(`/range/${name}`, 'sensor_msgs/msg/Range', (m) => {
+      const cb = (m) => {
         ranges[name] = { range: m.range == null ? Infinity : m.range, at: Date.now() };
         live();
-      }, 100);
+      };
+      rangeSubs.set(name, cb);
+      subscribe(`/range/${name}`, 'sensor_msgs/msg/Range', cb, 100);
     }
+  }
+  function unsubscribeLive() {
+    for (const [name, cb] of rangeSubs) unsubscribe(`/range/${name}`, cb);
+    rangeSubs.clear();
+    unsubscribe('/scan_raw', onScanRaw);
   }
 
   function stats(cov) {
@@ -768,8 +778,15 @@ export function createSensorsTab({ status }) {
 
   return {
     load,
-    show() { visible = true; $('save').disabled = locked; view3d.resize(); redraw(); },
-    hide() { visible = false; $('save').disabled = false; },
+    show() {
+      visible = true; $('save').disabled = locked; view3d.resize(); redraw();
+      subscribe('/scan_raw', 'sensor_msgs/msg/LaserScan', onScanRaw, 500);
+      subscribeRanges();
+    },
+    hide() {
+      if (visible) unsubscribeLive();
+      visible = false; $('save').disabled = false;
+    },
     toYaml,
     fileText: () => (changed && !locked ? toYaml() : loaded.yaml),
     fileName: () => loaded.file + (loaded.saved ? '' : ' (the package default: saving creates ~/.config/ros2d2/sensors.yaml)'),

@@ -22,7 +22,11 @@ export function connect(onOpen) {
     return;
   }
   ws = new WebSocket(WS_URL);
-  ws.onopen = () => { reportRos(true); advertised.clear(); Object.values(subs).forEach(send); onOpens.forEach((f) => f()); };
+  ws.onopen = () => {
+    reportRos(true); advertised.clear();
+    if (!paused) Object.values(subs).forEach(send);
+    onOpens.forEach((f) => f());
+  };
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
     if (m.op === 'publish') wants.deliver(m.topic, m.msg, performance.now());
@@ -36,6 +40,30 @@ function send(o) {
   if (!ws || ws.readyState !== WebSocket.OPEN) return false;
   ws.send(JSON.stringify(o));
   return true;
+}
+
+// A page nobody looks at (another browser tab in front, the phone locked) lets its topics go after
+// HIDDEN_MS and asks for them again as soon as it shows. rosbridge receives and deserializes every
+// message of every topic a page subscribes to, throttled or not: the Setup page alone kept it at
+// ~40 % of a Pi 4 core, on screen or not (2026-12-07).
+const HIDDEN_MS = 5000;
+let paused = false;
+let hideTimer = null;
+function pauseAll() {
+  paused = true;
+  for (const topic of Object.keys(subs)) send({ op: 'unsubscribe', topic });
+}
+function resumeAll() {
+  clearTimeout(hideTimer);
+  if (!paused) return;
+  paused = false;
+  Object.values(subs).forEach(send);
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(hideTimer);
+    if (document.hidden) hideTimer = setTimeout(pauseAll, HIDDEN_MS); else resumeAll();
+  });
 }
 
 export function call(service, type, args) {
@@ -59,9 +87,9 @@ export function setParam(node, name, value) {
 export function subscribe(topic, type, cb, throttleMs = 0) {
   const rate = wants.add(topic, cb, throttleMs);
   if (rate === null) return;           // already subscribed fast enough: the new callback shares it
-  if (subs[topic]) send({ op: 'unsubscribe', topic });
+  if (subs[topic] && !paused) send({ op: 'unsubscribe', topic });
   subs[topic] = { op: 'subscribe', topic, type, throttle_rate: rate, queue_length: 1 };
-  send(subs[topic]);
+  if (!paused) send(subs[topic]);
 }
 
 /** Stop one callback; the last one gone, stop the topic (a tab that is not on screen reads nothing).
@@ -69,10 +97,10 @@ export function subscribe(topic, type, cb, throttleMs = 0) {
 export function unsubscribe(topic, cb) {
   const r = wants.remove(topic, cb);
   if (r === null || !subs[topic]) return;
-  send({ op: 'unsubscribe', topic });
+  if (!paused) send({ op: 'unsubscribe', topic });
   if (r.gone) { delete subs[topic]; return; }
   subs[topic] = { ...subs[topic], throttle_rate: r };
-  send(subs[topic]);
+  if (!paused) send(subs[topic]);
 }
 
 const advertised = new Set();

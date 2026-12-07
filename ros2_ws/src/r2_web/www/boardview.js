@@ -4,7 +4,7 @@
 // DISPLAY button, which works both ways). The Pico sends the mirror only while this tab asks
 // for it (/pico/mirror_request every 2 s; the bridge renews MIR, the Pico stops 5 s after).
 import { CONNECTOR_NAMES, LONG_PRESS_MS, fbPixels, isLive, ledsOf, pixelColor, pressKind, pwrLit, readingsByConnector, shownConnectors, stripItems } from './boardmirror.js';
-import { advertise, publish, subscribe } from './rosbridge.js';
+import { advertise, publish, subscribe, unsubscribe } from './rosbridge.js';
 import { sensorColour } from './sensormath.js';
 
 const ASK_MS = 2000;
@@ -87,7 +87,7 @@ export function createBoardView(root) {
   let visible = false, askTimer = null;
   let pico = null, picoAt = 0, mega = false, sensors = {}, lidarDevice = false, cameras = [], piTemp = null;
   let net = {}, netAt = 0;     // the network cameras' answers (api/domecams)
-  const ranges = {}, rangeSubs = new Set();
+  const ranges = {}, rangeSubs = new Map();   // name -> callback, only while on screen
   let mirror = { leds: null, fb: null, display_on: false, supported: null };
 
   // ---------- the strip ----------
@@ -206,13 +206,16 @@ export function createBoardView(root) {
     if (visible) showBoard();
   });
   subscribe('/mega/connected', 'std_msgs/msg/Bool', (m) => { mega = m.data; if (visible) showStrip(); });
+  // The sensors' /range only while the board is on screen (rosbridge pays for every message)
   function subscribeRanges() {
+    if (!visible) return;
     for (const [name, s] of Object.entries(sensors)) {
       if (!s || !s.pico || rangeSubs.has(name)) continue;
-      rangeSubs.add(name);
-      subscribe(`/range/${name}`, 'sensor_msgs/msg/Range', (m) => {     // rosbridge sends inf as null
+      const cb = (m) => {     // rosbridge sends inf as null
         ranges[name] = { range: m.range == null ? Infinity : m.range, at: Date.now() };
-      }, 200);
+      };
+      rangeSubs.set(name, cb);
+      subscribe(`/range/${name}`, 'sensor_msgs/msg/Range', cb, 200);
     }
   }
   async function loadSources() {
@@ -261,6 +264,10 @@ export function createBoardView(root) {
       clearTimeout(askTimer); ask(); showStrip(); showBoard();
     },
     // No "false" on leaving: another tab may still be looking. The bridge stops 5 s after the last request.
-    hide() { visible = false; clearTimeout(askTimer); up(); },
+    hide() {
+      visible = false; clearTimeout(askTimer); up();
+      for (const [name, cb] of rangeSubs) unsubscribe(`/range/${name}`, cb);
+      rangeSubs.clear();
+    },
   };
 }
