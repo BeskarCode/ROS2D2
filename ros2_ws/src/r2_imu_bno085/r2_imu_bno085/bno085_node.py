@@ -262,6 +262,18 @@ class Bno085Node(Node):
             self._publish(sim_sample(now - self.sim_t0, self.sim_i), now)
         self.sim_i += 1
 
+    def _imu_msg(self):
+        """The /imu/data message, built once (with its fixed covariances) and refilled for every
+        frame: 100 new Imu a second, each with three 9-number arrays checked and copied, was work
+        for nothing. Only the reader thread (or the simulation's timer, never both) fills it."""
+        msg = getattr(self, "_imu", None)
+        if msg is None:
+            msg = self._imu = Imu()
+            msg.orientation_covariance = ORIENT_COV
+            msg.angular_velocity_covariance = RATE_COV
+            msg.linear_acceleration_covariance = ACCEL_COV
+        return msg
+
     def _publish(self, s, now):
         self.stats.raw(now, s.roll, s.pitch)
         self.last_chip = s
@@ -274,13 +286,16 @@ class Bno085Node(Node):
         accel = self.mount.vec(s.accel)
         self.stats.frame(now, pitch, roll, accel)
 
-        msg = Imu()
+        msg = self._imu_msg()
+        rate = msg.angular_velocity
         if self.prev is not None:
             # time between frames from their index (one per frame), not from when they arrived
             dt = ((s.index - self.prev[0]) % 256) / self.rate_hz
-            msg.angular_velocity.x = yaw_rate(self.prev[3], roll, dt)
-            msg.angular_velocity.y = yaw_rate(self.prev[2], pitch, dt)
-            msg.angular_velocity.z = sign * yaw_rate(self.prev[1], y, dt)
+            rate.x = yaw_rate(self.prev[3], roll, dt)
+            rate.y = yaw_rate(self.prev[2], pitch, dt)
+            rate.z = sign * yaw_rate(self.prev[1], y, dt)
+        else:
+            rate.x = rate.y = rate.z = 0.0
         self.prev = (s.index, y, pitch, roll)
         if not self.cfg["in_use"]:
             return
@@ -290,9 +305,6 @@ class Bno085Node(Node):
         o = msg.orientation
         o.x, o.y, o.z, o.w = quaternion(yaw, pitch, roll)
         msg.linear_acceleration.x, msg.linear_acceleration.y, msg.linear_acceleration.z = accel
-        msg.orientation_covariance = ORIENT_COV
-        msg.angular_velocity_covariance = RATE_COV
-        msg.linear_acceleration_covariance = ACCEL_COV
         self.pub_imu.publish(msg)
 
         if now - self.tilt_at < TILT_EVERY:
