@@ -12,6 +12,9 @@ globalThis.setTimeout = (fn, ms, ...a) => { const t = realSetTimeout(fn, ms, ...
 globalThis.location = { hostname: 'r2pi', href: 'http://r2pi:8080/' };
 globalThis.document = { addEventListener() {}, visibilityState: 'hidden', createElement: () => ({}), head: { append() {} }, body: { append() {} } };
 globalThis.fetch = async () => ({ ok: true, json: async () => ({}) });
+const winListeners = {};
+globalThis.window = { addEventListener: (type, fn) => { (winListeners[type] ||= []).push(fn); } };
+const fire = (type, ev) => (winListeners[type] || []).forEach((fn) => fn(ev));
 
 const sockets = [];
 class FakeWS {
@@ -68,4 +71,24 @@ test('after a reconnect the subscriptions are sent again, at the rate in force',
   ws2.open();
   assert.deepEqual(subOps(ws2, '/range/tof_front').map((m) => [m.op, m.throttle_rate]), [['subscribe', 100]]);
   rb.unsubscribe('/range/tof_front', f);
+});
+
+
+test('leaving the page lets every topic go at once, and back from the browser cache asks again', () => {
+  // a page Chrome keeps frozen in its back-forward cache reads nothing: rosbridge must not keep
+  // sending to it ("Write queue full"); its visibility timer never runs once it is frozen
+  const ws = sockets[sockets.length - 1];            // the one open now (an earlier test reconnected)
+  if (ws.readyState !== FakeWS.OPEN) ws.open();
+  rb.subscribe('/nav/state', 'std_msgs/msg/String', () => {}, 100);
+  const before = ws.sent.length;
+  fire('pagehide', { persisted: true });
+  const gone = ws.sent.slice(before);
+  assert.ok(gone.some((m) => m.op === 'unsubscribe' && m.topic === '/nav/state'));
+  assert.ok(!gone.some((m) => m.op === 'subscribe'));
+  // what the page publishes as it goes still goes out (padlink lets the virtual controller go)
+  rb.publish('/pad/release', 'std_msgs/msg/Empty', {});
+  assert.ok(ws.sent.some((m) => m.op === 'publish' && m.topic === '/pad/release'));
+  const mid = ws.sent.length;
+  fire('pageshow', { persisted: true });
+  assert.ok(ws.sent.slice(mid).some((m) => m.op === 'subscribe' && m.topic === '/nav/state'));
 });

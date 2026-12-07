@@ -176,6 +176,19 @@ document.addEventListener('visibilitychange', () => {
     Object.values(subMsgs).forEach(send);
   }
 });
+// Leaving the page: every topic goes at once (see rosbridge.js: a page frozen in Chrome's
+// back-forward cache reads nothing, and rosbridge kept queueing for it); back from that cache, asked again.
+window.addEventListener('pagehide', () => {
+  clearTimeout(rbHideTimer);
+  if (rbPaused) return;
+  rbPaused = true;
+  for (const topic of Object.keys(subMsgs)) send({ op: 'unsubscribe', topic });
+});
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted || !rbPaused) return;
+  rbPaused = false;
+  Object.values(subMsgs).forEach(send);
+});
 
 const PILL_ICONS = { conn: 'fa-plug', status: 'fa-crosshairs' };
 function setPill(id, text, cls) {

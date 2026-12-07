@@ -65,6 +65,16 @@ if (typeof document !== 'undefined') {
     if (document.hidden) hideTimer = setTimeout(pauseAll, HIDDEN_MS); else resumeAll();
   });
 }
+// Leaving the page for another one: all topics go at once. Chrome may keep the page frozen in its
+// back-forward cache with the socket still open; frozen, it reads nothing (and the timer above never
+// runs), so rosbridge kept queueing for it ("Write queue full", 2026-12-07: three sockets from one
+// tab, two stuck with 128 KB unread). The socket itself stays open: what the page publishes as it
+// goes (padlink lets the virtual controller go on pagehide) must still get out. Back from that
+// cache, the topics are asked for again.
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => { clearTimeout(hideTimer); if (!paused) pauseAll(); });
+  window.addEventListener('pageshow', (e) => { if (e && e.persisted) resumeAll(); });
+}
 
 export function call(service, type, args) {
   return new Promise((resolve) => {
