@@ -10,7 +10,7 @@ import { createNavView3d } from './navview3d.js';
 import { createModePick } from './modepick.js';
 import { GROUPS, FIELDS, changedKeys, getK, liveParam, setK, toNavYaml } from './navsettings.js';
 import { call } from './rosbridge.js';
-import { freeText, nearestPoint } from './sensormath.js';
+import { freeText, nearestPoint, sensorHits } from './sensormath.js';
 import { onSaveKey, toast } from './savekey.js';
 import { comeLabel, headLabel } from './wanderview.js';
 
@@ -254,7 +254,7 @@ function telemetry() {
   const col = { ok: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)' }[STATE_CLASS[state]] || 'var(--muted)';
   $('navstate').innerHTML = `<div class="big" style="color:${col}"></div><div class="why"></div>
     <div style="color:var(--muted);margin-top:4px">/foot/cmd_vel: ${(st.v ?? 0).toFixed(2)} m/s, ${Math.round((st.w ?? 0) * 180 / Math.PI)}°/s
-    · tries ${st.tries ?? 0} · lidar ${P.scan.length} points${lidarFree() ? ` · ${freeText(lidarFree())}` : ''}
+    · tries ${st.tries ?? 0} · lidar ${P.scan.length} points${freeNow() ? ` · ${freeText(freeNow())}` : ''}
     · <span class="odomage"></span></div>`;
   const oa = sources.odom, odomOk = oa != null && oa < 0.5, oe = $('navstate').querySelector('.odomage');
   oe.textContent = oa == null ? 'odom: none' : `odom ${oa.toFixed(2)} s`;
@@ -285,7 +285,12 @@ function addLine(text, cls) {
 // ---------- drawing: at the screen's rate, R2 sliding between the 10 Hz poses ----------
 // the free circle only while the lidar is talking
 const lidarNear = () => (P.scanAt && performance.now() - P.scanAt < 1000 ? P.near : null);
-const lidarFree = () => (lidarNear() ? lidarNear().r : null);
+// the free circle: the nearest thing the lidar or any distance sensor sees, from R2's centre
+const nearNow = () => {
+  const ln = lidarNear();
+  return nearestPoint([...(ln ? [[ln.x, ln.y]] : []), ...sensorHits(P.sensors, P.state.filtered)]);
+};
+const freeNow = () => (nearNow() ? nearNow().r : null);
 function interpolatedPose() {
   if (!P.pose) return null;
   if (!P.prevPose) return P.pose;
@@ -295,7 +300,7 @@ function interpolatedPose() {
 }
 export function frameState() {
   return {
-    world: P.world, pose: interpolatedPose(), scan: P.scan, free: lidarFree(), near: lidarNear(), sensors: P.sensors, readings: P.state.filtered || {},
+    world: P.world, pose: interpolatedPose(), scan: P.scan, free: freeNow(), near: nearNow(), sensors: P.sensors, readings: P.state.filtered || {},
     stops: P.state.stops || {}, radius: P.nav.safety_radius, goal: P.state.goal, heading: P.state.heading, wander: wanderNow(),
     state: P.state.state, v: P.state.v, selected: P.selected, trail: P.trail,
     showRays: $('rays').checked, showTrail: $('trail').checked,

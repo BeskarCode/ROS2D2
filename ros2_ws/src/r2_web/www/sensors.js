@@ -8,7 +8,7 @@ import { createSensorMap } from './sensormap.js';
 import { createSensorView3d } from './sensorview3d.js';
 import { OFF_COLOUR, isConnected, liveName, picoPill, sensorBadge } from './picostate.js';
 import { LIDAR_MOTOR, LIDAR_POINTS, lastFrontInUse, lidarInfoText, lidarModes, lidarYamlValue, PALETTE, sensorColour } from './sensormath.js';
-import { CONNECTORS, PICO_GPIO, R2, TYPES, beamDefaults, connectorOf, connectorPins, coverage, freeConnector, defaultName, isLidar, nearestPoint, rayCounts, sees, sideText, uniqueName } from './sensormath.js';
+import { CONNECTORS, PICO_GPIO, R2, TYPES, beamDefaults, connectorOf, connectorPins, coverage, freeConnector, defaultName, isLidar, nearestPoint, rayCounts, sensorHits, sees, sideText, uniqueName } from './sensormath.js';
 
 const $ = (id) => document.getElementById(id);
 const OBJECTS = {
@@ -225,7 +225,7 @@ export function createSensorsTab({ status }) {
       }));
       const shown = onlyConnected ? sensors.filter((s) => isConnected(badge(s)[0])) : sensors;
       const colours = Object.fromEntries(sensors.map((s) => [s.name, colourOf(s)]));
-      const state = { sensors: shown, colours, selected, object: object.none ? null : object, hits, cov, showGaps: $('s-gaps').checked, fullRange: $('s-far').checked, scan: lidarPointsShown() ? scan : null, near: nearestPoint((scan || []).filter((p) => p[2] !== 'ignored')), safety: safetyR, readings: live, hidden, hovered };
+      const state = { sensors: shown, colours, selected, object: object.none ? null : object, hits, cov, showGaps: $('s-gaps').checked, fullRange: $('s-far').checked, scan: lidarPointsShown() ? scan : null, near: nearestPoint([...(scan || []).filter((p) => p[2] !== 'ignored'), ...sensorHits(shown, live)]), safety: safetyR, readings: live, hidden, hovered };
       map.draw(state);
       if (!$('view3d').hidden && $('views').className !== 'views v-top') view3d.draw(state);
       stats(cov);

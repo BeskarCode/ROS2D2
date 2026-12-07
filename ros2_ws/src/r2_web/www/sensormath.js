@@ -90,7 +90,26 @@ export function freeRadius(points) {
   return n ? n.r : null;
 }
 
-/** The nearest lidar point off the droid: { x, y, r } in base_link (r from the centre), or null. */
+/**
+ * Where each distance sensor sees something: [[x, y], ...] in base_link, from the sensor's own
+ * place and direction (its reading is measured from the sensor, not from the droid's centre).
+ * Left out: the lidar (it has its own points), floor sensors (tilted down more than 30 deg: they
+ * watch the floor, not obstacles), ignored sensors and those that see nothing.
+ * readings: { name: metres or null }, as the navigator's /nav/state "filtered".
+ */
+export function sensorHits(sensors, readings) {
+  const hits = [];
+  for (const [key, s] of Object.entries(sensors || {})) {   // { name: sensor } or [sensor with .name]
+    if (isLidar(s) || s.enabled === false || (s.pitch_deg || 0) > 30) continue;
+    const d = readings ? readings[s.name ?? key] : null;
+    if (typeof d !== 'number' || !Number.isFinite(d)) continue;
+    const yaw = rad(s.yaw_deg || 0), flat = d * Math.cos(rad(s.pitch_deg || 0));
+    hits.push([(s.x || 0) + flat * Math.cos(yaw), (s.y || 0) + flat * Math.sin(yaw)]);
+  }
+  return hits;
+}
+
+/** The nearest lidar point or sensor hit off the droid: { x, y, r } in base_link (r from the centre), or null. */
 export function nearestPoint(points) {
   let best = null;
   for (const [x, y] of points || []) {

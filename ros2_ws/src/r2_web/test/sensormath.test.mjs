@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  toMap, fromMap, toThree, sideText, inRobot, sees, coverage, defaultName, uniqueName, freeRadius, nearestPoint, beamDefaults, connectorOf, connectorPins, freeConnector,
+  toMap, fromMap, toThree, sideText, inRobot, sees, coverage, defaultName, uniqueName, freeRadius, nearestPoint, sensorHits, beamDefaults, connectorOf, connectorPins, freeConnector,
 } from '../www/sensormath.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -117,6 +117,30 @@ test('free circle: no points, no circle', () => {
   assert.equal(freeRadius([]), null);
   assert.equal(freeRadius(null), null);
   assert.equal(freeRadius([[0.01, 0]]), null);          // only the droid's own reflections
+});
+
+test('sensor hits: where each distance sensor sees something, in base_link', () => {
+  const sensors = {
+    lidar: { type: 'rplidar_c1', x: 0.17, y: 0, yaw_deg: 0 },
+    right: { type: 'hcsr04', x: 0, y: -0.34, yaw_deg: -90, pitch_deg: 0 },
+    back: { type: 'vl53l0x', x: -0.2, y: 0, yaw_deg: 180, pitch_deg: -10 },
+    floor: { type: 'vl53l0x', x: 0.23, y: 0, yaw_deg: 0, pitch_deg: 40 },
+    off: { type: 'hcsr04', x: 0, y: 0.34, yaw_deg: 90, enabled: false },
+    clear: { type: 'hcsr04', x: 0, y: 0.34, yaw_deg: 90 },
+  };
+  const hits = sensorHits(sensors, { lidar: 1, right: 0.48, back: 0.5, floor: 0.4, off: 0.3, clear: null });
+  assert.equal(hits.length, 2);                         // no lidar, floor sensor, ignored or clear one
+  near(hits[0][0], 0); near(hits[0][1], -0.82);         // from the sensor, not from the centre
+  near(hits[1][0], -0.2 - 0.5 * Math.cos(10 * Math.PI / 180)); near(hits[1][1], 0, 1e-9);
+  assert.deepEqual(sensorHits(sensors, null), []);
+  assert.deepEqual(sensorHits(null, { right: 0.5 }), []);
+  // the setup page keeps them in a list, each with its name
+  assert.equal(sensorHits([{ ...sensors.right, name: 'right' }], { right: 0.48 }).length, 1);
+});
+
+test('free circle: the nearest of the lidar points and the sensor hits', () => {
+  const sensors = { right: { type: 'hcsr04', x: 0, y: -0.34, yaw_deg: -90 } };
+  near(freeRadius([[1.06, 0], ...sensorHits(sensors, { right: 0.48 })]), 0.82);
 });
 
 test('nearest point: where the free circle touches, for the line to it', () => {

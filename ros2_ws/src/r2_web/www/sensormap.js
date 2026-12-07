@@ -69,7 +69,7 @@ export function createSensorMap(svg, { onMove, onSelect, onObject, onHover = () 
         o += `<circle cx="${sx.toFixed(3)}" cy="${sy.toFixed(3)}" r="${sw * 2.2}" fill="#f85149" fill-opacity="${e <= 0.5 ? 0.75 : 0.35}"/>`;
       }
     }
-    // the free circle: as far as the nearest thing the lidar sees
+    // the free circle: as far as the nearest thing the lidar or a distance sensor sees
     if (state.near) {
       const free = state.near.r;
       o += `<circle r="${free}" fill="#56d364" fill-opacity="0.10" stroke="#56d364" stroke-width="${sw * 4}" ` +
