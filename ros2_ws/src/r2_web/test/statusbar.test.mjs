@@ -10,9 +10,9 @@ const all = { ros: true, mega: true, picoAt: now - 500, pico: { connected: true,
   pads: { mega: true, supported: true, F: 'real', D: 'real' } };
 const byKey = (list) => Object.fromEntries(list.map((p) => [p.key, p]));
 
-test('the same seven pills, "Name: state", in order', () => {
+test('the same eight pills in order: real droid or simulation first, then "Name: state"', () => {
   const p = statusPills(all, now);
-  assert.deepEqual(p.map((x) => x.key), ['ros', 'mega', 'navs', 'pico', 'lidar', 'cam', 'mode']);
+  assert.deepEqual(p.map((x) => x.key), ['run', 'ros', 'mega', 'navs', 'pico', 'lidar', 'cam', 'mode']);
   const k = byKey(p);
   assert.equal(k.ros.text, 'ROS: connected'); assert.equal(k.ros.cls, 'ok');
   assert.equal(k.mega.text, 'Mega: connected');

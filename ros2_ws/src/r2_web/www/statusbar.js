@@ -4,7 +4,7 @@
 import { connect, subscribe } from './rosbridge.js';
 import { scanAgeOf, statusPills } from './statuspills.js';
 
-const st = { ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null };
+const st = { run: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null };
 let box = null, heartAt = 0, started = false;
 
 function render() {
@@ -58,6 +58,11 @@ function start() {
     render();
   }).catch(() => {});
   setInterval(render, 1000);       // ages the "seen lately" ones
+  // the real droid or the simulation: asked now and every 10 s (it only changes with a restart)
+  const askRun = () => fetch('api/system/mode', { cache: 'no-store' }).then((r) => r.json())
+    .then((m) => { st.run = m.mode || null; render(); }).catch(() => {});
+  askRun();
+  setInterval(askRun, 10000);
   // nothing heard after a while is "nothing there", not "not known yet"
   setTimeout(() => { for (const k of ['picoAt', 'scanAt']) if (st[k] == null) st[k] = 0; render(); }, 8000);
 }

@@ -12,6 +12,9 @@
 </script>
 <link rel="stylesheet" href="console.css">
 <style>
+  /* the simulation is said by the header's first pill on every page (statuspills.js); this one only
+     keeps the page's own state */
+  #simpill { display: none !important; }
   html, body { height:100%; }
   body { display:flex; flex-direction:column; overflow:hidden; }
   main { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(300px,.75fr); gap:var(--gap); padding:var(--gap); }
