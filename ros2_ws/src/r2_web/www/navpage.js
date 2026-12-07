@@ -12,7 +12,7 @@ import { GROUPS, FIELDS, changedKeys, getK, liveParam, setK, toNavYaml } from '.
 import { call } from './rosbridge.js';
 import { freeText, nearestPoint, sensorHits } from './sensormath.js';
 import { onSaveKey, toast } from './savekey.js';
-import { lateNotice, piClock, stampOf } from './piclock.js';
+import { STALE_S, lateNotice, piClock, stampOf } from './piclock.js';
 import { comeLabel, headLabel } from './wanderview.js';
 
 const $ = (id) => document.getElementById(id);
@@ -59,7 +59,8 @@ subscribe('/scan', 'sensor_msgs/msg/LaserScan', (m) => {
   const lidar = Object.values(P.sensors).find((s) => s.type === 'rplidar_c1');
   if (!lidar || !P.pose) return;
   P.scanStamp = stampOf(m);
-  if (!scanCurrent()) return;           // came late: keep it out of the picture
+  P.scanLate = piClock.late(P.scanStamp);
+  if (P.scanLate) return;               // came late: keep it out of the picture
   const { x, y, th } = P.pose, pts = [], base = [];
   let nearest = Infinity;
   for (let i = 0; i < m.ranges.length; i++) {
@@ -88,6 +89,8 @@ const comeNow = () => (P.come && performance.now() - P.comeAt < 1000 ? P.come : 
 const wanderNow = () => (P.wander && performance.now() - P.wanderAt < 1000 ? P.wander : null);
 subscribe('/nav/state', 'std_msgs/msg/String', (m) => {
   P.state = JSON.parse(m.data);
+  P.stateDelay = piClock.age(P.state.stamp);   // how long it took to get here (null: cannot tell)
+  P.stateAt = performance.now();
   const now = performance.now();
   P.stateTimes = [...P.stateTimes.filter((t) => now - t < 2000), now];
   telemetry();
@@ -225,7 +228,8 @@ function buildReadings() {
 function telemetry() {
   const st = P.state, current = stateCurrent(), filtered = current ? st.filtered || {} : {}, raw = current ? st.raw || {} : {};
   const stops = st.stops || {};
-  const notice = lateNotice(piClock.age(st.stamp)), late = $('late');
+  // late on arrival, or nothing for a second (then how old the last one is now)
+  const notice = lateNotice(fresh(P.stateAt) ? P.stateDelay : piClock.age(st.stamp)), late = $('late');
   late.hidden = !notice;
   late.textContent = notice || '';
   const sources = st.sources || {}, lost = st.lost || [];
@@ -295,11 +299,12 @@ function addLine(text, cls) {
 
 // ---------- drawing: at the screen's rate, R2 sliding between the 10 Hz poses ----------
 // the free circle only while the lidar is talking
-// Telemetry is only valid while it is current: each message is timed by when the Pi made it (its
-// stamp, against the Pi's clock: piclock.js), not by when it got here. When rosbridge falls behind,
-// messages keep arriving seconds late; they are then shown as not current, never as the present.
-const scanCurrent = () => piClock.current(P.scanStamp);
-const stateCurrent = () => piClock.current(P.state && P.state.stamp);
+// Telemetry is only valid while it is current. Each message is checked as it arrives: how long it
+// took to get here, by its stamp against the Pi's clock (piclock.js). One that took over 0.5 s
+// (rosbridge falling behind) is not current; and none for a second is not current either.
+const fresh = (at) => at && performance.now() - at < 1000;
+const scanCurrent = () => fresh(P.scanAt) && !P.scanLate;
+const stateCurrent = () => fresh(P.stateAt) && P.stateDelay != null && P.stateDelay <= STALE_S;
 const lidarNear = () => (scanCurrent() ? P.near : null);
 // the free circle: the nearest thing the lidar or any distance sensor sees, from R2's centre
 const nearNow = () => {

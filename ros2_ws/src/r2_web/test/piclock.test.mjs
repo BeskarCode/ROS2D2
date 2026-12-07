@@ -64,15 +64,25 @@ test('the notice over the telemetry: nothing while current, how late otherwise',
   assert.equal(lateNotice(null), 'No current data: not reliable');
 });
 
-test('/ranges: each reading dated by the summary stamp, the stamp itself is no sensor', async () => {
+test('late: what matters is how long a message took to get here, not how often a page asks', () => {
+  const c = createPiClock();
+  c.add(0, 0, 100.0);
+  assert.equal(c.late(99.8, 0), false);             // 0.2 s on the way
+  assert.equal(c.late(99.0, 0), true);              // 1 s on the way: rosbridge fell behind
+  assert.equal(c.late(undefined, 0), true);         // no stamp: cannot tell, so not trusted
+  assert.equal(createPiClock().late(99.9, 0), true); // no clock yet
+});
+
+test('/ranges: readings that came in time count from their arrival, late ones never', async () => {
   const { rangesOf } = await import('../www/piclock.js');
   const c = createPiClock();
   c.add(0, 0, 100.0);                               // Pi 100 s at browser 0 ms
-  const r = rangesOf({ tof_front: 0.43, sonar_left: null, _stamp: 98.0 }, c, 0);
+  const r = rangesOf({ tof_front: 0.43, sonar_left: null, _stamp: 99.8 }, c, 0);
   assert.deepEqual(Object.keys(r).sort(), ['sonar_left', 'tof_front']);
   assert.equal(r.tof_front.range, 0.43);
   assert.equal(r.sonar_left.range, Infinity);       // nothing in range
-  near(r.tof_front.at, -2000);                      // made 2 s ago: it arrived late
+  assert.equal(r.tof_front.at, 0);                  // in time: it ages from now, as each page expects
+  assert.equal(rangesOf({ tof_front: 0.43, _stamp: 98.0 }, c, 0).tof_front.at, -Infinity);   // 2 s late
   // no stamp (an older bridge) or no clock yet: never current
   assert.equal(rangesOf({ tof_front: 0.43 }, c, 0).tof_front.at, -Infinity);
   assert.equal(rangesOf({ tof_front: 0.43, _stamp: 99.9 }, createPiClock(), 0).tof_front.at, -Infinity);

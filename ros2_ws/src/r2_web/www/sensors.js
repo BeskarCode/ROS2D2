@@ -5,7 +5,7 @@
 import { MODELS } from './models.js';
 import { call, publish, subscribe, unsubscribe } from './rosbridge.js';
 import { createSensorMap } from './sensormap.js';
-import { piClock, rangesOf, stampOf } from './piclock.js';
+import { piClock, rangesOf, stampOf } from './piclock.js';   // piClock.late: how long a message took to get here
 import { createSensorView3d } from './sensorview3d.js';
 import { OFF_COLOUR, isConnected, liveName, picoPill, sensorBadge } from './picostate.js';
 import { LIDAR_MOTOR, LIDAR_POINTS, lastFrontInUse, lidarInfoText, lidarModes, lidarYamlValue, PALETTE, sensorColour } from './sensormath.js';
@@ -54,7 +54,7 @@ export function createSensorsTab({ status }) {
   let scanPoints = null;
   let lidarInfo = null;      // /lidar/info: what the lidar says about itself (model, firmware, modes...)
   let scanAt = 0;
-  let scanStamp = null;      // when the Pi made the last scan: only a current one is shown
+  let scanLate = false;      // the last scan took over 0.5 s to get here: the shown one goes
   let pico = null;          // /pico/state from r2_pico_bridge, and when it came
   let picoAt = 0;
   let simWorld = false;     // the navigation simulator publishes the /range topics instead
@@ -167,7 +167,8 @@ export function createSensorsTab({ status }) {
   function onScanRaw(m) {
     const s = sensors.find(isLidar);
     if (!s || !visible) return;
-    if (!piClock.current(stampOf(m))) return;   // came late: not the present (the shown scan then goes too)
+    if (piClock.late(stampOf(m))) { scanLate = true; return; }   // came late: not the present
+    scanLate = false;
     const pts = [];
     const c = Math.cos(s.yaw_deg * Math.PI / 180), n = Math.sin(s.yaw_deg * Math.PI / 180);
     for (let i = 0; i < m.ranges.length; i += 2) {
@@ -189,12 +190,12 @@ export function createSensorsTab({ status }) {
     const info = document.querySelector('.sensor .lidarinfo');
     if (info) info.textContent = lidarInfoText(lidarInfo, scanTurns, scanPoints);
     scanAt = Date.now();
-    scanStamp = stampOf(m);
     if (first) renderList();
     redraw();
   }
-  // a scan that is not current any more (none since, or it came late) is not shown as the present
-  setInterval(() => { if (scan && !piClock.current(scanStamp)) { scan = null; scanTurns = null; renderList(); redraw(); } }, 250);
+  // a scan that is not current any more (none for 3 s: it asks for 2 a second; or the last one came
+  // late) is not shown as the present
+  setInterval(() => { if (scan && (scanLate || Date.now() - scanAt > 3000)) { scan = null; scanTurns = null; renderList(); redraw(); } }, 250);
   // what the lidar says about itself (the driver publishes it once, latched); fills the scan modes
   subscribe('/lidar/info', 'std_msgs/msg/String', (m) => {
     try { lidarInfo = JSON.parse(m.data); } catch { return; }

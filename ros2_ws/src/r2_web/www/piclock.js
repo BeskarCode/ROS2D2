@@ -31,6 +31,12 @@ export function createPiClock() {
       if (n == null || typeof stampSec !== 'number' || !Number.isFinite(stampSec)) return null;
       return Math.max(0, n - stampSec);
     },
+    /** True for a message that took more than STALE_S to get here (judge it as it arrives: how
+     *  often a page asks for a topic is another matter), or whose age cannot be told. */
+    late(stampSec, browserMs = Date.now()) {
+      const a = c.age(stampSec, browserMs);
+      return a == null || a > STALE_S;
+    },
     /** True only for a message known to be at most STALE_S old: unknown is not current. */
     current(stampSec, browserMs = Date.now()) {
       const a = c.age(stampSec, browserMs);
@@ -55,12 +61,11 @@ export function lateNotice(age) {
   return age > STALE_S ? `Data ${age.toFixed(1)} s late: not reliable` : null;
 }
 
-/** A /ranges summary ({name: m or null, "_stamp": Pi s}) as {name: {range, at}}: "at" is when the
- *  readings were made, in browser Date.now() ms (-Infinity if unknown: never current), so a
- *  summary that arrives late ages as it should. */
+/** A /ranges summary ({name: m or null, "_stamp": Pi s}) as {name: {range, at}}: "at" is when it
+ *  arrived (browser Date.now() ms), so each page ages it at its own rate as before; a summary that
+ *  took more than STALE_S to get here (or cannot be dated) gets -Infinity: never current. */
 export function rangesOf(d, clock = piClock, browserMs = Date.now()) {
-  const age = clock.age(d._stamp, browserMs);
-  const at = age == null ? -Infinity : browserMs - age * 1000;
+  const at = clock.late(d._stamp, browserMs) ? -Infinity : browserMs;
   const out = {};
   for (const [name, r] of Object.entries(d)) {
     if (!name.startsWith('_')) out[name] = { range: r == null ? Infinity : r, at };
