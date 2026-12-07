@@ -194,53 +194,54 @@ una franja que no ve ninguno.
 
 ![Dos VL53L0X separados 25° y separados 50°](img/guia_separacion.svg)
 
-El lidar va en la pata delantera y ve **200°** en un plano a su altura. Los sensores sirven sobre todo
-para:
+El lidar va en la pata delantera y ve **200°** en un plano a su altura (unos 24 cm). Delante ve
+lejos y con detalle, así que **no hace falta llenar el frente de sensores**: repetirían lo que el
+lidar ya ve. Los sensores van **donde el lidar no llega**:
 
-1. **Lo que está por debajo del plano del lidar**: escalones, los pies de la gente, juguetes, patas bajas. Un
-   VL53L0X bajo mirando al frente o al suelo.
-2. **Lo que el lidar no ve**: el lidar es infrarrojo como el VL53L0X, así que tampoco ve bien el
-   cristal ni el negro mate. Un **HC-SR04 al frente** cubre eso.
-3. **Detrás**, donde el lidar no llega por el cuerpo de R2: para poder retroceder y ver las esquinas al
-   girar, igual a los dos lados.
+1. **Lo que está fuera de su plano**: el borde de una mesa por encima, un escalón por debajo.
+2. **Lo que el lidar no ve**: es infrarrojo como el VL53L0X, así que tampoco ve bien el cristal ni el
+   negro mate. Un **HC-SR04 al frente** cubre eso.
+3. **Los lados**, por donde R2 roza al girar sobre sí mismo, a dos alturas: abajo (los foot, la base
+   de los muebles) y a la altura de los boosters (la parte ancha del cuerpo).
+4. **Detrás**, donde el cuerpo de R2 tapa el lidar. R2 casi no va marcha atrás (solo un paso corto
+   para buscar otro camino), pero al girar el pie central barre hacia los lados, y sin ningún sensor
+   detrás no puede retroceder nada.
 
 ### Una propuesta para R2
 
-Con los **4 VL53L0X y 5 HC-SR04** que admite la placa, todos, **repartidos por igual** en el contorno
-de R2 y **simétricos**: lo que ve un lado lo ve también el otro. Cada sensor mira hacia fuera desde donde
-va montado.
+Con los **4 VL53L0X y 5 HC-SR04** que admite la placa, todos, y **simétricos**: lo que ve un lado lo
+ve también el otro. Cada sensor mira hacia fuera desde donde va montado.
 
 | Sensores | Dónde | Hacia dónde | Para qué |
 |---|---|---|---|
-| 2 VL53L0X | Frente, a ±12,5° del centro, 25-35 cm de altura | ±12,5° (uno a cada lado) | Frenar de cerca, ropa y piernas |
-| 2 VL53L0X | Frente, a ±37,5°, a la misma altura | ±37,5° | Lo mismo: con los cuatro, **100° al frente** |
-| 1 HC-SR04 | Frente, centro | Al frente | Cristal, lejos |
-| 2 HC-SR04 | Detrás, a ±135° | ±135° | Ver las esquinas al girar |
-| 2 HC-SR04 | Detrás, a ±165° | ±165° | Poder ir marcha atrás: con los cuatro, **120° detrás** |
+| 1 HC-SR04 | Frente, centro, 45 cm | Al frente, 10° hacia arriba | Cristal, espejos, lo que el lidar no ve |
+| 1 VL53L0X | Frente, centro, 65 cm | Al frente, 20° hacia arriba | El borde de las mesas |
+| 1 VL53L0X | Frente, centro, 20 cm | 40° hacia abajo | Sensor de suelo: escalones y huecos |
+| 2 HC-SR04 | Laterales, 60 cm (piezas de los boosters) | ±90° | La parte ancha del cuerpo al girar: mesas, sillas, personas |
+| 2 VL53L0X | Laterales, 10 cm, por fuera de los foot | ±90°, 10° hacia arriba | Lo bajo al girar: rodapiés, patas, la base de un sofá |
+| 2 HC-SR04 | Detrás, a ±165° del frente (12 cm entre ellos), 30 cm | ±170°: un poco hacia el centro | El pie central al girar y el paso corto hacia atrás |
 
-Los ángulos van como en la consola: 0° al frente, positivo a la izquierda (±165° es 15° a cada lado de
+Los ángulos van como en la consola: 0° al frente, positivo a la izquierda (±170° es 10° a cada lado de
 justo detrás).
 
 Por qué así:
 
-- **Delante**, los cuatro VL53L0X, separados justo su cono (25°), cubren 100° por debajo del plano del
-  lidar. El HC-SR04 del centro añade el cristal y lo lejano.
-- **Detrás**, cuatro conos de 30° uno junto a otro cubren lo máximo que pueden: 120°, de 120° a 240°.
-  Al ser simétricos, ninguno de los dos lados se queda ciego.
-- **A los lados**, de unos 100° a 120° a cada lado, solo queda el lidar (ve hasta ±100°). Es la zona
-  menos importante: R2 no se mueve de lado.
-- **Las franjas entre conos.** Como cada sensor está en un punto distinto del contorno, entre dos
-  conos que se tocan queda una franja estrecha que no se cierra nunca (sus bordes van en paralelo): de
-  unos 10 cm entre los VL53L0X del frente y de unos 12 cm entre los HC-SR04 de detrás. Se ve en el
-  dibujo. Para cerrarla, gira cada sensor unos grados hacia su vecino y los conos se solaparán: con 5°
-  de más, una franja de 12 cm se cierra a 1,4 m; con 10°, a 0,7 m. A cambio, el abanico total se estrecha
-  esos grados.
-
-**¿Y el sensor de suelo?** Si quieres detectar escalones, inclina hacia abajo uno de los VL53L0X de
-fuera (los de ±37,5°). Ganas el escalón, pero pierdes ese trozo del frente: el abanico de delante queda
-en 75°.
+- **Delante** manda el lidar. Los tres sensores del centro solo vigilan lo que él no ve: el cristal
+  (HC-SR04), lo alto (VL53L0X a 65 cm) y el suelo (VL53L0X inclinado).
+- **A los lados**, cada lado queda cubierto **a dos alturas**: el HC-SR04 a 60 cm llega a 3 m y ve
+  el hueco antes de girar; el VL53L0X de abajo ve lo bajo y frena rápido. A 60 cm, con su cono de 30°,
+  el HC-SR04 no toca el suelo hasta unos 2,2 m: no da falsos obstáculos. El VL53L0X de abajo va
+  inclinado 10° hacia arriba por lo mismo.
+- **Detrás** bastan dos: R2 no va marcha atrás, solo retrocede un poco para buscar otra salida. Cada uno
+  va girado 10° hacia el centro para que los conos **se crucen justo detrás**, a unos 70 cm; más
+  cerca queda una franja de 12 cm. Juntos cubren de 155° a 185° a cada lado. Si los pones mirando
+  recto hacia fuera (±155° o ±165° sin girar), los bordes de dentro se separan y justo detrás queda
+  una cuña ciega que crece con la distancia.
+- **Los tres sensores del centro** van uno encima de otro, así que la simetría se mantiene.
 
 ![La propuesta de colocación en R2, vista desde arriba](img/guia_propuesta_r2.svg)
+
+![Las alturas de los sensores, vistas de lado](img/guia_alturas_lado.svg)
 
 No es la única forma: la consola deja ver la cobertura en 3D y en planta, y avisa en **Blind within
 50 cm** de los sectores ciegos que queden cerca de R2.
