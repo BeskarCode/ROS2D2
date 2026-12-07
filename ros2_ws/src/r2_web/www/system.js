@@ -250,7 +250,7 @@ export function createSystemTab() {
   });
   $('wifi-move').addEventListener('click', async () => {
     const ok = await confirmDialog({ title: "Move R2's WiFi?", icon: 'fa-wifi', ok: 'Move it',
-      lines: ['R2\'s access point restarts and comes back on the quietest of channels 1, 6 and 11.'],
+      lines: ['R2\'s access point restarts and comes back on the quietest of channels 1, 6, 11 and 13.'],
       warn: 'The cameras and anything else on R2\'s WiFi drop for a few seconds.' });
     if (!ok) return;
     $('wifi-text').textContent = 'Restarting the access point…';

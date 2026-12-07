@@ -68,6 +68,7 @@ cat > /etc/hostapd/hostapd.conf <<EOF
 interface=wlan0
 driver=nl80211
 country_code=ES
+ieee80211d=1
 ssid=${SSID}
 hw_mode=g
 channel=6

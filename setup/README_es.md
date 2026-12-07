@@ -8,7 +8,7 @@ Scripts para preparar la Raspberry Pi y tenerla al día. Se ejecutan en la Pi, s
 |---|---|
 | `setup_r2_brain.sh` | **Lo primero**: convierte un Ubuntu Server recién instalado (24.04 o 26.04, 64 bits) en una Pi 4 en el cerebro de R2: ROS 2, las herramientas, este workspace compilado en `~/r2_ws`, los servicios `r2d2` y `r2d2-lidar` y los nombres USB. De 1,5 a 2,5 horas, casi todo esperando a la microSD |
 | `setup_droid_wifi.sh` | Convierte la WiFi de la Pi en la red propia de R2 (`R2D2`, la Pi en `10.42.0.1`): se conectan la cámara del dome y un móvil, así el droide funciona igual en casa que en un evento. En casa, a la Pi se llega por cable |
-| `install_wifi_channel.sh` | Una vez, después de la WiFi: el punto de acceso elige el canal más tranquilo (1, 6 u 11) cada vez que arranca, y la consola puede enseñarlo y cambiarlo. Instala `r2-wifi-channel` |
+| `install_wifi_channel.sh` | Una vez, después de la WiFi: el punto de acceso elige el canal más tranquilo (1, 6, 11 o 13) cada vez que arranca, y la consola puede enseñarlo y cambiarlo. Instala `r2-wifi-channel` |
 | `install_pico_toolchain.sh` | Una vez, como el usuario de ROS2D2: lo que necesita la consola para compilar y grabar ella misma el firmware de la Pico (`arduino-cli`, unos 2 GB). Instala `r2-pico-flash` con una regla de sudoers solo para ese script |
 | `install_power.sh` | Una vez: deja que la consola reinicie y apague la Pi (Setup → System). Instala `r2-power` |
 | `install_lidar_usb.sh` | Una vez: deja que la consola desenchufe por software el USB del lidar y lo vuelva a enchufar. Instala `r2-lidar-usb` |

@@ -161,4 +161,8 @@ test('WiFi channels: a bar each, quieter = greener, the one in use and the best 
   assert.equal(wifiRows({ channel: 6, busy_dbm: { 1: -60, 6: -100, 11: -100 } })[0].cls, 'warn');
   assert.equal(wifiRows({ channel: 6, busy_dbm: { 1: -60, 6: -100, 11: -100 } })[1].pct, 0);   // nothing at all
   assert.deepEqual(wifiRows(null), []);
+  const r13 = wifiRows({ channel: 13, best: 13, busy_dbm: { 1: -59.6, 6: -34.6, 11: -41.6, 13: -74.6 } });
+  assert.deepEqual(r13.map((r) => r.ch), [1, 6, 11, 13]);
+  assert.equal(r13[3].current, true);
+  assert.equal(r13[3].cls, 'warn');   // -74.6 is just over the -75 line
 });

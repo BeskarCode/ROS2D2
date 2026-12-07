@@ -461,7 +461,7 @@ al pasar el ratón se ven el rango visto y los límites. **every** elige cada cu
   Hace falta ejecutar una vez `setup/install_power.sh` en la Pi. **Details**: su nombre, cuánto
   lleva encendida, sus direcciones (cable y WiFi de R2), las versiones del sistema y de ROS 2, la del
   software, y **R2's WiFi**: el punto de acceso propio de R2 (al que se conecta la cámara del dome)
-  elige el canal más tranquilo entre el 1, el 6 y el 11 cada vez que arranca; una barra por canal
+  elige el canal más tranquilo entre el 1, el 6, el 11 y el 13 cada vez que arranca; una barra por canal
   enseña lo ocupado que está (verde libre, ámbar ocupado, rojo muy ocupado; ● el que está en uso).
   **Check now** vuelve a mirar sin cortar nada; **Move to the quietest** reinicia el punto de acceso
   para que cambie (las cámaras se cortan unos segundos). Hace falta ejecutar una vez

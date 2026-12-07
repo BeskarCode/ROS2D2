@@ -4,9 +4,12 @@
 
 Installed as /usr/local/sbin/r2-wifi-channel by setup/install_wifi_channel.sh and run as root by
 hostapd itself before it starts (a systemd drop-in: ExecStartPre), so every time the AP comes up
-(at boot, or from the web console's button) it lands on the least crowded channel of 1, 6 and 11,
-the three that do not overlap. Why: a strong neighbour on an overlapping channel (a home mesh on 5
-next to R2 on 6) lost 60 % of the camera's packets; on a clear channel, none.
+(at boot, or from the web console's button) it lands on the least crowded channel of 1, 6, 11 and
+13 (13 is legal in Spain/Europe and often the clearest: 2026-12-07 the AP on 1, next to a neighbour
+on 1 and another on 4, lost 25-42 % of the camera's pings). Why: a strong neighbour on an
+overlapping channel (a home mesh on 5 next to R2 on 6) lost 60 % of the camera's packets; on a clear
+channel, none. It also makes sure hostapd announces its country (ieee80211d=1): the dome camera has
+no country of its own and only scans 12 and 13 passively, so it needs that to join on 13.
 
     r2-wifi-channel pick      scan, write the best channel into hostapd.conf, say what it saw
     r2-wifi-channel survey    scan and say how busy each channel is now, changing nothing (it works
@@ -25,7 +28,7 @@ import time
 CONF = "/etc/hostapd/hostapd.conf"
 STATE = "/run/r2-wifi-channel.json"
 IFACE = "wlan0"
-CANDIDATES = (1, 6, 11)
+CANDIDATES = (1, 6, 11, 13)
 
 
 def channel_of(freq_mhz):
@@ -88,6 +91,15 @@ def set_channel(conf_text, channel):
     return conf_text.rstrip("\n") + f"\nchannel={channel}\n"
 
 
+def with_country_ie(conf_text):
+    """hostapd.conf with ieee80211d=1 (the country goes in the beacons), when it has a country_code."""
+    if not re.search(r"^country_code=", conf_text, re.M) or re.search(r"^ieee80211d=1", conf_text, re.M):
+        return conf_text
+    if re.search(r"^ieee80211d=", conf_text, re.M):
+        return re.sub(r"^ieee80211d=.*$", "ieee80211d=1", conf_text, flags=re.M)
+    return re.sub(r"^(country_code=.*)$", r"\1\nieee80211d=1", conf_text, count=1, flags=re.M)
+
+
 def current(conf_text):
     m = re.search(r"^channel=(\d+)", conf_text, re.M)
     return int(m.group(1)) if m else None
@@ -120,9 +132,10 @@ def pick():
         sc = scores(nets, own_ssid(text))
         ch = best(sc)
         state.update(channel=ch, networks=len(nets), busy_dbm={str(c): busy_db(v) for c, v in sc.items()})
-        if ch != was:
+        new = with_country_ie(set_channel(text, ch))
+        if new != text:
             with open(CONF, "w", encoding="utf-8") as f:
-                f.write(set_channel(text, ch))
+                f.write(new)
     except Exception as e:       # no iw, scan refused...: keep the channel it had
         state["error"] = str(e)
     with open(STATE, "w", encoding="utf-8") as f:

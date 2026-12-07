@@ -439,7 +439,7 @@ it is read (1 to 30 s; the Pico is still asked every 2 s so it keeps sending).
   starts again on its own when the power comes back. Needs `setup/install_power.sh` run once on the Pi. **Details**: its name, how long it has been
   up, its addresses (cable and R2's WiFi), the system and ROS 2 versions, the software version, and
   **R2's WiFi**: R2's own access point (the one the dome camera joins) picks the quietest of channels
-  1, 6 and 11 each time it starts; a bar per channel shows how busy it is (green clear, amber busy,
+  1, 6, 11 and 13 each time it starts; a bar per channel shows how busy it is (green clear, amber busy,
   red very busy; ● the one in use). **Check now** looks again without dropping anything; **Move to
   the quietest** restarts the access point so it moves (the cameras drop for a few seconds). Needs
   `setup/install_wifi_channel.sh` run once on the Pi.
