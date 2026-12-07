@@ -70,3 +70,10 @@ def sim_sample(t, index):
     push = (1.2 * math.sin(t * 1.3), 0.8 * math.sin(t * 0.9 + 1.0), 0.3 * math.sin(t * 2.1))
     accel = tuple(-still[i] + push[i] for i in range(3))
     return Sample(index=index & 0xFF, yaw=yaw, pitch=pitch, roll=roll, accel=accel)
+
+
+def publish_every(rate_hz, publish_hz):
+    """Publish one frame in this many (at least 1: publish_hz above rate_hz is every frame)."""
+    if publish_hz <= 0:
+        return 1
+    return max(1, round(rate_hz / publish_hz))

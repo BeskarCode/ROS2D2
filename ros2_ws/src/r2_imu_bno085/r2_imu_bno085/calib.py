@@ -73,7 +73,27 @@ class Mount:
         self.mt = _t(m)
 
     def to_r2(self, yaw, pitch, roll):
-        """The chip's yaw, pitch, roll (degrees) as R2's."""
+        """The chip's yaw, pitch, roll (degrees) as R2's: euler(Rz(yaw)·Ry(pitch)·Rx(roll)·Mᵀ).
+        Written out (100 times a second): the chip's matrix in closed form, and only the five
+        elements of the product that the angles need (was ~95 µs on a Pi 4 with three matrices
+        built and multiplied; to_r2_slow is that, for the tests)."""
+        cy, sy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        cp, sp = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
+        cr, sr = math.cos(math.radians(roll)), math.sin(math.radians(roll))
+        r0 = (cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr)
+        r1 = (sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr)
+        r2 = (-sp, cp * sr, cp * cr)
+        mt = self.mt
+        col0 = (mt[0][0], mt[1][0], mt[2][0])
+        a00 = r0[0] * col0[0] + r0[1] * col0[1] + r0[2] * col0[2]
+        a10 = r1[0] * col0[0] + r1[1] * col0[1] + r1[2] * col0[2]
+        a20 = r2[0] * col0[0] + r2[1] * col0[1] + r2[2] * col0[2]
+        a21 = r2[0] * mt[0][1] + r2[1] * mt[1][1] + r2[2] * mt[2][1]
+        a22 = r2[0] * mt[0][2] + r2[1] * mt[1][2] + r2[2] * mt[2][2]
+        return (math.degrees(math.atan2(a10, a00)), math.degrees(math.asin(max(-1.0, min(1.0, -a20)))),
+                math.degrees(math.atan2(a21, a22)))
+
+    def to_r2_slow(self, yaw, pitch, roll):
         chip = _mul(_rz(yaw), _mul(_ry(pitch), _rx(roll)))
         return _euler(_mul(chip, self.mt))
 
@@ -83,7 +103,14 @@ class Mount:
 
 
 def linear_accel(pitch, roll, a):
-    """Acceleration in R2's axes without gravity (what moves R2), m/s²."""
+    """Acceleration in R2's axes without gravity (what moves R2), m/s². Gravity in R2's axes is
+    (Ry(pitch)·Rx(roll))ᵀ·(0, 0, G): G times that matrix's last row, written out."""
+    cp, sp = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
+    cr, sr = math.cos(math.radians(roll)), math.sin(math.radians(roll))
+    return (a[0] + G * sp, a[1] - G * cp * sr, a[2] - G * cp * cr)
+
+
+def linear_accel_slow(pitch, roll, a):
     g = _apply(_t(_mul(_ry(pitch), _rx(roll))), (0.0, 0.0, G))
     return tuple(a[i] - g[i] for i in range(3))
 

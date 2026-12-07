@@ -115,7 +115,7 @@ class PicoBridge(Node):
         self.create_subscription(String, "/pico/command", self.on_command, 10)
         self.create_subscription(Bool, "/pico/mirror_request", self.on_mirror_request, 10)
         self.pub_mirror = self.create_publisher(String, "/pico/mirror", 10)
-        self.imu_sub = None         # /imu/data (100 a second): only while the board shows its IMU page
+        self.imu_sub = None         # /imu/data (50 a second): only while the board shows its IMU page
         self.create_subscription(String, "/imu/status", self.on_imu_status, 10)
         # flashing: the web console asks for the port (BOOT, then it stays closed) and gives it back
         self.released = False
@@ -391,7 +391,7 @@ class PicoBridge(Node):
     def send_imu(self):
         """5 times a second, only while the board shows its IMU page. No /imu/data for over 1 s (or
         the IMU node says not connected): the connected flag goes clear and the page says so.
-        /imu/data is listened to only while the page shows: 100 messages a second otherwise wasted."""
+        /imu/data is listened to only while the page shows: 50 messages a second otherwise wasted."""
         want = self.display == "IMU" and self.ser is not None
         if want and self.imu_sub is None:
             self.imu_in = Latest(Imu)

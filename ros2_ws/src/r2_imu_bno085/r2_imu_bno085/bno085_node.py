@@ -3,7 +3,9 @@
 
 Topics:
   out  /imu/data    sensor_msgs/Imu    R2's attitude (fused by the chip, corrected to R2's axes), turn
-                                       rate (worked out from the angles: RVC sends none), acceleration
+                                       rate (worked out from the angles: RVC sends none), acceleration;
+                                       publish_hz a second (50: every other frame; nobody reads it
+                                       faster than 20 Hz). The tilt, bump and status use every frame.
   out  /imu/tilt    std_msgs/Float32   degrees from level, 10 times a second
   out  /imu/status  std_msgs/String    JSON twice a second for the console (Setup → IMU)
 Services (std_srvs/Trigger, the message is the console's toast):
@@ -20,12 +22,14 @@ The same /imu/data as r2_imu (MPU6050 + Madgwick), so whatever uses it does not 
 Heading starts at 0 where R2 points when the node starts (zero_yaw): RVC's yaw counts from power-on.
 simulate:=true: no board, a pretend IMU, to try the console.
 
-Cheap on the Pi 4: a reader thread sleeps in the serial read until a frame's bytes are there (~100
-wake-ups a second instead of a 200 Hz timer through the executor), and the node spins in the
-EventsExecutor (r2_sensors.spin).
+Cheap on the Pi 4: a reader thread takes what the port has every READ_EVERY (10 ms, about one frame;
+a plain os.read on the non-blocking port: half of pyserial's read() cost, and never stuck on a dead
+port), the maths per frame is written out (calib.Mount.to_r2, linear_accel), /imu/data goes out at
+publish_hz, and the node spins in the EventsExecutor (r2_sensors.spin).
 """
 
 import os
+import select
 import threading
 import time
 
@@ -37,7 +41,7 @@ from std_msgs.msg import Float32, String
 from std_srvs.srv import Trigger
 
 from r2_imu_bno085.calib import Mount, check_setting, level_from, load_user, save_user
-from r2_imu_bno085.imustate import Stats, sim_sample, status
+from r2_imu_bno085.imustate import Stats, publish_every, sim_sample, status
 from r2_imu_bno085.rvc import FRAME_LEN, RvcParser, quaternion, tilt_deg, yaw_rate
 
 # Rough noise, as variances for the message (to tune on the droid)
@@ -46,6 +50,7 @@ RATE_VAR = 0.02 ** 2       # (rad/s)^2, from differences of 0.01 degree steps
 ACCEL_VAR = 0.05 ** 2      # (m/s^2)^2
 LIVE = ("in_use", "port", "box", "front", "invert_yaw")     # the console changes these, and they are saved
 TILT_EVERY = 0.1           # s between /imu/tilt messages (nobody needs it faster)
+READ_EVERY = 0.01          # s between reads of the port (a frame every 10 ms at 100 Hz)
 
 
 def _diag(v):
@@ -66,6 +71,8 @@ class Bno085Node(Node):
         p("port", "/dev/ttyAMA3", ParameterDescriptor(description="The Pi UART the BNO085's SDA (its TX) goes to"))
         p("baud", 115200)
         p("rate_hz", 100.0, ParameterDescriptor(description="Frames a second the BNO085 sends in RVC mode"))
+        p("publish_hz", 50.0, ParameterDescriptor(
+            description="/imu/data a second (a divisor of rate_hz: 50 = every other frame)"))
         p("frame_id", "imu_link")
         p("zero_yaw", True, ParameterDescriptor(description="Heading 0 = where R2 points when the node starts"))
         p("invert_yaw", False, ParameterDescriptor(description="If turning left makes heading go down"))
@@ -81,6 +88,8 @@ class Bno085Node(Node):
         # read once (the live ones are in self.cfg): no parameter lookups 100 times a second
         self.baud = self.param("baud")
         self.rate_hz = self.param("rate_hz")
+        self.publish_every = publish_every(self.rate_hz, self.param("publish_hz"))
+        self.frame_n = 0
         self.frame_id = self.param("frame_id")
         self.zero_yaw = self.param("zero_yaw")
         self.tilt_warn = self.param("tilt_warn_deg")
@@ -210,8 +219,8 @@ class Bno085Node(Node):
     def _open(self):
         try:
             import serial
-            # read() waits up to 0.1 s for the bytes asked for: the thread sleeps between frames
-            ser = serial.Serial(self.cfg["port"], self.baud, timeout=0.1)
+            # pyserial only opens and sets up the port; the reader takes its bytes with os.read
+            ser = serial.Serial(self.cfg["port"], self.baud, timeout=0)
         except (OSError, ImportError) as e:      # serial.SerialException is an OSError
             self.get_logger().warning(f"cannot open {self.cfg['port']} ({e}); retrying every "
                                       f"{self.reconnect_sec} s", throttle_duration_sec=60.0)
@@ -233,9 +242,11 @@ class Bno085Node(Node):
                 if self.ser is None:
                     self._stop.wait(0.1)
                 continue
+            self._stop.wait(READ_EVERY)
             try:
-                data = ser.read(max(ser.in_waiting, FRAME_LEN))
-            except (OSError, TypeError, AttributeError) as e:     # also: closed under us by a port change
+                fd = ser.fileno()
+                data = os.read(fd, 512) if select.select([fd], [], [], 0)[0] else b""
+            except (OSError, TypeError, AttributeError, ValueError) as e:   # also: closed under us by a port change
                 with self.lock:
                     if self.ser is ser:
                         self.get_logger().error(f"lost {self.cfg['port']}: {e}")
@@ -300,12 +311,14 @@ class Bno085Node(Node):
         if not self.cfg["in_use"]:
             return
 
-        msg.header.stamp = self.get_clock().now().to_msg()
-        msg.header.frame_id = self.frame_id
-        o = msg.orientation
-        o.x, o.y, o.z, o.w = quaternion(yaw, pitch, roll)
-        msg.linear_acceleration.x, msg.linear_acceleration.y, msg.linear_acceleration.z = accel
-        self.pub_imu.publish(msg)
+        self.frame_n += 1
+        if self.frame_n % self.publish_every == 0:
+            msg.header.stamp = self.get_clock().now().to_msg()
+            msg.header.frame_id = self.frame_id
+            o = msg.orientation
+            o.x, o.y, o.z, o.w = quaternion(yaw, pitch, roll)
+            msg.linear_acceleration.x, msg.linear_acceleration.y, msg.linear_acceleration.z = accel
+            self.pub_imu.publish(msg)
 
         if now - self.tilt_at < TILT_EVERY:
             return
