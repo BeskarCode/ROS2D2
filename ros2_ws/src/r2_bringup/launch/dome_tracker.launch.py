@@ -97,16 +97,16 @@ def generate_launch_description():
             condition=IfCondition(PythonExpression(["'", LaunchConfiguration("pico"), "'.lower() == 'true' and '",
                                                     LaunchConfiguration("sim"), "'.lower() != 'true'"])),
         ),
-        # the BNO085 IMU, always: with no board its /imu/status says "not connected" and the console's
-        # Setup → IMU can still set it up; in the simulation a pretend IMU
+        # the BNO085 IMU: with no board its /imu/status says "not connected" and the console's Setup → IMU
+        # can still set it up. Not in the simulation: it is off there (no board read, nothing pretended;
+        # a pretend IMU looked like the real one in the console and offered levelling it)
         Node(
             package="r2_imu_bno085",
             executable="bno085_node",
             name="imu",
             output="screen",
-            parameters=[share("r2_imu_bno085", "config", "imu.yaml"),
-                        {"simulate": ParameterValue(PythonExpression(
-                            ["'", LaunchConfiguration("sim"), "'.lower() == 'true'"]), value_type=bool)}],
+            parameters=[share("r2_imu_bno085", "config", "imu.yaml")],
+            condition=IfCondition(PythonExpression(["'", LaunchConfiguration("sim"), "'.lower() != 'true'"])),
         ),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(share("r2_web", "launch", "web.launch.py")),

@@ -85,8 +85,8 @@ droide lanza siempre este nodo: sin placa, su estado dice «not connected».
 - **Estado:** `/imu/status` (`std_msgs/String`, JSON dos veces por segundo): conectada, puerto, tramas por
   segundo, tramas malas, nivelada, los ajustes, la edad de la última trama y el golpe más fuerte del último
   segundo (m/s²).
-- **Sin placa:** `ros2 run r2_imu_bno085 bno085_node --ros-args -r __node:=imu -p simulate:=true` (o
-  `sim:=true` en el arranque del droide) hace de IMU de mentira para probar la consola.
+- **Sin placa:** `ros2 run r2_imu_bno085 bno085_node --ros-args -r __node:=imu -p simulate:=true` hace
+  de IMU de mentira para probar la consola. El arranque del droide con `sim:=true` no arranca la IMU.
 
 ## Pendiente de probar con la placa
 

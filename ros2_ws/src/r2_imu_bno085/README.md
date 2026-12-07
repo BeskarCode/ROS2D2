@@ -84,8 +84,8 @@ this node always: with no board its status says "not connected".
   in UART-RVC the yaw counts from when the chip powers up, so it is not saved.
 - **Status:** `/imu/status` (`std_msgs/String`, JSON twice a second): connected, port, frames a second,
   bad frames, levelled, the settings, the last frame's age, the strongest knock of the last second (m/s²).
-- **No board:** `ros2 run r2_imu_bno085 bno085_node --ros-args -r __node:=imu -p simulate:=true` (or
-  `sim:=true` in the droid's launch) runs a pretend IMU to try the console.
+- **No board:** `ros2 run r2_imu_bno085 bno085_node --ros-args -r __node:=imu -p simulate:=true` runs a
+  pretend IMU to try the console. The droid's launch with `sim:=true` does not start the IMU at all.
 
 ## Still to try with the board
 

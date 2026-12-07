@@ -43,9 +43,10 @@ export function bar(v, full = 3) {
   return { left: v >= 0 ? 50 : 50 - width, width };
 }
 
-// the strip of pills at the top, from /imu/status and how old it is
-export function statusPills(st, ageMs) {
-  if (!st || ageMs > STALE_MS) return [{ text: 'no IMU node', cls: 'bad' }];
+// the strip of pills at the top, from /imu/status and how old it is; sim: the simulation is running,
+// where the IMU node is not started (a pretend IMU looked real and offered levelling: misleading)
+export function statusPills(st, ageMs, sim = false) {
+  if (!st || ageMs > STALE_MS) return [sim ? { text: 'IMU off in the simulation', cls: 'warn' } : { text: 'no IMU node', cls: 'bad' }];
   if (!st.connected) {
     const p = [{ text: 'not connected', cls: 'bad' }, { text: st.port, cls: '' }];
     if (st.error) p.push({ text: st.error, cls: 'bad' });

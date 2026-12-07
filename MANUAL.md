@@ -347,7 +347,9 @@ the pills say **not connected** and the buttons wait.
   motors running, you mark with **Done**.
 
 Without the board, `ros2 run r2_imu_bno085 bno085_node --ros-args -r __node:=imu -p simulate:=true`
-(stop the droid's IMU node first) shows a pretend IMU, as in the picture.
+(stop the droid's IMU node first) shows a pretend IMU, as in the picture. In the droid's simulation
+(`sim:=true`) the IMU is off: no board is read and nothing is pretended, and the tab says *IMU off in
+the simulation*.
 
 ### Setup → Modes
 

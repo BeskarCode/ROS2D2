@@ -364,7 +364,9 @@ sin placa, las píldoras dicen **not connected** y los botones esperan.
   motores del foot en marcha, lo marcas tú con **Done**.
 
 Sin la placa, `ros2 run r2_imu_bno085 bno085_node --ros-args -r __node:=imu -p simulate:=true` (parando
-antes el nodo de la IMU del droide) enseña una IMU de mentira, como en la imagen.
+antes el nodo de la IMU del droide) enseña una IMU de mentira, como en la imagen. En la simulación del
+droide (`sim:=true`) la IMU está apagada: no se lee la placa ni se inventa nada, y la pestaña dice
+*IMU off in the simulation*.
 
 ### Setup → Modes
 
