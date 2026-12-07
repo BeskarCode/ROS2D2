@@ -206,31 +206,35 @@ para:
 
 ### Una propuesta para R2
 
-Con los **4 VL53L0X y 5 HC-SR04** que admite la placa, todos, y **simétrica**: lo que ve un lado lo ve
-también el otro.
+Con los **4 VL53L0X y 5 HC-SR04** que admite la placa, todos, **repartidos por igual** en el contorno
+de R2 y **simétricos**: lo que ve un lado lo ve también el otro. Cada sensor mira hacia fuera desde donde
+va montado.
 
 | Sensores | Dónde | Hacia dónde | Para qué |
 |---|---|---|---|
-| 2 VL53L0X | Frente, a los lados del centro, 25-35 cm de altura | ±12,5° (uno a cada lado) | Frenar de cerca, ropa y piernas |
-| 2 VL53L0X | Frente, más hacia fuera, a la misma altura | ±37,5° | Lo mismo: con los cuatro, **100° seguidos** al frente |
+| 2 VL53L0X | Frente, a ±12,5° del centro, 25-35 cm de altura | ±12,5° (uno a cada lado) | Frenar de cerca, ropa y piernas |
+| 2 VL53L0X | Frente, a ±37,5°, a la misma altura | ±37,5° | Lo mismo: con los cuatro, **100° al frente** |
 | 1 HC-SR04 | Frente, centro | Al frente | Cristal, lejos |
-| 2 HC-SR04 | Detrás, en las esquinas | ±135° | Ver las esquinas al girar |
-| 2 HC-SR04 | Detrás, a los lados del centro | ±165° | Poder ir marcha atrás: con los cuatro, **120° seguidos** detrás |
+| 2 HC-SR04 | Detrás, a ±135° | ±135° | Ver las esquinas al girar |
+| 2 HC-SR04 | Detrás, a ±165° | ±165° | Poder ir marcha atrás: con los cuatro, **120° detrás** |
 
 Los ángulos van como en la consola: 0° al frente, positivo a la izquierda (±165° es 15° a cada lado de
 justo detrás).
 
 Por qué así:
 
-- **Delante**, los cuatro VL53L0X, separados justo su cono (25°), cubren 100° sin ningún hueco por
-  debajo del plano del lidar. El HC-SR04 del centro añade el cristal y lo lejano.
-- **Detrás**, cuatro conos de 30° bien pegados cubren lo máximo posible sin huecos entre ellos: 120°,
-  de 120° a 240°. Al ser simétricos, ninguno de los dos lados se queda ciego.
+- **Delante**, los cuatro VL53L0X, separados justo su cono (25°), cubren 100° por debajo del plano del
+  lidar. El HC-SR04 del centro añade el cristal y lo lejano.
+- **Detrás**, cuatro conos de 30° uno junto a otro cubren lo máximo que pueden: 120°, de 120° a 240°.
+  Al ser simétricos, ninguno de los dos lados se queda ciego.
 - **A los lados**, de unos 100° a 120° a cada lado, solo queda el lidar (ve hasta ±100°). Es la zona
   menos importante: R2 no se mueve de lado.
-- **Móntalos lo más juntos posible.** Dos sensores separados unos centímetros, con los conos justo
-  pegados, dejan entre ellos una franja tan ancha como esa separación (en el dibujo se ve). Si no
-  caben más juntos, cierra 2-3° el ángulo entre ellos para que los conos se solapen un poco.
+- **Las franjas entre conos.** Como cada sensor está en un punto distinto del contorno, entre dos
+  conos que se tocan queda una franja estrecha que no se cierra nunca (sus bordes van en paralelo): de
+  unos 10 cm entre los VL53L0X del frente y de unos 12 cm entre los HC-SR04 de detrás. Se ve en el
+  dibujo. Para cerrarla, gira cada sensor unos grados hacia su vecino y los conos se solaparán: con 5°
+  de más, una franja de 12 cm se cierra a 1,4 m; con 10°, a 0,7 m. A cambio, el abanico total se estrecha
+  esos grados.
 
 **¿Y el sensor de suelo?** Si quieres detectar escalones, inclina hacia abajo uno de los VL53L0X de
 fuera (los de ±37,5°). Ganas el escalón, pero pierdes ese trozo del frente: el abanico de delante queda

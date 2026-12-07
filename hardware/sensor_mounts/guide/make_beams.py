@@ -75,13 +75,15 @@ EN = {
     "HC-SR04: ~30°, hasta 3 m": "HC-SR04: ~30°, up to 3 m",
     "Una propuesta de colocación en R2, vista desde arriba": "A placement proposal for R2, seen from above",
     "Una propuesta para R2, desde arriba": "A proposal for R2, from above",
-    "Frente hacia arriba, a escala. Los HC-SR04 se dibujan hasta 2 m (llegan a 3 m) y el lidar, hasta 2,4 m (llega a 12 m).":
-        "Front up, to scale. The HC-SR04 are drawn to 2 m (they reach 3 m) and the lidar to 2.4 m (it reaches 12 m).",
+    "Frente hacia arriba, a escala. Cada sensor en el contorno de R2, mirando hacia fuera.":
+        "Front up, to scale. Each sensor on R2's outline, looking straight out.",
+    "Los HC-SR04 se dibujan hasta 2 m (llegan a 3 m) y el lidar, hasta 2,4 m (llega a 12 m).":
+        "The HC-SR04 are drawn to 2 m (they reach 3 m) and the lidar to 2.4 m (it reaches 12 m).",
     "HC-SR04 al frente": "HC-SR04 at the front",
     "(cristal, lejos)": "(glass, far away)",
     "4 VL53L0X al frente:": "4 VL53L0X at the front:",
-    "25° entre ellos, 100° seguidos": "25° apart, 100° without a gap",
-    "4 HC-SR04 detrás: a ±135° y ±165°, 120° seguidos": "4 HC-SR04 at the back: at ±135° and ±165°, 120° without a gap",
+    "25° entre ellos: 100° al frente": "25° apart: 100° ahead",
+    "4 HC-SR04 detrás, a ±135° y ±165°: 120° atrás": "4 HC-SR04 at the back, at ±135° and ±165°: 120° behind",
     "(poder ir marcha atrás y ver las esquinas al girar, a los dos lados)": "(backing up, and the corners when turning, on both sides)",
     "lados: solo el lidar": "sides: the lidar only",
     "lidar (en el plano de su altura)": "lidar (in the plane at its height)",
@@ -290,13 +292,17 @@ def spacing():
 
 
 # ---------- 5. the proposal on R2, from above ----------
-R2_SENSORS = [   # (type, x forward m, y left m, yaw deg + = left): all 9 of the board, symmetric
-    (TOF, 0.21, 0.015, 12.5), (TOF, 0.21, -0.015, -12.5),         # 4 VL53L0X: 100 deg in a row ahead,
-    (TOF, 0.205, 0.045, 37.5), (TOF, 0.205, -0.045, -37.5),       # as close together as they fit
-    (SONAR, 0.22, 0.0, 0.0),                                      # HC-SR04 ahead: glass, far away
-    (SONAR, -0.215, 0.07, 135.0), (SONAR, -0.215, -0.07, -135.0),  # 4 HC-SR04 behind: 120 deg in a row,
-                                                                     # in pairs, side by side
-    (SONAR, -0.228, 0.03, 165.0), (SONAR, -0.228, -0.03, -165.0),
+R2_SENSORS = [   # (type, x forward m, y left m, yaw deg + = left): all 9, symmetric, each on the body's
+    # outline (radius 0.23 m) looking straight out from where it is mounted
+    (TOF, 0.225, 0.050, 12.5),
+    (TOF, 0.225, -0.050, -12.5),
+    (TOF, 0.182, 0.140, 37.5),
+    (TOF, 0.182, -0.140, -37.5),
+    (SONAR, 0.23, 0.0, 0.0),
+    (SONAR, -0.163, 0.163, 135.0),
+    (SONAR, -0.163, -0.163, -135.0),
+    (SONAR, -0.222, 0.060, 165.0),
+    (SONAR, -0.222, -0.060, -165.0),
 ]
 
 
@@ -306,8 +312,8 @@ def layout_top():
     cx, cy = 450, 440                     # R2's centre; forward = up
     reach = 2.0                           # the HC-SR04 drawn to 2 m (they reach 3 m)
     s.text(20, 28, "Una propuesta para R2, desde arriba", 17, weight="bold")
-    s.text(20, 50, "Frente hacia arriba, a escala. Los HC-SR04 se dibujan hasta 2 m (llegan a 3 m) y el lidar, "
-                   "hasta 2,4 m (llega a 12 m).", 13, MUTED)
+    s.text(20, 50, "Frente hacia arriba, a escala. Cada sensor en el contorno de R2, mirando hacia fuera.", 13, MUTED)
+    s.text(20, 68, "Los HC-SR04 se dibujan hasta 2 m (llegan a 3 m) y el lidar, hasta 2,4 m (llega a 12 m).", 13, MUTED)
 
     def at(x, y):                          # R2 metres (x forward, y left) -> page
         return cx - y * scale, cy - x * scale
@@ -332,8 +338,8 @@ def layout_top():
     s.text(cx + 0.58 * scale, cy - 2.05 * scale, "HC-SR04 al frente", 12, SONAR["line"], "start", "bold")
     s.text(cx + 0.58 * scale, cy - 1.92 * scale, "(cristal, lejos)", 12, SONAR["line"], "start")
     s.text(cx + 0.98 * scale, cy - 0.95 * scale, "4 VL53L0X al frente:", 12, TOF["line"], "start", "bold")
-    s.text(cx + 0.98 * scale, cy - 0.82 * scale, "25° entre ellos, 100° seguidos", 12, TOF["line"], "start")
-    s.text(cx, cy + 2.38 * scale, "4 HC-SR04 detrás: a ±135° y ±165°, 120° seguidos", 12, SONAR["line"], "middle", "bold")
+    s.text(cx + 0.98 * scale, cy - 0.82 * scale, "25° entre ellos: 100° al frente", 12, TOF["line"], "start")
+    s.text(cx, cy + 2.38 * scale, "4 HC-SR04 detrás, a ±135° y ±165°: 120° atrás", 12, SONAR["line"], "middle", "bold")
     s.text(cx, cy + 2.51 * scale, "(poder ir marcha atrás y ver las esquinas al girar, a los dos lados)", 12,
            SONAR["line"], "middle")
     s.text(cx - 2.05 * scale, cy - 0.15 * scale, "lados: solo el lidar", 12, MUTED, "middle")
