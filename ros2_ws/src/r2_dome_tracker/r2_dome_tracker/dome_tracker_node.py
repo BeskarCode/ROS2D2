@@ -48,7 +48,7 @@ from vision_msgs.msg import Detection2DArray
 
 from r2_camera.config import config_path, load_cameras
 from r2_dome_tracker.control import (DomeTracker, FaceLock, Gains, SoundGate, SpeedIntegrator, bearing_deg,
-                                     face_error, face_to_error)
+                                     face_error, face_to_error, status_due)
 
 GAIN_PARAMS = {"min_speed", "max_speed", "kd", "deadzone", "invert", "lost_after"}
 
@@ -107,6 +107,7 @@ class DomeTrackerNode(Node):
         self.sound_gate = SoundGate(self.param("sound_min_gap_s"))
         self.waiting = False
         self._was_enabled = False
+        self._status = (None, 0.0)   # (text, when) of the last status sent
 
         sensor_qos = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT,
                                 history=HistoryPolicy.KEEP_LAST, depth=1)
@@ -181,7 +182,19 @@ class DomeTrackerNode(Node):
     def _cam_geometry(self):
         return [(self.param(c + ".yaw_deg"), self.param(c + ".hfov_deg")) for c in self.cams]
 
+    def _active(self):
+        """Following faces now: tracking on, enabled, and no mode owning the dome."""
+        return self.track_on and not self.mode and self.param("enabled")
+
+    def _send_status(self, text, now):
+        """The console's tracker pill: when it changes, else once a second (not 15 a second)."""
+        if status_due(text, now, *self._status):
+            self.pub_status.publish(String(data=text))
+            self._status = (text, now)
+
     def _on_faces(self, cam, msg):
+        if not self._active():
+            return          # nobody follows them now (the lock and speed are reset when it stops anyway)
         width = self.width.get(cam)
         if width is None:
             self.get_logger().warning(f"no camera_info from {cam} yet, waiting for the picture width",
@@ -243,7 +256,7 @@ class DomeTrackerNode(Node):
                 self.tracker.reset()
                 self.lock.reset()
             self._was_enabled = False
-            self.pub_status.publish(String(data="mode"))
+            self._send_status("mode", now)
             return 0
         if not self.param("enabled") or not self.track_on:
             if self._was_enabled:
@@ -251,13 +264,13 @@ class DomeTrackerNode(Node):
                 self.tracker.reset()
                 self.lock.reset()
             self._was_enabled = False
-            self.pub_status.publish(String(data="disabled" if not self.param("enabled") else "track off"))
+            self._send_status("disabled" if not self.param("enabled") else "track off", now)
             return 0
         self._was_enabled = True
         speed = self.tracker.speed(now)
         self.pub_speed.publish(Int16(data=speed))
         state = "tracking" if self.tracker.has_target(now) else "waiting" if self.waiting else "no face"
-        self.pub_status.publish(String(data=state))
+        self._send_status(state, now)
         return speed
 
 

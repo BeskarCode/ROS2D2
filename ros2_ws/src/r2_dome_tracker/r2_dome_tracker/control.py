@@ -231,3 +231,11 @@ def face_to_error(bearing, dome_deg, cameras, simulate):
     if simulate and not in_view(rel, cameras):
         return None
     return rel / REF_HALF_FOV
+
+
+STATUS_EVERY = 1.0   # s: the status is resent this often while it stays the same
+
+
+def status_due(text, now, last_text, last_at, every=STATUS_EVERY):
+    """Send the tracker's status? When it changes, else once every `every` seconds."""
+    return text != last_text or now - last_at >= every
