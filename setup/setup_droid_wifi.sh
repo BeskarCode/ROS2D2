@@ -72,6 +72,9 @@ ieee80211d=1
 ssid=${SSID}
 hw_mode=g
 channel=6
+# no 802.11b rates (1, 2, 5.5, 11 Mbit/s): beacons and management go at 6 Mbit/s and take less air
+supported_rates=60 90 120 180 240 360 480 540
+basic_rates=60 120 240
 ieee80211n=1
 wmm_enabled=1
 auth_algs=1

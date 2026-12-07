@@ -690,8 +690,10 @@
       <div class="wifibars" id="wifi-bars"></div>
       <div class="row"><span></span><span>
         <button id="wifi-check" title="Look at how busy channels 1, 6, 11 and 13 are now (R2's WiFi stays up)"><i class="fa-solid fa-magnifying-glass"></i>Check now</button>
-        <button id="wifi-move" title="Restart R2's WiFi so it moves to the quietest channel (the cameras drop for a few seconds)"><i class="fa-solid fa-arrow-right-arrow-left"></i>Move to the quietest</button></span></div>
-      <p class="help">The access point picks the quietest of channels 1, 6, 11 and 13 each time it starts. A busy channel (a home WiFi on the same or a nearby channel) makes the cameras lose packets.</p>
+        <button id="wifi-move" title="Try channels 1, 6, 11 and 13 with the dome camera and stay on the one that loses least (about 2 minutes; the cameras drop meanwhile)"><i class="fa-solid fa-arrow-right-arrow-left"></i>Test the channels</button></span></div>
+      <p class="status" id="wifi-tune-text"></p>
+      <div class="wifibars" id="wifi-tune"></div>
+      <p class="help">The bars above are a scan: the WiFi networks around and how much they overlap each channel. A scan misses some noise (2026-12-07: a channel that scanned clear lost 29 % of the camera's packets), so <b>Test the channels</b> tries each one with the dome camera and keeps the one that loses least; the access point stays on it from then on. At every start the Pi checks the channel with the camera and runs the test by itself if it loses packets. Do it again when R2 arrives somewhere new (an event).</p>
     </div>
       </div>
     </dialog>

@@ -147,6 +147,30 @@ function progress(steps, state, secs) {
   return Math.round(from + (to - from) * 0.95 * f);
 }
 
+// ---------- the channel test with the camera (r2-wifi-channel tune; GET api/wifi -> tune) ----------
+// results: {channel: {loss %, ms}} measured by pinging R2's own devices with the AP on each channel
+export function tuneRows(tune) {
+  if (!tune || !tune.results) return [];
+  return [1, 6, 11, 13].filter((ch) => ch in tune.results || tune.trying === ch).map((ch) => {
+    const r = tune.results[ch] || tune.results[String(ch)];
+    const loss = r ? Number(r.loss) : null;
+    return {
+      ch, loss, ms: r && r.ms != null ? Number(r.ms) : null,
+      trying: tune.running && tune.trying === ch,
+      chosen: !tune.running && tune.channel === ch,
+      cls: loss == null ? '' : loss <= 2 ? 'ok' : loss <= 10 ? 'warn' : 'bad',
+    };
+  });
+}
+
+export function tuneText(tune) {
+  if (!tune) return '';
+  if (tune.running) return tune.trying ? `Testing channel ${tune.trying} with the camera…` : 'Waiting for the camera…';
+  if (tune.error) return `Channel test: ${tune.error}`;
+  if (tune.kept) return `Checked at start: channel ${tune.channel} is fine with the camera, kept`;
+  return tune.channel ? `Tested with the camera: channel ${tune.channel} loses least, in use` : '';
+}
+
 // ---------- R2's own WiFi (the AP): how busy channels 1, 6, 11 and 13 are (GET api/wifi, POST survey) ----------
 // busy_dbm: every neighbour's signal added up, weighted by how much it overlaps that channel
 // (setup/r2-wifi-channel); -100 = nothing at all. The bar grows with it: -100 empty, -30 full.

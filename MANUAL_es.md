@@ -463,8 +463,12 @@ al pasar el ratón se ven el rango visto y los límites. **every** elige cada cu
   software, y **R2's WiFi**: el punto de acceso propio de R2 (al que se conecta la cámara del dome)
   elige el canal más tranquilo entre el 1, el 6, el 11 y el 13 cada vez que arranca; una barra por canal
   enseña lo ocupado que está (verde libre, ámbar ocupado, rojo muy ocupado; ● el que está en uso).
-  **Check now** vuelve a mirar sin cortar nada; **Move to the quietest** reinicia el punto de acceso
-  para que cambie (las cámaras se cortan unos segundos). Hace falta ejecutar una vez
+  **Check now** vuelve a mirar sin cortar nada. Un escaneo no ve todo el ruido, así que **Test the
+  channels** pone el punto de acceso en cada canal por turno, hace ping a la cámara del dome en cada
+  uno y se queda en el que menos pierde (unos 2 minutos, las cámaras se cortan mientras); una barra
+  por canal enseña el % perdido y los ms. Desde entonces el punto de acceso arranca en ese canal, y
+  en cada arranque la Pi lo comprueba con la cámara y repite la prueba ella sola si pierde más de un
+  2 %. Conviene repetirla al llegar a un sitio nuevo (un evento). Hace falta ejecutar una vez
   `setup/install_wifi_channel.sh` en la Pi.
 - **Placa de la Pico**: la carga de cada núcleo, el bus I2C y la temperatura del chip. **Settings**:
   si está conectada, su firmware, cuánto lleva encendida, las lecturas por segundo de cada sensor, y

@@ -88,6 +88,56 @@ def test_country_ie_is_added_once():
     assert w.with_country_ie("ssid=R2D2\n") == "ssid=R2D2\n"     # no country: leave it alone
 
 
+def test_joined_scans_count_each_network_once_at_its_strongest():
+    other = SCAN.replace("-50.00 dBm", "-44.00 dBm").replace("BSS 9c:53:22:0b:e0:8e(on wlan0)\n\tfreq: 2432\n\tsignal: -38.00 dBm\n\tSSID: wifi\n", "")
+    nets = w.parse_scan(SCAN + "\n" + other)
+    assert len(nets) == 4
+    assert {n["ssid"]: n["dbm"] for n in nets}["Samsung Fridge"] == -44.0
+    # a network that only the first scan saw still counts
+    assert any(n["ssid"] == "wifi" for n in nets)
+
+
+def test_parse_ping():
+    out = ("--- 10.42.0.61 ping statistics ---\n100 packets transmitted, 71 received, 29% packet loss, time 20053ms\n"
+           "rtt min/avg/max/mdev = 1.265/16.031/44.695/13.166 ms\n")
+    assert w.parse_ping(out) == (29.0, 16.031)
+    assert w.parse_ping("5 packets transmitted, 0 received, 100% packet loss, time 4000ms\n") == (100.0, None)
+    assert w.parse_ping("") == (100.0, None)
+
+
+def test_own_devices_are_the_fixed_addresses_on_r2s_wifi():
+    dump = "Station 8c:fd:49:00:8c:74 (on wlan0)\n\tinactive time:\t0 ms\nStation f8:34:41:d0:4c:b8 (on wlan0)\n"
+    neigh = ("10.42.0.61 lladdr 8c:fd:49:00:8c:74 REACHABLE\n"
+             "10.42.0.31 lladdr f8:34:41:d0:4c:b8 STALE\n"          # a phone: pool address
+             "10.42.0.62 lladdr 00:11:22:33:44:55 STALE\n"          # fixed, but not on the WiFi now
+             "10.42.0.70 FAILED\n")
+    assert w.stations(dump) == ["8c:fd:49:00:8c:74", "f8:34:41:d0:4c:b8"]
+    assert w.own_devices(neigh, w.stations(dump)) == ["10.42.0.61"]
+
+
+def test_choose_least_loss_then_quickest_then_lower():
+    r = {1: {"loss": 29.0, "ms": 16.0}, 6: {"loss": 0.0, "ms": 5.0}, 11: {"loss": 0.0, "ms": 3.9},
+         13: {"loss": 0.0, "ms": 3.9}}
+    assert w.choose(r) == 11
+    assert w.choose({1: {"loss": 100.0, "ms": None}, 13: {"loss": 2.0, "ms": None}}) == 13
+
+
+def test_pick_uses_the_channel_being_tried_then_the_measured_one(tmp_path, monkeypatch):
+    conf = tmp_path / "hostapd.conf"
+    conf.write_text("interface=wlan0\ncountry_code=ES\nssid=R2D2\nchannel=1\n")
+    monkeypatch.setattr(w, "CONF", str(conf))
+    monkeypatch.setattr(w, "STATE", str(tmp_path / "state.json"))
+    monkeypatch.setattr(w, "TRY", str(tmp_path / "try"))
+    monkeypatch.setattr(w, "TUNED", str(tmp_path / "tuned.json"))
+    monkeypatch.setattr(w, "scan", lambda: (_ for _ in ()).throw(AssertionError("no scan when forced")))
+    (tmp_path / "tuned.json").write_text('{"channel": 13}')
+    assert w.pick() == 0 and "channel=13\n" in conf.read_text() and "ieee80211d=1" in conf.read_text()
+    (tmp_path / "try").write_text("6")
+    assert w.pick() == 0 and "channel=6\n" in conf.read_text()
+    (tmp_path / "try").write_text("7")             # not a candidate: falls back to the measured one
+    assert w.forced_channel() == (13, "measured")
+
+
 def test_channel_of():
     assert w.channel_of(2412) == 1 and w.channel_of(2437) == 6 and w.channel_of(2462) == 11
     assert w.channel_of(2484) == 14 and w.channel_of(5180) is None

@@ -440,8 +440,12 @@ it is read (1 to 30 s; the Pico is still asked every 2 s so it keeps sending).
   up, its addresses (cable and R2's WiFi), the system and ROS 2 versions, the software version, and
   **R2's WiFi**: R2's own access point (the one the dome camera joins) picks the quietest of channels
   1, 6, 11 and 13 each time it starts; a bar per channel shows how busy it is (green clear, amber busy,
-  red very busy; ● the one in use). **Check now** looks again without dropping anything; **Move to
-  the quietest** restarts the access point so it moves (the cameras drop for a few seconds). Needs
+  red very busy; ● the one in use). **Check now** looks again without dropping anything. A scan
+  misses some noise, so **Test the channels** puts the access point on each channel in turn, pings
+  the dome camera on each and stays on the one that loses least (about 2 minutes, the cameras drop
+  meanwhile); a bar per channel shows the % lost and the ms. From then on the access point starts on
+  that channel, and at every start the Pi checks it with the camera and runs the test by itself if it
+  loses more than 2 %. Run it again when R2 arrives somewhere new (an event). Needs
   `setup/install_wifi_channel.sh` run once on the Pi.
 - **Pico board**: each core's load, the I2C bus and the chip temperature. **Settings**: whether it
   is connected, its firmware, how long it has been up, the readings per second of each sensor, and

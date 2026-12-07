@@ -11,7 +11,14 @@ overlapping channel (a home mesh on 5 next to R2 on 6) lost 60 % of the camera's
 channel, none. It also makes sure hostapd announces its country (ieee80211d=1): the dome camera has
 no country of its own and only scans 12 and 13 passively, so it needs that to join on 13.
 
-    r2-wifi-channel pick      scan, write the best channel into hostapd.conf, say what it saw
+    r2-wifi-channel tune      put the AP on each candidate channel in turn, ping R2's own devices
+                              (the dome camera) on each and keep the one that loses least (~2 min,
+                              the cameras drop meanwhile); the result wins over a scan from then on
+    r2-wifi-channel tune --auto   at boot (r2-wifi-tune.service): wait for the camera, and tune only
+                              when the channel it is on loses more than 2 %
+    r2-wifi-channel tune-state    progress and results of the last tune (JSON)
+    r2-wifi-channel pick      the channel tune is trying or measured best; without one, scan and
+                              write the quietest into hostapd.conf, saying what it saw
     r2-wifi-channel survey    scan and say how busy each channel is now, changing nothing (it works
                               with the AP up; moving needs hostapd restarted, which runs pick)
     r2-wifi-channel state     what the last pick found (JSON, also in /run/r2-wifi-channel.json)
@@ -41,11 +48,12 @@ def channel_of(freq_mhz):
 
 
 def parse_scan(text):
-    """`iw dev wlan0 scan` -> [{"ssid", "channel", "dbm"}] for the 2.4 GHz networks."""
+    """`iw dev wlan0 scan` -> [{"bss", "ssid", "channel", "dbm"}] for the 2.4 GHz networks. Several
+    scans may be joined in `text`: a network seen more than once counts once, at its strongest."""
     nets, cur = [], None
     for line in text.splitlines():
         if line.startswith("BSS "):
-            cur = {"ssid": "", "channel": None, "dbm": None}
+            cur = {"bss": line[4:21].lower(), "ssid": "", "channel": None, "dbm": None}
             nets.append(cur)
         elif cur is not None:
             s = line.strip()
@@ -57,7 +65,13 @@ def parse_scan(text):
                 cur["dbm"] = float(m.group(1))
             if s.startswith("SSID:"):
                 cur["ssid"] = s[5:].strip()
-    return [n for n in nets if n["channel"] and n["dbm"] is not None]
+    best = {}
+    for n in nets:
+        if n["channel"] and n["dbm"] is not None:
+            key = n["bss"] or id(n)
+            if key not in best or n["dbm"] > best[key]["dbm"]:
+                best[key] = n
+    return list(best.values())
 
 
 def scores(nets, own_ssid=None):
@@ -110,16 +124,191 @@ def own_ssid(conf_text):
     return m.group(1).strip() if m else None
 
 
+SCANS = 3   # one scan right after the AP stops can miss whole channels (2026-12-07: it saw nothing
+            # on 1-4, scored 1 as empty and picked it; the camera then lost 26 % of its pings there)
+
+
 def scan():
+    """SCANS good scans joined (parse_scan keeps each network once, at its strongest)."""
     subprocess.run(["ip", "link", "set", IFACE, "up"], check=False, capture_output=True)
-    last = ""
-    for _ in range(3):           # the card may still be busy coming up
+    out, last = [], ""
+    for _ in range(SCANS + 3):   # the card may still be busy coming up: a few spare tries
         p = subprocess.run(["iw", "dev", IFACE, "scan"], capture_output=True, text=True, timeout=20)
         if p.returncode == 0:
-            return p.stdout
-        last = p.stderr.strip()
+            out.append(p.stdout)
+            if len(out) == SCANS:
+                break
+        else:
+            last = p.stderr.strip()
         time.sleep(1.5)
-    raise RuntimeError(f"scan failed: {last}")
+    if not out:
+        raise RuntimeError(f"scan failed: {last}")
+    return "\n".join(out)
+
+
+# ---------- tune: measure every candidate with R2's own devices (the dome camera) ----------
+# A scan only sees WiFi networks, and not always all of them: 2026-12-07 channel 1 scanned as
+# almost clear and the camera lost 26-29 % of its pings there (0 % on 13). So the real test is to
+# put the AP on each channel and ping R2's devices: the ones with a fixed address outside the DHCP
+# pool (10.42.0.11-50, setup_droid_wifi.sh), like the camera's 10.42.0.61. Phones get pool
+# addresses and are left out (they sleep and drop pings).
+TUNED = "/var/lib/r2-wifi-channel/tuned.json"   # the measured winner; pick uses it over a scan
+TRY = "/run/r2-wifi-channel.try"                # while tuning: the channel being tried
+TUNE_STATE = "/run/r2-wifi-channel-tune.json"   # progress and results, for the web console
+POOL = range(11, 51)
+PINGS, PING_GAP = 50, 0.2                       # 10 s per channel
+GOOD_LOSS = 2.0                                 # --auto: at or under this, keep the channel
+BACK_WAIT = 45                                  # s for the devices to come back after a restart
+
+
+def parse_ping(text):
+    """`ping -q` summary -> (loss %, average ms or None)."""
+    m = re.search(r"([\d.]+)% packet loss", text)
+    loss = float(m.group(1)) if m else 100.0
+    m = re.search(r"= [\d.]+/([\d.]+)/", text)
+    return loss, (float(m.group(1)) if m else None)
+
+
+def stations(dump):
+    """`iw dev wlan0 station dump` -> the MACs on R2's WiFi."""
+    return [line.split()[1].lower() for line in dump.splitlines() if line.startswith("Station ")]
+
+
+def own_devices(neigh, macs):
+    """`ip neigh show dev wlan0` + the station MACs -> the fixed (out of pool) IPs among them."""
+    out = []
+    for line in neigh.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and "lladdr" in parts:
+            ip, mac = parts[0], parts[parts.index("lladdr") + 1].lower()
+            last = ip.rsplit(".", 1)[-1]
+            if mac in macs and last.isdigit() and int(last) not in POOL and int(last) != 1:
+                out.append(ip)
+    return sorted(set(out))
+
+
+def choose(results):
+    """{channel: {"loss", "ms"}} -> the channel that lost least, then the quickest, then the lower."""
+    return min(sorted(results), key=lambda c: (results[c]["loss"], results[c]["ms"] if results[c]["ms"] is not None else 1e9))
+
+
+def sh(cmd, timeout=30):
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    return p.stdout
+
+
+def find_devices():
+    return own_devices(sh(["ip", "neigh", "show", "dev", IFACE]), stations(sh(["iw", "dev", IFACE, "station", "dump"])))
+
+
+def wait_devices(hosts, seconds):
+    """Wait until every host answers a ping (or the time is up); True when they all do."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if all(subprocess.run(["ping", "-c", "1", "-W", "1", h], capture_output=True).returncode == 0 for h in hosts):
+            return True
+        time.sleep(1)
+    return False
+
+
+def measure(hosts):
+    """The worst loss and the average time of the hosts, pinged at the same time."""
+    procs = [subprocess.Popen(["ping", "-q", "-c", str(PINGS), "-i", str(PING_GAP), "-W", "1", h],
+                              stdout=subprocess.PIPE, text=True) for h in hosts]
+    res = [parse_ping(p.communicate(timeout=PINGS * PING_GAP + 15)[0]) for p in procs]
+    times = [ms for _, ms in res if ms is not None]
+    return {"loss": max(loss for loss, _ in res), "ms": round(sum(times) / len(times), 1) if times else None}
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(path + ".tmp", path)
+
+
+def restart_ap_on(channel):
+    if channel is None:
+        try:
+            os.remove(TRY)
+        except OSError:
+            pass
+    else:
+        with open(TRY, "w", encoding="utf-8") as f:
+            f.write(str(channel))
+    subprocess.run(["systemctl", "restart", "hostapd"], check=False, timeout=60)
+
+
+def tune(auto):
+    """Try each candidate channel with R2's devices and keep the best. --auto (at boot): wait for
+    them, and only try the others when the current channel loses more than GOOD_LOSS %."""
+    state = {"at": int(time.time()), "running": True, "auto": auto, "results": {}}
+    write_json(TUNE_STATE, state)
+    try:
+        with open(CONF, encoding="utf-8") as f:
+            was = current(f.read())
+        state["was"] = was
+        hosts = []
+        end = time.time() + (120 if auto else 5)
+        while not hosts and time.time() < end:
+            hosts = find_devices()
+            if not hosts:
+                subprocess.run(["ping", "-c", "1", "-W", "1", "-b", "10.42.0.255"], capture_output=True)
+                time.sleep(2)
+        state["hosts"] = hosts
+        if not hosts:
+            state.update(error="none of R2's devices (the camera) is on its WiFi to measure with")
+            return 0
+        if auto:
+            wait_devices(hosts, BACK_WAIT)
+            now = measure(hosts)
+            state["results"][str(was)] = now
+            write_json(TUNE_STATE, state)
+            if now["loss"] <= GOOD_LOSS:
+                state.update(channel=was, kept=True)
+                write_json(TUNED, {"at": int(time.time()), "channel": was, "results": state["results"]})
+                return 0
+        results = {}
+        for ch in CANDIDATES:
+            state["trying"] = ch
+            write_json(TUNE_STATE, state)
+            restart_ap_on(ch)
+            results[ch] = measure(hosts) if wait_devices(hosts, BACK_WAIT) else {"loss": 100.0, "ms": None}
+            state["results"][str(ch)] = results[ch]
+        state.pop("trying", None)
+        ch = choose(results)
+        state["channel"] = ch
+        write_json(TUNED, {"at": int(time.time()), "channel": ch, "results": state["results"]})
+        if ch != CANDIDATES[-1]:
+            restart_ap_on(None)            # pick reads TUNED
+        else:
+            os.remove(TRY)
+        return 0
+    except Exception as e:
+        state["error"] = str(e)
+        try:
+            os.remove(TRY)
+        except OSError:
+            pass
+        return 1
+    finally:
+        state["running"] = False
+        state.pop("trying", None)
+        write_json(TUNE_STATE, state)
+        print(json.dumps(state))
+
+
+def forced_channel():
+    """The channel tune is trying, else the one it measured best, else None (then: scan)."""
+    for path, read in ((TRY, lambda f: int(f.read().strip())), (TUNED, lambda f: int(json.load(f)["channel"]))):
+        try:
+            with open(path, encoding="utf-8") as f:
+                ch = read(f)
+            if ch in CANDIDATES:
+                return ch, ("trying" if path == TRY else "measured")
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return None, None
 
 
 def pick():
@@ -127,6 +316,17 @@ def pick():
         text = f.read()
     was = current(text)
     state = {"at": int(time.time()), "was": was, "channel": was}
+    forced, why = forced_channel()
+    if forced is not None:
+        state.update(channel=forced, by=why)
+        new = with_country_ie(set_channel(text, forced))
+        if new != text:
+            with open(CONF, "w", encoding="utf-8") as f:
+                f.write(new)
+        with open(STATE, "w", encoding="utf-8") as f:
+            json.dump(state, f)
+        print(json.dumps(state))
+        return 0
     try:
         nets = parse_scan(scan())
         sc = scores(nets, own_ssid(text))
@@ -159,12 +359,13 @@ def survey():
 
 
 def main(argv):
-    if len(argv) != 2 or argv[1] not in ("pick", "survey", "state"):
-        print("usage: r2-wifi-channel pick | survey | state")
+    cmd = " ".join(argv[1:])
+    if cmd not in ("pick", "survey", "state", "tune", "tune --auto", "tune-state"):
+        print("usage: r2-wifi-channel pick | survey | state | tune [--auto] | tune-state")
         return 1
-    if argv[1] == "state":
+    if cmd in ("state", "tune-state"):
         try:
-            with open(STATE, encoding="utf-8") as f:
+            with open(STATE if cmd == "state" else TUNE_STATE, encoding="utf-8") as f:
                 print(f.read())
         except OSError:
             print("{}")
@@ -172,7 +373,9 @@ def main(argv):
     if os.geteuid() != 0:
         print("r2-wifi-channel: run it as root")
         return 1
-    return pick() if argv[1] == "pick" else survey()
+    if cmd.startswith("tune"):
+        return tune(auto=cmd.endswith("--auto"))
+    return pick() if cmd == "pick" else survey()
 
 
 if __name__ == "__main__":

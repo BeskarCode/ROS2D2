@@ -10,7 +10,7 @@ import { publish, subscribe } from './rosbridge.js';
 import { confirmDialog } from './dialog.js';
 import { expectDown } from './offline.js';
 import {
-  CAM_TEMP_ZONES, RSSI_ZONES, TELEMETRY_PERIODS, camLines, flashProgress, otaProgress, wifiRows, CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, bytes, ringBands, ringFill, displayButtons, firmwareText, minMax, pct, throttleText,
+  CAM_TEMP_ZONES, RSSI_ZONES, TELEMETRY_PERIODS, camLines, flashProgress, otaProgress, wifiRows, tuneRows, tuneText, CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, bytes, ringBands, ringFill, displayButtons, firmwareText, minMax, pct, throttleText,
   uptime, versionText, zone,
 } from './systemfmt.js';
 
@@ -232,12 +232,24 @@ export function createSystemTab() {
     const best = rows.find((r) => r.best);
     t.className = `status ${best && !best.current ? 'warn' : ''}`;
     t.textContent = `On channel ${look.channel}${what ? ` · ${what}` : ''}` +
-      (best && !best.current ? ` · channel ${best.ch} is quieter now: Move to the quietest` : '');
+      (best && !best.current ? ` · channel ${best.ch} looks quieter on a scan: Test the channels` : '');
+  }
+  let tunePoll = null;
+  function showTune(tune) {
+    $('wifi-tune').innerHTML = tuneRows(tune).map((r) => `<div class="wifibar ${r.cls}${r.chosen ? ' current' : ''}">
+      <b>channel ${r.ch}${r.chosen ? ' ●' : ''}</b><span class="track"><i style="width:${r.loss == null ? 0 : Math.max(3, r.loss)}%"></i></span>
+      <span>${r.trying ? 'testing…' : r.loss == null ? '' : `${Math.round(r.loss)} % lost${r.ms != null ? ` · ${Math.round(r.ms)} ms` : ''}`}</span></div>`).join('');
+    $('wifi-tune-text').textContent = tuneText(tune);
+    clearTimeout(tunePoll);
+    if (tune && tune.running) tunePoll = setTimeout(loadWifi, 3000);
   }
   async function loadWifi() {
     try {
       const r = await (await fetch('api/wifi', { cache: 'no-store' })).json();
-      showWifi(r.pick, r.pick ? 'picked when the access point started' : (r.error || 'unknown'));
+      const by = r.pick && r.pick.by === 'measured' ? 'tested with the camera'
+        : r.pick && r.pick.by === 'trying' ? 'testing' : 'picked when the access point started';
+      showWifi(r.pick, r.pick ? by : (r.error || 'unknown'));
+      showTune(r.tune);
     } catch { showWifi(null, 'the Pi does not answer'); }
   }
   $('wifi-check').addEventListener('click', async () => {
@@ -249,14 +261,14 @@ export function createSystemTab() {
     } catch { showWifi(null, 'the Pi does not answer'); }
   });
   $('wifi-move').addEventListener('click', async () => {
-    const ok = await confirmDialog({ title: "Move R2's WiFi?", icon: 'fa-wifi', ok: 'Move it',
-      lines: ['R2\'s access point restarts and comes back on the quietest of channels 1, 6, 11 and 13.'],
-      warn: 'The cameras and anything else on R2\'s WiFi drop for a few seconds.' });
+    const ok = await confirmDialog({ title: "Test R2's WiFi channels?", icon: 'fa-wifi', ok: 'Test them',
+      lines: ['R2\'s access point moves to channels 1, 6, 11 and 13 in turn, pings the dome camera on each and stays on the one that loses least. It takes about 2 minutes.'],
+      warn: 'The cameras and anything else on R2\'s WiFi drop while it tests. If this page is on R2\'s WiFi, it comes back when the test ends.' });
     if (!ok) return;
-    $('wifi-text').textContent = 'Restarting the access point…';
+    $('wifi-tune-text').textContent = 'Starting the test…';
     try {
       const r = await (await fetch('api/wifi/move', { method: 'POST' })).json();
-      if (r.error) showWifi(null, r.error); else showWifi(r.pick, 'moved just now');
+      if (r.error) showWifi(null, r.error); else setTimeout(loadWifi, 2000);
     } catch { showWifi(null, 'the Pi does not answer'); }
   });
 

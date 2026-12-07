@@ -166,3 +166,18 @@ test('WiFi channels: a bar each, quieter = greener, the one in use and the best 
   assert.equal(r13[3].current, true);
   assert.equal(r13[3].cls, 'warn');   // -74.6 is just over the -75 line
 });
+
+test('WiFi channel test: a row per measured channel, the one being tried and the chosen marked', async () => {
+  const { tuneRows, tuneText } = await import('../www/systemfmt.js');
+  const running = { running: true, trying: 6, results: { 1: { loss: 29, ms: 16 } } };
+  assert.deepEqual(tuneRows(running).map((r) => [r.ch, r.cls, r.trying]), [[1, 'bad', false], [6, '', true]]);
+  assert.equal(tuneText(running), 'Testing channel 6 with the camera…');
+  const done = { running: false, channel: 13, results: { 1: { loss: 29, ms: 16 }, 6: { loss: 5, ms: 8 }, 11: { loss: 0, ms: 4 }, 13: { loss: 0, ms: 3.9 } } };
+  const rows = tuneRows(done);
+  assert.deepEqual(rows.map((r) => r.cls), ['bad', 'warn', 'ok', 'ok']);
+  assert.deepEqual(rows.map((r) => r.chosen), [false, false, false, true]);
+  assert.match(tuneText(done), /channel 13 loses least/);
+  assert.match(tuneText({ running: false, kept: true, channel: 13, results: { 13: { loss: 0, ms: 4 } } }), /fine with the camera, kept/);
+  assert.match(tuneText({ running: false, error: 'none of R2\'s devices', results: {} }), /none of R2/);
+  assert.deepEqual(tuneRows(null), []);
+});
