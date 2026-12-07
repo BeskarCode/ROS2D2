@@ -110,6 +110,16 @@ Tilting mounts for the HC-SR04 and the VL53L0X, adjustable in 10° steps from �
 
 <a href="hardware/sensor_mounts"><img src="hardware/sensor_mounts/renders/mounted_hc.png" alt="HC-SR04 tilting mount" width="300"></a>
 
+### Where to put the sensors
+
+The lidar already covers the front, so the distance sensors go where it does not look: glass,
+table edges and steps ahead, both sides at two heights, and behind. What each sensor sees, how
+high it goes and a symmetric layout for R2 with all 9 sensors:
+[Sensor placement guide](hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md)
+([en español](hardware/sensor_mounts/GUIA_COLOCACION_SENSORES.md)).
+
+<a href="hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md"><img src="hardware/sensor_mounts/img/guide_proposal_r2.svg" alt="The sensor placement proposal on R2, seen from above" width="480"></a>
+
 ## Packages ([`ros2_ws/src`](ros2_ws/src))
 
 | Package | Node | What it does |
