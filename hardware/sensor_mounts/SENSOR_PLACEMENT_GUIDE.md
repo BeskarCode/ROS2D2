@@ -198,24 +198,39 @@ for:
    ahead or at the floor.
 2. **What the lidar does not see**: the lidar is infrared like the VL53L0X, so it does not see glass
    or matte black well either. An **HC-SR04 at the front** covers that.
-3. **Behind and at the sides**, where R2's body hides them from the lidar: an HC-SR04 at the back so
-   R2 can reverse, and VL53L0X or HC-SR04 at the sides.
+3. **Behind**, where R2's body hides it from the lidar: so R2 can back up and see the corners when
+   turning, the same on both sides.
 
 ### A proposal for R2
 
-With the 4 VL53L0X and 5 HC-SR04 the board takes:
+With **all 4 VL53L0X and 5 HC-SR04** the board takes, and **symmetric**: whatever one side sees, the
+other side sees too.
 
-| Sensor | Where | Looking | What for |
+| Sensors | Where | Looking | What for |
 |---|---|---|---|
-| VL53L0X | Front, centre, 25-35 cm high | Ahead | Stopping close up, clothes and legs |
-| VL53L0X | Front, left | 25° to the left | The same, no gap with the centre one |
-| VL53L0X | Front, right | 25° to the right | The same |
-| VL53L0X | Front, low (10-15 cm) | At the floor, 40-45° | Steps and low things |
-| HC-SR04 | Front, centre | Ahead | Glass, far away |
-| HC-SR04 | Left side | 60-90° to the left | Walls and people when turning |
-| HC-SR04 | Right side | 60-90° to the right | The same |
-| HC-SR04 | Back, centre | Backwards | So R2 can reverse |
-| HC-SR04 | Back, to one side | 30-45° off the back | Corners when turning |
+| 2 VL53L0X | Front, either side of the centre, 25-35 cm high | ±12.5° (one each side) | Stopping close up, clothes and legs |
+| 2 VL53L0X | Front, further out, same height | ±37.5° | The same: with the four, **100° without a gap** ahead |
+| 1 HC-SR04 | Front, centre | Ahead | Glass, far away |
+| 2 HC-SR04 | Back, at the corners | ±135° | The corners when turning |
+| 2 HC-SR04 | Back, either side of the centre | ±165° | Backing up: with the four, **120° without a gap** behind |
+
+The angles are as in the console: 0° ahead, positive to the left (±165° is 15° either side of straight
+behind).
+
+Why this way:
+
+- **Ahead**, the four VL53L0X, spaced exactly one cone (25°) apart, cover 100° with no gap below the
+  lidar's plane. The HC-SR04 in the centre adds glass and what is far away.
+- **Behind**, four 30° cones side by side cover as much as possible with no gap between them: 120°,
+  from 120° to 240°. Being symmetric, neither side is left blind.
+- **At the sides**, from about 100° to 120° on each side, there is only the lidar (it sees up to
+  ±100°). It is the least important area: R2 does not move sideways.
+- **Mount them as close together as you can.** Two sensors a few centimetres apart, with their cones
+  just touching, leave a strip between them as wide as that gap (you can see it in the drawing). If
+  they will not fit closer, close the angle between them by 2-3° so the cones overlap a little.
+
+**And the floor sensor?** If you want to detect steps, tilt one of the outer VL53L0X (the ±37.5° ones)
+down. You gain the step, but lose that part of the front: the fan ahead becomes 75°.
 
 ![The placement proposal on R2, seen from above](img/guide_proposal_r2.svg)
 
