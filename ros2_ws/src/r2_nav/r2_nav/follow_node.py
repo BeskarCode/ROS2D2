@@ -16,6 +16,9 @@ the same for the mode come ("Come here": come_core, after the faces of the dome 
   out  /mega/command      std_msgs/String            sound_lost / sounds.blocked (S1:$..); come: sound_called ...
   out  /follow/state      std_msgs/String            JSON {state, v, w, distance, bearing}, 5 Hz
   out  /come/state        std_msgs/String            JSON {state, why, stare, distance, v, w}, 5 Hz (mode come)
+  out  /come/preview      std_msgs/String            JSON {state, stare, need, frontal, face_m}, 5 Hz: Setup ->
+                          Cameras' rehearsal of Come here's stare (come_core.StarePreview), only while
+                          somebody subscribes and come is not driving; it drives nothing
 
 Parameters: config (nav.yaml), cameras_config (cameras.yaml), dome_config (the dome tracker's
 gains, invert too, for the dome in come). sound_on / sound_off of each mode are played by the Mega
@@ -41,7 +44,7 @@ from std_msgs.msg import Bool, Empty, Float32, Int16, String
 from vision_msgs.msg import Detection2DArray
 
 from r2_dome_tracker.dome_tracker_node import cameras_from_config
-from r2_nav.come_core import Comer
+from r2_nav.come_core import Comer, StarePreview
 from r2_nav.come_inputs import faces_for_comer, faces_from_msg
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.follow_core import Follower
@@ -78,6 +81,8 @@ class FollowNode(Node):
         self.sensors = self.sensors_reloader.poll() or {}
         self.follower = Follower(self.follow_cfg, self.nav_cfg, in_use(self.sensors))
         self.comer = Comer(self.come_cfg, self.nav_cfg, in_use(self.sensors), self._come_cam()[1], gains)
+        self.preview = StarePreview(self.come_cfg, self.nav_cfg, in_use(self.sensors), self._come_cam()[1])
+        self.preview_at = 0.0
         self.gate = LidarGate(motor_policy(in_use(self.sensors)))   # with_modes: wait for the lidar to spin up
 
         self.mode = None
@@ -93,6 +98,7 @@ class FollowNode(Node):
         self.pub_sound = self.create_publisher(String, "/mega/command", 10)
         self.pub_state = self.create_publisher(String, "/follow/state", 10)
         self.pub_come = self.create_publisher(String, "/come/state", 10)
+        self.pub_preview = self.create_publisher(String, "/come/preview", 10)
         self.create_subscription(String, "/r2/mode", self._on_mode, latched)
         # the Mega moves the feet only with auto on: that is when the lidar must already be spinning
         self.auto_on = False
@@ -131,6 +137,7 @@ class FollowNode(Node):
             self.follower.reconfigure(follow_cfg=follow, nav_cfg=nav)
             self.comer.reconfigure(come_cfg=come, nav_cfg=nav)
             self.comer.hfov = self._come_cam()[1]
+            self.preview.reconfigure(come_cfg=come, nav_cfg=nav, hfov_deg=self._come_cam()[1])
         self._subscribe_faces()
 
     @staticmethod
@@ -234,6 +241,7 @@ class FollowNode(Node):
         self.pub_dome.publish(Int16(data=0))
 
     def _tick(self):
+        self._tick_preview()
         if not drives_in(self.mode, "follow"):
             self.gate.update(self._now(), False)
             if self.active:                       # leaving follow / come: one zero of each, then silence
@@ -281,6 +289,20 @@ class FollowNode(Node):
                 "state": d.state, "v": round(d.v, 3), "w": round(d.w, 3),
                 "distance": None if dist is None else round(dist, 2),
                 "bearing": None if bearing is None else round(bearing, 3)})))
+
+    def _tick_preview(self):
+        """Setup -> Cameras' rehearsal of the stare: only while somebody looks and come is not driving."""
+        if self.active == "come" or self.pub_preview.get_subscription_count() == 0:
+            return
+        now = self._now()
+        faces, why = faces_for_comer(self.faces, self.dome_at, now)
+        s = self.preview.step(now, faces, self.dome_deg)
+        if why:
+            s["state"] = why                    # "no dome angle": the faces cannot be placed
+        if now - self.preview_at >= 0.2:
+            self.preview_at = now
+            s["camera"] = self.come_cfg.get("camera")
+            self.pub_preview.publish(String(data=json.dumps(s)))
 
     def _tick_come(self, now, snap):
         faces, why = faces_for_comer(self.faces, self.dome_at, now)

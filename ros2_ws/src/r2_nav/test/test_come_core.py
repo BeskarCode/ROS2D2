@@ -6,7 +6,8 @@ import math
 import os
 
 from r2_dome_tracker.control import DomeEstimate, Gains
-from r2_nav.come_core import ALIGN_DOME_DEG, LOOK_AWAY_S, STUCK_S, TURN_TIMEOUT, Comer, face_distance, min_size
+from r2_nav.come_core import (ALIGN_DOME_DEG, CALLED_SHOW_S, LOOK_AWAY_S, STUCK_S, TURN_TIMEOUT, Comer,
+                              StarePreview, face_distance, min_size)
 from r2_nav.follow_core import DOME_SEARCH, NEAR
 from r2_nav.modes import parse_modes
 from r2_nav.nav_core import parse_nav
@@ -391,3 +392,42 @@ def test_no_way_through_while_approaching():
     out = run(c, w, 40, t0=t + DT)                    # he keeps staring: back to waiting, no new call
     assert states(out)[-1] == "waiting" and all(x.state != "called" for _, x in out)
     assert out[-1][1].why == "look away first"
+
+
+# ---- the rehearsal (Setup -> Cameras): the same stare as Come here, nothing driven
+def preview(**over):
+    return StarePreview(come_cfg(**over), parse_nav(""), SENSORS, HFOV)
+
+
+def watch(p, w, steps, t0=0.0):
+    return [(t0 + i * DT, p.step(t0 + i * DT, w.faces(t0 + i * DT, i), w.dome.angle)) for i in range(steps)]
+
+
+def test_preview_counts_the_stare_and_says_called_like_come_here():
+    p, w = preview(), World(2.0, 0)
+    out = watch(p, w, 40)
+    staring = [s for _, s in out if s["state"] == "staring"]
+    assert staring and staring[-1]["stare"] > 2.0 and staring[-1]["need"] == 2.5
+    i = next(i for i, (_, s) in enumerate(out) if s["state"] == "called")
+    assert abs(out[i][0] - 2.5) <= 2 * DT                      # when Come here would have been called
+    assert out[i][1]["frontal"] is True and abs(out[i][1]["face_m"] - 2.0) < 0.05
+    # it says so for a while, then (the face still staring) asks to look away, as Come here does
+    later = watch(p, w, int(CALLED_SHOW_S / DT) + 5, t0=4.0)
+    assert later[0][1]["state"] == "called" and later[-1][1]["state"] == "look away"
+
+
+def test_preview_says_why_not():
+    p, w = preview(), World(2.0, 0)
+    w.visible = False
+    assert watch(p, w, 3)[-1][1]["state"] == "no face"
+    p, w = preview(), World(2.0, 0)
+    w.frontal = False
+    assert watch(p, w, 5)[-1][1]["state"] == "not frontal"
+    p, w = preview(), World(6.0, 0)                             # farther than max_call_m (4 m)
+    assert watch(p, w, 5)[-1][1]["state"] == "too far"
+
+
+def test_preview_drives_nothing():
+    p = preview()
+    s = p.step(0.0, World(2.0, 0).faces(0.0), 0.0)
+    assert set(s) == {"state", "stare", "need", "frontal", "face_m"}     # no speed, no dome, no sound

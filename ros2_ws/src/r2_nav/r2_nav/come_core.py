@@ -312,3 +312,54 @@ class Comer:
         if self.rearm:
             self.armed = True       # whoever called is gone: the next stare may call
         return self._waiting(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
+
+
+CALLED_SHOW_S = 3.0         # s the rehearsal keeps saying "called"
+
+
+class StarePreview:
+    """Setup -> Cameras' rehearsal of Come here's call: the very same Comer, only ever in its
+    waiting state, fed the come camera's faces; it drives nothing (no feet, no dome, no sound) and
+    only says how the stare goes. step() -> {state, stare, need, frontal, face_m}:
+      state  "no face" | "no frontal data" (the camera does not say) | "not frontal" | "too far"
+             | "staring" (stare s of need so far) | "called" (for CALLED_SHOW_S) | "look away"
+             (after a call, as Come here: the face must look away before it can call again)
+      frontal / face_m: the nearest face's, as the camera says / by its size (None without a face)."""
+
+    def __init__(self, come_cfg, nav_cfg, sensors, hfov_deg):
+        self.comer = Comer(come_cfg, nav_cfg, sensors, hfov_deg)
+        self.called_at = None
+
+    def reconfigure(self, come_cfg=None, nav_cfg=None, hfov_deg=None):
+        self.comer.reconfigure(come_cfg=come_cfg, nav_cfg=nav_cfg)
+        if hfov_deg is not None:
+            self.comer.hfov = hfov_deg
+
+    def step(self, now, faces, dome_deg):
+        c = self.comer
+        d = c.step(now, faces, dome_deg, None, {}, ())
+        if c.state != "waiting":                # it was called: back to waiting, looking away first
+            c.start(now)
+            c._disarm()
+            self.called_at = now
+        fresh = [f for f in faces if now - f[0] <= STALE]
+        near = max(fresh, key=lambda f: f[2]) if fresh else None
+        out = {"stare": round(c.stare, 2), "need": c.cfg["stare_s"],
+               "frontal": None if near is None else near[3],
+               "face_m": None if near is None or not near[2] else round(face_distance(near[2], c.hfov), 2)}
+        if self.called_at is not None and now - self.called_at < CALLED_SHOW_S:
+            state = "called"
+        elif d.why in ("no face", "no frontal data"):
+            state = d.why
+        elif not c.armed:
+            state = "look away"
+        elif c.stare > 0:
+            state = "staring"
+        elif near[3] is not True:
+            state = "not frontal"
+        elif near[2] < min_size(c.cfg["max_call_m"], c.hfov):
+            state = "too far"
+        else:
+            state = "staring"
+        out["state"] = state
+        return out

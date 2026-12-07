@@ -18,6 +18,11 @@
   .cam { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .cam.off { opacity: .55; }
   .cam .pic { position: relative; aspect-ratio: 4 / 3; background: #000; }
+  .cam .stare { padding: 6px 10px; font-size: var(--fs-s); color: var(--muted); border-bottom: 1px solid var(--line); }
+  .cam .stare .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
+  .cam .stare .bar span { display: block; height: 100%; width: 0; background: var(--muted); transition: width .2s; }
+  .cam .stare.warn { color: var(--amber); } .cam .stare.warn .bar span { background: var(--amber); }
+  .cam .stare.ok { color: var(--green); font-weight: 700; } .cam .stare.ok .bar span { background: var(--green); }
   .cam .pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .cam .pic .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: var(--fs-s); text-align: center; padding: 20px; }
   .cam .num { position: absolute; top: 8px; left: 8px; width: 34px; height: 34px; border-radius: 50%; background: rgba(13,17,23,.75);
