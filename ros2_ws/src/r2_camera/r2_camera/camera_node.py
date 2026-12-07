@@ -32,6 +32,7 @@ from rclpy.parameter import Parameter
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 
+from r2_camera.info import info_due
 from r2_camera.source import is_file, is_network, list_modes, open_capture, parse_source
 
 # Changing one of these needs the camera reopened
@@ -77,6 +78,7 @@ class CameraNode(Node):
         self._stop = threading.Event()
         self._frames = 0
         self._size = None             # (height, width) as published, once known
+        self._info_at = None          # when camera_info last went out (monotonic)
         self.add_on_set_parameters_callback(self._on_params)
         self.add_post_set_parameters_callback(self._after_params)
         self.create_timer(5.0, self._report_fps)
@@ -193,9 +195,14 @@ class CameraNode(Node):
 
     def _publish(self, frame, stamp):
         frame_id = self.param("frame_id")
-        self._size = frame.shape[:2]
-        if self.pub_info.get_subscription_count() > 0:
-            self._publish_info(self._size, stamp)
+        size = frame.shape[:2]
+        now = time.monotonic()
+        # camera_info only says the picture's size: at once when it changes, else once a second
+        # (not with every picture: three nodes and the console read it, only for the width)
+        if info_due(size, self._size, now, self._info_at) and self.pub_info.get_subscription_count() > 0:
+            self._publish_info(size, stamp)
+            self._info_at = now
+        self._size = size
         if self.param("publish_raw") and self.pub_raw.get_subscription_count() > 0:
             msg = Image()
             msg.header.stamp = stamp
