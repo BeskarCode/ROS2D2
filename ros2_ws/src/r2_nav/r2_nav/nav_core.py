@@ -214,9 +214,11 @@ def ramp(current, wanted, max_step):
     return current + max(-max_step, min(max_step, wanted - current))
 
 
-def state_json(d, goal, heading_odom, filtered, raw, ignored=(), mode="goto", sources=None):
+def state_json(d, goal, heading_odom, filtered, raw, ignored=(), mode="goto", sources=None, stamp=None):
     """What /nav/state carries for the web page (one JSON object). sources: {name: s since its
-    last message} for odom, the lidar and each distance sensor (None: never heard)."""
+    last message} for odom, the lidar and each distance sensor (None: never heard). stamp: when it
+    was published (Pi wall clock, s), so the page can tell a message held up on the way from a
+    current one: the telemetry is only valid while it is current."""
     r = lambda v: None if v is None else round(v, 3)   # noqa: E731
     return json.dumps({
         "state": d.state, "why": d.why, "v": round(d.v, 3), "w": round(d.w, 3),
@@ -225,6 +227,7 @@ def state_json(d, goal, heading_odom, filtered, raw, ignored=(), mode="goto", so
         "filtered": {k: r(v) for k, v in filtered.items()}, "raw": {k: r(v) for k, v in raw.items()},
         "ignored": list(ignored), "mode": mode,
         "lost": list(d.lost), "sources": {k: (None if v is None else round(v, 2)) for k, v in (sources or {}).items()},
+        "stamp": r(stamp),
     })
 
 

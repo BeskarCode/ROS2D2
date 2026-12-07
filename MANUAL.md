@@ -66,7 +66,9 @@ Video of every mode in the simulator: <https://youtu.be/Smfn6zQICm0>
 
 **Navigation (map)**: the floor around R2 seen from above. The lidar's points are cyan, each
 sensor's beam is drawn in its colour, and the green dashed circle is the free space round R2 (with
-the distance, *36 cm free*). **Click the floor** to send R2 there (the goal is a green flag);
+the distance, *36 cm free*): it reaches the nearest thing the lidar **or any distance sensor** sees,
+measured from R2's centre (each sensor's own reading is measured from the sensor, so the numbers
+differ). **Click the floor** to send R2 there (the goal is a green flag);
 *Cancel goal* forgets it. *Sensor beams* and *trail* show or hide the beams and the way R2 has gone.
 R2 only drives there when the automatic mode is on (Go to a point, see [Modes](#setup--modes)). Go to
 a point is for the simulator: to try the sensors' layout before building it (on the droid, without wheel
@@ -142,6 +144,12 @@ simulation, where you can also add chair legs and boxes and drag them).
 stops for that sensor, the thin mark the raw reading before filtering. Greyed with *ignored* means
 that sensor is ignored (see [Sensors](#setup--sensors)). Below: what the navigator is doing and why,
 and whether the Mega is connected (without it nothing reaches the feet).
+
+The telemetry is only valid while it is current. Each reading is timed by when the Pi measured it,
+not by when it reached the browser: if the connection falls behind and readings arrive more than
+half a second late, a red notice says how late (*Data 2.3 s late: not reliable*), every row shows
+*not current*, and the free circle and the lidar points are hidden. Do not drive by the screen
+then. R2's own navigation runs on the Pi and is not affected.
 
 ---
 

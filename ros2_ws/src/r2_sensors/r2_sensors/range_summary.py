@@ -10,10 +10,13 @@ publishes the readings (pico_bridge on the droid, sim_world in the simulator) al
 
 and only while somebody subscribes. null = nothing in range (inf, as rosbridge sends it); a sensor
 without a reading in the last second is left out, so the console sees it go quiet as before.
+"_stamp" is when it was made (Pi wall clock, s): the console only shows current readings, and a
+summary held up on the way (rosbridge falling behind) must not look current.
 The navigator and the other nodes keep reading /range/<name>.
 """
 import json
 import math
+import time
 
 EVERY = 0.1        # s: at most 10 summaries a second
 MAX_AGE = 1.0      # s: an older reading is left out
@@ -31,13 +34,14 @@ class RangeSummary:
     def due(self, now):
         return self.sent_at is None or now - self.sent_at >= self.every
 
-    def json(self, now):
-        """The summary now (and it counts as sent)."""
+    def json(self, now, wall=None):
+        """The summary now (and it counts as sent); wall: the Pi's wall clock for "_stamp"."""
         self.sent_at = now
         out = {}
         for name, (r, t) in self.latest.items():
             if now - t <= self.max_age:
                 out[name] = None if math.isinf(r) else round(r, 3)
+        out["_stamp"] = round(time.time() if wall is None else wall, 3)
         return json.dumps(out, separators=(",", ":"))
 
 

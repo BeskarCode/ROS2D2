@@ -24,6 +24,9 @@ def test_state_json():
         assert k in j
     assert j["goal"] == [2.0, 1.0] and j["filtered"]["tof_front"] is None and j["heading"] == 1.2
     assert json.loads(state_json(d, None, None, {}, {}))["goal"] is None
+    # when it was published (Pi wall clock), so the console can tell old news from current
+    assert json.loads(state_json(d, None, None, {}, {}, stamp=1796650000.123456))["stamp"] == 1796650000.123
+    assert json.loads(state_json(d, None, None, {}, {}))["stamp"] is None
 
 
 def test_navigator_silent_in_other_mode():

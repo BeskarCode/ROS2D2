@@ -237,7 +237,9 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.split("?")[0] == "/api/firmware":
             return self._json(200, self.firmware.status())
         if self.path.split("?")[0] == "/api/ping":
-            return self._json(200, {"ok": True})        # every open page, every 4 s: nothing else
+            # every open page, every 4 s: alive, and the Pi's wall clock (each page works out from it
+            # how old every stamped message is: telemetry held up on the way must not look current)
+            return self._json(200, {"ok": True, "t": time.time()})
         if self.path.split("?")[0] == "/api/system":
             # only the CPU sample is shared: a slow read here must not hold the other pages back
             with Handler.stat_lock:

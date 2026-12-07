@@ -4,6 +4,7 @@
 // DISPLAY button, which works both ways). The Pico sends the mirror only while this tab asks
 // for it (/pico/mirror_request every 2 s; the bridge renews MIR, the Pico stops 5 s after).
 import { CONNECTOR_NAMES, LONG_PRESS_MS, fbPixels, isLive, ledsOf, pixelColor, pressKind, pwrLit, readingsByConnector, shownConnectors, stripItems } from './boardmirror.js';
+import { rangesOf } from './piclock.js';
 import { advertise, publish, subscribe, unsubscribe } from './rosbridge.js';
 import { sensorColour } from './sensormath.js';
 
@@ -211,8 +212,7 @@ export function createBoardView(root) {
   function onRanges(m) {
     let d;
     try { d = JSON.parse(m.data); } catch { return; }
-    const now = Date.now();
-    for (const [name, r] of Object.entries(d)) ranges[name] = { range: r == null ? Infinity : r, at: now };
+    Object.assign(ranges, rangesOf(d));        // dated by when the Pi made them, not when they got here
   }
   async function loadSources() {
     try {

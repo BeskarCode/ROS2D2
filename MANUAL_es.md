@@ -68,7 +68,9 @@ Vídeo de todos los modos en el simulador: <https://youtu.be/Smfn6zQICm0>
 
 **Navigation (mapa)**: el suelo alrededor de R2 visto desde arriba. Los puntos del lidar son cian,
 el haz de cada sensor va en su color, y el círculo verde discontinuo es el hueco libre alrededor de
-R2 (con la distancia, *36 cm free*). **Haz clic en el suelo** para mandar a R2 allí (el destino es
+R2 (con la distancia, *36 cm free*): llega hasta lo más cercano que vea el lidar **o cualquier sensor**,
+medido desde el centro de R2 (la lectura de cada sensor se mide desde el propio sensor, por eso los
+números no coinciden). **Haz clic en el suelo** para mandar a R2 allí (el destino es
 una bandera verde); *Cancel goal* lo olvida. *Sensor beams* y *trail* muestran u ocultan los haces y
 el camino que ha hecho R2. R2 solo va allí con el modo automático encendido (Go to a point, mira
 [Modes](#setup--modes)). Go to a point es para el simulador: sirve para probar la distribución de los
@@ -148,6 +150,12 @@ arrastrarlas).
 roja es donde R2 se para por ese sensor, y la marca fina la lectura sin filtrar. En gris con
 *ignored* es que ese sensor está ignorado (mira [Sensors](#setup--sensors)). Debajo: qué hace el
 navegador y por qué, y si el Mega está conectado (sin él no llega nada a los foot).
+
+La telemetría solo vale si es actual. Cada lectura se fecha con el momento en que la midió la Pi, no
+con el que llega al navegador: si la conexión se retrasa y las lecturas llegan con más de medio
+segundo de retraso, un aviso en rojo dice cuánto (*Data 2.3 s late: not reliable*), cada fila
+muestra *not current* y se ocultan el círculo de espacio libre y los puntos del lidar. En ese caso no
+conduzcas mirando la pantalla. La navegación de R2 va en la Pi y no se ve afectada.
 
 ---
 

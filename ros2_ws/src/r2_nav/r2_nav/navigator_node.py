@@ -292,7 +292,7 @@ class NavigatorNode(Node):
             if s.get("enabled", True):
                 sources[n] = snap.ages.get(n)
         self.pub_state.publish(String(data=state_json(d, self.nav.goal, heading, filtered, raw, ignored,
-                                                      mode=mine, sources=sources)))
+                                                      mode=mine, sources=sources, stamp=time.time())))
 
 
 def main():

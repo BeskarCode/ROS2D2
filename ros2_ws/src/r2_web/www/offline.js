@@ -6,6 +6,7 @@
 //   import './offline.js'                 (each page; the header's section links are handled)
 //   reportRos(true | false)               (whoever owns the rosbridge socket: on open / on close)
 import { toast } from './savekey.js';
+import { piClock } from './piclock.js';
 
 const PING_MS = 4000;          // how often the web server is asked while all is well
 const RETRY_MS = 2000;         // and while it is down
@@ -82,7 +83,9 @@ async function pingWeb() {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), PING_TIMEOUT_MS);
   try {
-    const r = await fetch('api/ping', { cache: 'no-store', signal: ctl.signal });   // nothing to compute: just alive
+    const t0 = Date.now();
+    const r = await fetch('api/ping', { cache: 'no-store', signal: ctl.signal });   // alive, and the Pi's clock
+    if (r.ok) { try { piClock.add(t0, Date.now(), (await r.json()).t); } catch { /* an older Pi: no clock */ } }
     return r.ok;
   } catch { return false; } finally { clearTimeout(t); }
 }
@@ -133,4 +136,4 @@ document.addEventListener('click', async (e) => {
 });
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
-timer = setTimeout(tick, PING_MS);
+timer = setTimeout(tick, 300);      // soon: the Pi's clock is needed to trust any telemetry

@@ -22,7 +22,13 @@ def test_newest_reading_of_each_inf_as_null_old_ones_left_out():
     s.put("tof_front", 0.4321, 10.0)
     s.put("sonar_left", math.inf, 10.0)
     s.put("tof_floor", 0.1, 8.5)           # 1.5 s old: gone quiet
-    assert json.loads(s.json(10.0)) == {"tof_front": 0.432, "sonar_left": None}
+    assert json.loads(s.json(10.0, wall=1796650000.5)) == {"tof_front": 0.432, "sonar_left": None,
+                                                           "_stamp": 1796650000.5}
+
+
+def test_stamped_with_the_wall_clock_so_the_console_can_tell_late_from_current():
+    s = RangeSummary()
+    assert "_stamp" in json.loads(s.json(1.0))                # Pi wall clock by default
 
 
 def test_ten_a_second_at_most():

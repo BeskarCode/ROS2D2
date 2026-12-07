@@ -27,6 +27,8 @@
   .hint { color:var(--muted); font-size: var(--fs-s); padding:4px 12px; }
   .bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 12px; border-top:1px solid var(--line); flex:none; }
   .readings { padding:8px 12px; display:grid; gap:5px; flex:none; }
+  .late { margin:8px 12px 0; padding:6px 10px; border-radius:6px; background:rgba(248,81,73,.15); color:var(--red); font-weight:700; font-size: var(--fs); }
+  .rd.old .fill, .rd.old .raw { visibility:hidden; }
   .rd { display:grid; grid-template-columns:130px 1fr 64px; gap:8px; align-items:center; font-size: var(--fs-s); }
   .rd .n { color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .rd .n i { font-style:normal; font-size:10px; padding:0 5px; border-radius:6px; margin-left:4px; }
@@ -111,6 +113,7 @@
 
   <section class="card" id="c-tele">
     <h2><span><i class="fa-solid fa-satellite-dish"></i>Telemetry</span><span class="v" id="hz">–</span></h2>
+    <div class="late" id="late" hidden></div>
     <div class="readings" id="readings"></div>
     <div class="navstate" id="navstate"></div>
     <h2 style="border-top:1px solid var(--line)"><span><i class="fa-solid fa-microchip"></i>Mega</span><span class="v" id="megahint">–</span></h2>

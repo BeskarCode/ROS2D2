@@ -12,6 +12,7 @@ import { GROUPS, FIELDS, changedKeys, getK, liveParam, setK, toNavYaml } from '.
 import { call } from './rosbridge.js';
 import { freeText, nearestPoint, sensorHits } from './sensormath.js';
 import { onSaveKey, toast } from './savekey.js';
+import { lateNotice, piClock, stampOf } from './piclock.js';
 import { comeLabel, headLabel } from './wanderview.js';
 
 const $ = (id) => document.getElementById(id);
@@ -57,6 +58,8 @@ subscribe('/odom', 'nav_msgs/msg/Odometry', (m) => {
 subscribe('/scan', 'sensor_msgs/msg/LaserScan', (m) => {
   const lidar = Object.values(P.sensors).find((s) => s.type === 'rplidar_c1');
   if (!lidar || !P.pose) return;
+  P.scanStamp = stampOf(m);
+  if (!scanCurrent()) return;           // came late: keep it out of the picture
   const { x, y, th } = P.pose, pts = [], base = [];
   let nearest = Infinity;
   for (let i = 0; i < m.ranges.length; i++) {
@@ -89,6 +92,8 @@ subscribe('/nav/state', 'std_msgs/msg/String', (m) => {
   P.stateTimes = [...P.stateTimes.filter((t) => now - t < 2000), now];
   telemetry();
 }, 100);
+// and again on its own: when messages stop coming, what is shown must turn "not current" too
+setInterval(() => { if (P.state) telemetry(); }, 250);
 subscribe('/sim/world', 'std_msgs/msg/String', (m) => {
   const first = !P.world;
   P.world = JSON.parse(m.data);
@@ -218,13 +223,18 @@ function buildReadings() {
   showSwitches();
 }
 function telemetry() {
-  const st = P.state, filtered = st.filtered || {}, raw = st.raw || {}, stops = st.stops || {};
+  const st = P.state, current = stateCurrent(), filtered = current ? st.filtered || {} : {}, raw = current ? st.raw || {} : {};
+  const stops = st.stops || {};
+  const notice = lateNotice(piClock.age(st.stamp)), late = $('late');
+  late.hidden = !notice;
+  late.textContent = notice || '';
   const sources = st.sources || {}, lost = st.lost || [];
   for (const el of document.querySelectorAll('#readings .rd')) {
     const n = el.dataset.n, s = P.sensors[n];
     if (!s) continue;
     const lidar = s.type === 'rplidar_c1';
-    const d = lidar ? (P.scanAt && performance.now() - P.scanAt < 1000 ? P.lidarNearest : undefined) : filtered[n];
+    const d = lidar ? (scanCurrent() ? P.lidarNearest : undefined) : filtered[n];
+    const old = lidar ? !scanCurrent() && P.scanStamp != null : !current;
     const max = Math.min(s.range_max, 3);
     const frac = (v) => (v == null || !Number.isFinite(v) ? 0 : 1 - Math.min(v, max) / max);
     const reporting = lidar ? d !== undefined : n in filtered;
@@ -233,10 +243,11 @@ function telemetry() {
     // a sensor that reported and went silent stops R2: say so, in red, with how long ago it last spoke
     const gone = lost.includes(n), age = sources[n];
     const b = el.querySelector('b');
-    b.textContent = (ignored ? 'ignored · ' : '') + (gone ? `LOST · ${age == null ? '?' : age.toFixed(1)} s`
+    b.textContent = old ? 'not current' : (ignored ? 'ignored · ' : '') + (gone ? `LOST · ${age == null ? '?' : age.toFixed(1)} s`
       : !reporting ? 'not responding' : s.pitch_deg > 30 ? 'floor ok'
       : d == null || !Number.isFinite(d) ? 'clear' : `${d.toFixed(2)} m`);
-    b.style.color = gone ? 'var(--red)' : '';
+    b.style.color = gone || old ? 'var(--red)' : '';
+    el.classList.toggle('old', old);
     b.title = age == null ? 'never heard' : `last reading ${age.toFixed(2)} s ago`;
     const stop = stops[n] || 0, fill = el.querySelector('.fill');
     fill.style.width = `${Math.round(frac(d) * 100)}%`;
@@ -284,11 +295,16 @@ function addLine(text, cls) {
 
 // ---------- drawing: at the screen's rate, R2 sliding between the 10 Hz poses ----------
 // the free circle only while the lidar is talking
-const lidarNear = () => (P.scanAt && performance.now() - P.scanAt < 1000 ? P.near : null);
+// Telemetry is only valid while it is current: each message is timed by when the Pi made it (its
+// stamp, against the Pi's clock: piclock.js), not by when it got here. When rosbridge falls behind,
+// messages keep arriving seconds late; they are then shown as not current, never as the present.
+const scanCurrent = () => piClock.current(P.scanStamp);
+const stateCurrent = () => piClock.current(P.state && P.state.stamp);
+const lidarNear = () => (scanCurrent() ? P.near : null);
 // the free circle: the nearest thing the lidar or any distance sensor sees, from R2's centre
 const nearNow = () => {
   const ln = lidarNear();
-  return nearestPoint([...(ln ? [[ln.x, ln.y]] : []), ...sensorHits(P.sensors, P.state.filtered)]);
+  return nearestPoint([...(ln ? [[ln.x, ln.y]] : []), ...(stateCurrent() ? sensorHits(P.sensors, P.state.filtered) : [])]);
 };
 const freeNow = () => (nearNow() ? nearNow().r : null);
 function interpolatedPose() {
@@ -300,7 +316,8 @@ function interpolatedPose() {
 }
 export function frameState() {
   return {
-    world: P.world, pose: interpolatedPose(), scan: P.scan, free: freeNow(), near: nearNow(), sensors: P.sensors, readings: P.state.filtered || {},
+    world: P.world, pose: interpolatedPose(), scan: scanCurrent() ? P.scan : [], free: freeNow(), near: nearNow(), sensors: P.sensors,
+    readings: stateCurrent() ? P.state.filtered || {} : {},
     stops: P.state.stops || {}, radius: P.nav.safety_radius, goal: P.state.goal, heading: P.state.heading, wander: wanderNow(),
     state: P.state.state, v: P.state.v, selected: P.selected, trail: P.trail,
     showRays: $('rays').checked, showTrail: $('trail').checked,
