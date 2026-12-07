@@ -26,6 +26,7 @@ from tf2_msgs.msg import TFMessage
 
 from r2_nav.odometry import DeadReckoning, parse_foot, yaw_of
 from r2_nav.spin import spin
+from r2_sensors.latest import Latest
 
 import math
 
@@ -39,8 +40,18 @@ class DeadReckoningNode(Node):
         self.pub_odom = self.create_publisher(Odometry, "/odom", 10)
         self.pub_tf = self.create_publisher(TFMessage, "/tf", 10)
         self.create_subscription(String, "/mega/tx", self._on_tx, 50)
-        self.create_subscription(Imu, "/imu/data", self._on_imu, qos_profile_sensor_data)
-        self.create_subscription(Odometry, "/odom_rf2o", self._on_laser, 10)
+        # The IMU comes at 100 Hz and the laser odometry at 10 Hz, the loop runs at 20 Hz and only
+        # wants the newest of each: kept as bytes, deserialized once per tick (Latest)
+        self.imu_in, self.laser_in = Latest(Imu), Latest(Odometry)
+        self.create_subscription(Imu, "/imu/data", lambda b: self.imu_in.put(self._now(), b),
+                                 qos_profile_sensor_data, raw=True)
+        self.create_subscription(Odometry, "/odom_rf2o", lambda b: self.laser_in.put(self._now(), b), 10, raw=True)
+        # the messages that go out, built once and refilled every tick
+        self.odom_msg = Odometry()
+        self.odom_msg.header.frame_id, self.odom_msg.child_frame_id = "odom", "base_link"
+        self.tf_t = TransformStamped()
+        self.tf_t.header.frame_id, self.tf_t.child_frame_id = "odom", "base_link"
+        self.tf_msg = TFMessage(transforms=[self.tf_t])
         self.bridge_params = None
         try:
             from rclpy.parameter_client import AsyncParameterClient
@@ -59,15 +70,19 @@ class DeadReckoningNode(Node):
         if foot is not None:
             self.dr.on_foot(self._now(), *foot)
 
-    def _on_imu(self, m):
-        q = m.orientation
-        if q.x == q.y == q.z == q.w == 0:
-            return                                    # raw IMU without an orientation
-        self.dr.on_imu(self._now(), yaw_of(q.x, q.y, q.z, q.w))
-
-    def _on_laser(self, m):
-        q, p = m.pose.pose.orientation, m.pose.pose.position
-        self.dr.on_laser(self._now(), p.x, p.y, yaw_of(q.x, q.y, q.z, q.w))
+    def _take_inputs(self):
+        """The newest IMU heading and laser odometry since the last tick, with when they arrived."""
+        got = self.imu_in.take()
+        if got is not None:
+            t, m = got
+            q = m.orientation
+            if not q.x == q.y == q.z == q.w == 0:     # a raw IMU without an orientation: nothing to use
+                self.dr.on_imu(t, yaw_of(q.x, q.y, q.z, q.w))
+        got = self.laser_in.take()
+        if got is not None:
+            t, m = got
+            q, p = m.pose.pose.orientation, m.pose.pose.position
+            self.dr.on_laser(t, p.x, p.y, yaw_of(q.x, q.y, q.z, q.w))
 
     def _read_calibration(self):
         """The bridge's own calibration (foot_calibrate sets it there)."""
@@ -85,20 +100,22 @@ class DeadReckoningNode(Node):
         fut.add_done_callback(done)
 
     def _tick(self):
-        x, y, th, v, w = self.dr.step(self._now())
-        stamp = self.get_clock().now().to_msg()
+        self._take_inputs()
+        now = self.get_clock().now()
+        x, y, th, v, w = self.dr.step(now.nanoseconds * 1e-9)
+        stamp = now.to_msg()
         qz, qw = math.sin(th / 2), math.cos(th / 2)
-        o = Odometry()
-        o.header.stamp, o.header.frame_id, o.child_frame_id = stamp, "odom", "base_link"
+        o = self.odom_msg
+        o.header.stamp = stamp
         o.pose.pose.position.x, o.pose.pose.position.y = x, y
         o.pose.pose.orientation.z, o.pose.pose.orientation.w = qz, qw
         o.twist.twist.linear.x, o.twist.twist.angular.z = v, w
         self.pub_odom.publish(o)
-        t = TransformStamped()
-        t.header.stamp, t.header.frame_id, t.child_frame_id = stamp, "odom", "base_link"
+        t = self.tf_t
+        t.header.stamp = stamp
         t.transform.translation.x, t.transform.translation.y = x, y
         t.transform.rotation.z, t.transform.rotation.w = qz, qw
-        self.pub_tf.publish(TFMessage(transforms=[t]))
+        self.pub_tf.publish(self.tf_msg)
 
 
 def main():
