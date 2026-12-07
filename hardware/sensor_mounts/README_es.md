@@ -9,6 +9,9 @@ y poder **inclinar cada sensor después de montado**. Cada soporte son dos pieza
 que se atornilla al R2 y una **cuna** donde se pega la placa del sensor y que gira sobre las dos orejas
 de la base.
 
+**Dónde colocarlos:** ver la [guía de colocación de los sensores](GUIA_COLOCACION_SENSORES.md) (alcance, conos, qué ve cada uno y una propuesta para R2).
+
+
 **Nada sobresale del ancho del sensor**: las orejas van debajo de la cuna, a ras de sus lados, y las
 mejillas de la cuna van por dentro de las orejas. El soporte mide de ancho lo mismo que la placa más 1 mm
 por lado: **47 mm** el del HC-SR04 y **27 mm** el del VL53L0X.

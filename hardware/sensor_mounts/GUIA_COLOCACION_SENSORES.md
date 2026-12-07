@@ -23,6 +23,8 @@ pestaña **Setup → Sensors** de la consola, que dibuja el cono de cada sensor 
 En resumen: el **VL53L0X** es rápido y preciso de cerca, y el **HC-SR04** llega más lejos y ve lo
 que el láser no ve (el cristal). Se complementan, igual que los dos con el lidar.
 
+![Los conos del VL53L0X y del HC-SR04 vistos desde arriba, a escala](img/guia_conos_arriba.svg)
+
 ## VL53L0X: el láser
 
 ### Alcance
@@ -132,6 +134,8 @@ distancia, y desde ahí lee el suelo como si fuera un obstáculo:
 | 40 cm | — | 1,5 m |
 | 80 cm | — | **3 m** (ya no ve el suelo dentro de su alcance) |
 
+![Dónde toca el suelo el cono de cada sensor según su altura](img/guia_suelo_lado.svg)
+
 En la práctica:
 
 - El **VL53L0X** mirando al frente necesita estar a **unos 27 cm o más** del suelo para no verlo nunca.
@@ -151,6 +155,8 @@ positivo hacia abajo).
 - Sobre suelo plano lee siempre lo mismo: altura ÷ sen(inclinación).
 - Si lee **menos del 80 %** de eso, hay algo bajo delante: R2 para.
 - Si lee **más del 140 %**, o nada, hay un escalón o un agujero: R2 para.
+
+![El sensor de suelo: un VL53L0X a 10 cm inclinado 45°](img/guia_sensor_suelo.svg)
 
 Lo que mira por delante de R2 es altura ÷ tan(inclinación). Ejemplos:
 
@@ -184,6 +190,8 @@ Para que no queden huecos entre dos sensores, la separación entre ellos no debe
 cono: **25°** entre dos VL53L0X y **30°** entre dos HC-SR04. Si se separan más, a cierta distancia hay
 una franja que no ve ninguno.
 
+![Dos VL53L0X separados 25° y separados 50°](img/guia_separacion.svg)
+
 El lidar va en la pata delantera y ve **200°** en un plano a su altura. Los sensores sirven sobre todo
 para:
 
@@ -210,6 +218,8 @@ Con los 4 VL53L0X y 5 HC-SR04 que admite la placa:
 | HC-SR04 | Detrás, centro | Atrás | Poder ir marcha atrás |
 | HC-SR04 | Detrás, a un lado | 30-45° atrás | Esquinas al girar |
 
+![La propuesta de colocación en R2, vista desde arriba](img/guia_propuesta_r2.svg)
+
 No es la única forma: la consola deja ver la cobertura en 3D y en planta, y avisa en **Blind within
 50 cm** de los sectores ciegos que queden cerca de R2.
 
@@ -222,3 +232,8 @@ No es la única forma: la consola deja ver la cobertura en 3D y en planta, y avi
 4. Con R2 quieto y nada delante, todas las lecturas en directo deben estar estables. Una que marca
    una distancia fija sin nada delante está viendo el suelo o una pieza del propio R2.
 5. Pasa delante de cada sensor con la mano, con un cristal y con un abrigo, y mira cuál lo ve.
+
+---
+
+Los dibujos se generan con `python hardware/sensor_mounts/guide/make_beams.py`, a partir de los mismos
+números que usa ROS2D2. Si cambia alguno, se regeneran.

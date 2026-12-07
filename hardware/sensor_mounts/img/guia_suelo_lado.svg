@@ -1,0 +1,49 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 520' width='900' height='520'>
+<title>Dónde toca el suelo el cono de cada sensor, según su altura</title>
+<rect width='100%' height='100%' fill='#ffffff'/>
+<text x='20.0' y='28.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='17' fill='#1f2328' text-anchor='start' font-weight='bold'>De lado: dónde toca el suelo cada cono</text>
+<text x='20.0' y='50.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13' fill='#59636e' text-anchor='start' font-weight='normal'>Sensor mirando al frente; se dibuja la mitad de abajo del cono (línea discontinua: su eje). Desde el punto rojo lee el suelo como un obstáculo.</text>
+<text x='20.0' y='91.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='15' fill='#7d4fd6' text-anchor='start' font-weight='bold'>VL53L0X</text>
+<line x1='70.0' y1='250.0' x2='880.0' y2='250.0' stroke='#8c959f' stroke-width='2'/>
+<text x='875.0' y='266.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#59636e' text-anchor='end' font-weight='normal'>suelo</text>
+<line x1='90.0' y1='224.0' x2='402.0' y2='224.0' stroke='#7d4fd6' stroke-width='1' stroke-dasharray='5 4'/>
+<polygon points='90.0,224.0 402.0,224.0 402.0,250.0 207.3,250.0' fill='#a371f7' fill-opacity='0.18' stroke='#7d4fd6' stroke-width='1' stroke-linejoin='round'/>
+<circle cx='90.0' cy='224.0' r='4.0' fill='#1f2328' stroke='none' stroke-width='1'/>
+<text x='82.0' y='228.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#1f2328' text-anchor='end' font-weight='normal'>10 cm</text>
+<circle cx='207.3' cy='250.0' r='5.0' fill='#cf222e' stroke='none' stroke-width='1'/>
+<text x='207.3' y='272.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#cf222e' text-anchor='middle' font-weight='bold'>0,45 m</text>
+<line x1='90.0' y1='198.0' x2='402.0' y2='198.0' stroke='#7d4fd6' stroke-width='1' stroke-dasharray='5 4'/>
+<polygon points='90.0,198.0 402.0,198.0 402.0,250.0 324.6,250.0' fill='#a371f7' fill-opacity='0.26' stroke='#7d4fd6' stroke-width='1' stroke-linejoin='round'/>
+<circle cx='90.0' cy='198.0' r='4.0' fill='#1f2328' stroke='none' stroke-width='1'/>
+<text x='82.0' y='202.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#1f2328' text-anchor='end' font-weight='normal'>20 cm</text>
+<circle cx='324.6' cy='250.0' r='5.0' fill='#cf222e' stroke='none' stroke-width='1'/>
+<text x='324.6' y='272.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#cf222e' text-anchor='middle' font-weight='bold'>0,90 m</text>
+<line x1='90.0' y1='179.8' x2='402.0' y2='179.8' stroke='#7d4fd6' stroke-width='1' stroke-dasharray='5 4'/>
+<polygon points='90.0,179.8 402.0,179.8 402.0,249.0' fill='#a371f7' fill-opacity='0.33999999999999997' stroke='#7d4fd6' stroke-width='1' stroke-linejoin='round'/>
+<circle cx='90.0' cy='179.8' r='4.0' fill='#1f2328' stroke='none' stroke-width='1'/>
+<text x='82.0' y='183.8' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#1f2328' text-anchor='end' font-weight='normal'>27 cm</text>
+<text x='398.0' y='91.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#59636e' text-anchor='end' font-weight='normal'>alcance 1,2 m</text>
+<text x='20.0' y='306.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='15' fill='#b7830c' text-anchor='start' font-weight='bold'>HC-SR04</text>
+<line x1='70.0' y1='465.0' x2='880.0' y2='465.0' stroke='#8c959f' stroke-width='2'/>
+<text x='875.0' y='481.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#59636e' text-anchor='end' font-weight='normal'>suelo</text>
+<line x1='90.0' y1='439.0' x2='870.0' y2='439.0' stroke='#b7830c' stroke-width='1' stroke-dasharray='5 4'/>
+<polygon points='90.0,439.0 870.0,439.0 870.0,465.0 187.0,465.0' fill='#f0b429' fill-opacity='0.18' stroke='#b7830c' stroke-width='1' stroke-linejoin='round'/>
+<circle cx='90.0' cy='439.0' r='4.0' fill='#1f2328' stroke='none' stroke-width='1'/>
+<text x='82.0' y='443.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#1f2328' text-anchor='end' font-weight='normal'>10 cm</text>
+<circle cx='187.0' cy='465.0' r='5.0' fill='#cf222e' stroke='none' stroke-width='1'/>
+<text x='187.0' y='487.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#cf222e' text-anchor='middle' font-weight='bold'>0,37 m</text>
+<line x1='90.0' y1='413.0' x2='870.0' y2='413.0' stroke='#b7830c' stroke-width='1' stroke-dasharray='5 4'/>
+<polygon points='90.0,413.0 870.0,413.0 870.0,465.0 284.1,465.0' fill='#f0b429' fill-opacity='0.26' stroke='#b7830c' stroke-width='1' stroke-linejoin='round'/>
+<circle cx='90.0' cy='413.0' r='4.0' fill='#1f2328' stroke='none' stroke-width='1'/>
+<text x='82.0' y='417.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#1f2328' text-anchor='end' font-weight='normal'>20 cm</text>
+<circle cx='284.1' cy='465.0' r='5.0' fill='#cf222e' stroke='none' stroke-width='1'/>
+<text x='284.1' y='487.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#cf222e' text-anchor='middle' font-weight='bold'>0,75 m</text>
+<line x1='90.0' y1='361.0' x2='870.0' y2='361.0' stroke='#b7830c' stroke-width='1' stroke-dasharray='5 4'/>
+<polygon points='90.0,361.0 870.0,361.0 870.0,465.0 478.1,465.0' fill='#f0b429' fill-opacity='0.33999999999999997' stroke='#b7830c' stroke-width='1' stroke-linejoin='round'/>
+<circle cx='90.0' cy='361.0' r='4.0' fill='#1f2328' stroke='none' stroke-width='1'/>
+<text x='82.0' y='365.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#1f2328' text-anchor='end' font-weight='normal'>40 cm</text>
+<circle cx='478.1' cy='465.0' r='5.0' fill='#cf222e' stroke='none' stroke-width='1'/>
+<text x='478.1' y='487.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#cf222e' text-anchor='middle' font-weight='bold'>1,49 m</text>
+<text x='866.0' y='306.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#59636e' text-anchor='end' font-weight='normal'>alcance 3 m</text>
+<text x='20.0' y='505.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#59636e' text-anchor='start' font-weight='normal'>Punto rojo: donde el borde de abajo del cono toca el suelo (altura ÷ tan(medio cono)). Sin punto: no llega a tocarlo dentro de su alcance.</text>
+</svg>

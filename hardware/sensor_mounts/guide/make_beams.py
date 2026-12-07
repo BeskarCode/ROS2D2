@@ -1,0 +1,284 @@
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+"""The sensor placement guide's drawings (SVG), to scale, from the same numbers ROS2D2 uses.
+
+    python hardware/sensor_mounts/guide/make_beams.py      -> hardware/sensor_mounts/img/guia_*.svg
+
+VL53L0X: 25 deg, 3 cm - 1.2 m. HC-SR04: 30 deg, 2 cm - 3 m (r2_sensors/config.py TYPES, firmware
+Measure.h). Floor sensor: pitch > 30 deg, floor distance = z / sin(pitch) (r2_nav/nav_core.py).
+"""
+import math
+import os
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "img")
+TOF = {"name": "VL53L0X", "fov": 25.0, "max": 1.2, "fill": "#a371f7", "line": "#7d4fd6"}
+SONAR = {"name": "HC-SR04", "fov": 30.0, "max": 3.0, "fill": "#f0b429", "line": "#b7830c"}
+LIDAR = {"fill": "#3fb950", "line": "#238636"}
+TEXT, MUTED, GRID, FLOOR, BODY = "#1f2328", "#59636e", "#d0d7de", "#8c959f", "#e6e9ee"
+FONT = "font-family='Segoe UI, Helvetica, Arial, sans-serif'"
+
+
+class Svg:
+    def __init__(self, w, h, title):
+        self.w, self.h, self.items = w, h, []
+        self.title = title
+
+    def add(self, s):
+        self.items.append(s)
+
+    def text(self, x, y, s, size=13, colour=TEXT, anchor="start", weight="normal"):
+        self.add(f"<text x='{x:.1f}' y='{y:.1f}' {FONT} font-size='{size}' fill='{colour}' "
+                 f"text-anchor='{anchor}' font-weight='{weight}'>{s}</text>")
+
+    def line(self, x1, y1, x2, y2, colour=GRID, width=1, dash=None):
+        d = f" stroke-dasharray='{dash}'" if dash else ""
+        self.add(f"<line x1='{x1:.1f}' y1='{y1:.1f}' x2='{x2:.1f}' y2='{y2:.1f}' stroke='{colour}' "
+                 f"stroke-width='{width}'{d}/>")
+
+    def poly(self, pts, fill, stroke, opacity=0.35, width=1.5):
+        p = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+        self.add(f"<polygon points='{p}' fill='{fill}' fill-opacity='{opacity}' stroke='{stroke}' "
+                 f"stroke-width='{width}' stroke-linejoin='round'/>")
+
+    def path(self, d, fill, stroke, opacity=0.35, width=1.5):
+        self.add(f"<path d='{d}' fill='{fill}' fill-opacity='{opacity}' stroke='{stroke}' stroke-width='{width}'/>")
+
+    def circle(self, x, y, r, fill, stroke="none", width=1):
+        self.add(f"<circle cx='{x:.1f}' cy='{y:.1f}' r='{r:.1f}' fill='{fill}' stroke='{stroke}' stroke-width='{width}'/>")
+
+    def rect(self, x, y, w, h, fill, stroke="none", rx=0):
+        self.add(f"<rect x='{x:.1f}' y='{y:.1f}' width='{w:.1f}' height='{h:.1f}' rx='{rx}' fill='{fill}' stroke='{stroke}'/>")
+
+    def save(self, name):
+        body = "\n".join(self.items)
+        svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {self.w} {self.h}' width='{self.w}' "
+               f"height='{self.h}'>\n<title>{self.title}</title>\n"
+               f"<rect width='100%' height='100%' fill='#ffffff'/>\n{body}\n</svg>\n")
+        os.makedirs(OUT, exist_ok=True)
+        with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="\n") as f:
+            f.write(svg)
+        print("wrote", name)
+
+
+def sector(cx, cy, heading_deg, fov_deg, r, steps=24):
+    """Points of a cone seen from above: apex, then the arc. Heading 0 = up (to the right of the page
+    is +90), angles clockwise as on paper."""
+    pts = [(cx, cy)]
+    a0, a1 = heading_deg - fov_deg / 2, heading_deg + fov_deg / 2
+    for i in range(steps + 1):
+        a = math.radians(a0 + (a1 - a0) * i / steps)
+        pts.append((cx + r * math.sin(a), cy - r * math.cos(a)))
+    return pts
+
+
+# ---------- 1. the two cones from above, to scale ----------
+def beams_top():
+    s = Svg(900, 470, "Los conos del VL53L0X y del HC-SR04 vistos desde arriba, a escala")
+    scale = 240                                   # px per metre
+    x0, y0 = 70, 235                              # the sensors' position (both), pointing right
+    s.text(20, 28, "Vistos desde arriba, a escala", 17, weight="bold")
+    s.text(20, 50, "Los dos sensores en el mismo punto, mirando a la derecha. Cada cono llega hasta donde ROS2D2 corta su alcance.",
+           13, MUTED)
+    for d in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0):
+        x = x0 + d * scale
+        s.line(x, 70, x, 430, GRID, 1, "4 4")
+        s.text(x, 450, f"{d:g} m".replace(".", ","), 12, MUTED, "middle")
+    for sens, label_y in ((SONAR, 0), (TOF, 0)):
+        pts = sector(x0, y0, 90, sens["fov"], sens["max"] * scale)
+        s.poly(pts, sens["fill"], sens["line"], 0.28 if sens is SONAR else 0.45)
+    # widths
+    for sens, ds, side in ((TOF, (0.5, 1.0), -1), (SONAR, (1.0, 2.0, 3.0), 1)):
+        for d in ds:
+            half = d * math.tan(math.radians(sens["fov"] / 2)) * scale
+            x = x0 + d * scale
+            s.line(x, y0 - half, x, y0 + half, sens["line"], 2)
+            w_cm = 2 * d * math.tan(math.radians(sens["fov"] / 2)) * 100
+            right = x + 4 + 110 < s.w
+            y = y0 - half - 8 if side < 0 else (y0 + half + 18 if right else y0 + half - 8)
+            s.text(x + 4 if right else x - 6, y, f"{w_cm:.0f} cm de ancho", 12, sens["line"],
+                   "start" if right else "end", "bold")
+    s.circle(x0, y0, 6, TEXT)
+    s.text(x0 - 10, y0 + 4, "sensor", 12, TEXT, "end")
+    # legend
+    s.rect(560, 82, 16, 16, TOF["fill"], TOF["line"])
+    s.text(584, 95, "VL53L0X: 25°, hasta 1,2 m", 13)
+    s.rect(560, 106, 16, 16, SONAR["fill"], SONAR["line"])
+    s.text(584, 119, "HC-SR04: ~30°, hasta 3 m", 13)
+    s.save("guia_conos_arriba.svg")
+
+
+# ---------- 2. from the side: where each cone meets the floor ----------
+def floor_side():
+    s = Svg(900, 520, "Dónde toca el suelo el cono de cada sensor, según su altura")
+    scale = 260
+    s.text(20, 28, "De lado: dónde toca el suelo cada cono", 17, weight="bold")
+    s.text(20, 50, "Sensor mirando al frente; se dibuja la mitad de abajo del cono (línea discontinua: su eje). "
+                   "Desde el punto rojo lee el suelo como un obstáculo.", 13, MUTED)
+    panels = ((TOF, 85, (0.10, 0.20, 0.27)), (SONAR, 300, (0.10, 0.20, 0.40)))
+    for sens, top, heights in panels:
+        floor_y = top + 165
+        x0 = 90
+        s.text(20, top + 6, sens["name"], 15, sens["line"], weight="bold")
+        s.line(x0 - 20, floor_y, 880, floor_y, FLOOR, 2)
+        s.text(875, floor_y + 16, "suelo", 12, MUTED, "end")
+        for d in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0):
+            x = x0 + d * scale / 1.0 * (1 if sens is TOF else 1)
+            if x > 870:
+                continue
+        half = math.radians(sens["fov"] / 2)
+        for i, h in enumerate(heights):
+            y = floor_y - h * scale
+            reach = sens["max"] * scale
+            hit = h / math.tan(half)                   # metres ahead where the lower edge meets the floor
+            low_end = (x0 + min(hit, sens["max"]) * scale,
+                       y + min(hit, sens["max"]) * math.tan(half) * scale)
+            mid_end = (x0 + reach, y)
+            s.line(x0, y, x0 + reach, y, sens["line"], 1, "5 4")
+            pts = [(x0, y), mid_end]
+            if hit < sens["max"]:
+                pts += [(x0 + reach, floor_y), low_end]
+            else:
+                pts += [(x0 + reach, y + reach * math.tan(half))]
+            s.poly(pts, sens["fill"], sens["line"], 0.18 + 0.08 * i, 1)
+            s.circle(x0, y, 4, TEXT)
+            s.text(x0 - 8, y + 4, f"{h * 100:.0f} cm", 12, TEXT, "end")
+            if hit < sens["max"]:
+                hx = x0 + hit * scale
+                s.circle(hx, floor_y, 5, "#cf222e")
+                s.text(hx, floor_y + 22 + 0 * i, f"{hit:.2f} m".replace(".", ","), 12, "#cf222e", "middle", "bold")
+        s.text(x0 + sens["max"] * scale - 4, top + 6, f"alcance {sens['max']:g} m".replace(".", ","), 12, MUTED, "end")
+    s.text(20, 505, "Punto rojo: donde el borde de abajo del cono toca el suelo (altura ÷ tan(medio cono)). "
+                    "Sin punto: no llega a tocarlo dentro de su alcance.", 12, MUTED)
+    s.save("guia_suelo_lado.svg")
+
+
+# ---------- 3. the floor sensor ----------
+def floor_sensor():
+    s = Svg(900, 360, "El sensor de suelo: un VL53L0X inclinado hacia abajo")
+    scale = 900
+    s.text(20, 28, "El sensor de suelo (escalones y cosas bajas)", 17, weight="bold")
+    s.text(20, 50, "Un VL53L0X inclinado más de 30° hacia abajo. Ejemplo: a 10 cm del suelo e inclinado 45°.", 13, MUTED)
+    floor_y, x0 = 300, 150
+    h, pitch = 0.10, 45.0
+    y0 = floor_y - h * scale
+    s.rect(30, floor_y - 0.32 * scale + 40, x0 - 30, 0.32 * scale - 40, BODY, "#afb8c1", 6)
+    s.text(40, floor_y - 30, "R2", 12, MUTED)
+    s.line(10, floor_y, 600, floor_y, FLOOR, 2)
+    # the step down
+    step_x = x0 + 0.17 * scale
+    s.line(step_x, floor_y, step_x, floor_y + 40, FLOOR, 2)
+    s.line(step_x, floor_y + 40, 880, floor_y + 40, FLOOR, 2)
+    s.text(step_x + 8, floor_y + 34, "escalón", 12, MUTED)
+    half = math.radians(TOF["fov"] / 2)
+    p = math.radians(pitch)
+    ahead = h / math.tan(p)
+    read = h / math.sin(p)
+    for sgn in (-1, 1):
+        a = p + sgn * half
+        pass
+    a_hi, a_lo = p - half, p + half
+    pts = [(x0, y0), (x0 + h / math.tan(a_hi) * scale, floor_y), (x0 + h / math.tan(a_lo) * scale, floor_y)]
+    s.poly(pts, TOF["fill"], TOF["line"], 0.4)
+    s.line(x0, y0, x0 + ahead * scale, floor_y, TOF["line"], 2, "5 4")
+    s.circle(x0, y0, 5, TEXT)
+    s.text(x0 + 10, y0 - 8, "VL53L0X, 45° hacia abajo", 12, TEXT)
+    s.line(x0 - 12, y0, x0 - 12, floor_y, TEXT, 1)
+    s.text(x0 - 16, (y0 + floor_y) / 2 + 4, "10 cm", 12, TEXT, "end")
+    s.line(x0, floor_y + 14, x0 + ahead * scale, floor_y + 14, "#0969da", 2)
+    s.text(x0 + ahead * scale / 2, floor_y + 30, f"mira {ahead * 100:.0f} cm por delante", 12, "#0969da", "middle", "bold")
+    s.text(x0 + 0.19 * scale, y0 + 10, f"lee {read * 100:.0f} cm en suelo plano", 12, TOF["line"], "start", "bold")
+    x = 520
+    s.text(x, 100, "Lo que hace la navegación:", 13, TEXT, weight="bold")
+    s.text(x, 122, f"• lee menos del 80 % ({read * 0.8 * 100:.0f} cm): algo bajo delante → para", 12)
+    s.text(x, 142, f"• lee más del 140 % ({read * 1.4 * 100:.0f} cm) o nada: escalón o agujero → para", 12)
+    s.text(x, 170, "Mira por delante = altura ÷ tan(inclinación)", 12, MUTED)
+    s.text(x, 188, "Lee en suelo plano = altura ÷ sen(inclinación)", 12, MUTED)
+    s.text(x, 206, "Tiene que mirar más lejos de lo que R2 tarda en frenar.", 12, MUTED)
+    s.save("guia_sensor_suelo.svg")
+
+
+# ---------- 4. spacing: no gap vs a gap ----------
+def spacing():
+    s = Svg(900, 330, "Separación entre dos sensores: sin hueco y con hueco")
+    scale = 230
+    s.text(20, 28, "Separación entre sensores", 17, weight="bold")
+    s.text(20, 50, "Dos VL53L0X en el mismo punto, vistos desde arriba. Separados como mucho el ancho del cono, no queda hueco.",
+           13, MUTED)
+    for cx, sep, title, colour in ((230, 25, "25° entre ellos: sin hueco", "#1a7f37"),
+                                   (670, 50, "50° entre ellos: hueco en el medio", "#cf222e")):
+        cy, r = 310, 205
+        for sgn in (-1, 1):
+            s.poly(sector(cx, cy, sgn * sep / 2, TOF["fov"], r), TOF["fill"], TOF["line"], 0.4)
+        s.circle(cx, cy, 5, TEXT)
+        s.text(cx, 78, title, 14, colour, "middle", "bold")
+        if sep > TOF["fov"]:
+            gap = sector(cx, cy, 0, sep - TOF["fov"], r)
+            s.poly(gap, "#cf222e", "#cf222e", 0.12, 1)
+            s.text(cx, 150, "no lo ve", 12, "#cf222e", "middle")
+            s.text(cx, 166, "ninguno", 12, "#cf222e", "middle")
+    s.save("guia_separacion.svg")
+
+
+# ---------- 5. the proposal on R2, from above ----------
+R2_SENSORS = [   # (type, x forward m, y left m, yaw deg + = left, label)
+    (TOF, 0.20, 0.00, 0, "VL frente"), (TOF, 0.19, 0.06, 25, "VL izq."), (TOF, 0.19, -0.06, -25, "VL der."),
+    (SONAR, 0.20, 0.0, 0, "US frente"), (SONAR, 0.0, 0.22, 80, "US izq."), (SONAR, 0.0, -0.22, -80, "US der."),
+    (SONAR, -0.21, 0.0, 180, "US atrás"), (SONAR, -0.17, -0.12, -140, "US atrás der."),
+]
+
+
+def layout_top():
+    s = Svg(900, 820, "Una propuesta de colocación en R2, vista desde arriba")
+    scale = 140
+    cx, cy = 450, 440                     # R2's centre; forward = up
+    reach = 2.0                           # the HC-SR04 drawn to 2 m (they reach 3 m)
+    s.text(20, 28, "Una propuesta para R2, desde arriba", 17, weight="bold")
+    s.text(20, 50, "Frente hacia arriba, a escala. Los HC-SR04 se dibujan hasta 2 m (llegan a 3 m) y el lidar, "
+                   "hasta 2,4 m (llega a 12 m).", 13, MUTED)
+
+    def at(x, y):                          # R2 metres (x forward, y left) -> page
+        return cx - y * scale, cy - x * scale
+    lx, ly = at(0.17, 0.0)
+    s.poly(sector(lx, ly, 0, 200, 2.4 * scale, 60), LIDAR["fill"], LIDAR["line"], 0.10, 1)
+    for sens, x, y, yaw, label in R2_SENSORS:
+        px, py = at(x, y)
+        r = min(sens["max"], reach) * scale
+        s.poly(sector(px, py, -yaw, sens["fov"], r), sens["fill"], sens["line"], 0.30 if sens is SONAR else 0.45)
+    s.circle(cx, cy, 0.23 * scale, BODY, "#8c959f", 1.5)
+    for fy in (0.25, -0.25):
+        fx, fyy = at(0.0, fy)
+        s.rect(fx - 0.04 * scale, fyy - 0.17 * scale, 0.08 * scale, 0.34 * scale, "#d0d7de", "#8c959f", 4)
+    fx, fyy = at(0.17, 0.0)
+    s.rect(fx - 0.05 * scale, fyy - 0.04 * scale, 0.10 * scale, 0.08 * scale, "#d0d7de", "#8c959f", 3)
+    s.text(cx, cy + 5, "R2", 15, TEXT, "middle", "bold")
+    for sens, x, y, yaw, label in R2_SENSORS:
+        px, py = at(x, y)
+        s.circle(px, py, 4, sens["line"])
+    # labels, in the empty spaces
+    s.text(cx + 1.75 * scale, cy - 2.05 * scale, "lidar: 200°, 12 m", 13, LIDAR["line"], "middle", "bold")
+    s.text(cx + 0.58 * scale, cy - 2.05 * scale, "HC-SR04 al frente", 12, SONAR["line"], "start", "bold")
+    s.text(cx + 0.58 * scale, cy - 1.92 * scale, "(cristal, lejos)", 12, SONAR["line"], "start")
+    s.text(cx + 0.62 * scale, cy - 1.05 * scale, "3 VL53L0X al frente,", 12, TOF["line"], "start", "bold")
+    s.text(cx + 0.62 * scale, cy - 0.92 * scale, "separados 25°", 12, TOF["line"], "start")
+    s.text(cx - 1.55 * scale, cy - 0.38 * scale, "HC-SR04 izq.", 12, SONAR["line"], "middle", "bold")
+    s.text(cx + 1.55 * scale, cy - 0.38 * scale, "HC-SR04 der.", 12, SONAR["line"], "middle", "bold")
+    s.text(cx - 0.62 * scale, cy + 1.75 * scale, "HC-SR04 detrás:", 12, SONAR["line"], "end", "bold")
+    s.text(cx - 0.62 * scale, cy + 1.88 * scale, "poder ir marcha atrás", 12, SONAR["line"], "end")
+    s.text(cx + 1.25 * scale, cy + 1.75 * scale, "HC-SR04 atrás der.:", 12, SONAR["line"], "start", "bold")
+    s.text(cx + 1.25 * scale, cy + 1.88 * scale, "esquinas al girar", 12, SONAR["line"], "start")
+    y = 760
+    s.rect(30, y, 16, 16, TOF["fill"], TOF["line"])
+    s.text(54, y + 13, "VL53L0X (el cuarto mira al suelo: no se ve desde arriba)", 13)
+    s.rect(30, y + 26, 16, 16, SONAR["fill"], SONAR["line"])
+    s.text(54, y + 39, "HC-SR04", 13)
+    s.rect(500, y, 16, 16, LIDAR["fill"], LIDAR["line"])
+    s.text(524, y + 13, "lidar (en el plano de su altura)", 13)
+    s.text(500, y + 39, "Los lados del cuerpo y los foot quedan fuera del lidar.", 12, MUTED)
+    s.save("guia_propuesta_r2.svg")
+
+
+if __name__ == "__main__":
+    beams_top()
+    floor_side()
+    floor_sensor()
+    spacing()
+    layout_top()
