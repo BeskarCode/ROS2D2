@@ -1,0 +1,224 @@
+# Dónde colocar los sensores de distancia
+
+Guía para decidir dónde poner en R2 los dos tipos de sensores de distancia de ROS2D2, el **VL53L0X**
+(láser) y el **HC-SR04** (ultrasonidos): qué alcance tienen, qué ven y qué no, y cómo combinarlos con
+el lidar para que R2 no se deje huecos.
+
+Los números de esta guía son los que usa ROS2D2 de verdad: el firmware de la Pico, la navegación y la
+pestaña **Setup → Sensors** de la consola, que dibuja el cono de cada sensor sobre R2.
+
+## Los dos sensores de un vistazo
+
+| | **VL53L0X** (ToF, láser) | **HC-SR04** (ultrasonidos) |
+|---|---|---|
+| Cómo mide | Tiempo de vuelo de un pulso infrarrojo de 940 nm | Tiempo de vuelo de un pulso de sonido de 40 kHz |
+| Distancia mínima | 3 cm | 2 cm |
+| Distancia máxima en ROS2D2 | **1,2 m** (más lejos, el firmware lo da como "nada") | **3 m** (lo mismo) |
+| Cono de visión | **25°** (estrecho) | **30°** (más ancho, y con los bordes difusos) |
+| Lecturas por segundo, cada uno | **~32** | **5** (con los 5 conectados) |
+| Cuántos admite la placa de la Pico | 4 (VL1-VL4) | 5 (US1-US5) |
+| Lo ve bien | Ropa, piernas, tela, objetos finos, cosas oscuras de cerca | Cristal, espejos de frente, objetos grandes, cosas oscuras |
+| Lo ve mal | Cristal, superficies muy oscuras o brillantes, sol directo | Tela y ropa (absorben el sonido), superficies en ángulo, objetos finos |
+
+En resumen: el **VL53L0X** es rápido y preciso de cerca, y el **HC-SR04** llega más lejos y ve lo
+que el láser no ve (el cristal). Se complementan, igual que los dos con el lidar.
+
+## VL53L0X: el láser
+
+### Alcance
+
+El chip puede llegar a 2 m en condiciones ideales, pero en interior y con su configuración normal da
+lecturas fiables hasta **1,2 m**, y ROS2D2 lo corta ahí. Por debajo de **3 cm** no mide bien.
+
+### El cono
+
+Ve un cono de **25°**. Lo ancho que es a cada distancia:
+
+| Distancia | Ancho del cono |
+|---|---|
+| 20 cm | 9 cm |
+| 50 cm | 22 cm |
+| 1 m | 44 cm |
+| 1,2 m | 53 cm |
+
+(La cuenta: ancho = 2 × distancia × tan(12,5°) ≈ 0,44 × distancia).
+
+Dentro del cono da **una sola distancia**, más o menos la de lo que más luz devuelve. No dice dónde
+está el objeto dentro del cono.
+
+### Lo que lo engaña
+
+- **Cristal y metacrilato**: el infrarrojo pasa a través o rebota; puede no ver una puerta de cristal.
+- **Superficies negras mate** (y algunas telas negras): devuelven poca luz y el alcance baja mucho, a
+  veces a la mitad.
+- **Superficies brillantes en ángulo** (un espejo, un suelo pulido): la luz rebota hacia otro lado y
+  no vuelve.
+- **El sol**: a pleno sol el alcance cae mucho. En interior no hay problema.
+- **Una tapa delante**: si se tapa con plástico, aunque sea transparente, el reflejo de la tapa puede
+  dar lecturas falsas muy cortas. Mejor el sensor al aire, con un agujero, y sin hundirlo en un tubo
+  largo.
+
+### Lo bueno
+
+- **Rápido**: ~32 lecturas por segundo cada uno. Es el que mejor frena a tiempo.
+- **Ve ropa y piernas**, que es justo lo que el ultrasonido ve mal.
+- **Varios no se molestan entre sí** aunque miren a la misma zona.
+
+## HC-SR04: el ultrasonido
+
+### Alcance
+
+La hoja de datos dice de 2 cm a 4 m. En la práctica, a partir de unos 3 m las lecturas fallan a
+menudo, y ROS2D2 lo corta en **3 m**.
+
+### El cono
+
+La hoja de datos habla de 15°, pero en la práctica detecta en un cono de unos **30°**, con los bordes
+difusos: un objeto grande en el borde se ve, uno pequeño no. Lo ancho que es:
+
+| Distancia | Ancho del cono (30°) |
+|---|---|
+| 50 cm | 27 cm |
+| 1 m | 54 cm |
+| 2 m | 1,07 m |
+| 3 m | 1,61 m |
+
+(La cuenta: ancho = 2 × distancia × tan(15°) ≈ 0,54 × distancia).
+
+### Lento, y por turnos
+
+Un HC-SR04 no puede volver a disparar hasta que su eco ha vuelto o ha pasado el tiempo máximo (unos
+38 ms). Si dos disparan a la vez, uno puede oír el eco del otro. Por eso la Pico los dispara **de uno
+en uno**, en rueda, con 40 ms para cada uno: con los 5 conectados, **cada uno mide 5 veces por
+segundo**.
+
+Y la navegación no se cree un obstáculo hasta que **3 lecturas** lo ven (así un eco fantasma no la
+hace frenar). Con el sonar eso son **unos 0,6 s**; con el VL53L0X, unos 0,1 s. Yendo a 0,3 m/s, en
+0,6 s R2 avanza **18 cm** antes de reaccionar a lo que ve un sonar. Para frenar de cerca, mejor el
+VL53L0X. El sonar es para ver más lejos y para lo que el láser no ve.
+
+### Lo que lo engaña
+
+- **Tela, ropa, cortinas, cojines**: absorben el sonido. Una persona con abrigo puede no verse hasta
+  que está muy cerca.
+- **Paredes en ángulo**: si una superficie lisa no está de frente (más de unos 30-40°), el sonido
+  rebota hacia otro lado como una pelota y no vuelve. Una pared lisa vista en diagonal puede ser
+  invisible.
+- **Objetos finos**: patas de silla, mástiles, cables. Devuelven muy poco sonido.
+- **El suelo**: ver el apartado siguiente; es el fallo más típico al ponerlos bajos.
+- **Una tapa delante**: el sonido no atraviesa el plástico. Los dos "ojos" tienen que quedar al aire,
+  con el agujero algo más ancho que el ojo; si el agujero es un tubo largo y estrecho, el sonido rebota
+  dentro y da lecturas falsas muy cortas.
+
+### Lo bueno
+
+- **Ve el cristal** y los espejos de frente, que el láser y el lidar no ven.
+- **Llega más lejos**: 3 m frente a 1,2 m.
+- **No le afecta la luz** ni el color.
+
+## La altura: que no vean el suelo
+
+Es el error más típico. Un sensor que mira al frente, con su cono, acaba tocando el suelo a cierta
+distancia, y desde ahí lee el suelo como si fuera un obstáculo:
+
+> distancia a la que toca el suelo = altura ÷ tan(medio cono)
+
+| Altura del sensor | VL53L0X (medio cono 12,5°) | HC-SR04 (medio cono 15°) |
+|---|---|---|
+| 5 cm | 23 cm | 19 cm |
+| 10 cm | 45 cm | 37 cm |
+| 20 cm | 90 cm | 75 cm |
+| 27 cm | **1,2 m** (ya no ve el suelo dentro de su alcance) | 1,0 m |
+| 40 cm | — | 1,5 m |
+| 80 cm | — | **3 m** (ya no ve el suelo dentro de su alcance) |
+
+En la práctica:
+
+- El **VL53L0X** mirando al frente necesita estar a **unos 27 cm o más** del suelo para no verlo nunca.
+  Más bajo, se puede **inclinar unos grados hacia arriba**: los soportes giran de 10° en 10°.
+- El **HC-SR04** solo ve el suelo si el suelo devuelve el sonido. Un suelo duro y liso visto en ángulo
+  rasante lo suele hacer rebotar lejos, pero una alfombra, un suelo rugoso o una junta sí pueden dar
+  eco. Si un sonar bajo marca un obstáculo fijo a la misma distancia aunque no haya nada, es el suelo:
+  súbelo, inclínalo hacia arriba o bájale el alcance en la consola (`range_max`).
+- La consola dibuja cada cono en 3D sobre R2. Si un cono toca el suelo dentro de su alcance, se ve ahí.
+
+## El sensor que mira al suelo (escalones)
+
+Un VL53L0X **inclinado hacia abajo más de 30°** se convierte en sensor de suelo: ya no busca
+obstáculos, sino que vigila que el suelo siga ahí. En la consola, pon su inclinación (`pitch_deg`,
+positivo hacia abajo).
+
+- Sobre suelo plano lee siempre lo mismo: altura ÷ sen(inclinación).
+- Si lee **menos del 80 %** de eso, hay algo bajo delante: R2 para.
+- Si lee **más del 140 %**, o nada, hay un escalón o un agujero: R2 para.
+
+Lo que mira por delante de R2 es altura ÷ tan(inclinación). Ejemplos:
+
+| Altura | Inclinación | Lee en suelo plano | Mira por delante a |
+|---|---|---|---|
+| 10 cm | 45° | 14 cm | 10 cm |
+| 15 cm | 40° | 23 cm | 18 cm |
+| 20 cm | 35° | 35 cm | 29 cm |
+
+Tiene que mirar **más lejos que lo que R2 necesita para frenar**. Cuanto más rápido vaya R2, menos
+inclinación y más altura. Y un suelo negro y brillante puede no devolver luz, y se leería como "no hay
+suelo": pruébalo en el suelo real.
+
+## Cuántos y dónde: cubrir sin huecos
+
+### Lo que hace la navegación con ellos
+
+- Los modos automáticos **solo se mueven hacia donde mira algún sensor**. Sin nada detrás, R2 no va
+  marcha atrás: para y gira. Sin nada delante, no arranca. Por eso **hace falta al menos uno mirando
+  hacia atrás** si quieres que R2 pueda retroceder.
+- R2 frena cuando cualquier sensor ve algo dentro de su **círculo de seguridad** (`safety_radius`, en
+  los ajustes de navegación). Cada sensor puede además tener su **distancia de parada**
+  (`stop_distance`) en la consola, para frenar **antes**: cuenta la mayor de las dos.
+- Un obstáculo cuenta cuando lo ven **3 lecturas seguidas** (y deja de contar tras 3 vacías). Por eso
+  un sensor lento como el HC-SR04 reacciona más tarde: tenlo en cuenta con la velocidad.
+- El sensor de suelo no cuenta para "hacia dónde puedo ir": solo para parar.
+
+### Repartir los ángulos
+
+Para que no queden huecos entre dos sensores, la separación entre ellos no debe pasar del ancho de su
+cono: **25°** entre dos VL53L0X y **30°** entre dos HC-SR04. Si se separan más, a cierta distancia hay
+una franja que no ve ninguno.
+
+El lidar va en la pata delantera y ve **200°** en un plano a su altura. Los sensores sirven sobre todo
+para:
+
+1. **Lo que está por debajo del plano del lidar**: escalones, pies, juguetes, patas bajas. Un
+   VL53L0X bajo mirando al frente o al suelo.
+2. **Lo que el lidar no ve**: el lidar es infrarrojo como el VL53L0X, así que tampoco ve bien el
+   cristal ni el negro mate. Un **HC-SR04 al frente** cubre eso.
+3. **Detrás y a los lados**, donde el lidar no llega por el cuerpo de R2: un HC-SR04 detrás para poder
+   retroceder, y VL53L0X o HC-SR04 en los lados.
+
+### Una propuesta para R2
+
+Con los 4 VL53L0X y 5 HC-SR04 que admite la placa:
+
+| Sensor | Dónde | Hacia dónde | Para qué |
+|---|---|---|---|
+| VL53L0X | Frente, centro, 25-35 cm de altura | Al frente | Frenar de cerca, ropa y piernas |
+| VL53L0X | Frente, izquierda | 25° a la izquierda | Lo mismo, sin hueco con el central |
+| VL53L0X | Frente, derecha | 25° a la derecha | Lo mismo |
+| VL53L0X | Frente, bajo (10-15 cm) | Al suelo, 40-45° | Escalones y cosas bajas |
+| HC-SR04 | Frente, centro | Al frente | Cristal, lejos |
+| HC-SR04 | Lado izquierdo | 60-90° a la izquierda | Paredes y gente al girar |
+| HC-SR04 | Lado derecho | 60-90° a la derecha | Lo mismo |
+| HC-SR04 | Detrás, centro | Atrás | Poder ir marcha atrás |
+| HC-SR04 | Detrás, a un lado | 30-45° atrás | Esquinas al girar |
+
+No es la única forma: la consola deja ver la cobertura en 3D y en planta, y avisa en **Blind within
+50 cm** de los sectores ciegos que queden cerca de R2.
+
+## Comprobarlo
+
+1. Coloca los sensores y apúntalos en **Setup → Sensors**: posición (x, y, z), hacia dónde miran
+   (`yaw_deg`, positivo a la izquierda) y la inclinación (`pitch_deg`, positivo hacia abajo).
+2. Mira la vista 3D: cada cono debe llegar a su alcance **sin tocar el suelo**, salvo el de suelo.
+3. Mira el recuento de cobertura (cerca, lejos) y la línea de **Blind within 50 cm**.
+4. Con R2 quieto y nada delante, todas las lecturas en directo deben estar estables. Una que marca
+   una distancia fija sin nada delante está viendo el suelo o una pieza del propio R2.
+5. Pasa delante de cada sensor con la mano, con un cristal y con un abrigo, y mira cuál lo ve.
