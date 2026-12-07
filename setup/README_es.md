@@ -10,7 +10,7 @@ Scripts para preparar la Raspberry Pi y tenerla al día. Se ejecutan en la Pi, s
 | `setup_droid_wifi.sh` | Convierte la WiFi de la Pi en la red propia de R2 (`R2D2`, la Pi en `10.42.0.1`): se conectan la cámara del dome y un móvil, así el droide funciona igual en casa que en un evento. En casa, a la Pi se llega por cable |
 | `install_wifi_channel.sh` | Una vez, después de la WiFi: el punto de acceso elige el canal más tranquilo (1, 6, 11 o 13) cada vez que arranca, y la consola puede enseñarlo y cambiarlo. Instala `r2-wifi-channel` |
 | `install_pico_toolchain.sh` | Una vez, como el usuario de ROS2D2: lo que necesita la consola para compilar y grabar ella misma el firmware de la Pico (`arduino-cli`, unos 2 GB). Instala `r2-pico-flash` con una regla de sudoers solo para ese script |
-| `install_power.sh` | Una vez: deja que la consola reinicie y apague la Pi (Setup → System). Instala `r2-power` |
+| `install_power.sh` | Una vez: deja que la consola reinicie y apague la Pi, y cambie entre el droide real y la simulación (Setup → System). Instala `r2-power` y `r2-mode` |
 | `install_lidar_usb.sh` | Una vez: deja que la consola desenchufe por software el USB del lidar y lo vuelva a enchufar. Instala `r2-lidar-usb` |
 | `deploy.sh` | **En el ordenador** (Git Bash): copia `ros2_ws/src` (entero o los paquetes que digas) a la Pi, los recompila y escribe `~/r2_ws/VERSION` para la consola. `PI=<usuario>@<pi> setup/deploy.sh r2_web` |
 | `r2d2.service`, `r2d2-lidar.service` | Los servicios de systemd: ROS2D2 al arrancar (`r2_bringup`, argumentos en `R2D2_ARGS`) y el driver del lidar mientras el lidar está enchufado |

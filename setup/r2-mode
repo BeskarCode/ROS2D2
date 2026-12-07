@@ -1,0 +1,32 @@
+#!/bin/sh
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+# Installed as /usr/local/sbin/r2-mode by setup/install_power.sh; run with sudo by the web console
+# (Setup -> System -> Raspberry Pi: Simulation / Real droid). Sets or clears sim:=true in R2D2_ARGS
+# (/etc/default/r2d2, the r2d2 service's settings), keeps every other argument as it was, and
+# restarts ROS2D2.
+# Arguments: check | sim | real. Exit 0 = done; else one line saying why.
+set -u
+
+[ "$(id -u)" = 0 ] || { echo "r2-mode: run it with sudo"; exit 1; }
+F=/etc/default/r2d2
+
+case "${1:-}" in
+  check) exit 0 ;;
+  sim|real) ;;
+  *) echo "r2-mode: use check, sim or real"; exit 1 ;;
+esac
+
+# the arguments now (the last R2D2_ARGS line counts), without any sim:=...
+OLD=$(sed -n 's/^R2D2_ARGS=//p' "$F" 2>/dev/null | tail -n 1 | tr -d '"')
+NEW=""
+for a in $OLD; do
+  case "$a" in sim:=*) ;; *) NEW="$NEW $a" ;; esac
+done
+[ "$1" = sim ] && NEW="$NEW sim:=true"
+NEW=$(echo $NEW)
+
+TMP=$(mktemp) || exit 1
+{ grep -v '^R2D2_ARGS=' "$F" 2>/dev/null; echo "R2D2_ARGS=\"$NEW\""; } > "$TMP"
+install -o root -g root -m 0644 "$TMP" "$F" || { rm -f "$TMP"; echo "r2-mode: cannot write $F"; exit 1; }
+rm -f "$TMP"
+exec systemctl restart --no-block r2d2

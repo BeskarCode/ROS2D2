@@ -299,6 +299,48 @@ export function createSystemTab() {
       $('sys-pi-restart').disabled = $('sys-pi-off').disabled = false;
     });
   }
+  // ---------- ROS2D2 on the real droid or in the simulation ----------
+  let mode = null;
+  async function loadMode() {
+    try { mode = (await (await fetch('api/system/mode', { cache: 'no-store' })).json()).mode || null; } catch { mode = null; }
+    const b = $('sys-pi-mode');
+    b.querySelector('span').textContent = mode === 'sim' ? 'Simulation' : mode === 'real' ? 'Real droid' : 'Mode…';
+    b.querySelector('i').className = `fa-solid ${mode === 'sim' ? 'fa-flask' : 'fa-robot'}`;
+    b.title = mode === 'sim' ? 'ROS2D2 runs the simulation: click to switch to the real droid (asks first)'
+      : mode === 'real' ? 'ROS2D2 runs the real droid: click to switch to the simulation (asks first)'
+      : 'Switch ROS2D2 between the real droid and the simulation';
+  }
+  async function switchMode() {
+    await loadMode();
+    if (!mode) return;
+    const to = mode === 'sim' ? 'real' : 'sim';
+    const ok = await confirmDialog(to === 'sim'
+      ? { title: 'Switch to the simulation?', icon: 'fa-flask', ok: 'Simulation',
+        lines: ['ROS2D2 restarts (about 30 s) with a simulated room, sensors and Mega: the feet do not move.',
+          'The IMU is still the real board, to see it and level it; nothing in the simulation uses it.'] }
+      : { title: 'Switch to the real droid?', icon: 'fa-robot', ok: 'Real droid',
+        lines: ['ROS2D2 restarts (about 30 s) on the real droid: the lidar, the Pico sensors and the Mega.'],
+        warn: 'The feet can move again: R2 on the floor with room round it, or up on a stand.' });
+    if (!ok) return;
+    const note = $('sys-pi-power');
+    let r;
+    try {
+      r = await (await fetch('api/system/mode', { method: 'POST', body: JSON.stringify({ mode: to }) })).json();
+    } catch { r = { error: 'the Pi does not answer' }; }
+    note.hidden = false;
+    note.classList.toggle('bad', !!r.error);
+    if (r.error) { note.textContent = `Not done: ${r.error}`; return; }
+    if (r.unchanged) { note.textContent = `Already ${to === 'sim' ? 'in the simulation' : 'on the real droid'}.`; loadMode(); return; }
+    $('sys-pi-mode').disabled = true;
+    note.textContent = `Restarting ROS2D2 ${to === 'sim' ? 'in the simulation' : 'on the real droid'}: back in about 30 s.`;
+    expectDown(to === 'sim' ? 'Switching to the simulation' : 'Switching to the real droid', note.textContent, () => {
+      note.hidden = true;
+      $('sys-pi-mode').disabled = false;
+      loadMode();
+    });
+  }
+  $('sys-pi-mode').addEventListener('click', switchMode);
+  loadMode();
   $('sys-pi-restart').addEventListener('click', () => power('reboot'));
   $('sys-pi-off').addEventListener('click', () => power('poweroff'));
 

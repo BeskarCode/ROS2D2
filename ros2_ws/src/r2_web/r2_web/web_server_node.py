@@ -46,6 +46,9 @@ and a small HTTP API for what ROS topics cannot do:
   POST /api/domecam/ota?camera=<name>   body: an ESP32-P4 camera's r2_domecam_p4.bin (at most 8 MiB);
                       the Pi sends it to that camera's :80/ota and waits for it to come back with it
   GET  /api/domecam/ota  that update's state (System tab)
+  GET/POST /api/system/mode   {"mode": "sim"|"real"}: whether ROS2D2 runs the real droid or the simulation,
+                      and switch it (root script r2-mode, setup/install_power.sh: sets sim:=true in
+                      R2D2_ARGS and restarts ROS2D2); refused while an automatic mode drives
   POST /api/system/power   {"action": "poweroff"|"reboot"}: shut the Pi down or restart it (root script
                       r2-power, setup/install_power.sh); refused while an automatic mode drives
   GET  /api/lidar/usb   the lidar's USB: connected, disconnected (here, in software) or absent
@@ -86,6 +89,7 @@ from r2_web.modes_api import modes_payload, save_modes, set_start_mode
 from r2_web.nav_api import nav_payload, save_nav
 from r2_web.lidar_api import lidar_needs_restart
 from r2_web.lidar_usb_api import set_usb, usb_state
+from r2_web.mode_api import ModeJob
 from r2_web.power_api import PowerJob
 from r2_web.cameras_api import ModesCache, save_cameras
 from r2_web.domecam_api import domecams_payload
@@ -236,6 +240,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, self.domecam_ota.status())
         if self.path.split("?")[0] == "/api/firmware":
             return self._json(200, self.firmware.status())
+        if self.path.split("?")[0] == "/api/system/mode":
+            return self._json(*self.mode.get())
         if self.path.split("?")[0] == "/api/ping":
             # every open page, every 4 s: alive, and the Pi's wall clock (each page works out from it
             # how old every stamped message is: telemetry held up on the way must not look current)
@@ -326,6 +332,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(*self._domecam_ota(raw if len(raw) == n else None))
         if route in ("/api/wifi/survey", "/api/wifi/move"):
             return self._json(*(wifi_api.survey() if route.endswith("survey") else wifi_api.move()))
+        if route == "/api/system/mode":
+            try:
+                mode = json.loads(raw)["mode"]
+            except (ValueError, KeyError, TypeError) as e:
+                return self._json(400, {"error": f"not done: {e}"})
+            return self._json(*self.mode.request(mode))
         if route == "/api/system/power":
             try:
                 action = json.loads(raw)["action"]
@@ -402,6 +414,7 @@ class WebServerNode(Node):
         self.stop_motor_client = self.create_client(EmptySrv, "/stop_motor")
         Handler.stop_lidar_motor = staticmethod(self._stop_lidar_motor)
         Handler.power = PowerJob(autonomous=self._autonomous, stop_motor=self._stop_lidar_motor)
+        Handler.mode = ModeJob(autonomous=self._autonomous)
         # rosbridge watchdog: a heartbeat every second, and every 15 s a check that rosbridge
         # still passes it on (it can stay alive and silent after an rclpy race when a page closes)
         self.declare_parameter("ws_port", 9090)

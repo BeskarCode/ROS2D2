@@ -442,7 +442,10 @@ the value in its range's colour; hover it for the range seen and the limits. **e
 it is read (1 to 30 s; the Pico is still asked every 2 s so it keeps sending).
 
 - **Raspberry Pi**: free SD, free RAM, CPU (and each core) and temperature, with its normal, warm and
-  throttling zones; a voltage warning shows under them. **Restart** and **Shut down** (each asks
+  throttling zones; a voltage warning shows under them. **Simulation** / **Real droid** says which one
+  ROS2D2 runs and switches to the other (it asks first, not while an automatic mode drives; ROS2D2
+  restarts, about 30 s; in the simulation the IMU is still the real board, so it can be levelled there).
+  **Restart** and **Shut down** (each asks
   first; not while an automatic mode drives; the lidar's motor stops first): after Shut down, wait
   until the Pi's green LED stops blinking (about 20 s) before cutting the battery, never cut it with
   the Pi on (the microSD can get damaged). To switch it on there is nothing to do: it
