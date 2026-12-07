@@ -308,8 +308,8 @@ R2_SENSORS = [   # (type, x forward m, y left m, yaw deg + = left, how far it is
     (TOF, 0.22, 0.0, 0.0, 1.2),                                             # ahead, high (65 cm, up): tables
     (TOF, 0.23, 0.0, 0.0, 0.24),                                            # floor (20 cm, 40 deg down): steps
     (SONAR, 0.23, 0.0, 0.0, 2.0),                                           # ahead (45 cm): glass
-    (SONAR, 0.0, 0.30, 90.0, 2.0), (SONAR, 0.0, -0.30, -90.0, 2.0),         # sides, high (60 cm, boosters)
-    (TOF, 0.0, 0.32, 90.0, 1.2), (TOF, 0.0, -0.32, -90.0, 1.2),             # sides, low (10 cm, feet)
+    (SONAR, 0.0, 0.34, 90.0, 2.0), (SONAR, 0.0, -0.34, -90.0, 2.0),         # sides, high (60 cm, boosters)
+    (TOF, 0.11, 0.29, 90.0, 1.2), (TOF, 0.11, -0.29, -90.0, 1.2),           # sides, low (10 cm, feet)
     (SONAR, -0.222, 0.060, 170.0, 2.0), (SONAR, -0.222, -0.060, -170.0, 2.0),   # behind (30 cm), crossing
 ]
 LIDAR_Z = 0.24     # the lidar's height on the front leg
@@ -336,6 +336,11 @@ def layout_top():
     for fy in (0.25, -0.25):
         fx, fyy = at(0.0, fy)
         s.rect(fx - 0.04 * scale, fyy - 0.17 * scale, 0.08 * scale, 0.34 * scale, "#d0d7de", "#8c959f", 4)
+    for side in (1, -1):                    # the boosters, on the outside of each leg (60 cm up)
+        bx, by = at(0.07, side * (0.34 if side > 0 else 0.29))
+        s.rect(bx, by, 0.05 * scale, 0.14 * scale, "#e6d3a3", "#b08800", 3)
+        tx, ty = at(-0.15, side * 0.40)
+        s.text(tx, ty, "booster", 10, "#7d5e00", "middle")
     fx, fyy = at(0.17, 0.0)
     s.rect(fx - 0.05 * scale, fyy - 0.04 * scale, 0.10 * scale, 0.08 * scale, "#d0d7de", "#8c959f", 3)
     s.text(cx, cy + 5, "R2", 15, TEXT, "middle", "bold")
