@@ -34,7 +34,7 @@
 <circle cx='458.4' cy='471.1' r='4.0' fill='#b7830c' stroke='none' stroke-width='1'/>
 <text x='723.0' y='199.2' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13' fill='#238636' text-anchor='middle' font-weight='bold'>lidar: 200°, 12 m</text>
 <text x='527.0' y='153.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#b7830c' text-anchor='start' font-weight='bold'>Al frente, en el centro: un HC-SR04 (cristal),</text>
-<text x='527.0' y='171.2' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#7d4fd6' text-anchor='start' font-weight='normal'>un VL53L0X alto (mesas) y uno al suelo (escalones)</text>
+<text x='527.0' y='171.2' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#7d4fd6' text-anchor='start' font-weight='normal'>un VL53L0X hacia arriba (mesas) y uno al suelo (escalones)</text>
 <text x='450.0' y='773.2' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#b7830c' text-anchor='middle' font-weight='bold'>2 HC-SR04 detrás, mirando a ±170°: se cruzan a 70 cm</text>
 <text x='450.0' y='791.4' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#b7830c' text-anchor='middle' font-weight='normal'>(el pie central al girar y el paso corto atrás)</text>
 <text x='226.0' y='335.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#59636e' text-anchor='middle' font-weight='bold'>lado: HC-SR04 a 60 cm</text>

@@ -80,7 +80,7 @@ EN = {
     "Los HC-SR04 se dibujan hasta 2 m (llegan a 3 m) y el lidar, hasta 2,4 m (llega a 12 m).":
         "The HC-SR04 are drawn to 2 m (they reach 3 m) and the lidar to 2.4 m (it reaches 12 m).",
     "Al frente, en el centro: un HC-SR04 (cristal),": "Ahead, in the centre: one HC-SR04 (glass),",
-    "un VL53L0X alto (mesas) y uno al suelo (escalones)": "a high VL53L0X (tables) and one at the floor (steps)",
+    "un VL53L0X hacia arriba (mesas) y uno al suelo (escalones)": "a VL53L0X looking up (tables) and one at the floor (steps)",
     "2 HC-SR04 detrás, mirando a ±170°: se cruzan a 70 cm": "2 HC-SR04 at the back, looking at ±170°: they cross at 70 cm",
     "(el pie central al girar y el paso corto atrás)": "(the centre foot when turning, and the short step back)",
     "lado: HC-SR04 a 60 cm": "side: HC-SR04 at 60 cm",
@@ -91,10 +91,10 @@ EN = {
         "Each sensor sees something the lidar does not: above its plane, the floor, the sides or behind. R2's sizes are approximate.",
     "mesa, 73 cm": "table, 73 cm",
     "plano del lidar (24 cm)": "the lidar's plane (24 cm)",
-    "VL53L0X de suelo: 20 cm, 40° abajo": "floor VL53L0X: 20 cm, 40° down",
-    "HC-SR04: 45 cm, +10°": "HC-SR04: 45 cm, +10°",
-    "VL53L0X alto: 65 cm, +20°": "high VL53L0X: 65 cm, +20°",
-    "HC-SR04 de detrás: 30 cm": "back HC-SR04: 30 cm",
+    "VL53L0X de suelo: 26 cm, 40° abajo": "floor VL53L0X: 26 cm, 40° down",
+    "HC-SR04: 28 cm, +10°": "HC-SR04: 28 cm, +10°",
+    "VL53L0X hacia arriba: 30 cm, +30° (mesas)": "VL53L0X looking up: 30 cm, +30° (tables)",
+    "HC-SR04 de detrás: 25 cm, +10°": "back HC-SR04: 25 cm, +10°",
     "HC-SR04 laterales: 60 cm (miran a los lados)": "side HC-SR04: 60 cm (looking sideways)",
     "VL53L0X laterales: 10 cm, +10° (miran a los lados)": "side VL53L0X: 10 cm, +10° (looking sideways)",
     "lidar (en el plano de su altura)": "lidar (in the plane at its height)",
@@ -305,12 +305,12 @@ def spacing():
 # ---------- 5. the proposal on R2, from above ----------
 R2_SENSORS = [   # (type, x forward m, y left m, yaw deg + = left, how far it is drawn m): all 9, symmetric,
     # each one only where the lidar does not look (the lidar has the front)
-    (TOF, 0.22, 0.0, 0.0, 1.2),                                             # ahead, high (65 cm, up): tables
-    (TOF, 0.23, 0.0, 0.0, 0.24),                                            # floor (20 cm, 40 deg down): steps
-    (SONAR, 0.23, 0.0, 0.0, 2.0),                                           # ahead (45 cm): glass
+    (TOF, 0.22, 0.0, 0.0, 1.2),                                             # ahead, skirt (30 cm, 30 deg up): tables
+    (TOF, 0.23, 0.0, 0.0, 0.24),                                            # floor (skirt, 26 cm, 40 deg down): steps
+    (SONAR, 0.23, 0.0, 0.0, 2.0),                                           # ahead (skirt, 28 cm, 10 deg up): glass
     (SONAR, 0.0, 0.34, 90.0, 2.0), (SONAR, 0.0, -0.34, -90.0, 2.0),         # sides, high (60 cm, boosters)
     (TOF, 0.11, 0.29, 90.0, 1.2), (TOF, 0.11, -0.29, -90.0, 1.2),           # sides, low (10 cm, feet)
-    (SONAR, -0.222, 0.060, 170.0, 2.0), (SONAR, -0.222, -0.060, -170.0, 2.0),   # behind (30 cm), crossing
+    (SONAR, -0.222, 0.060, 170.0, 2.0), (SONAR, -0.222, -0.060, -170.0, 2.0),   # behind (25 cm, 10 deg up), crossing
 ]
 LIDAR_Z = 0.24     # the lidar's height on the front leg
 
@@ -351,7 +351,7 @@ def layout_top():
     s.text(cx + 1.95 * scale, cy - 1.72 * scale, "lidar: 200°, 12 m", 13, LIDAR["line"], "middle", "bold")
     s.text(cx + 0.55 * scale, cy - 2.05 * scale, "Al frente, en el centro: un HC-SR04 (cristal),", 12, SONAR["line"],
            "start", "bold")
-    s.text(cx + 0.55 * scale, cy - 1.92 * scale, "un VL53L0X alto (mesas) y uno al suelo (escalones)", 12, TOF["line"],
+    s.text(cx + 0.55 * scale, cy - 1.92 * scale, "un VL53L0X hacia arriba (mesas) y uno al suelo (escalones)", 12, TOF["line"],
            "start")
     s.text(cx, cy + 2.38 * scale, "2 HC-SR04 detrás, mirando a ±170°: se cruzan a 70 cm", 12, SONAR["line"], "middle", "bold")
     s.text(cx, cy + 2.51 * scale, "(el pie central al girar y el paso corto atrás)", 12, SONAR["line"], "middle")
@@ -370,10 +370,10 @@ def layout_top():
 
 
 SIDE = [   # (type, x m, z m, elevation deg + = up, or None: it looks sideways (no cone here), label)
-    (TOF, 0.23, 0.20, -40.0, "VL53L0X de suelo: 20 cm, 40° abajo"),
-    (SONAR, 0.23, 0.45, 10.0, "HC-SR04: 45 cm, +10°"),
-    (TOF, 0.23, 0.65, 20.0, "VL53L0X alto: 65 cm, +20°"),
-    (SONAR, -0.23, 0.30, 180.0, "HC-SR04 de detrás: 30 cm"),
+    (TOF, 0.23, 0.26, -40.0, "VL53L0X de suelo: 26 cm, 40° abajo"),
+    (SONAR, 0.23, 0.28, 10.0, "HC-SR04: 28 cm, +10°"),
+    (TOF, 0.23, 0.30, 30.0, "VL53L0X hacia arriba: 30 cm, +30° (mesas)"),
+    (SONAR, -0.23, 0.25, 170.0, "HC-SR04 de detrás: 25 cm, +10°"),
     (SONAR, 0.0, 0.60, None, "HC-SR04 laterales: 60 cm (miran a los lados)"),
     (TOF, 0.0, 0.10, None, "VL53L0X laterales: 10 cm, +10° (miran a los lados)"),
 ]
@@ -446,8 +446,8 @@ def side_heights():
         px, py = at(x, z)
         s.circle(px, py, 4, sens["line"])
     # labels, beside each sensor
-    for (sens, x, z, elev, label), (lx_, lz_, anchor) in zip(SIDE, ((0.33, 0.20, "start"), (0.95, 0.56, "start"),
-                                                                (0.32, 1.02, "start"), (-0.30, 0.92, "end"),
+    for (sens, x, z, elev, label), (lx_, lz_, anchor) in zip(SIDE, ((0.33, 0.13, "start"), (1.15, 0.42, "start"),
+                                                                (0.32, 1.02, "start"), (-0.30, 1.22, "end"),
                                                                 (-1.25, -0.22, "start"), (-1.25, -0.30, "start"))):
         px, py = at(lx_, lz_)
         s.text(px, py, label, 12, sens["line"], anchor, "bold")

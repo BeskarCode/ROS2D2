@@ -214,12 +214,12 @@ ve también el otro. Cada sensor mira hacia fuera desde donde va montado.
 
 | Sensores | Dónde | Hacia dónde | Para qué |
 |---|---|---|---|
-| 1 HC-SR04 | Frente, centro, 45 cm | Al frente, 10° hacia arriba | Cristal, espejos, lo que el lidar no ve |
-| 1 VL53L0X | Frente, centro, 65 cm | Al frente, 20° hacia arriba | El borde de las mesas |
-| 1 VL53L0X | Frente, centro, 20 cm | 40° hacia abajo | Sensor de suelo: escalones y huecos |
+| 1 HC-SR04 | Frente, centro, en la falda, 28 cm | Al frente, 10° hacia arriba | Cristal, espejos, lo que el lidar no ve |
+| 1 VL53L0X | Frente, centro, en la falda, 30 cm | Al frente, 30° hacia arriba | El borde de las mesas |
+| 1 VL53L0X | Frente, centro, en la falda, 26 cm | 40° hacia abajo | Sensor de suelo: escalones y huecos |
 | 2 HC-SR04 | Laterales, 60 cm (piezas de los boosters) | ±90° | La parte ancha del cuerpo al girar: mesas, sillas, personas |
 | 2 VL53L0X | Laterales, 10 cm, por fuera de los foot | ±90°, 10° hacia arriba | Lo bajo al girar: rodapiés, patas, la base de un sofá |
-| 2 HC-SR04 | Detrás, a ±165° del frente (12 cm entre ellos), 30 cm | ±170°: un poco hacia el centro | El pie central al girar y el paso corto hacia atrás |
+| 2 HC-SR04 | Detrás, a ±165° del frente (12 cm entre ellos), 25 cm | ±170°: un poco hacia el centro, 10° hacia arriba | El pie central al girar y el paso corto hacia atrás |
 
 Los ángulos van como en la consola: 0° al frente, positivo a la izquierda (±170° es 10° a cada lado de
 justo detrás).
@@ -227,7 +227,7 @@ justo detrás).
 Por qué así:
 
 - **Delante** manda el lidar. Los tres sensores del centro solo vigilan lo que él no ve: el cristal
-  (HC-SR04), lo alto (VL53L0X a 65 cm) y el suelo (VL53L0X inclinado).
+  (HC-SR04), lo alto (VL53L0X inclinado 30° hacia arriba) y el suelo (VL53L0X inclinado).
 - **A los lados**, cada lado queda cubierto **a dos alturas**: el HC-SR04 a 60 cm llega a 3 m y ve
   el hueco antes de girar; el VL53L0X de abajo ve lo bajo y frena rápido. A 60 cm, con su cono de 30°,
   el HC-SR04 no toca el suelo hasta unos 2,2 m: no da falsos obstáculos. El VL53L0X de abajo va
