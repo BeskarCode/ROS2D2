@@ -38,6 +38,7 @@ from std_srvs.srv import SetBool
 from r2_pico_bridge import board_settings
 from r2_pico_bridge.protocol import cfg_line, imu_line, parse, split_lines
 from r2_sensors.config import Reloader, config_path
+from r2_sensors.latest import Latest
 from r2_sensors.range_summary import RangeSummary, publish_if_due
 
 STATES = {"O": "ok", "N": "not_responding"}
@@ -87,8 +88,7 @@ class PicoBridge(Node):
         self.settings_supported = None   # None = not known yet; False = old firmware (ERR unknown)
         self.display = None         # what the board's display shows (DS): off, logo, all, VL1..US5, IMU
         # the IMU page (fw 0.4.0): the last /imu/data and /imu/status, sent as IMU lines while DS IMU
-        self.imu_msg = None
-        self.imu_at = 0.0           # when the last /imu/data came (monotonic)
+        self.imu_in = Latest(Imu)   # the newest /imu/data, kept raw (send_imu deserializes it)
         self.imu_connected = False
         self.imu_levelled = False
         # the board mirror (MIR, proto 3): asked for by the console every ~2 s while System shows it
@@ -375,8 +375,9 @@ class PicoBridge(Node):
             self._write(msg.data + NL)
 
     # ---- the IMU page ----
-    def on_imu(self, msg):
-        self.imu_msg, self.imu_at = msg, time.monotonic()
+    def on_imu(self, data):
+        # raw: 100 a second come, send_imu uses the newest 5 times a second (deserialized then)
+        self.imu_in.put(time.monotonic(), data)
 
     def on_imu_status(self, msg):
         try:
@@ -393,14 +394,16 @@ class PicoBridge(Node):
         /imu/data is listened to only while the page shows: 100 messages a second otherwise wasted."""
         want = self.display == "IMU" and self.ser is not None
         if want and self.imu_sub is None:
-            self.imu_sub = self.create_subscription(Imu, "/imu/data", self.on_imu, qos_profile_sensor_data)
+            self.imu_in = Latest(Imu)
+            self.imu_sub = self.create_subscription(Imu, "/imu/data", self.on_imu, qos_profile_sensor_data, raw=True)
         elif not want and self.imu_sub is not None:
             self.destroy_subscription(self.imu_sub)
-            self.imu_sub, self.imu_msg = None, None
+            self.imu_sub = None
         if not want:
             return
-        m = self.imu_msg
-        fresh = m is not None and time.monotonic() - self.imu_at < 1.0
+        got = self.imu_in.peek()
+        m = got[1] if got else None
+        fresh = m is not None and time.monotonic() - got[0] < 1.0
         if fresh:
             o = m.orientation
             q, rate = (o.x, o.y, o.z, o.w), m.angular_velocity.z
