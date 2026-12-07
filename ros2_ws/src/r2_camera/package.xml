@@ -10,6 +10,7 @@
   <author>NandoMadrid</author>
 
   <exec_depend>rclpy</exec_depend>
+  <exec_depend>r2_sensors</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>launch</exec_depend>

@@ -193,15 +193,8 @@ class RemoteFacesNode(Node):
 
 
 def main():
-    rclpy.init()
-    node = RemoteFacesNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    from r2_nav.spin import run      # the EventsExecutor where this ROS has it
+    run(RemoteFacesNode)
 
 
 if __name__ == "__main__":

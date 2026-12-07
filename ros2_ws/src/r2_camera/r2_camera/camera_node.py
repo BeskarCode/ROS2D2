@@ -227,15 +227,8 @@ class CameraNode(Node):
 
 
 def main():
-    rclpy.init()
-    node = CameraNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    from r2_sensors.spin import run      # the EventsExecutor where this ROS has it
+    run(CameraNode)
 
 
 if __name__ == "__main__":

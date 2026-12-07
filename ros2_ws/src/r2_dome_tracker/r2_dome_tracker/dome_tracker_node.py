@@ -227,6 +227,10 @@ class DomeTrackerNode(Node):
     def dome_angle(self):
         return self.dome.angle(self._now())
 
+    def on_exit(self):
+        """run() calls it before destroying the node, while it can still publish: stop the dome."""
+        self.pub_speed.publish(Int16(data=0))
+
     def _tick(self):
         self._step(self._now())
         self.pub_angle.publish(Float32(data=float(self.dome_angle)))
@@ -258,17 +262,8 @@ class DomeTrackerNode(Node):
 
 
 def main():
-    rclpy.init()
-    node = DomeTrackerNode()
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
-        pass
-    finally:
-        if rclpy.ok():          # after an external shutdown the context is gone
-            node.pub_speed.publish(Int16(data=0))
-        node.destroy_node()
-        rclpy.try_shutdown()
+    from r2_sensors.spin import run      # the EventsExecutor where this ROS has it
+    run(DomeTrackerNode)
 
 
 if __name__ == "__main__":
