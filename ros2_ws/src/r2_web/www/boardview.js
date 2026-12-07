@@ -87,7 +87,7 @@ export function createBoardView(root) {
   let visible = false, askTimer = null;
   let pico = null, picoAt = 0, mega = false, sensors = {}, lidarDevice = false, cameras = [], piTemp = null;
   let net = {}, netAt = 0;     // the network cameras' answers (api/domecams)
-  const ranges = {}, rangeSubs = new Map();   // name -> callback, only while on screen
+  const ranges = {};
   let mirror = { leds: null, fb: null, display_on: false, supported: null };
 
   // ---------- the strip ----------
@@ -206,24 +206,19 @@ export function createBoardView(root) {
     if (visible) showBoard();
   });
   subscribe('/mega/connected', 'std_msgs/msg/Bool', (m) => { mega = m.data; if (visible) showStrip(); });
-  // The sensors' /range only while the board is on screen (rosbridge pays for every message)
-  function subscribeRanges() {
-    if (!visible) return;
-    for (const [name, s] of Object.entries(sensors)) {
-      if (!s || !s.pico || rangeSubs.has(name)) continue;
-      const cb = (m) => {     // rosbridge sends inf as null
-        ranges[name] = { range: m.range == null ? Infinity : m.range, at: Date.now() };
-      };
-      rangeSubs.set(name, cb);
-      subscribe(`/range/${name}`, 'sensor_msgs/msg/Range', cb, 200);
-    }
+  // Every sensor's reading in one /ranges message (r2_sensors/range_summary.py), only while the board
+  // is on screen: rosbridge receives every message of a topic it is subscribed to. null = inf.
+  function onRanges(m) {
+    let d;
+    try { d = JSON.parse(m.data); } catch { return; }
+    const now = Date.now();
+    for (const [name, r] of Object.entries(d)) ranges[name] = { range: r == null ? Infinity : r, at: now };
   }
   async function loadSources() {
     try {
       const s = await (await fetch('api/sensors', { cache: 'no-store' })).json();
       sensors = s.sensors || {};
       lidarDevice = !!s.lidar_device;
-      subscribeRanges();
     } catch { /* restarting */ }
     try {
       const c = await (await fetch('api/cameras', { cache: 'no-store' })).json();
@@ -260,14 +255,14 @@ export function createBoardView(root) {
     pi(api) { piTemp = api && api.temp_c != null ? api.temp_c : piTemp; if (visible) showStrip(); },
     show() {
       visible = true;
+      subscribe('/ranges', 'std_msgs/msg/String', onRanges, 200);
       advertise('/pico/command', 'std_msgs/msg/String');     // ready before the first press
       clearTimeout(askTimer); ask(); showStrip(); showBoard();
     },
     // No "false" on leaving: another tab may still be looking. The bridge stops 5 s after the last request.
     hide() {
       visible = false; clearTimeout(askTimer); up();
-      for (const [name, cb] of rangeSubs) unsubscribe(`/range/${name}`, cb);
-      rangeSubs.clear();
+      unsubscribe('/ranges', onRanges);
     },
   };
 }

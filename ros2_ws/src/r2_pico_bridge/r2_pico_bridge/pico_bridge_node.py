@@ -8,6 +8,9 @@
                                      reads anything out of [min, max] as "nothing there".
                                      One that does not answer publishes nothing, so whoever
                                      listens sees it go quiet (never "the way is clear").
+  out  /ranges       std_msgs/String     every sensor's newest reading in one JSON for the web console,
+                                     10 a second at most and only while somebody listens
+                                     (r2_sensors.range_summary)
   out  /pico/connected  std_msgs/Bool     latched
   out  /pico/state      std_msgs/String   JSON, every second and on change:
        {"connected", "firmware", "config_error", "sensors": {name: ok|not_responding|waiting}}
@@ -35,6 +38,7 @@ from std_srvs.srv import SetBool
 from r2_pico_bridge import board_settings
 from r2_pico_bridge.protocol import cfg_line, imu_line, parse, split_lines
 from r2_sensors.config import Reloader, config_path
+from r2_sensors.range_summary import RangeSummary, publish_if_due
 
 STATES = {"O": "ok", "N": "not_responding"}
 NL = "\n"
@@ -102,6 +106,8 @@ class PicoBridge(Node):
         self.connected = None
         self.last_json = None
         self.pub_range = {}
+        self.summary = RangeSummary()
+        self.pub_ranges = self.create_publisher(String, "/ranges", 10)
         self.pub_state = self.create_publisher(String, "/pico/state", 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub_connected = self.create_publisher(Bool, "/pico/connected", latched)
@@ -316,6 +322,7 @@ class PicoBridge(Node):
 
     def on_readings(self, items):
         stamp = self.get_clock().now().to_msg()
+        now = time.monotonic()
         with self.lock:
             names, status, fixed = self.names, self.status, self.range_fixed
         for i, mm in items:
@@ -328,6 +335,8 @@ class PicoBridge(Node):
             m.header.stamp = stamp
             m.header.frame_id = frame_id
             self.pub_range[name].publish(m)
+            self.summary.put(name, m.range, now)
+        publish_if_due(self.summary, self.pub_ranges, now, lambda text: String(data=text))
 
     # --- the carrier board's settings (pico_board.yaml) and actions -------------------
 

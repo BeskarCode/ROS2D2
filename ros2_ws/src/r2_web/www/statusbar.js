@@ -2,7 +2,7 @@
 // The header's status pills, the same on every page (statuspills.js decides what they say). Each page
 // imports this: it puts them right after the section links and keeps them up to date from ROS.
 import { connect, subscribe } from './rosbridge.js';
-import { statusPills } from './statuspills.js';
+import { scanAgeOf, statusPills } from './statuspills.js';
 
 const st = { ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null };
 let box = null, heartAt = 0, started = false;
@@ -32,12 +32,17 @@ function start() {
   nav.after(box);
   render();
   connect(() => { if (!heartAt) heartAt = Date.now(); render(); });   // the shared socket; the heartbeat keeps it honest
-  subscribe('/web/heartbeat', 'std_msgs/msg/String', () => { heartAt = Date.now(); });
+  // the heartbeat also says how long ago the last /scan came (r2_web/heartbeat.py): the lidar pill
+  // without subscribing to /scan, whose every scan rosbridge would deserialize
+  subscribe('/web/heartbeat', 'std_msgs/msg/String', (m) => {
+    heartAt = Date.now();
+    const age = scanAgeOf(m.data);
+    if (age != null) st.scanAt = heartAt - age * 1000;
+  });
   subscribe('/mega/connected', 'std_msgs/msg/Bool', (m) => { st.mega = m.data; render(); });
   subscribe('/pico/state', 'std_msgs/msg/String', (m) => {
     try { st.pico = JSON.parse(m.data); st.picoAt = Date.now(); } catch { /* ignore */ }
   }, 1000);
-  subscribe('/scan', 'sensor_msgs/msg/LaserScan', () => { st.scanAt = Date.now(); }, 2000);
   subscribe('/r2/auto_mode', 'std_msgs/msg/Bool', (m) => { st.auto = m.data; render(); });
   subscribe('/r2/mode', 'std_msgs/msg/String', (m) => { st.mode = m.data; render(); });
   subscribe('/mega/pads', 'std_msgs/msg/String', (m) => {

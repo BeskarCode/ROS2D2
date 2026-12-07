@@ -70,6 +70,8 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Empty, String
 from std_srvs.srv import Empty as EmptySrv, SetBool
 
@@ -91,6 +93,7 @@ from r2_web.domecam_ota import MAX_FIRMWARE, DomecamOta, base_url
 from r2_web.http_body import MAX_BODY, BadBody, body_length, origin_ok, own_names
 from r2_web.http_cache import cache_control, etag
 from r2_web.ws_probe import probe
+from r2_web.heartbeat import heartbeat_json
 from r2_web import wifi_api
 from r2_web.sensors_api import save_sensors, sensors_payload, set_enabled
 from r2_web.system_api import addresses, system_payload
@@ -401,7 +404,12 @@ class WebServerNode(Node):
         # still passes it on (it can stay alive and silent after an rclpy race when a page closes)
         self.declare_parameter("ws_port", 9090)
         self.pub_heartbeat = self.create_publisher(String, "/web/heartbeat", 1)
-        self.create_timer(1.0, lambda: self.pub_heartbeat.publish(String(data=str(int(time.time())))))
+        # The heartbeat also says how long ago the last /scan came, for the status bar's lidar pill:
+        # the pages subscribed to /scan just for that, and rosbridge deserialized all 10 scans a
+        # second to send one every 2 s. Here it is a raw subscription: only the time is kept.
+        self.scan_at = None
+        self.create_subscription(LaserScan, "/scan", self._on_scan_raw, qos_profile_sensor_data, raw=True)
+        self.create_timer(1.0, self._heartbeat)
         threading.Thread(target=self._watch_rosbridge, daemon=True).start()
         Handler.domecam_ota = DomecamOta(autonomous=self._autonomous)
         Handler.firmware = FirmwareJob(release=self._release, pico_state=lambda: self._latest("/pico/state", 3.0),
@@ -411,6 +419,12 @@ class WebServerNode(Node):
         self.httpd.daemon_threads = True
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.get_logger().info(f"Web console on http://<this machine>:{port}/ (serving {root})")
+
+    def _on_scan_raw(self, _data):
+        self.scan_at = time.monotonic()
+
+    def _heartbeat(self):
+        self.pub_heartbeat.publish(String(data=heartbeat_json(time.time(), time.monotonic(), self.scan_at)))
 
     def _remember(self, topic, msg):
         try:

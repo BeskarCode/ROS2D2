@@ -57,7 +57,6 @@ export function createSensorsTab({ status }) {
   let picoAt = 0;
   let simWorld = false;     // the navigation simulator publishes the /range topics instead
   const ranges = {};        // name -> { range (m, Infinity = nothing in range), at }
-  const rangeSubs = new Map();   // name -> its callback, subscribed only while the tab is on screen
 
   const map = createSensorMap($('smap'), {
     onSelect: (name) => { selected = name; renderList(); redraw(); },
@@ -126,7 +125,6 @@ export function createSensorsTab({ status }) {
       status(`sensors.yaml: ${api.error}. Fix it in the File tab.`, 'bad');
       errorCb();
     }
-    subscribeRanges();
     refreshUsb();
     await checkLidar();       // through rosbridge: may take a moment, or not answer
     renderList();
@@ -319,24 +317,18 @@ export function createSensorsTab({ status }) {
   }
   // so a Pico or a reading that went quiet shows it
   setInterval(() => { showPico(); live(); }, 1000);
-  // Each sensor's /range only while this tab is on screen (9 of them came to ~105 messages a second)
-  function subscribeRanges() {
-    if (!visible) return;
-    for (const s of sensors) {
-      if (isLidar(s) || rangeSubs.has(liveName(s))) continue;
-      const name = liveName(s);
-      // rosbridge sends inf (nothing in range) as null
-      const cb = (m) => {
-        ranges[name] = { range: m.range == null ? Infinity : m.range, at: Date.now() };
-        live();
-      };
-      rangeSubs.set(name, cb);
-      subscribe(`/range/${name}`, 'sensor_msgs/msg/Range', cb, 100);
-    }
+  // Every sensor's reading in one /ranges message (r2_sensors/range_summary.py), only while this tab
+  // is on screen: the 9 /range/<name> topics came to ~105 messages a second through rosbridge.
+  // A sensor left out of it has no reading now (it goes stale here as before); null = nothing in range.
+  function onRanges(m) {
+    let d;
+    try { d = JSON.parse(m.data); } catch { return; }
+    const now = Date.now();
+    for (const [name, r] of Object.entries(d)) ranges[name] = { range: r == null ? Infinity : r, at: now };
+    live();
   }
   function unsubscribeLive() {
-    for (const [name, cb] of rangeSubs) unsubscribe(`/range/${name}`, cb);
-    rangeSubs.clear();
+    unsubscribe('/ranges', onRanges);
     unsubscribe('/scan_raw', onScanRaw);
   }
 
@@ -722,7 +714,6 @@ export function createSensorsTab({ status }) {
     loaded = { ...loaded, file: res.file, saved: true, yaml: text ?? toYaml() };
     if (text == null) {                 // the Pi knows them by these names now (a File save reloads)
       for (const t of sensors) t.savedName = t.name;
-      subscribeRanges();
     }
     status(`Saved in ${res.file}. The sensor poses follow at once.${res.lidar_restarted ? ' The lidar restarts with its new settings (a few seconds without /scan).' : ''}`, 'ok');
     return true;
@@ -781,7 +772,7 @@ export function createSensorsTab({ status }) {
     show() {
       visible = true; $('save').disabled = locked; view3d.resize(); redraw();
       subscribe('/scan_raw', 'sensor_msgs/msg/LaserScan', onScanRaw, 500);
-      subscribeRanges();
+      subscribe('/ranges', 'std_msgs/msg/String', onRanges, 100);
     },
     hide() {
       if (visible) unsubscribeLive();

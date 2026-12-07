@@ -37,6 +37,7 @@ from tf2_msgs.msg import TFMessage
 
 from r2_shadow_bridge.protocol import units_to_twist
 from r2_sensors.config import Reloader, config_path
+from r2_sensors.range_summary import RangeSummary, publish_if_due
 from r2_nav.modes import MODES
 from r2_sim.world import ROOMS, SensorSim, World, blocked_move, parse_foot, sensors_to_publish, step_pose
 
@@ -77,6 +78,8 @@ class SimWorld(Node):
         self.create_subscription(String, "/r2/mode", self._on_mode, latched)
         self.create_timer(1 / 15, self._marker_tick)
         self.pub_range = {}
+        self.summary = RangeSummary()     # /ranges for the web console, as pico_bridge sends it
+        self.pub_ranges = self.create_publisher(String, "/ranges", 10)
         self.create_subscription(String, "/mega/tx", self._on_tx, 50)
         self.create_subscription(String, "/sim/world_cmd", self._on_cmd, 10)
         self._sensors_changed()
@@ -241,6 +244,8 @@ class SimWorld(Node):
                 r.min_range, r.max_range = s["range_min"], s["range_max"]
                 r.range = math.inf if d is None else float(d)
                 self.pub_range[name].publish(r)
+                self.summary.put(name, r.range, time.monotonic())
+        publish_if_due(self.summary, self.pub_ranges, time.monotonic(), lambda text: String(data=text))
 
     def _publish_world(self):
         scenes = sorted(f[:-5] for f in os.listdir(SCENES) if f.endswith(".json")) if os.path.isdir(SCENES) else []

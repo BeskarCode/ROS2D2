@@ -43,3 +43,12 @@ export function statusPills(s, now) {
   out.push(pill('mode', 'fa-gamepad', `Mode: ${mode}`, modeCls, 'The automatic mode on, or face tracking (Setup → Modes)', 'setup.html#modes'));
   return out;
 }
+
+/** Seconds since the last /scan from a /web/heartbeat ({"t", "scan_age"}), or null (none yet, or an
+ *  older heartbeat that was only the time). */
+export function scanAgeOf(data) {
+  try {
+    const d = JSON.parse(data);
+    return d && typeof d.scan_age === 'number' ? d.scan_age : null;
+  } catch { return null; }
+}
