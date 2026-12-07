@@ -1,13 +1,15 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 """The sensor placement guide's drawings (SVG), to scale, from the same numbers ROS2D2 uses.
 
-    python hardware/sensor_mounts/guide/make_beams.py      -> hardware/sensor_mounts/img/guia_*.svg
+    python hardware/sensor_mounts/guide/make_beams.py
+        -> hardware/sensor_mounts/img/guia_*.svg (castellano) and guide_*.svg (English)
 
 VL53L0X: 25 deg, 3 cm - 1.2 m. HC-SR04: 30 deg, 2 cm - 3 m (r2_sensors/config.py TYPES, firmware
 Measure.h). Floor sensor: pitch > 30 deg, floor distance = z / sin(pitch) (r2_nav/nav_core.py).
 """
 import math
 import os
+import re
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "img")
 TOF = {"name": "VL53L0X", "fov": 25.0, "max": 1.2, "fill": "#a371f7", "line": "#7d4fd6"}
@@ -54,9 +56,82 @@ class Svg:
                f"height='{self.h}'>\n<title>{self.title}</title>\n"
                f"<rect width='100%' height='100%' fill='#ffffff'/>\n{body}\n</svg>\n")
         os.makedirs(OUT, exist_ok=True)
-        with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="\n") as f:
-            f.write(svg)
-        print("wrote", name)
+        for fname, text in ((name, svg), (EN_NAMES[name], english(svg))):
+            with open(os.path.join(OUT, fname), "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            print("wrote", fname)
+
+
+EN_NAMES = {"guia_conos_arriba.svg": "guide_cones_top.svg", "guia_suelo_lado.svg": "guide_floor_side.svg",
+            "guia_sensor_suelo.svg": "guide_floor_sensor.svg", "guia_separacion.svg": "guide_spacing.svg",
+            "guia_propuesta_r2.svg": "guide_proposal_r2.svg"}
+# The drawings are made in Spanish; the English copy swaps every text (and 0,5 -> 0.5)
+EN = {
+    "Los conos del VL53L0X y del HC-SR04 vistos desde arriba, a escala": "The VL53L0X and HC-SR04 cones seen from above, to scale",
+    "Vistos desde arriba, a escala": "Seen from above, to scale",
+    "Los dos sensores en el mismo punto, mirando a la derecha. Cada cono llega hasta donde ROS2D2 corta su alcance.":
+        "Both sensors at the same point, looking right. Each cone reaches as far as ROS2D2 cuts its range.",
+    "VL53L0X: 25°, hasta 1,2 m": "VL53L0X: 25°, up to 1.2 m",
+    "HC-SR04: ~30°, hasta 3 m": "HC-SR04: ~30°, up to 3 m",
+    "Una propuesta de colocación en R2, vista desde arriba": "A placement proposal for R2, seen from above",
+    "Una propuesta para R2, desde arriba": "A proposal for R2, from above",
+    "Frente hacia arriba, a escala. Los HC-SR04 se dibujan hasta 2 m (llegan a 3 m) y el lidar, hasta 2,4 m (llega a 12 m).":
+        "Front up, to scale. The HC-SR04 are drawn to 2 m (they reach 3 m) and the lidar to 2.4 m (it reaches 12 m).",
+    "HC-SR04 al frente": "HC-SR04 at the front",
+    "(cristal, lejos)": "(glass, far away)",
+    "3 VL53L0X al frente,": "3 VL53L0X at the front,",
+    "separados 25°": "25° apart",
+    "HC-SR04 izq.": "HC-SR04 left",
+    "HC-SR04 der.": "HC-SR04 right",
+    "HC-SR04 detrás:": "HC-SR04 at the back:",
+    "poder ir marcha atrás": "so R2 can back up",
+    "HC-SR04 atrás der.:": "HC-SR04 back right:",
+    "esquinas al girar": "corners when turning",
+    "VL53L0X (el cuarto mira al suelo: no se ve desde arriba)": "VL53L0X (the fourth looks at the floor: not seen from above)",
+    "lidar (en el plano de su altura)": "lidar (in the plane at its height)",
+    "Los lados del cuerpo y los foot quedan fuera del lidar.": "The body's sides and the foot are outside the lidar's view.",
+    "El sensor de suelo: un VL53L0X inclinado hacia abajo": "The floor sensor: a VL53L0X tilted down",
+    "El sensor de suelo (escalones y cosas bajas)": "The floor sensor (steps and low things)",
+    "Un VL53L0X inclinado más de 30° hacia abajo. Ejemplo: a 10 cm del suelo e inclinado 45°.":
+        "A VL53L0X tilted more than 30° down. Example: 10 cm above the floor, tilted 45°.",
+    "escalón": "step",
+    "VL53L0X, 45° hacia abajo": "VL53L0X, 45° down",
+    "mira 10 cm por delante": "looks 10 cm ahead",
+    "lee 14 cm en suelo plano": "reads 14 cm on a flat floor",
+    "Lo que hace la navegación:": "What the navigation does:",
+    "• lee menos del 80 % (11 cm): algo bajo delante → para": "• reads under 80 % (11 cm): something low ahead → stops",
+    "• lee más del 140 % (20 cm) o nada: escalón o agujero → para": "• reads over 140 % (20 cm) or nothing: a step or a hole → stops",
+    "Mira por delante = altura ÷ tan(inclinación)": "Looks ahead = height ÷ tan(tilt)",
+    "Lee en suelo plano = altura ÷ sen(inclinación)": "Reads on a flat floor = height ÷ sin(tilt)",
+    "Tiene que mirar más lejos de lo que R2 tarda en frenar.": "It must look further ahead than R2 needs to stop.",
+    "Separación entre dos sensores: sin hueco y con hueco": "Spacing between two sensors: no gap and a gap",
+    "Separación entre sensores": "Spacing between sensors",
+    "Dos VL53L0X en el mismo punto, vistos desde arriba. Separados como mucho el ancho del cono, no queda hueco.":
+        "Two VL53L0X at the same point, seen from above. Spaced at most one cone width apart, there is no gap.",
+    "25° entre ellos: sin hueco": "25° apart: no gap",
+    "50° entre ellos: hueco en el medio": "50° apart: a gap in the middle",
+    "no lo ve": "neither",
+    "ninguno": "sees it",
+    "Dónde toca el suelo el cono de cada sensor, según su altura": "Where each sensor's cone meets the floor, by its height",
+    "De lado: dónde toca el suelo cada cono": "From the side: where each cone meets the floor",
+    "Sensor mirando al frente; se dibuja la mitad de abajo del cono (línea discontinua: su eje). Desde el punto rojo lee el suelo como un obstáculo.":
+        "Sensor looking straight ahead; the lower half of the cone is drawn (dashed line: its axis). From the red dot on it reads the floor as an obstacle.",
+    "suelo": "floor",
+    "Punto rojo: donde el borde de abajo del cono toca el suelo (altura ÷ tan(medio cono)). Sin punto: no llega a tocarlo dentro de su alcance.":
+        "Red dot: where the cone's lower edge meets the floor (height ÷ tan(half cone)). No dot: it does not reach it within its range.",
+}
+EN_PATTERNS = [(re.compile(r"^(\d+) cm de ancho$"), r"\1 cm wide"), (re.compile(r"^alcance (.+)$"), r"range \1")]
+
+
+def english(svg):
+    def tr(m):
+        text = m.group(2)
+        out = EN.get(text, text)
+        for pat, rep in EN_PATTERNS:
+            out = pat.sub(rep, out)
+        out = re.sub(r"(\d),(\d)", r"\1.\2", out)
+        return m.group(1) + out + m.group(3)
+    return re.sub(r"(<(?:text|title)[^>]*>)([^<]*)(</)", tr, svg)
 
 
 def sector(cx, cy, heading_deg, fov_deg, r, steps=24):
@@ -254,7 +329,7 @@ def layout_top():
         px, py = at(x, y)
         s.circle(px, py, 4, sens["line"])
     # labels, in the empty spaces
-    s.text(cx + 1.75 * scale, cy - 2.05 * scale, "lidar: 200°, 12 m", 13, LIDAR["line"], "middle", "bold")
+    s.text(cx + 1.95 * scale, cy - 1.72 * scale, "lidar: 200°, 12 m", 13, LIDAR["line"], "middle", "bold")
     s.text(cx + 0.58 * scale, cy - 2.05 * scale, "HC-SR04 al frente", 12, SONAR["line"], "start", "bold")
     s.text(cx + 0.58 * scale, cy - 1.92 * scale, "(cristal, lejos)", 12, SONAR["line"], "start")
     s.text(cx + 0.62 * scale, cy - 1.05 * scale, "3 VL53L0X al frente,", 12, TOF["line"], "start", "bold")

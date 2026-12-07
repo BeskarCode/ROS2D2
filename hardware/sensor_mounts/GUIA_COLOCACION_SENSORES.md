@@ -1,5 +1,7 @@
 # Dónde colocar los sensores de distancia
 
+*In English: [SENSOR_PLACEMENT_GUIDE.md](SENSOR_PLACEMENT_GUIDE.md)*
+
 Guía para decidir dónde poner en R2 los dos tipos de sensores de distancia de ROS2D2, el **VL53L0X**
 (láser) y el **HC-SR04** (ultrasonidos): qué alcance tienen, qué ven y qué no, y cómo combinarlos con
 el lidar para que R2 no se deje huecos.

@@ -25,7 +25,7 @@
 <circle cx='480.8' cy='440.0' r='4.0' fill='#b7830c' stroke='none' stroke-width='1'/>
 <circle cx='450.0' cy='469.4' r='4.0' fill='#b7830c' stroke='none' stroke-width='1'/>
 <circle cx='466.8' cy='463.8' r='4.0' fill='#b7830c' stroke='none' stroke-width='1'/>
-<text x='695.0' y='153.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13' fill='#238636' text-anchor='middle' font-weight='bold'>lidar: 200°, 12 m</text>
+<text x='723.0' y='199.2' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='13' fill='#238636' text-anchor='middle' font-weight='bold'>lidar: 200°, 12 m</text>
 <text x='531.2' y='153.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#b7830c' text-anchor='start' font-weight='bold'>HC-SR04 al frente</text>
 <text x='531.2' y='171.2' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#b7830c' text-anchor='start' font-weight='normal'>(cristal, lejos)</text>
 <text x='536.8' y='293.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#7d4fd6' text-anchor='start' font-weight='bold'>3 VL53L0X al frente,</text>
