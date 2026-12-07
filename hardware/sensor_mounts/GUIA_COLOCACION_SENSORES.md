@@ -187,7 +187,7 @@ una franja que no ve ninguno.
 El lidar va en la pata delantera y ve **200°** en un plano a su altura. Los sensores sirven sobre todo
 para:
 
-1. **Lo que está por debajo del plano del lidar**: escalones, pies, juguetes, patas bajas. Un
+1. **Lo que está por debajo del plano del lidar**: escalones, los pies de la gente, juguetes, patas bajas. Un
    VL53L0X bajo mirando al frente o al suelo.
 2. **Lo que el lidar no ve**: el lidar es infrarrojo como el VL53L0X, así que tampoco ve bien el
    cristal ni el negro mate. Un **HC-SR04 al frente** cubre eso.
