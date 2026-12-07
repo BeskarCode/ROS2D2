@@ -201,7 +201,7 @@ what the lidar already sees. The sensors go **where the lidar does not reach**:
 3. **The sides**, where R2 brushes things when it turns on the spot, at two heights: low down (the
    feet, the base of furniture) and at the boosters (the widest part of the body).
 4. **Behind**, where R2's body hides it from the lidar. R2 hardly ever backs up (only a short step to
-   look for another way), but when it turns the centre foot sweeps sideways, and with no sensor behind
+   look for another way), but when it turns the back of the feet sweeps sideways, and with no sensor behind
    it cannot back up at all.
 
 ### A proposal for R2
@@ -215,8 +215,8 @@ the other side sees too. Each sensor looks straight out from where it is mounted
 | 1 VL53L0X | Front, centre, on the skirt, 30 cm | Ahead, 30° up | Table edges |
 | 1 VL53L0X | Front, centre, on the skirt, 26 cm | 40° down | Floor sensor: steps and holes |
 | 2 HC-SR04 | Sides, 60 cm (the booster pieces) | ±90° | The wide part of the body when turning: tables, chairs, people |
-| 2 VL53L0X | Sides, 20 cm, outside the feet | ±90°, 5° up | Low things when turning: skirting boards, legs, the base of a sofa |
-| 2 HC-SR04 | Back, at ±165° from the front (12 cm apart), 25 cm | ±170°: a little towards the centre, 10° up | The centre foot when turning and the short step back |
+| 2 VL53L0X | Sides, 20 cm, on the outer face of each foot (about 38 cm from the centre) | ±90°, 5° up | Low things when turning: skirting boards, legs, the base of a sofa |
+| 2 HC-SR04 | Back, at ±165° from the front (12 cm apart), 25 cm | ±170°: a little towards the centre, 10° up | The back of the feet when turning and the short step back |
 
 The angles are as in the console: 0° ahead, positive to the left (±170° is 10° either side of
 straight behind).

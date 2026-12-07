@@ -204,7 +204,7 @@ lidar ya ve. Los sensores van **donde el lidar no llega**:
 3. **Los lados**, por donde R2 roza al girar sobre sí mismo, a dos alturas: abajo (los foot, la base
    de los muebles) y a la altura de los boosters (la parte ancha del cuerpo).
 4. **Detrás**, donde el cuerpo de R2 tapa el lidar. R2 casi no va marcha atrás (solo un paso corto
-   para buscar otro camino), pero al girar el pie central barre hacia los lados, y sin ningún sensor
+   para buscar otro camino), pero al girar la parte de atrás de los foot barre hacia los lados, y sin ningún sensor
    detrás no puede retroceder nada.
 
 ### Una propuesta para R2
@@ -218,8 +218,8 @@ ve también el otro. Cada sensor mira hacia fuera desde donde va montado.
 | 1 VL53L0X | Frente, centro, en la falda, 30 cm | Al frente, 30° hacia arriba | El borde de las mesas |
 | 1 VL53L0X | Frente, centro, en la falda, 26 cm | 40° hacia abajo | Sensor de suelo: escalones y huecos |
 | 2 HC-SR04 | Laterales, 60 cm (piezas de los boosters) | ±90° | La parte ancha del cuerpo al girar: mesas, sillas, personas |
-| 2 VL53L0X | Laterales, 20 cm, por fuera de los foot | ±90°, 5° hacia arriba | Lo bajo al girar: rodapiés, patas, la base de un sofá |
-| 2 HC-SR04 | Detrás, a ±165° del frente (12 cm entre ellos), 25 cm | ±170°: un poco hacia el centro, 10° hacia arriba | El pie central al girar y el paso corto hacia atrás |
+| 2 VL53L0X | Laterales, 20 cm, en la cara de fuera de cada foot (a unos 38 cm del centro) | ±90°, 5° hacia arriba | Lo bajo al girar: rodapiés, patas, la base de un sofá |
+| 2 HC-SR04 | Detrás, a ±165° del frente (12 cm entre ellos), 25 cm | ±170°: un poco hacia el centro, 10° hacia arriba | La parte de atrás de los foot al girar y el paso corto hacia atrás |
 
 Los ángulos van como en la consola: 0° al frente, positivo a la izquierda (±170° es 10° a cada lado de
 justo detrás).

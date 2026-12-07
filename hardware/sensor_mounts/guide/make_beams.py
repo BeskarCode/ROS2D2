@@ -82,7 +82,7 @@ EN = {
     "Al frente, en el centro: un HC-SR04 (cristal),": "Ahead, in the centre: one HC-SR04 (glass),",
     "un VL53L0X hacia arriba (mesas) y uno al suelo (escalones)": "a VL53L0X looking up (tables) and one at the floor (steps)",
     "2 HC-SR04 detrás, mirando a ±170°: se cruzan a 70 cm": "2 HC-SR04 at the back, looking at ±170°: they cross at 70 cm",
-    "(el pie central al girar y el paso corto atrás)": "(the centre foot when turning, and the short step back)",
+    "(la parte de atrás de los foot al girar y el paso corto atrás)": "(the back of the feet when turning, and the short step back)",
     "lado: HC-SR04 a 60 cm": "side: HC-SR04 at 60 cm",
     "y VL53L0X abajo": "and VL53L0X down low",
     "Las alturas de los sensores, vistas de lado": "The sensors' heights, seen from the side",
@@ -308,8 +308,8 @@ R2_SENSORS = [   # (type, x forward m, y left m, yaw deg + = left, how far it is
     (TOF, 0.22, 0.0, 0.0, 1.2),                                             # ahead, skirt (30 cm, 30 deg up): tables
     (TOF, 0.23, 0.0, 0.0, 0.24),                                            # floor (skirt, 26 cm, 40 deg down): steps
     (SONAR, 0.23, 0.0, 0.0, 2.0),                                           # ahead (skirt, 28 cm, 10 deg up): glass
-    (SONAR, 0.0, 0.34, 90.0, 2.0), (SONAR, 0.0, -0.34, -90.0, 2.0),         # sides, high (60 cm, boosters)
-    (TOF, 0.11, 0.29, 90.0, 1.2), (TOF, 0.11, -0.29, -90.0, 1.2),           # sides, low (20 cm, feet)
+    (SONAR, -0.04, 0.42, 90.0, 2.0), (SONAR, -0.04, -0.42, -90.0, 2.0),     # sides, high (60 cm, boosters)
+    (TOF, 0.10, 0.375, 90.0, 1.2), (TOF, 0.10, -0.375, -90.0, 1.2),         # sides, low (20 cm, outside the feet)
     (SONAR, -0.222, 0.060, 170.0, 2.0), (SONAR, -0.222, -0.060, -170.0, 2.0),   # behind (25 cm, 10 deg up), crossing
 ]
 LIDAR_Z = 0.24     # the lidar's height on the front leg
@@ -333,16 +333,16 @@ def layout_top():
         r = min(drawn, reach) * scale
         s.poly(sector(px, py, -yaw, sens["fov"], r), sens["fill"], sens["line"], 0.30 if sens is SONAR else 0.45)
     s.circle(cx, cy, 0.23 * scale, BODY, "#8c959f", 1.5)
-    for fy in (0.25, -0.25):
-        fx, fyy = at(0.0, fy)
-        s.rect(fx - 0.04 * scale, fyy - 0.17 * scale, 0.08 * scale, 0.34 * scale, "#d0d7de", "#8c959f", 4)
+    # the feet as the console draws them (sensormath.js R2.feet): outer feet at x -0.04, y +-0.30,
+    # 15 cm wide and 34 cm long; the centre foot AHEAD (three-leg stance), at x 0.14, 12 x 20 cm
+    for x, y, w, l in ((-0.04, 0.30, 0.15, 0.34), (-0.04, -0.30, 0.15, 0.34), (0.14, 0.0, 0.12, 0.20)):
+        fx, fyy = at(x + l / 2, y + w / 2)
+        s.rect(fx, fyy, w * scale, l * scale, "#d0d7de", "#8c959f", 4)
     for side in (1, -1):                    # the boosters, on the outside of each leg (60 cm up)
-        bx, by = at(0.07, side * (0.34 if side > 0 else 0.29))
-        s.rect(bx, by, 0.05 * scale, 0.14 * scale, "#e6d3a3", "#b08800", 3)
-        tx, ty = at(-0.15, side * 0.40)
+        bx, by = at(0.03, 0.42 if side > 0 else -0.375)
+        s.rect(bx, by, 0.045 * scale, 0.14 * scale, "#e6d3a3", "#b08800", 3)
+        tx, ty = at(-0.20, side * 0.40)
         s.text(tx, ty, "booster", 10, "#7d5e00", "middle")
-    fx, fyy = at(0.17, 0.0)
-    s.rect(fx - 0.05 * scale, fyy - 0.04 * scale, 0.10 * scale, 0.08 * scale, "#d0d7de", "#8c959f", 3)
     s.text(cx, cy + 5, "R2", 15, TEXT, "middle", "bold")
     for sens, x, y, yaw, drawn in R2_SENSORS:
         px, py = at(x, y)
@@ -354,7 +354,7 @@ def layout_top():
     s.text(cx + 0.55 * scale, cy - 1.92 * scale, "un VL53L0X hacia arriba (mesas) y uno al suelo (escalones)", 12, TOF["line"],
            "start")
     s.text(cx, cy + 2.38 * scale, "2 HC-SR04 detrás, mirando a ±170°: se cruzan a 70 cm", 12, SONAR["line"], "middle", "bold")
-    s.text(cx, cy + 2.51 * scale, "(el pie central al girar y el paso corto atrás)", 12, SONAR["line"], "middle")
+    s.text(cx, cy + 2.51 * scale, "(la parte de atrás de los foot al girar y el paso corto atrás)", 12, SONAR["line"], "middle")
     for side in (-1, 1):
         s.text(cx + side * 1.6 * scale, cy - 0.75 * scale, "lado: HC-SR04 a 60 cm", 12, MUTED, "middle", "bold")
         s.text(cx + side * 1.6 * scale, cy - 0.62 * scale, "y VL53L0X abajo", 12, MUTED, "middle")
