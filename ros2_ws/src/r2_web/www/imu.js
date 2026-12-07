@@ -22,19 +22,9 @@ export function createImuTab() {
 
   // ---- status: the pills, the settings as the node has them, what can be pressed ----
   const noNode = () => !st || Date.now() - stAt > 3000;
-  // in the simulation the IMU node is not started: ask once in a while whether the simulation runs
-  let sim = false, simAskedAt = 0;
-  function checkSim() {
-    if (Date.now() - simAskedAt < 5000) return;
-    simAskedAt = Date.now();
-    call('/rosapi/nodes', 'rosapi_msgs/srv/Nodes', {}).then((r) => {
-      sim = !!(r && r.nodes && r.nodes.includes('/sim_world'));
-    });
-  }
   function showStatus() {
     const box = $('imu-pills');
-    if (noNode()) checkSim();
-    box.replaceChildren(...statusPills(st, Date.now() - stAt, sim && noNode()).map(({ text, cls }) => {
+    box.replaceChildren(...statusPills(st, Date.now() - stAt).map(({ text, cls }) => {
       const s = document.createElement('span');
       s.className = `pill ${cls}`;
       s.textContent = text;

@@ -22,9 +22,6 @@ test('bar: centred, clamped', () => { assert.deepEqual(bar(1.5), { left: 50, wid
 test('BUMP_ALARM is 6 m/s²', () => assert.equal(BUMP_ALARM, 6));
 test('statusPills: no status means no node', () => assert.deepEqual(statusPills(null, 0), [{ text: 'no IMU node', cls: 'bad' }]));
 test('statusPills: old status means no node', () => assert.equal(statusPills(OK, 4000)[0].text, 'no IMU node'));
-// in the simulation the IMU node is not started (no board read, nothing pretended): say so, not an error
-test('statusPills: in the simulation the IMU is off', () =>
-  assert.deepEqual(statusPills(null, 0, true), [{ text: 'IMU off in the simulation', cls: 'warn' }]));
 test('statusPills: not connected', () => assert.deepEqual(statusPills({ ...OK, connected: false }, 100)[0], { text: 'not connected', cls: 'bad' }));
 test('statusPills: connected and levelled', () => {
   const p = statusPills(OK, 100);
