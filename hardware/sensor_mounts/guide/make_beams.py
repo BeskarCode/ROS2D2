@@ -96,7 +96,7 @@ EN = {
     "VL53L0X hacia arriba: 30 cm, +30° (mesas)": "VL53L0X looking up: 30 cm, +30° (tables)",
     "HC-SR04 de detrás: 25 cm, +10°": "back HC-SR04: 25 cm, +10°",
     "HC-SR04 laterales: 60 cm (miran a los lados)": "side HC-SR04: 60 cm (looking sideways)",
-    "VL53L0X laterales: 10 cm, +10° (miran a los lados)": "side VL53L0X: 10 cm, +10° (looking sideways)",
+    "VL53L0X laterales: 20 cm, +5° (miran a los lados)": "side VL53L0X: 20 cm, +5° (looking sideways)",
     "lidar (en el plano de su altura)": "lidar (in the plane at its height)",
     "Los lados del cuerpo y los foot quedan fuera del lidar.": "The body's sides and the foot are outside the lidar's view.",
     "El sensor de suelo: un VL53L0X inclinado hacia abajo": "The floor sensor: a VL53L0X tilted down",
@@ -309,7 +309,7 @@ R2_SENSORS = [   # (type, x forward m, y left m, yaw deg + = left, how far it is
     (TOF, 0.23, 0.0, 0.0, 0.24),                                            # floor (skirt, 26 cm, 40 deg down): steps
     (SONAR, 0.23, 0.0, 0.0, 2.0),                                           # ahead (skirt, 28 cm, 10 deg up): glass
     (SONAR, 0.0, 0.34, 90.0, 2.0), (SONAR, 0.0, -0.34, -90.0, 2.0),         # sides, high (60 cm, boosters)
-    (TOF, 0.11, 0.29, 90.0, 1.2), (TOF, 0.11, -0.29, -90.0, 1.2),           # sides, low (10 cm, feet)
+    (TOF, 0.11, 0.29, 90.0, 1.2), (TOF, 0.11, -0.29, -90.0, 1.2),           # sides, low (20 cm, feet)
     (SONAR, -0.222, 0.060, 170.0, 2.0), (SONAR, -0.222, -0.060, -170.0, 2.0),   # behind (25 cm, 10 deg up), crossing
 ]
 LIDAR_Z = 0.24     # the lidar's height on the front leg
@@ -375,7 +375,7 @@ SIDE = [   # (type, x m, z m, elevation deg + = up, or None: it looks sideways (
     (TOF, 0.23, 0.30, 30.0, "VL53L0X hacia arriba: 30 cm, +30° (mesas)"),
     (SONAR, -0.23, 0.25, 170.0, "HC-SR04 de detrás: 25 cm, +10°"),
     (SONAR, 0.0, 0.60, None, "HC-SR04 laterales: 60 cm (miran a los lados)"),
-    (TOF, 0.0, 0.10, None, "VL53L0X laterales: 10 cm, +10° (miran a los lados)"),
+    (TOF, 0.0, 0.20, None, "VL53L0X laterales: 20 cm, +5° (miran a los lados)"),
 ]
 
 

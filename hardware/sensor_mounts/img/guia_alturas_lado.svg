@@ -26,11 +26,11 @@
 <circle cx='387.5' cy='365.0' r='4.0' fill='#7d4fd6' stroke='none' stroke-width='1'/>
 <circle cx='272.5' cy='377.5' r='4.0' fill='#b7830c' stroke='none' stroke-width='1'/>
 <circle cx='330.0' cy='290.0' r='4.0' fill='#b7830c' stroke='none' stroke-width='1'/>
-<circle cx='330.0' cy='415.0' r='4.0' fill='#7d4fd6' stroke='none' stroke-width='1'/>
+<circle cx='330.0' cy='390.0' r='4.0' fill='#7d4fd6' stroke='none' stroke-width='1'/>
 <text x='412.5' y='407.5' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#7d4fd6' text-anchor='start' font-weight='bold'>VL53L0X de suelo: 26 cm, 40° abajo</text>
 <text x='617.5' y='335.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#b7830c' text-anchor='start' font-weight='bold'>HC-SR04: 28 cm, +10°</text>
 <text x='410.0' y='185.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#7d4fd6' text-anchor='start' font-weight='bold'>VL53L0X hacia arriba: 30 cm, +30° (mesas)</text>
 <text x='255.0' y='135.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#b7830c' text-anchor='end' font-weight='bold'>HC-SR04 de detrás: 25 cm, +10°</text>
 <text x='17.5' y='495.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#b7830c' text-anchor='start' font-weight='bold'>HC-SR04 laterales: 60 cm (miran a los lados)</text>
-<text x='17.5' y='515.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#7d4fd6' text-anchor='start' font-weight='bold'>VL53L0X laterales: 10 cm, +10° (miran a los lados)</text>
+<text x='17.5' y='515.0' font-family='Segoe UI, Helvetica, Arial, sans-serif' font-size='12' fill='#7d4fd6' text-anchor='start' font-weight='bold'>VL53L0X laterales: 20 cm, +5° (miran a los lados)</text>
 </svg>

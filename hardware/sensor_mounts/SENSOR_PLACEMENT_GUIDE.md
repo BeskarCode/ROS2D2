@@ -215,7 +215,7 @@ the other side sees too. Each sensor looks straight out from where it is mounted
 | 1 VL53L0X | Front, centre, on the skirt, 30 cm | Ahead, 30° up | Table edges |
 | 1 VL53L0X | Front, centre, on the skirt, 26 cm | 40° down | Floor sensor: steps and holes |
 | 2 HC-SR04 | Sides, 60 cm (the booster pieces) | ±90° | The wide part of the body when turning: tables, chairs, people |
-| 2 VL53L0X | Sides, 10 cm, outside the feet | ±90°, 10° up | Low things when turning: skirting boards, legs, the base of a sofa |
+| 2 VL53L0X | Sides, 20 cm, outside the feet | ±90°, 5° up | Low things when turning: skirting boards, legs, the base of a sofa |
 | 2 HC-SR04 | Back, at ±165° from the front (12 cm apart), 25 cm | ±170°: a little towards the centre, 10° up | The centre foot when turning and the short step back |
 
 The angles are as in the console: 0° ahead, positive to the left (±170° is 10° either side of
@@ -227,8 +227,9 @@ Why this way:
   glass (HC-SR04), high things (VL53L0X tilted 30° up) and the floor (tilted VL53L0X).
 - **At the sides**, each side is covered **at two heights**: the HC-SR04 at 60 cm reaches 3 m and sees
   the gap before turning; the low VL53L0X sees low things and stops quickly. At 60 cm, with its 30°
-  cone, the HC-SR04 does not touch the floor until about 2.2 m: no false obstacles. The low VL53L0X is
-  tilted 10° up for the same reason.
+  cone, the HC-SR04 does not touch the floor until about 2.2 m: no false obstacles. The low VL53L0X, at 20 cm,
+  would see the floor at 0.9 m looking straight: tilted 5° up it no longer touches it within its range
+  (1.2 m).
 - **Behind**, two are enough: R2 does not drive backwards, it only backs up a little to find another
   way out. Each one is turned 10° towards the centre so the cones **cross straight behind**, at about
   70 cm; closer than that there is a 12 cm strip. Together they cover from 155° to 185° on each side.

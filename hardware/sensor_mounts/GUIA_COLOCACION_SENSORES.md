@@ -218,7 +218,7 @@ ve también el otro. Cada sensor mira hacia fuera desde donde va montado.
 | 1 VL53L0X | Frente, centro, en la falda, 30 cm | Al frente, 30° hacia arriba | El borde de las mesas |
 | 1 VL53L0X | Frente, centro, en la falda, 26 cm | 40° hacia abajo | Sensor de suelo: escalones y huecos |
 | 2 HC-SR04 | Laterales, 60 cm (piezas de los boosters) | ±90° | La parte ancha del cuerpo al girar: mesas, sillas, personas |
-| 2 VL53L0X | Laterales, 10 cm, por fuera de los foot | ±90°, 10° hacia arriba | Lo bajo al girar: rodapiés, patas, la base de un sofá |
+| 2 VL53L0X | Laterales, 20 cm, por fuera de los foot | ±90°, 5° hacia arriba | Lo bajo al girar: rodapiés, patas, la base de un sofá |
 | 2 HC-SR04 | Detrás, a ±165° del frente (12 cm entre ellos), 25 cm | ±170°: un poco hacia el centro, 10° hacia arriba | El pie central al girar y el paso corto hacia atrás |
 
 Los ángulos van como en la consola: 0° al frente, positivo a la izquierda (±170° es 10° a cada lado de
@@ -230,8 +230,9 @@ Por qué así:
   (HC-SR04), lo alto (VL53L0X inclinado 30° hacia arriba) y el suelo (VL53L0X inclinado).
 - **A los lados**, cada lado queda cubierto **a dos alturas**: el HC-SR04 a 60 cm llega a 3 m y ve
   el hueco antes de girar; el VL53L0X de abajo ve lo bajo y frena rápido. A 60 cm, con su cono de 30°,
-  el HC-SR04 no toca el suelo hasta unos 2,2 m: no da falsos obstáculos. El VL53L0X de abajo va
-  inclinado 10° hacia arriba por lo mismo.
+  el HC-SR04 no toca el suelo hasta unos 2,2 m: no da falsos obstáculos. El VL53L0X de abajo, a 20 cm,
+  vería el suelo a 0,9 m mirando recto: inclinado 5° hacia arriba ya no lo toca dentro de su alcance
+  (1,2 m).
 - **Detrás** bastan dos: R2 no va marcha atrás, solo retrocede un poco para buscar otra salida. Cada uno
   va girado 10° hacia el centro para que los conos **se crucen justo detrás**, a unos 70 cm; más
   cerca queda una franja de 12 cm. Juntos cubren de 155° a 185° a cada lado. Si los pones mirando
