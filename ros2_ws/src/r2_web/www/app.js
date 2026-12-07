@@ -152,10 +152,30 @@ function callService(service, type, args, fn) {
   send({ op: 'call_service', id, service, type, args });
 }
 
+const subMsgs = {};   // topic -> its subscribe message, to let go of and ask again (below)
 function subscribe(topic, type, fn, throttle = 0) {
   handlers[topic] = fn;
-  send({ op: 'subscribe', topic, type, throttle_rate: throttle, queue_length: 1 });
+  subMsgs[topic] = { op: 'subscribe', topic, type, throttle_rate: throttle, queue_length: 1 };
+  if (!paused) send(subMsgs[topic]);
 }
+
+// As rosbridge.js does for the other pages: hidden for 5 s (another browser tab in front, a locked
+// phone), this page lets its topics go; rosbridge deserializes every message of each topic it is
+// subscribed to, looked at or not. They come back (latched ones too) as soon as the page shows.
+const HIDDEN_MS = 5000;
+let paused = false, hideTimer = null;
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(hideTimer);
+  if (document.hidden) {
+    hideTimer = setTimeout(() => {
+      paused = true;
+      for (const topic of Object.keys(subMsgs)) send({ op: 'unsubscribe', topic });
+    }, HIDDEN_MS);
+  } else if (paused) {
+    paused = false;
+    Object.values(subMsgs).forEach(send);
+  }
+});
 
 const PILL_ICONS = { conn: 'fa-plug', status: 'fa-crosshairs' };
 function setPill(id, text, cls) {
@@ -169,7 +189,11 @@ function setPill(id, text, cls) {
 // One tile per camera, left to right by where it points, numbered like monitors
 function setCameras(list) {
   for (const c of cams) {
-    for (const t of ['faces', 'camera_info']) send({ op: 'unsubscribe', topic: `/cameras/${c.name}/${t}` });
+    for (const t of ['faces', 'camera_info']) {
+      const topic = `/cameras/${c.name}/${t}`;
+      delete subMsgs[topic];
+      send({ op: 'unsubscribe', topic });
+    }
     stopStream(c.tile.querySelector('img'));
   }
   cams = list.sort((a, b) => a.yaw - b.yaw).map((c) => ({ ...c, width: null, frames: 0, latest: null }));
