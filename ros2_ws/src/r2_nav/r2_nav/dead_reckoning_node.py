@@ -26,9 +26,11 @@ from tf2_msgs.msg import TFMessage
 
 from r2_nav.odometry import DeadReckoning, parse_foot, yaw_of
 from r2_nav.spin import spin
+from r2_sensors.cdr import deserialize_or, orientation_of, pose_of
 from r2_sensors.latest import Latest
 
 import math
+import time
 
 
 class DeadReckoningNode(Node):
@@ -42,7 +44,12 @@ class DeadReckoningNode(Node):
         self.create_subscription(String, "/mega/tx", self._on_tx, 50)
         # The IMU comes at 100 Hz and the laser odometry at 10 Hz, the loop runs at 20 Hz and only
         # wants the newest of each: kept as bytes, deserialized once per tick (Latest)
-        self.imu_in, self.laser_in = Latest(Imu), Latest(Odometry)
+        # only the orientation / the pose read from the bytes (r2_sensors.cdr): ~1 ms less per Imu
+        self.imu_in = Latest(Imu, lambda data, _t: deserialize_or(orientation_of, data, Imu, lambda m: (
+            m.orientation.x, m.orientation.y, m.orientation.z, m.orientation.w)))
+        self.laser_in = Latest(Odometry, lambda data, _t: deserialize_or(pose_of, data, Odometry, lambda m: (
+            m.pose.pose.position.x, m.pose.pose.position.y, m.pose.pose.orientation.x,
+            m.pose.pose.orientation.y, m.pose.pose.orientation.z, m.pose.pose.orientation.w)))
         self.create_subscription(Imu, "/imu/data", lambda b: self.imu_in.put(self._now(), b),
                                  qos_profile_sensor_data, raw=True)
         self.create_subscription(Odometry, "/odom_rf2o", lambda b: self.laser_in.put(self._now(), b), 10, raw=True)
@@ -63,7 +70,8 @@ class DeadReckoningNode(Node):
         self.get_logger().info("dead reckoning ready: /mega/tx + /imu/data + /odom_rf2o -> /odom")
 
     def _now(self):
-        return self.get_clock().now().nanoseconds * 1e-9
+        # the ROS clock is the system's (no node uses sim time): the same number, without a Time object
+        return time.time()
 
     def _on_tx(self, m):
         foot = parse_foot(m.data)
@@ -74,15 +82,13 @@ class DeadReckoningNode(Node):
         """The newest IMU heading and laser odometry since the last tick, with when they arrived."""
         got = self.imu_in.take()
         if got is not None:
-            t, m = got
-            q = m.orientation
-            if not q.x == q.y == q.z == q.w == 0:     # a raw IMU without an orientation: nothing to use
-                self.dr.on_imu(t, yaw_of(q.x, q.y, q.z, q.w))
+            t, (qx, qy, qz, qw) = got
+            if not qx == qy == qz == qw == 0:         # a raw IMU without an orientation: nothing to use
+                self.dr.on_imu(t, yaw_of(qx, qy, qz, qw))
         got = self.laser_in.take()
         if got is not None:
-            t, m = got
-            q, p = m.pose.pose.orientation, m.pose.pose.position
-            self.dr.on_laser(t, p.x, p.y, yaw_of(q.x, q.y, q.z, q.w))
+            t, (x, y, qx, qy, qz, qw) = got
+            self.dr.on_laser(t, x, y, yaw_of(qx, qy, qz, qw))
 
     def _read_calibration(self):
         """The bridge's own calibration (foot_calibrate sets it there)."""

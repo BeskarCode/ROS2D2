@@ -25,6 +25,7 @@ Parameters: every key of nav.yaml (sounds as sounds.<event>), changeable live; `
 
 import math
 import os
+import time
 
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped, Twist
@@ -43,12 +44,26 @@ from r2_nav.nav_core import (BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Nav
                              wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
+from r2_sensors.cdr import deserialize_or, pose_of, range_of
 from r2_sensors.latest import Latest
 from r2_sensors.config import Reloader, in_use
 from r2_sensors.config import config_path as sensors_path
 
 ODOM_STALE = 0.5     # s: odometry older than this is no odometry
 COURSE_STALE = 2.0   # s: no course from the wander node for this long = stop
+
+
+def read_range(data):
+    """(range, min_range, max_range) of a raw sensor_msgs/Range."""
+    return deserialize_or(range_of, data, Range, lambda m: (m.range, m.min_range, m.max_range))
+
+
+def read_pose(data):
+    """(x, y, heading) of a raw nav_msgs/Odometry."""
+    x, y, qx, qy, qz, qw = deserialize_or(pose_of, data, Odometry, lambda m: (
+        m.pose.pose.position.x, m.pose.pose.position.y, m.pose.pose.orientation.x,
+        m.pose.pose.orientation.y, m.pose.pose.orientation.z, m.pose.pose.orientation.w))
+    return x, y, math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
 
 
 class NavigatorNode(Node):
@@ -97,7 +112,7 @@ class NavigatorNode(Node):
         self.create_subscription(PoseStamped, "/nav/goal", self._on_goal, 10)
         self.create_subscription(Empty, "/nav/cancel", lambda _m: self.nav.cancel(), 10)
         # /odom comes at 20 Hz: kept raw, deserialized at the 10 Hz tick of a mode that is on
-        self.odom_in = Latest(Odometry)
+        self.odom_in = Latest(Odometry, lambda data, _t: read_pose(data))
         self.create_subscription(Odometry, "/odom", lambda b: self.odom_in.put(self._now(), b), 10, raw=True)
         # raw: the bytes are deserialized only at a tick that uses the lidar (SensorInputs.snapshot)
         self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data, raw=True)
@@ -116,7 +131,7 @@ class NavigatorNode(Node):
             if is_lidar(s) or name in self.range_subs:
                 continue
             self.range_subs[name] = self.create_subscription(
-                Range, f"/range/{name}", lambda m, n=name: self._on_range(n, m), qos_profile_sensor_data)
+                Range, f"/range/{name}", lambda m, n=name: self._on_range(n, m), qos_profile_sensor_data, raw=True)
 
     def _reload_sensors(self):
         sensors = self.sensors_reloader.poll()
@@ -127,7 +142,8 @@ class NavigatorNode(Node):
             self._subscribe_ranges()
 
     def _now(self):
-        return self.get_clock().now().nanoseconds * 1e-9
+        # the ROS clock is the system's (no node uses sim time): the same number, without a Time object
+        return time.time()
 
     def _on_goal(self, m):
         self.nav.set_goal(m.pose.position.x, m.pose.position.y)
@@ -136,10 +152,7 @@ class NavigatorNode(Node):
     def _take_odom(self):
         got = self.odom_in.take()
         if got is not None:
-            self.odom_t, m = got
-            q = m.pose.pose.orientation
-            th = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
-            self.pose = (m.pose.pose.position.x, m.pose.pose.position.y, th)
+            self.odom_t, self.pose = got
 
     def _on_mode(self, m):
         before = nav_mode(self.mode)
@@ -186,8 +199,9 @@ class NavigatorNode(Node):
         self.gate.on_scan(now)
 
     def _on_range(self, name, m):
-        r = m.range
-        seen = math.isfinite(r) and m.min_range <= r <= m.max_range
+        # raw: only range, min and max read from the bytes (r2_sensors.cdr), not the whole message
+        r, rmin, rmax = read_range(m)
+        seen = math.isfinite(r) and rmin <= r <= rmax
         self.inputs.on_range(name, self._now(), r if seen else None, self.cfg["filter"])
 
     def _on_params(self, params):

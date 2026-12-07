@@ -28,6 +28,7 @@ The ramps are applied by follow_core: what it decides goes out as is.
 
 import json
 import math
+import time
 import os
 
 from ament_index_python.packages import get_package_share_directory
@@ -47,6 +48,7 @@ from r2_nav.follow_core import Follower
 from r2_nav.modes import drives_in, load_modes, modes_path
 from r2_nav.nav_core import NavConfigError, config_path, is_lidar, load_nav
 from r2_nav.shaping import SensorInputs, lidar_pose
+from r2_nav.navigator_node import read_range
 from r2_nav.spin import run
 from r2_nav.wander_node import dome_settings
 from r2_sensors.config import Reloader, in_use
@@ -156,7 +158,7 @@ class FollowNode(Node):
             if is_lidar(s) or name in self.range_subs:
                 continue
             self.range_subs[name] = self.create_subscription(
-                Range, f"/range/{name}", lambda m, n=name: self._on_range(n, m), qos_profile_sensor_data)
+                Range, f"/range/{name}", lambda m, n=name: self._on_range(n, m), qos_profile_sensor_data, raw=True)
 
     def _come_cam(self):
         """(yaw_deg, hfov_deg) of the come camera; a camera cameras.yaml does not know looks straight ahead."""
@@ -187,7 +189,8 @@ class FollowNode(Node):
         self.dome_deg, self.dome_at = m.data, self._now()
 
     def _now(self):
-        return self.get_clock().now().nanoseconds * 1e-9
+        # the ROS clock is the system's (no node uses sim time): the same number, without a Time object
+        return time.time()
 
     def _on_mode(self, m):
         self.mode = m.data
@@ -215,8 +218,9 @@ class FollowNode(Node):
         self.gate.on_scan(now)
 
     def _on_range(self, name, m):
-        r = m.range
-        seen = math.isfinite(r) and m.min_range <= r <= m.max_range
+        # raw: only range, min and max read from the bytes (r2_sensors.cdr), not the whole message
+        r, rmin, rmax = read_range(m)
+        seen = math.isfinite(r) and rmin <= r <= rmax
         self.inputs.on_range(name, self._now(), r if seen else None, self.nav_cfg["filter"])
 
     # ---------- the 10 Hz loop ----------
