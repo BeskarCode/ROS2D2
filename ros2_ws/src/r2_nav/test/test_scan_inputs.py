@@ -77,3 +77,21 @@ def test_no_echo_and_out_of_range_rays_left_out():
     m = scan(n=4, value=1.0)
     m.ranges[:] = [np.inf, np.nan, 0.01, 20.0]
     assert scan_points(m.ranges, m.angle_min, m.angle_increment, m.range_min, m.range_max).shape == (0, 2)
+
+
+def test_a_scan_given_as_a_function_is_only_loaded_when_a_snapshot_needs_it():
+    # raw subscription: the bytes deserialized only at a tick that uses the lidar
+    loads = []
+    m, pose = scan(seed=3), (0.2, -0.05, math.radians(10))
+
+    def load():
+        loads.append(1)
+        return m
+    inputs = SensorInputs()
+    inputs.on_scan_msg(1.0, load, pose)
+    inputs.on_scan_msg(1.1, load, pose)
+    assert loads == []
+    snap = inputs.snapshot(1.15, "lidar")
+    assert np.allclose(snap.scan_xy, np.array(old_points(m, *pose)), atol=1e-9)
+    inputs.snapshot(1.18, "lidar")
+    assert loads == [1]                              # once, for the newest scan

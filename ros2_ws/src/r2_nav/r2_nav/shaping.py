@@ -81,7 +81,8 @@ class SensorInputs:
 
     def on_scan_msg(self, now, msg, pose):
         """A LaserScan as it arrives: turned into points only when a snapshot needs them (at the
-        10 Hz tick of a mode that is on), not for every scan."""
+        10 Hz tick of a mode that is on), not for every scan. `msg` may also be a function that
+        returns it (a raw subscription's bytes, deserialized only then)."""
         self.scan = (now, None)
         self._raw = (msg, pose)
 
@@ -94,6 +95,8 @@ class SensorInputs:
         fresh = self.scan and now - self.scan[0] < self.stale
         if fresh and self.scan[1] is None:              # a scan not turned into points yet (only if it counts)
             m, (x, y, yaw) = self._raw
+            if callable(m):
+                m = m()
             self.scan = (self.scan[0], scan_points(m.ranges, m.angle_min, m.angle_increment,
                                                    m.range_min, m.range_max, x, y, yaw))
         scan_xy = self.scan[1] if fresh else None

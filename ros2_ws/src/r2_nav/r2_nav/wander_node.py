@@ -40,6 +40,7 @@ from r2_dome_tracker.control import Gains, bearing_deg, face_error
 from r2_dome_tracker.dome_tracker_node import cameras_from_config
 from r2_nav.nav_core import NavConfigError, config_path, declare_wander, load_nav, wander_param_error
 from r2_nav.spin import run
+from r2_sensors.latest import Latest
 from r2_nav.wander_core import Wander, head_plan, wander_active
 
 ODOM_STALE = 0.5     # s
@@ -99,7 +100,9 @@ class WanderNode(Node):
         self.pub_state = self.create_publisher(String, "/wander/state", 10)
         self.create_subscription(String, "/r2/mode", lambda m: setattr(self, "mode", m.data), latched)
         self.create_subscription(Bool, "/r2/auto_mode", lambda m: setattr(self, "auto_on", m.data), latched)
-        self.create_subscription(Odometry, "/odom", self._on_odom, 10)
+        # /odom at 20 Hz, kept raw: deserialized when the tick of Patrol / Free roam asks for the pose
+        self.odom_in = Latest(Odometry)
+        self.create_subscription(Odometry, "/odom", lambda b: self.odom_in.put(self._now(), b), 10, raw=True)
         self.create_subscription(String, "/nav/state", self._on_nav_state, 10)
         self.create_subscription(Float32, "/dome/angle_estimate", lambda m: setattr(self, "dome_deg", m.data), 10)
         for cam in self.cams:
@@ -128,11 +131,13 @@ class WanderNode(Node):
                 self.cfg[key] = value              # the running head reads this same dict
         return SetParametersResult(successful=True)
 
-    def _on_odom(self, m):
-        q = m.pose.pose.orientation
-        th = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
-        self.pose = (m.pose.pose.position.x, m.pose.pose.position.y, th)
-        self.odom_t = self._now()
+    def _take_odom(self):
+        got = self.odom_in.take()
+        if got is not None:
+            self.odom_t, m = got
+            q = m.pose.pose.orientation
+            th = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+            self.pose = (m.pose.pose.position.x, m.pose.pose.position.y, th)
 
     def _on_nav_state(self, m):
         try:
@@ -179,6 +184,7 @@ class WanderNode(Node):
                 "start": None if self.head.origin is None else [r(v) for v in self.head.origin]})))
 
     def _pose(self, now):
+        self._take_odom()
         return self.pose if self.odom_t is not None and now - self.odom_t < ODOM_STALE else None
 
 

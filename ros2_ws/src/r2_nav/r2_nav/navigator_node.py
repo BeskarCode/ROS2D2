@@ -31,6 +31,7 @@ from geometry_msgs.msg import PoseStamped, Twist
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
+from rclpy.serialization import deserialize_message
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan, Range
 from std_msgs.msg import Bool, Empty, Float32, String
@@ -42,6 +43,7 @@ from r2_nav.nav_core import (BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Nav
                              wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
+from r2_sensors.latest import Latest
 from r2_sensors.config import Reloader, in_use
 from r2_sensors.config import config_path as sensors_path
 
@@ -94,8 +96,11 @@ class NavigatorNode(Node):
         self.pub_state = self.create_publisher(String, "/nav/state", 10)
         self.create_subscription(PoseStamped, "/nav/goal", self._on_goal, 10)
         self.create_subscription(Empty, "/nav/cancel", lambda _m: self.nav.cancel(), 10)
-        self.create_subscription(Odometry, "/odom", self._on_odom, 10)
-        self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data)
+        # /odom comes at 20 Hz: kept raw, deserialized at the 10 Hz tick of a mode that is on
+        self.odom_in = Latest(Odometry)
+        self.create_subscription(Odometry, "/odom", lambda b: self.odom_in.put(self._now(), b), 10, raw=True)
+        # raw: the bytes are deserialized only at a tick that uses the lidar (SensorInputs.snapshot)
+        self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data, raw=True)
         self.create_subscription(String, "/r2/mode", self._on_mode, latched)
         self.create_subscription(Float32, "/wander/heading", self._on_course, 10)
         self.create_subscription(Bool, "/wander/hold", self._on_hold, 10)
@@ -128,11 +133,13 @@ class NavigatorNode(Node):
         self.nav.set_goal(m.pose.position.x, m.pose.position.y)
         self.get_logger().info(f"goal {m.pose.position.x:.2f}, {m.pose.position.y:.2f}")
 
-    def _on_odom(self, m):
-        q = m.pose.pose.orientation
-        th = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
-        self.pose = (m.pose.pose.position.x, m.pose.pose.position.y, th)
-        self.odom_t = self._now()
+    def _take_odom(self):
+        got = self.odom_in.take()
+        if got is not None:
+            self.odom_t, m = got
+            q = m.pose.pose.orientation
+            th = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+            self.pose = (m.pose.pose.position.x, m.pose.pose.position.y, th)
 
     def _on_mode(self, m):
         before = nav_mode(self.mode)
@@ -175,7 +182,7 @@ class NavigatorNode(Node):
             self.inputs.scan = None       # the lidar is ignored: as if there were none
             return
         now = self._now()
-        self.inputs.on_scan_msg(now, m, lidar_pose(lidar))     # turned into points at the tick, if needed
+        self.inputs.on_scan_msg(now, lambda: deserialize_message(m, LaserScan), lidar_pose(lidar))   # at the tick, if needed
         self.gate.on_scan(now)
 
     def _on_range(self, name, m):
@@ -229,6 +236,7 @@ class NavigatorNode(Node):
             self.running = None
             return
         now = self._now()
+        self._take_odom()
         dt = 0.1 if self.last is None else max(0.01, min(0.5, now - self.last))
         self.last = now
         lidar_name = next((n for n, s in self.sensors.items() if is_lidar(s)), None)

@@ -33,6 +33,7 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
+from rclpy.serialization import deserialize_message
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, LaserScan, Range
 from std_msgs.msg import Bool, Empty, Float32, Int16, String
@@ -96,7 +97,8 @@ class FollowNode(Node):
         self.create_subscription(Bool, "/r2/auto_mode", lambda m: setattr(self, "auto_on", m.data), latched)
         self.create_subscription(String, "/marker", self._on_marker, 10)
         self.create_subscription(Float32, "/dome/angle_estimate", self._on_dome, 10)
-        self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data)
+        # raw: the bytes are deserialized only at a tick that uses the lidar (SensorInputs.snapshot)
+        self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data, raw=True)
         self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._load(), 10)
         self._subscribe_ranges()
         self.create_timer(1.0, self._housekeeping)
@@ -209,7 +211,7 @@ class FollowNode(Node):
             self.inputs.scan = None       # the lidar is ignored: as if there were none
             return
         now = self._now()
-        self.inputs.on_scan_msg(now, m, lidar_pose(lidar))     # turned into points at the tick, if needed
+        self.inputs.on_scan_msg(now, lambda: deserialize_message(m, LaserScan), lidar_pose(lidar))   # at the tick, if needed
         self.gate.on_scan(now)
 
     def _on_range(self, name, m):
