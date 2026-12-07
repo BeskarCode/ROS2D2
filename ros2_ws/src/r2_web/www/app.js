@@ -156,23 +156,23 @@ const subMsgs = {};   // topic -> its subscribe message, to let go of and ask ag
 function subscribe(topic, type, fn, throttle = 0) {
   handlers[topic] = fn;
   subMsgs[topic] = { op: 'subscribe', topic, type, throttle_rate: throttle, queue_length: 1 };
-  if (!paused) send(subMsgs[topic]);
+  if (!rbPaused) send(subMsgs[topic]);
 }
 
 // As rosbridge.js does for the other pages: hidden for 5 s (another browser tab in front, a locked
 // phone), this page lets its topics go; rosbridge deserializes every message of each topic it is
 // subscribed to, looked at or not. They come back (latched ones too) as soon as the page shows.
-const HIDDEN_MS = 5000;
-let paused = false, hideTimer = null;
+const RB_HIDDEN_MS = 5000;
+let rbPaused = false, rbHideTimer = null;   // not `paused`: that one is the Mega log's Pause button
 document.addEventListener('visibilitychange', () => {
-  clearTimeout(hideTimer);
+  clearTimeout(rbHideTimer);
   if (document.hidden) {
-    hideTimer = setTimeout(() => {
-      paused = true;
+    rbHideTimer = setTimeout(() => {
+      rbPaused = true;
       for (const topic of Object.keys(subMsgs)) send({ op: 'unsubscribe', topic });
-    }, HIDDEN_MS);
-  } else if (paused) {
-    paused = false;
+    }, RB_HIDDEN_MS);
+  } else if (rbPaused) {
+    rbPaused = false;
     Object.values(subMsgs).forEach(send);
   }
 });
