@@ -88,3 +88,35 @@ def test_marker_stale():
     assert not marker_stale(10.0, 11.5)
     assert marker_stale(10.0, 12.5)
     assert marker_stale(None, 12.5)
+
+
+def test_gestures_sends_detect_3():
+    cam = FakeCamera()
+    run(cam, [lambda c: c.gestures("cam1")])
+    assert cam.calls == [("detect", 3)]
+
+
+def test_follow_then_gestures_in_order():
+    """follow -> gestures while the colour is still going out: the last word is gestures."""
+    cam = FakeCamera(delay=0.01)
+    run(cam, [lambda c: c.follow("cam1", MODEL), lambda c: c.leave("cam1"), lambda c: c.gestures("cam1")])
+    assert cam.detect_values()[-1] == 3
+
+
+def test_gestures_then_leave_ends_in_faces():
+    cam = FakeCamera()
+    c = CameraCommander(cam.send, lambda camera, on: None)
+    c.gestures("cam1")
+    c.wait_idle()
+    c.leave("cam1")
+    c.wait_idle()
+    c.stop()
+    assert cam.detect_values() == [3, 1]
+
+
+def test_stale_gestures_job_skipped():
+    """gestures, then follow, before the queue gets to them: no detect=3 at all."""
+    cam = FakeCamera(delay=0.02)
+    run(cam, [lambda c: c.come("cam1", 25), lambda c: c.gestures("cam1"), lambda c: c.follow("cam1", MODEL)])
+    assert 3 not in cam.detect_values()
+    assert cam.detect_values()[-1] == 2

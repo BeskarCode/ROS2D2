@@ -25,6 +25,8 @@ video again and the camera is asked to take the colour back.
 Entering Come here puts the come camera (if it searches itself) on faces (detect=1) with
 modes.yaml come.frontal_tol as its frontal_tol (in %), through the same commander, so a follow ->
 come change reaches the cameras in order; saving modes.yaml during come sends frontal_tol again.
+Entering Gestures puts the gestures camera (if it searches itself) on gestures (detect=3), and
+leaving it puts it back on faces, in the same queue.
 """
 
 import json
@@ -65,6 +67,7 @@ class ColorMarkerNode(Node):
         self.preview = False
         self.follow = None           # the follow section of modes.yaml
         self.come = None             # the come section
+        self.gestures = None         # the gestures section
         self.cameras = {}
         self.camera = None           # name of the camera we use
         self._sub = None
@@ -98,6 +101,7 @@ class ColorMarkerNode(Node):
                 path = modes_path(os.path.join(get_package_share_directory("r2_nav"), "config", "modes.yaml"))
             modes = load_modes(path)
             self.follow, self.come = modes["follow"], modes["come"]
+            self.gestures = modes.get("gestures")
         except Exception as e:
             self.get_logger().error(f"modes.yaml: {e}")
         try:
@@ -151,14 +155,18 @@ class ColorMarkerNode(Node):
         old, self.mode = self.mode, msg.data
         self._prev = None
         come = self.come or {}
+        g_cam = (self.gestures or {}).get("camera")
         for job in camera_jobs(old, self.mode, self.camera, self._on_camera(self.camera), come.get("camera"),
-                               self._on_camera(come.get("camera")), come.get("frontal_tol", 0.25)):
+                               self._on_camera(come.get("camera")), come.get("frontal_tol", 0.25),
+                               g_cam, self._on_camera(g_cam)):
             if job[0] == "follow":
                 self._commander.follow(self.camera, self._model)
             elif job[0] == "leave":
                 with self._lock:
                     self._color_on_camera = False
-                self._commander.leave(self.camera)
+                self._commander.leave(job[1])
+            elif job[0] == "gestures":
+                self._commander.gestures(job[1])
             else:
                 self._commander.come(job[1], job[2])
         self._update_subscription()

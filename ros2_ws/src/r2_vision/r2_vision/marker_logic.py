@@ -28,17 +28,26 @@ def frontal_pct(tol):
     return min(max(int(round(100 * float(tol))), 5), 50)
 
 
-def camera_jobs(old_mode, new_mode, follow_cam, follow_on_camera, come_cam, come_on_camera, frontal_tol):
+def camera_jobs(old_mode, new_mode, follow_cam, follow_on_camera, come_cam, come_on_camera, frontal_tol,
+                gestures_cam=None, gestures_on_camera=False):
     """The dome camera commands of a mode change, in the order to queue them (CameraCommander):
+    ("leave", cam) on leaving gestures (first, so the next mode's search is the last word), then
     ("follow", cam) / ("leave", cam) as detect_value says for the follow camera, then
-    ("come", cam, frontal %) on entering come with a camera that searches itself (faces, detect=1).
+    ("come", cam, frontal %) on entering come with a camera that searches itself (faces, detect=1),
+    and ("gestures", cam) on entering gestures (detect=3).
     *_on_camera: that camera searches itself (detect: camera in cameras.yaml)."""
     jobs = []
+    entering_g = new_mode == "gestures" and old_mode != "gestures"
+    leaving_g = old_mode == "gestures" and new_mode != "gestures"
+    if gestures_on_camera and leaving_g:
+        jobs.append(("leave", gestures_cam))
     v = detect_value(old_mode, new_mode, follow_on_camera)
     if v is not None:
         jobs.append(("follow" if v == 2 else "leave", follow_cam))
     if come_on_camera and new_mode == "come" and old_mode != "come":
         jobs.append(("come", come_cam, frontal_pct(frontal_tol)))
+    if gestures_on_camera and entering_g:
+        jobs.append(("gestures", gestures_cam))
     return jobs
 
 

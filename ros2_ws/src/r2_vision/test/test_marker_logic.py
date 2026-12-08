@@ -95,3 +95,16 @@ def test_fallback_when_camera_rejects_colour():
     assert colour_on_camera_result([True, True, True, True, True]) == (True, 2)
     assert colour_on_camera_result([False, True, True, True, True]) == (False, 0)
     assert colour_on_camera_result([]) == (False, 0)
+
+
+def test_camera_jobs_entering_and_leaving_gestures():
+    def jobs(old, new, cam="cam1", on=True):
+        return camera_jobs(old, new, "cam1", on, "cam1", on, 0.25, gestures_cam=cam, gestures_on_camera=on)
+    assert jobs("", "gestures") == [("gestures", "cam1")]
+    assert jobs("gestures", "") == [("leave", "cam1")]
+    assert jobs("gestures", "gestures") == []
+    # leaving gestures goes out first, so the next mode's search is the last word
+    assert jobs("gestures", "follow") == [("leave", "cam1"), ("follow", "cam1")]
+    assert jobs("gestures", "come") == [("leave", "cam1"), ("come", "cam1", 25)]
+    assert jobs("follow", "gestures") == [("leave", "cam1"), ("gestures", "cam1")]
+    assert jobs("", "gestures", on=False) == []

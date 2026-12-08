@@ -6,6 +6,7 @@ from separate threads they could reach the camera out of order and leave it look
 colour while R2 is not following (or the other way round). Here a single worker sends them in
 the order they were asked for, and a follow that was left meanwhile ends with detect=1.
 Entering Come here puts its camera on faces (detect=1) with its frontal_tol, in the same queue.
+Entering Gestures puts its camera on gestures (detect=3); a gestures job no longer wanted is skipped.
 """
 
 import queue
@@ -30,7 +31,7 @@ class CameraCommander:
     def __init__(self, send, on_result):
         self._send = send
         self._on_result = on_result
-        self._want = {}                 # camera -> "follow" or "faces"
+        self._want = {}                 # camera -> "follow", "faces" or "gestures"
         self._lock = threading.Lock()
         self._q = queue.Queue()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -51,6 +52,12 @@ class CameraCommander:
         with self._lock:
             self._want[camera] = "faces"
         self._q.put(("come", camera, frontal_pct))
+
+    def gestures(self, camera):
+        """Gestures (detect=3): faces plus the hands beside the biggest face."""
+        with self._lock:
+            self._want[camera] = "gestures"
+        self._q.put(("gestures", camera, None))
 
     def idle(self):
         return self._q.unfinished_tasks == 0
@@ -77,6 +84,9 @@ class CameraCommander:
                 elif kind == "come":
                     self._send(camera, "detect", 1)
                     self._send(camera, "frontal_tol", model)
+                elif kind == "gestures":
+                    if self._wanted(camera) == "gestures":   # skip gestures already left
+                        self._send(camera, "detect", 3)
                 elif self._wanted(camera) == "follow":   # skip a follow already left
                     self._do_follow(camera, model)
             finally:
