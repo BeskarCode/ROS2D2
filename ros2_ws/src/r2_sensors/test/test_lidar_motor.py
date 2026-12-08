@@ -43,3 +43,9 @@ def test_a_restarted_driver_gets_the_order_again():
     assert p.update(1, "off", False) is None
     p.driver_restarted()                      # the driver came back up spinning: say it again
     assert p.update(2, "off", False) == "stop"
+
+
+def test_gestures_spins_the_lidar():
+    """Come here by gesture needs the lidar (the person ahead, the way there)."""
+    from r2_sensors.lidar_motor import mode_active
+    assert mode_active(True, "gestures")

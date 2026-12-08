@@ -6,7 +6,7 @@ with_modes keeps it spinning LINGER_S after the last mode goes off, so switching
 stops and restarts it.
 """
 
-MODES = ("goto", "forward", "patrol", "follow", "free", "come")
+MODES = ("goto", "forward", "patrol", "follow", "free", "come", "gestures")
 LINGER_S = 5.0
 
 
