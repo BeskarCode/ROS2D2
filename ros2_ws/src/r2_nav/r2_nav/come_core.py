@@ -5,7 +5,8 @@ States:
   waiting      still; the dome follows one face, calmly (FaceLock). The same face, looking
                straight at the camera (frontal), no farther than max_call_m and staying within
                still_frac of where the stare began, for stare_s s is a call
-  called       one tick: sound_called
+  called       one tick: sound_called. Also straight from waiting by call() (Gestures: a hand
+               gesture instead of the stare), with the face beside the hand locked
   turning      the body turns to the face while the dome keeps it centred; done when the dome is
                back near the front with the face centred. Then the lidar must see somebody ahead at
                about the distance the face's size says; else stop (sound_lost), straight back to
@@ -100,6 +101,18 @@ class Comer:
         self.rearm = True           # lost -> waiting arms the stare again (False: look away first)
         self.last_t = None
         self.last_w = 0.0
+        self.pending = None         # a sound to give with the next decision (call())
+
+    def call(self, now, face):
+        """Called by a gesture: from waiting, straight to called with this face (a Come here face
+        tuple) locked, then the usual turning / approaching. Ignored in any other state."""
+        if self.state != "waiting":
+            return
+        self.lock.reset()
+        self.lock.bearing, self.lock.last_seen = face[1], now
+        self.target = face[1]
+        self._go("called", now)
+        self.pending = self._sound("sound_called", now)
 
     def reconfigure(self, come_cfg=None, nav_cfg=None, sensors=None):
         self.cfg = come_cfg or self.cfg
@@ -196,6 +209,8 @@ class Comer:
         self._watch_away(now, face)
         d = getattr(self, "_" + self.state)(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
         d.state, d.stare = self.state, self.stare
+        if self.pending and not d.sound:
+            d.sound, self.pending = self.pending, None
         if self.target is not None:
             d.distance = self.follower.lidar_distance(-math.radians(self.target), scan_xy)
         self.last_w = d.w

@@ -1,0 +1,95 @@
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+"""Gestures, without ROS: a hand gesture held hold_s fires its action once (modes.yaml gestures).
+
+The dome camera, in its gestures search, sends the faces and the hands beside the biggest face with
+their gesture (HaGRID: one two three four five like dislike ok call). GestureWatch decides:
+
+  no face          nobody in front of R2: no gesture counts (the camera does not look for hands then)
+  no hand          no hand with a known gesture at MIN_SCORE or more
+  holding          the same gesture for `held` of `need` (= hold_s) s; a frame or two without it
+                   (up to GAP_S) does not break the hold
+  fired            this tick: `fire` = {gesture, action, arg, face}, the face nearest the hand (for
+                   Come here); a gesture with no action (none, or not in the map) never fires
+  lower your hand  the gesture that fired (or the one held when the watch started not armed) is
+                   still there: lower the hand (GAP_S) or change gesture to fire again
+  cooldown         cooldown_s after a fire, nothing fires
+
+A hand: (t, cx, cy, w, gesture, gscore), cx, cy, w fractions of the picture. A face: as Come here
+gets them, (t, bearing_deg, size, frontal, cx, cy).
+"""
+
+from r2_nav.modes import GESTURES, parse_action
+
+MIN_SCORE = 0.6     # the classifier's score below this counts as no gesture
+GAP_S = 0.3         # s a gesture may drop out without breaking the hold (and how long "lowered" takes)
+STALE_S = 0.5       # s: hands and faces older than this are not in front of R2 any more
+_ANY = object()     # reset(armed=False): whatever gesture is held now must not fire
+
+
+class GestureWatch:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.reset(0.0)
+
+    def reconfigure(self, cfg):
+        self.cfg = cfg
+
+    def reset(self, now, armed=False):
+        """The mode has just been switched on, or Come here came back. armed False: a gesture held
+        right now must be lowered (or changed) before it can fire."""
+        self.gesture = None          # the gesture being held
+        self.since = None            # since when
+        self.last_seen = now         # when it (or, not armed, any hand) was last seen
+        self.fired = None if armed else _ANY   # the gesture that already fired: not again until lowered
+        self.fired_at = None
+
+    def _hand(self, now, hands):
+        ok = [h for h in hands if now - h[0] <= STALE_S and h[4] in GESTURES and h[5] >= MIN_SCORE]
+        return max(ok, key=lambda h: h[5]) if ok else None
+
+    def _action(self, gesture):
+        try:
+            kind, arg = parse_action(self.cfg.get("map", {}).get(gesture, "none"))
+        except ValueError:
+            return "none", None
+        return kind, arg
+
+    def step(self, now, hands, faces):
+        fresh = [f for f in faces if now - f[0] <= STALE_S]
+        hand = self._hand(now, hands) if fresh else None
+        g = hand[4] if hand else None
+        if g is None:
+            if now - self.last_seen > GAP_S + 1e-9:     # lowered: the hold and the "already fired" go
+                self.gesture, self.since, self.fired = None, None, None
+        else:
+            if self.fired is _ANY:
+                self.fired = g
+            if g != self.gesture:
+                if self.fired is not None and g != self.fired:
+                    self.fired = None                  # changing gesture counts anew
+                self.gesture, self.since = g, now
+            self.last_seen = now
+        held = 0.0 if self.since is None else now - self.since
+        out = {"state": "", "gesture": self.gesture, "held": round(held, 3), "need": self.cfg["hold_s"],
+               "fire": None}
+        if not fresh:
+            out["state"] = "no face"
+        elif self.gesture is None:
+            out["state"] = "no hand"
+        elif self.fired is not None and self.gesture == self.fired:
+            out["state"] = "lower your hand"
+        elif self.fired_at is not None and now - self.fired_at < self.cfg["cooldown_s"] - 1e-9:
+            out["state"] = "cooldown"
+        elif held < self.cfg["hold_s"] - 1e-9:
+            out["state"] = "holding"
+        else:
+            kind, arg = self._action(self.gesture)
+            if kind == "none":
+                out["state"] = "not mapped"
+            else:
+                h = hand or (now, 0.5, 0.5, 0.0, self.gesture, 0.0)
+                near = min(fresh, key=lambda f: (f[4] - h[1]) ** 2 + (f[5] - h[2]) ** 2)
+                out["state"] = "fired"
+                out["fire"] = {"gesture": self.gesture, "action": kind, "arg": arg, "face": near}
+                self.fired, self.fired_at = self.gesture, now
+        return out

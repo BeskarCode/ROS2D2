@@ -431,3 +431,27 @@ def test_preview_drives_nothing():
     p = preview()
     s = p.step(0.0, World(2.0, 0).faces(0.0), 0.0)
     assert set(s) == {"state", "stare", "need", "frontal", "face_m"}     # no speed, no dome, no sound
+
+
+def test_call_goes_to_called_with_that_face():
+    """Gestures: a gesture calls R2 straight away, to the face beside the hand, even with a bigger
+    face elsewhere and no stare at all."""
+    c, w = comer(), World(2.0, 30, dome_deg=25)
+    w.frontal = False                                       # not looking at R2: only the gesture calls
+    decoy = lambda t: [(t, -40.0, 0.2, False, 0.1, 0.4)]   # bigger, on the other side
+    c.call(0.0, w.faces(0.0)[0])
+    assert c.state == "called" and c.target == w.faces(0.0)[0][1]
+    out = run(c, w, 150, t0=DT, extra=decoy, until=lambda d: d.state not in ("called", "turning"))
+    assert out[-1][1].state == "approaching"
+    assert any(d.sound == "sound_called" for _, d in out)
+    assert abs(w.bearing()) < 10                            # turned to the face beside the hand
+
+
+def test_call_ignored_unless_waiting():
+    c, w = comer(), World(2.0, 30, dome_deg=25)
+    c.call(0.0, w.faces(0.0)[0])
+    run(c, w, 3, t0=DT)
+    assert c.state == "turning"
+    target = c.target
+    c.call(0.5, (0.5, -50.0, 0.1, True, 0.1, 0.4))
+    assert c.state == "turning" and c.target == target
