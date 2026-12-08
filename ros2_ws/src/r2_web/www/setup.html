@@ -23,6 +23,7 @@
   .cam .stare .bar span { display: block; height: 100%; width: 0; background: var(--muted); transition: width .2s; }
   .cam .stare.warn { color: var(--amber); } .cam .stare.warn .bar span { background: var(--amber); }
   .cam .stare.ok { color: var(--green); font-weight: 700; } .cam .stare.ok .bar span { background: var(--green); }
+  .cam .stare.bad { color: var(--red); font-weight: 700; }
   .cam .pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .cam .pic .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: var(--fs-s); text-align: center; padding: 20px; }
   .cam .num { position: absolute; top: 8px; left: 8px; width: 34px; height: 34px; border-radius: 50%; background: rgba(13,17,23,.75);
@@ -220,6 +221,8 @@
   .mmatch.bad { background: rgba(248,81,73,.15); color: var(--red); }
   .mcard .row label { width: 120px; flex: none; }
   .mcard .row label.chk { width: auto; }
+  .mcard .gmap label { width: 150px; } .mcard .gmap code { font-size: var(--fs-s); }
+  .gact { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; } .gact select, .gact input { min-width: 0; max-width: 100%; }
   .mcol { display: grid; gap: var(--gap); align-content: start; }
   .mrow .mnote { grid-column: 2; font-size: var(--fs-s); color: var(--amber); }
   .mcard .slider input[type=range] { width: auto; flex: 1; }
@@ -636,6 +639,19 @@
         <div class="mmatch" id="m-comestate" hidden></div>
         <div class="row"><label><i class="fa-solid fa-video"></i>camera</label><select id="m-come-camera"></select></div>
         <div id="m-come-sliders" style="display:grid;gap:8px"></div>
+      </div>
+      <div class="mcard" id="m-gestures">
+        <h4><i class="fa-solid fa-hand-peace"></i>Gestures</h4>
+        <p class="help">Raise a hand beside your face and hold a gesture (the dome camera looks for hands only next to a face):
+          R2 does its action once. Lower the hand or change the gesture to do it again. <b>Come here</b> is the only
+          action that moves R2; a combo here plays its MarcDuino action (combos that start a mode are not offered).</p>
+        <div class="mmatch" id="m-g-state" hidden></div>
+        <div class="row"><label><i class="fa-solid fa-video"></i>camera</label><select id="m-g-camera"></select></div>
+        <div class="row"><label><i class="fa-solid fa-volume-high"></i>recognised sound</label>
+          <input type="text" id="m-g-sound" placeholder="S1:$12 (empty: none)" aria-label="sound when a gesture is recognised"></div>
+        <div id="m-g-sliders" style="display:grid;gap:8px"></div>
+        <h4><i class="fa-solid fa-table-list"></i>Gesture → action</h4>
+        <div id="m-g-map" style="display:grid;gap:6px"></div>
       </div>
       <div class="mcard" id="m-remote">
         <h4><i class="fa-solid fa-mobile-screen"></i>Remote and phone</h4>

@@ -104,9 +104,9 @@ def test_hands_from_msg():
 def test_gesture_state_json():
     from r2_nav.gesture_core import state_json
     out = {"state": "holding", "gesture": "like", "held": 0.3, "need": 0.7, "fire": None}
-    j = json.loads(state_json(out, last="ok -> combo:DOME_UP", why=""))
+    j = json.loads(state_json(out, last="ok -> combo:DOME_UP", why="", camera="cam1"))
     assert j == {"state": "holding", "gesture": "like", "held": 0.3, "need": 0.7,
-                 "last": "ok -> combo:DOME_UP", "why": ""}
+                 "last": "ok -> combo:DOME_UP", "why": "", "camera": "cam1"}
     j = json.loads(state_json({"state": "fired", "gesture": "ok", "held": 0.7, "need": 0.7,
                                "fire": {"face": (1, 2, 3, 4, 5, 6)}}, last="", why="pad busy"))
     assert j["why"] == "pad busy" and "fire" not in j

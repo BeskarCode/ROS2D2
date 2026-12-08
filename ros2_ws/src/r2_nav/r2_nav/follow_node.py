@@ -24,7 +24,7 @@ a controller combo pressed on the virtual Navs, or Come here to the face beside 
   out  /come/preview      std_msgs/String            JSON {state, stare, need, frontal, face_m}, 5 Hz: Setup ->
                           Cameras' rehearsal of Come here's stare (come_core.StarePreview), only while
                           somebody subscribes and come is not driving; it drives nothing
-  out  /gestures/state    std_msgs/String            JSON {state, gesture, held, need, last, why}, 5 Hz
+  out  /gestures/state    std_msgs/String            JSON {state, gesture, held, need, last, why, camera}, 5 Hz
                                                     while the mode is gestures (gesture_core.state_json)
   out  /pad/foot, /pad/dome  std_msgs/String         a combo gesture pressed as the console's Shortcuts do
 
@@ -344,8 +344,9 @@ class FollowNode(Node):
                 "bearing": None if bearing is None else round(bearing, 3)})))
 
     def _tick_preview(self):
-        """Setup -> Cameras' rehearsal of the stare: only while somebody looks and come is not driving."""
-        if self.active == "come" or self.pub_preview.get_subscription_count() == 0:
+        """Setup -> Cameras' rehearsal of the stare: only while somebody looks and neither come nor
+        gestures runs (in gestures the stare calls nobody: its own line says what it sees)."""
+        if self.active in ("come", "gestures") or self.pub_preview.get_subscription_count() == 0:
             return
         now = self._now()
         faces, why = faces_for_comer(self.faces, self.dome_at, now)
@@ -374,7 +375,8 @@ class FollowNode(Node):
             out["state"] = why                      # "no dome angle": the faces cannot be placed
         if now - self.last_state >= 0.2:
             self.last_state = now
-            self.pub_gestures.publish(String(data=gesture_state_json(out, self.gesture_last, self.gesture_why)))
+            self.pub_gestures.publish(String(data=gesture_state_json(out, self.gesture_last, self.gesture_why,
+                                                                     self.gestures_cfg["camera"])))
 
     def _do_gesture(self, now, fire):
         kind, arg = fire["action"], fire["arg"]

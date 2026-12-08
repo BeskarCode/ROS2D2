@@ -98,9 +98,9 @@ class GestureWatch:
         return out
 
 
-def state_json(out, last="", why=""):
+def state_json(out, last="", why="", camera=None):
     """/gestures/state: GestureWatch.step's output without the fire, plus the last action done
-    ("ok -> combo:DOME_UP") and why one was not done ("pad busy")."""
+    ("ok -> combo:DOME_UP"), why one was not done ("pad busy") and the camera it watches."""
     import json
     return json.dumps({"state": out["state"], "gesture": out["gesture"], "held": out["held"],
-                       "need": out["need"], "last": last, "why": why})
+                       "need": out["need"], "last": last, "why": why, "camera": camera})

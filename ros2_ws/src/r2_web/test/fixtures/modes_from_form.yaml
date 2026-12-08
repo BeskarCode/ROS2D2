@@ -44,3 +44,12 @@ come:
   max_speed: 0.3   # 0.05-0.35
   search_s: 5   # 0-20
   still_frac: 0.04   # 0.01-0.15
+gestures:
+  combo: null
+  sound_on: ""
+  sound_off: ""
+  sound_recognized: "S1:$12"
+  camera: cam1
+  hold_s: 0.7   # s held, 0.3-3
+  cooldown_s: 2   # s after an action, 0-10
+  map: {call: come, like: "md:S1:$12", ok: "combo:DOME_UP"}   # gesture: none | come | combo:<COMBO> | md:<MarcDuino command>

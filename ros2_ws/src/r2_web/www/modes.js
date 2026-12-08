@@ -10,7 +10,8 @@ import { toast } from './savekey.js';
 import { publish, subscribe } from './rosbridge.js';
 import { showStream, stopStream } from './mjpeg.js';
 import { comeLabel } from './wanderview.js';
-import { COMBOS, COME_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, losesAction, pickToColor, toYaml } from './modesform.js';
+import { COMBOS, COME_LIMITS, GESTURE_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, losesAction, pickToColor, toYaml } from './modesform.js';
+import { ACTION_KINDS, GESTURES, GESTURE_LABELS, actionOf, actionText, gestureComboChoices, gestureView } from './gestureview.js';
 
 const $ = (id) => document.getElementById(id);
 const FOLLOW_SLIDERS = [
@@ -30,6 +31,11 @@ const COME_SLIDERS = [
   ['max_speed', 'max speed', 'fa-gauge-high', 0.05, (v) => `${v.toFixed(2)} m/s`],
   ['search_s', 'search time', 'fa-magnifying-glass', 1, (v) => `${v} s`],
   ['still_frac', 'how still the stare must be', 'fa-crosshairs', 0.01, (v) => `${Math.round(v * 100)} % of the picture`],
+];
+const GESTURE_SLIDERS = [
+  // key, label, icon, step, how it reads (min and max are GESTURE_LIMITS')
+  ['hold_s', 'hold the gesture', 'fa-stopwatch', 0.1, (v) => `${v.toFixed(1)} s`],
+  ['cooldown_s', 'wait after an action', 'fa-hourglass-half', 0.5, (v) => `${v.toFixed(1)} s`],
 ];
 const MASK_STALE_MS = 2500;     // no painted picture for this long: show the plain camera instead
 
@@ -70,6 +76,7 @@ export function createModesTab({ status }) {
     renderList();
     renderFollow();
     renderCome();
+    renderGestures();
   }
 
   function renderList() {
@@ -182,6 +189,79 @@ export function createModesTab({ status }) {
     }
   }
 
+  // Gestures' card: its camera, numbers, the recognised sound and the gesture -> action table
+  function renderGestures() {
+    const g = cfg ? cfg.gestures : null;
+    const camSel = $('m-g-camera');
+    camSel.textContent = '';
+    for (const n of new Set([...(g ? [g.camera] : []), ...cameras])) camSel.add(new Option(n, n));
+    if (g) camSel.value = g.camera;
+    camSel.disabled = locked;
+    const snd = $('m-g-sound');
+    snd.value = g ? g.sound_recognized || '' : '';
+    snd.disabled = locked;
+    const box = $('m-g-sliders');
+    box.textContent = '';
+    for (const [key, label, icon, step, fmt] of GESTURE_SLIDERS) {
+      const [min, max] = GESTURE_LIMITS[key];
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<label><i class="fa-solid ${icon}"></i>${label}</label>
+        <div class="slider"><input type="range" min="${min}" max="${max}" step="${step}"><b></b></div>`;
+      const input = row.querySelector('input');
+      const out = row.querySelector('b');
+      input.value = g ? g[key] : min;
+      input.disabled = locked;
+      out.textContent = fmt(Number(input.value));
+      input.addEventListener('input', () => {
+        cfg.gestures[key] = Number(input.value);
+        out.textContent = fmt(Number(input.value));
+        touched();
+      });
+      box.append(row);
+    }
+    const table = $('m-g-map');
+    table.textContent = '';
+    const combos = gestureComboChoices(cfg || {});
+    for (const gesture of GESTURES) {
+      const a = actionOf(g && g.map ? g.map[gesture] : undefined);
+      const row = document.createElement('div');
+      row.className = 'row gmap';
+      row.innerHTML = `<label><code></code></label><span class="gact"><select aria-label="action"></select>
+        <select aria-label="controller combination" hidden></select><input type="text" placeholder="S1:$12" aria-label="MarcDuino command" hidden></span>`;
+      row.querySelector('code').textContent = GESTURE_LABELS[gesture];
+      const [kindSel, comboSel] = row.querySelectorAll('select');
+      const md = row.querySelector('input');
+      for (const [k, label] of Object.entries(ACTION_KINDS)) kindSel.add(new Option(label, k));
+      for (const c of combos) comboSel.add(new Option(`${c.label} · ${c.what}`, c.name));
+      if (a.kind === 'combo' && !combos.some((c) => c.name === a.arg)) {
+        comboSel.add(new Option(`${a.arg} (taken by a mode: pick another)`, a.arg));   // shown, so it is not lost silently
+      }
+      kindSel.value = a.kind;
+      comboSel.value = a.kind === 'combo' ? a.arg : (combos[0] ? combos[0].name : '');
+      md.value = a.kind === 'md' ? a.arg : '';
+      const sync = () => {
+        comboSel.hidden = kindSel.value !== 'combo';
+        md.hidden = kindSel.value !== 'md';
+      };
+      const apply = () => {
+        sync();
+        const arg = kindSel.value === 'combo' ? comboSel.value : md.value;
+        const text = actionText({ kind: kindSel.value, arg });
+        cfg.gestures.map = { ...(cfg.gestures.map || {}) };
+        if (text === 'none') delete cfg.gestures.map[gesture];
+        else cfg.gestures.map[gesture] = text;
+        touched();
+      };
+      for (const el of [kindSel, comboSel, md]) {
+        el.disabled = locked;
+        el.addEventListener(el === md ? 'input' : 'change', apply);
+      }
+      sync();
+      table.append(row);
+    }
+  }
+
   // The colour panel: from a fresh pick (result) or the saved colour
   function showColor(result) {
     const f = cfg ? cfg.follow : null;
@@ -234,6 +314,7 @@ export function createModesTab({ status }) {
     if (!visible) return;
     publish('/marker/preview', 'std_msgs/msg/Bool', { data: true });   // again, in case a node restarted
     if ($('m-comestate') && Date.now() - comeAt > 1500) $('m-comestate').hidden = true;
+    if ($('m-g-state') && Date.now() - gestAt > 1500) $('m-g-state').hidden = true;
     const img = $('m-pic');
     const cam = cfg ? cfg.follow.camera : null;
     if (!cam || Date.now() - maskAt < MASK_STALE_MS || img.dataset.stream) return;
@@ -296,6 +377,20 @@ export function createModesTab({ status }) {
     el.textContent = comeLabel(st);
   }
 
+  // /gestures/state: what Gestures sees, only while the mode is on (5 Hz)
+  let gestAt = 0;
+  function onGestures(msg) {
+    let st;
+    try { st = JSON.parse(msg.data); } catch { return; }
+    const v = gestureView(st);
+    if (!v) return;
+    gestAt = Date.now();
+    const el = $('m-g-state');
+    el.hidden = false;
+    el.className = 'mmatch ' + (v.cls === 'bad' ? 'bad' : 'ok');
+    el.textContent = v.text;
+  }
+
   function touched() {
     changed = true;
     status('Changed: Save to keep it (the Mega gets the new combos at once).', 'warn');
@@ -354,6 +449,7 @@ export function createModesTab({ status }) {
       subscribe('/marker/pick_result', 'std_msgs/msg/String', onPickResult);
       subscribe('/r2/mode', 'std_msgs/msg/String', onMode);
       subscribe('/come/state', 'std_msgs/msg/String', onCome, 200);
+      subscribe('/gestures/state', 'std_msgs/msg/String', onGestures, 200);
     }
     clearInterval(ticker);
     ticker = setInterval(tick, 1000);
@@ -384,6 +480,14 @@ export function createModesTab({ status }) {
   });
   $('m-come-camera').addEventListener('change', (e) => {
     cfg.come.camera = e.target.value;
+    touched();
+  });
+  $('m-g-camera').addEventListener('change', (e) => {
+    cfg.gestures.camera = e.target.value;
+    touched();
+  });
+  $('m-g-sound').addEventListener('input', (e) => {
+    cfg.gestures.sound_recognized = e.target.value.trim();
     touched();
   });
   // Leaving the page with the tab open: the camera need not keep sending for the preview

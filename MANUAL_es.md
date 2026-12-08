@@ -77,7 +77,7 @@ el camino que ha hecho R2. R2 solo va allí con el modo automático encendido (G
 sensores antes de montarlos (en el droide, sin encoders en las ruedas, su posición deriva).
 
 **PS + L2 starts** (también en la Console, en la tarjeta del Mega): eliges qué modo arranca PS + L2
-en el mando del foot (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here); el texto en verde dice cuál
+en el mando del foot (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures); el texto en verde dice cuál
 está en marcha. Encender un modo solo se puede desde el mando: así siempre hay alguien con el mando
 en la mano cuando R2 empieza a moverse solo. **Stop** lo apaga desde la página. Elegir un modo aquí
 es lo mismo que darle PS + L2 en [Modes](#setup--modes): el modo que tenía PS + L2 se queda con la
@@ -276,6 +276,9 @@ enchufada a la Pi (o en la WiFi de R2), con:
 - **points to** y **field of view**: hacia dónde mira en R2, para que el seguimiento con el dome sepa
   dónde está una cara.
 
+Bajo la imagen de la cámara que usa R2 ven, una línea ensaya su mirada (*staring 1.2 / 2.5 s*,
+*CALLED*) sin mover nada; con el modo Gestos encendido, la misma línea dice qué gesto ve.
+
 *Identify* pone cada número sobre su imagen: tapa una cámara con la mano para ver qué imagen se pone
 negra. La dirección y el campo de visión se aplican al momento; encender o apagar una cámara o
 cambiar el orden necesita **Save and restart**.
@@ -389,6 +392,7 @@ cuanto cambia (`remote.yaml`).
 | ![Go to a point](ros2_ws/src/r2_web/www/img/modes/goto.svg) | ![Go forward](ros2_ws/src/r2_web/www/img/modes/forward.svg) |
 | ![Patrol](ros2_ws/src/r2_web/www/img/modes/patrol.svg) | ![Follow a colour](ros2_ws/src/r2_web/www/img/modes/follow.svg) |
 | ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | ![Come here](ros2_ws/src/r2_web/www/img/modes/come.svg) |
+| ![Gestures](ros2_ws/src/r2_web/www/img/modes/gestures.svg) | |
 
 **Follow a colour**: ponte algo de un color claro, **haz clic sobre él en la imagen de la cámara** y
 mira cuánto de la imagen coincide (lo que coincide se pinta en magenta). Sus deslizadores ajustan lo
@@ -423,6 +427,30 @@ instante. Los sonidos (al arrancar, al parar, al ser llamado, al llegar y al per
 someone to stare*, *turning to you*, *coming*, *arrived*, *lost you*), y la página Navigation también,
 bajo el estado de la navegación. La seguridad no cambia: el círculo de seguridad, el frenado y el
 sensor de suelo funcionan como en cualquier modo y R2 nunca marcha atrás.
+
+**Gestos** (*Gestures* en la consola): R2 lee gestos de la mano y cada uno hace lo que le asignes, una
+vez. Necesita la cámara del dome ESP32-P4: en este modo la cámara busca caras a tamaño completo y, al
+lado de la cara más grande, manos y su gesto (*one*, *two*, *three*, *four*, *five* (palma abierta),
+*like* (pulgar arriba), *dislike* (pulgar abajo), *ok* y *call* (pulgar y meñique)), así que levanta
+la mano **al lado de la cara**; sin una cara en la imagen ningún gesto cuenta. Mantén el gesto
+durante *hold the gesture* (0,7 s): R2 toca el *recognised sound* (vacío: ninguno) y hace la acción
+una vez. Para repetirla, baja la mano un segundo o cambia de gesto; después de una acción espera
+*wait after an action* (2 s). Al arrancar el modo, un gesto que ya estés haciendo no cuenta: baja la
+mano primero.
+
+En la tabla de la tarjeta cada gesto tiene **nothing** (nada), **Come here** (R2 viene hacia la cara
+que está junto a la mano, con todas las comprobaciones y ajustes de R2 ven; al llegar o al perderte
+vuelve a escuchar gestos), una **combinación del mando** (se pulsa en los Navs virtuales como los
+atajos del Remote; solo se ofrecen las de MarcDuino, nunca una que arranque un modo, así que ningún
+gesto mueve a R2 salvo R2 ven) o una **orden de MarcDuino** (va al Mega tal cual, p. ej. `S1:$12`,
+aunque no esté en ninguna combinación). *call* empieza como R2 ven y el resto sin nada. Una
+combinación necesita un Nav (real o el del Remote) en el mando que usa, y no se pulsa mientras la
+ventana Remote está conduciendo (la tarjeta dice *pad busy*). Con el modo encendido, la tarjeta y la
+línea bajo la imagen de la cámara en *Cameras* dicen qué ve (*holding like 0.4 / 0.7 s*, *done like
+-> md:S1:$12 · lower your hand to do it again*, *no face*); en la imagen, cada mano sale en un
+recuadro morado con su gesto. El Mega necesita ShadowMD Lite con el modo gestures: uno más antiguo
+rechaza la combinación del modo y el puente del Mega lo anota como *update the Mega firmware*. Hasta
+qué distancia de R2 funciona un gesto queda por medir en el droide.
 
 ### Setup → System
 

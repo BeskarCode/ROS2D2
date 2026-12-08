@@ -14,6 +14,8 @@ const DEFAULTS = {
   come: { combo: null, sound_on: 'S1:$12', sound_off: 'S1:$13', sound_lost: 'S1:$22', sound_called: 'S1:$12',
           sound_arrived: 'S1:$13', camera: 'cam1', stare_s: 2.5, cooldown_s: 5, max_call_m: 4, distance: 1,
           max_speed: 0.3, search_s: 5, still_frac: 0.04 },
+  gestures: { combo: null, sound_on: '', sound_off: '', sound_recognized: '', camera: 'cam1', hold_s: 0.7,
+              cooldown_s: 2, map: { call: 'come' } },
 };
 const cfg = () => JSON.parse(JSON.stringify(DEFAULTS));
 
@@ -25,6 +27,8 @@ function fixedCfg() {
   c.free.combo = 'FOOT_DOWN_L1';
   c.forward.sound_on = 'MD:$PS1';
   c.come.stare_s = 3;
+  c.gestures.map = { call: 'come', like: 'md:S1:$12', ok: 'combo:DOME_UP' };
+  c.gestures.sound_recognized = 'S1:$12';
   Object.assign(c.follow, { hue_tol: 8, light_tol: 55, distance: 2.2, max_speed: 0.25, search_s: 0 });
   c = pickToColor({ h: 104, s: 201, v: 87.6, rgb: [20, 60, 88], warning: '', match: 0.21, area: 0.0712345 }, c);
   return c;
@@ -99,10 +103,10 @@ test('startMode: the mode PS + L2 starts, or null', () => {
 
 import { MODES, MODE_LABELS, MODE_ICONS } from '../www/modesform.js';
 test('Free roam: the last mode, with its label and icon; Patrol has its new icon', () => {
-  assert.equal(MODES.at(-1), 'come');
+  assert.deepEqual(MODES.slice(-2), ['come', 'gestures']);
   assert.equal(MODE_LABELS.free, 'Free roam');
   assert.deepEqual(MODE_ICONS, { goto: 'fa-location-crosshairs', forward: 'fa-arrow-up', patrol: 'fa-bullseye',
-    follow: 'fa-shirt', free: 'fa-shuffle', come: 'fa-hand' });
+    follow: 'fa-shirt', free: 'fa-shuffle', come: 'fa-hand', gestures: 'fa-hand-peace' });
   const owners = comboChoices(fixedCfg(), 'goto').filter((c) => c.taken_by).map((c) => [c.name, c.taken_by]);
   assert.deepEqual(owners.find(([n]) => n === 'FOOT_DOWN_L1'), ['FOOT_DOWN_L1', 'free']);
 });
@@ -126,4 +130,14 @@ test('Come here: frontal_tol (no slider, the camera\'s) survives a save, after t
   const come = y.slice(y.indexOf('\ncome:'));
   assert.match(come, /\n {2}frontal_tol: 0\.3\n/);
   assert.ok(come.indexOf('  frontal_tol:') > come.indexOf('  still_frac:'));
+});
+
+test('Gestures: label, last place, and the gesture -> action map in modes.yaml', () => {
+  assert.equal(MODE_LABELS.gestures, 'Gestures');
+  const y = toYaml(fixedCfg());
+  const g = y.slice(y.indexOf('\ngestures:'));
+  assert.match(g, /\ngestures:\n {2}combo: null\n/);
+  assert.match(g, /\n {2}sound_recognized: "S1:\$12"\n/);
+  assert.match(g, /\n {2}hold_s: 0\.7 {3}# s held, 0\.3-3\n/);
+  assert.match(g, /\n {2}map: \{call: come, like: "md:S1:\$12", ok: "combo:DOME_UP"\} {3}# gesture: none \| come/);
 });

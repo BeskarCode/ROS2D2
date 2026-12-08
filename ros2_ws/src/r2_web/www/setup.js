@@ -5,6 +5,7 @@ import './statusbar.js';
 import './remote.js';
 import { call, connect, setParam, subscribe } from './rosbridge.js';
 import { stareView } from './comepreview.js';
+import { gestureView } from './gestureview.js';
 import { createSensorsTab } from './sensors.js';
 import { createSystemTab } from './system.js';
 import { createImuTab } from './imu.js';
@@ -96,7 +97,7 @@ function render() {
     const modes = [...new Set([r.mode, ...r.modes])];
     el.innerHTML = `
       <div class="pic"><img alt=""><div class="msg"></div><div class="num">${r.num}</div></div>
-      <div class="stare" hidden title="Come here's call, rehearsed: the same stare it reacts to, nothing moves"><div class="bar"><span></span></div><span class="txt"></span></div>
+      <div class="stare" hidden title="Come here's call, rehearsed (the same stare it reacts to, nothing moves); in the Gestures mode, the gesture it sees"><div class="bar"><span></span></div><span class="txt"></span></div>
       <div class="body">
         <div class="row"><span><span class="title"></span><div class="path"></div></span>
           <label><input type="checkbox" class="use"> <i class="fa-solid fa-power-off"></i>use</label></div>
@@ -431,11 +432,13 @@ addEventListener('hashchange', tabFromHash);
 // ---------- Come here's stare, rehearsed (/come/preview): under the picture of the camera it uses ----------
 // r2_nav's follow node runs the very same stare logic, driving nothing, only while this is subscribed
 // and Come here is not driving: is a stare seen, and how far along (2026-12-07)
-let stareAt = 0;
+// While the Gestures mode is on (/gestures/state) the same line says which gesture it sees instead
+let stareAt = 0, gestAt = 0, gest = null;
 function showStare(r, s) {
   const box = r.el && r.el.querySelector('.stare');
   if (!box) return;
-  const v = r.running ? stareView(s) : null;
+  const g = gest && r.name === gest.camera && Date.now() - gestAt < 2000 ? gestureView(gest) : null;
+  const v = r.running ? g || stareView(s) : null;
   box.hidden = !v;
   if (!v) return;
   box.className = `stare ${v.cls}`;
@@ -448,4 +451,11 @@ subscribe('/come/preview', 'std_msgs/msg/String', (m) => {
   stareAt = Date.now();
   for (const r of rows) showStare(r, r.name === s.camera ? s : null);
 }, 200);
-setInterval(() => { if (Date.now() - stareAt > 2000) for (const r of rows) showStare(r, null); }, 1000);
+subscribe('/gestures/state', 'std_msgs/msg/String', (m) => {
+  try { gest = JSON.parse(m.data); } catch { return; }
+  gestAt = Date.now();
+  for (const r of rows) showStare(r, null);
+}, 200);
+setInterval(() => {
+  if (Date.now() - stareAt > 2000 && Date.now() - gestAt > 2000) for (const r of rows) showStare(r, null);
+}, 1000);

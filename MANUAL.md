@@ -75,7 +75,7 @@ a point is for the simulator: to try the sensors' layout before building it (on 
 encoders, its position drifts).
 
 **PS + L2 starts** (also on the Console, in the Mega card): pick which mode PS + L2 on the foot
-controller starts (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here); the green text says which one
+controller starts (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures); the green text says which one
 is on. Only the controller switches a mode on: that keeps someone with the controller in hand
 whenever R2 starts moving by itself. **Stop** switches it off from the page. Picking a mode here is
 the same as giving it PS + L2 in [Modes](#setup--modes): the mode that had PS + L2 gets the picked
@@ -263,6 +263,9 @@ plugged into the Pi (or on R2's WiFi), with:
   **turn** (the two arrows turn the picture a quarter each way: 0, 90, 180, 270°, seen at once),
 - **points to** and **field of view**: where it looks on R2, so the dome tracking knows where a face is.
 
+Under the picture of the camera Come here uses, a line rehearses its stare (*staring 1.2 / 2.5 s*,
+*CALLED*), moving nothing; while the Gestures mode is on, the same line says which gesture it sees.
+
 *Identify* puts each number on its picture: cover a camera with your hand to see which picture goes
 dark. Direction and field of view apply at once; turning a camera on or off or renumbering needs
 **Save and restart**.
@@ -371,6 +374,7 @@ default; below 15 % the foot stick would stay inside ShadowMD's dead zone), the 
 | ![Go to a point](ros2_ws/src/r2_web/www/img/modes/goto.svg) | ![Go forward](ros2_ws/src/r2_web/www/img/modes/forward.svg) |
 | ![Patrol](ros2_ws/src/r2_web/www/img/modes/patrol.svg) | ![Follow a colour](ros2_ws/src/r2_web/www/img/modes/follow.svg) |
 | ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | ![Come here](ros2_ws/src/r2_web/www/img/modes/come.svg) |
+| ![Gestures](ros2_ws/src/r2_web/www/img/modes/gestures.svg) | |
 
 **Follow a colour**: wear something of a clear colour, **click on it in the camera picture** and
 check how much of the picture it matches (the matches are painted magenta). Its sliders set how
@@ -404,6 +408,28 @@ starts only from the controller: Come here has no combination until you give it 
 says what it is doing (*waiting for someone to stare*, *turning to you*, *coming*, *arrived*, *lost you*),
 and so does the Navigation page under the nav state. Safety does not change: the safety circle,
 braking and the floor sensor work as in every mode and R2 never reverses.
+
+**Gestures**: R2 reads hand gestures and each one does what you give it, once. It needs the ESP32-P4
+dome camera: in this mode the camera looks for faces at full size and, beside the biggest face, for
+hands and their gesture (*one*, *two*, *three*, *four*, *five* (open palm), *like* (thumb up),
+*dislike* (thumb down), *ok* and *call* (thumb and little finger)), so raise your hand **beside your
+face**; with no face in the picture no gesture counts. Hold the gesture for *hold the gesture* (0.7 s):
+R2 plays the *recognised sound* (empty: none) and does the action once. To do it again, lower your
+hand for a second or change gesture; after an action he waits *wait after an action* (2 s). When the
+mode starts, a gesture you are already holding does not count: lower your hand first.
+
+In the card's table each gesture gets **nothing**, **Come here** (R2 comes to the face beside the hand,
+with all of Come here's checks and settings; when he arrives or loses you he listens for gestures
+again), a **controller combo** (pressed on the virtual Navs as the Remote's Shortcuts do; only the
+MarcDuino ones are offered, never a combo that starts a mode, so no gesture moves R2 except Come here)
+or a **MarcDuino command** (sent to the Mega as typed, e.g. `S1:$12`, even if it is on no combo).
+*call* starts as Come here and the rest as nothing. A combo needs a Nav (real or the Remote's) on
+the controller it uses, and is not pressed while the Remote window is driving (the card says *pad
+busy*). While the mode is on, the card and the line under the camera's picture in *Cameras* say what
+it sees (*holding like 0.4 / 0.7 s*, *done like -> md:S1:$12 · lower your hand to do it again*, *no
+face*); the picture shows each hand in a purple box with its gesture. The Mega needs ShadowMD Lite
+with the gestures mode: an older one refuses the mode's combination and the Mega bridge logs
+*update the Mega firmware*. How far from R2 a gesture still works is to be measured on the droid.
 
 ### Setup → System
 

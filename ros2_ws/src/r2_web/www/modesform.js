@@ -3,9 +3,9 @@
 // combinations each mode can take, modes.yaml as text, and a colour picked on the camera.
 // Names and order are r2_nav/modes.py's (and the firmware's ROS_COMBO_NAMES).
 
-export const MODES = ['goto', 'forward', 'patrol', 'follow', 'free', 'come'];
-export const MODE_LABELS = { goto: 'Go to a point', forward: 'Go forward', patrol: 'Patrol', follow: 'Follow a colour', free: 'Free roam', come: 'Come here' };
-export const MODE_ICONS = { goto: 'fa-location-crosshairs', forward: 'fa-arrow-up', patrol: 'fa-bullseye', follow: 'fa-shirt', free: 'fa-shuffle', come: 'fa-hand' };
+export const MODES = ['goto', 'forward', 'patrol', 'follow', 'free', 'come', 'gestures'];
+export const MODE_LABELS = { goto: 'Go to a point', forward: 'Go forward', patrol: 'Patrol', follow: 'Follow a colour', free: 'Free roam', come: 'Come here', gestures: 'Gestures' };
+export const MODE_ICONS = { goto: 'fa-location-crosshairs', forward: 'fa-arrow-up', patrol: 'fa-bullseye', follow: 'fa-shirt', free: 'fa-shuffle', come: 'fa-hand', gestures: 'fa-hand-peace' };
 
 const DIRS = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
 export const COMBOS = [
@@ -51,6 +51,7 @@ const FIELDS = {
            'area_ref', 'distance', 'max_speed', 'search_s'],
   come: ['combo', 'sound_on', 'sound_off', 'sound_lost', 'sound_called', 'sound_arrived', 'camera', 'stare_s',
          'cooldown_s', 'max_call_m', 'distance', 'max_speed', 'search_s', 'still_frac'],
+  gestures: ['combo', 'sound_on', 'sound_off', 'sound_recognized', 'camera', 'hold_s', 'cooldown_s', 'map'],
 };
 const NOTES = {
   color: 'OpenCV h 0-179, s and v 0-255, picked on the camera',
@@ -58,6 +59,10 @@ const NOTES = {
   area_ref: 'fraction of the picture it filled when picked',
   distance: 'm, 0.8-4', max_speed: 'm/s, 0.05-0.4', search_s: 's searching with the dome, 0-20',
 };
+// Gestures' numbers: [min, max] (r2_nav/modes.py GESTURE_RANGES)
+export const GESTURE_LIMITS = { hold_s: [0.3, 3], cooldown_s: [0, 10] };
+const GESTURE_NOTES = { hold_s: 's held, 0.3-3', cooldown_s: 's after an action, 0-10',
+  map: 'gesture: none | come | combo:<COMBO> | md:<MarcDuino command>' };
 // Come here's numbers: [min, max] (r2_nav/modes.py COME_RANGES; frontal_tol is the firmware's and is kept as is)
 export const COME_LIMITS = {
   stare_s: [1, 6], cooldown_s: [0, 30], max_call_m: [1, 4], distance: [0.6, 2.5], max_speed: [0.05, 0.35],
@@ -83,7 +88,8 @@ export function toYaml(cfg) {
     out += `${m}:\n`;
     const keys = [...FIELDS[m].filter((k) => k in block), ...Object.keys(block).filter((k) => !FIELDS[m].includes(k))];
     for (const k of keys) {
-      const note = m === 'come' ? (COME_LIMITS[k] ? `${COME_LIMITS[k][0]}-${COME_LIMITS[k][1]}` : '') : NOTES[k];
+      const note = m === 'come' ? (COME_LIMITS[k] ? `${COME_LIMITS[k][0]}-${COME_LIMITS[k][1]}` : '')
+        : m === 'gestures' ? GESTURE_NOTES[k] : NOTES[k];
       out += `  ${k}: ${value(block[k])}${note ? `   # ${note}` : ''}\n`;
     }
   }
