@@ -10,6 +10,8 @@ Remote -> Shortcuts (r2_web/www/shortcuts.js stepsFor, padlink.js runShortcut), 
   GAP_S             before the next combo (the sketch wants a second without arrows)
 
 Each packet goes out every tick (20 a second) while a press runs, at rest too, like a real Nav.
+tick() returns "cut" once when the Mega says the real Nav cut the press ("PAD CUT F|D": /mega/pads
+"cut" counts them), so the combo is not counted as done.
 Refused: "no pad" (no Mega, or firmware without virtual Navs), "busy" (another page drives the
 virtual Navs, or a press is still running), "no controller" (no Nav at all on a slot the combo needs:
 the silence after the press would look to the Mega like a controller lost, and it switches the
@@ -62,6 +64,8 @@ class PadPresser:
         self.pads_state = pads_state
         self.plan = None             # [(until, {"F": mask, "D": mask})]
         self.start = None
+        self.slots = ()              # the Navs this press uses
+        self.cuts = {}               # /mega/pads "cut" counts when it began
 
     def running(self, now):
         return self.start is not None and now - self.start < REST_S + PRE_S + HOLD_S + REST_S + GAP_S
@@ -82,15 +86,31 @@ class PadPresser:
             t += secs
             self.plan.append((t, {s: mask_of(part[s]) for s in ("F", "D")}))
         self.start = now
+        self.slots = tuple(s for s in ("F", "D") if st["then"][s])
+        self.cuts = dict(p.get("cut") or {})
         return "ok"
 
+    def _cut(self):
+        now_cuts = (self.pads_state() or {}).get("cut") or {}
+        cut = any(now_cuts.get(s, 0) != self.cuts.get(s, 0) for s in self.slots)
+        self.cuts = dict(now_cuts)
+        return cut
+
     def tick(self, now):
+        """Sends this tick's packets; "cut" once if the real Nav cut the press, else None."""
         if self.plan is None:
-            return
+            if self.slots and self.running(now) and self._cut():   # the report may come just after
+                self.slots = ()
+                return "cut"
+            return None
         e = now - self.start
         step = next((m for until, m in self.plan if e < until - 1e-9), None)
         if step is None:
             self.plan = None         # done: quiet from now on
-            return
-        for s in ("F", "D"):
-            self.publish(s, json.dumps({"id": ID, "buttons": step[s], "x": CENTRE, "y": CENTRE}))
+        else:
+            for s in ("F", "D"):
+                self.publish(s, json.dumps({"id": ID, "buttons": step[s], "x": CENTRE, "y": CENTRE}))
+        if self.slots and self._cut():
+            self.slots = ()
+            return "cut"
+        return None

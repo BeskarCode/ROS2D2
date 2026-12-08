@@ -25,7 +25,9 @@ a controller combo pressed on the virtual Navs, or Come here to the face beside 
                           Cameras' rehearsal of Come here's stare (come_core.StarePreview), only while
                           somebody subscribes and come is not driving; it drives nothing
   out  /gestures/state    std_msgs/String            JSON {state, gesture, held, need, last, why, camera}, 5 Hz
-                                                    while the mode is gestures (gesture_core.state_json)
+                                                    while the mode is gestures (gesture_core.state_json;
+                                                    state "come here" while Come here, called by a
+                                                    gesture, drives)
   out  /pad/foot, /pad/dome  std_msgs/String         a combo gesture pressed as the console's Shortcuts do
 
 Parameters: config (nav.yaml), cameras_config (cameras.yaml), dome_config (the dome tracker's
@@ -54,7 +56,7 @@ from vision_msgs.msg import Detection2DArray
 from r2_dome_tracker.dome_tracker_node import cameras_from_config
 from r2_nav.come_core import Comer, StarePreview
 from r2_nav.come_inputs import faces_for_comer, faces_from_msg, hands_from_msg
-from r2_nav.gesture_core import GestureWatch, next_why
+from r2_nav.gesture_core import GestureWatch, coming, next_why
 from r2_nav.gesture_core import state_json as gesture_state_json
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.follow_core import Follower
@@ -83,6 +85,8 @@ class FollowNode(Node):
         self.nav_cfg, self.follow_cfg, self.come_cfg, self.mtimes = None, None, None, {}
         self.gestures_cfg, self.mode = None, None
         self.hands, self.hands_sub, self.hands_at = [], None, None   # hands_at: when the last hands message came
+        self.hands_aspect = 1.0       # the picture's height / width (hand to face distances)
+        self.coming_at = 0.0          # when /gestures/state last said "come here"
         self.declare_parameter("cameras_config", os.path.join(
             get_package_share_directory("r2_camera"), "config", "cameras.yaml"))
         self.cams = cameras_from_config(self.get_parameter("cameras_config").value)   # {name: (yaw_deg, hfov_deg)}
@@ -122,7 +126,7 @@ class FollowNode(Node):
                    "D": self.create_publisher(String, "/pad/dome", 10)}
         self.presser = PadPresser(lambda pad, data: pub_pad[pad].publish(String(data=data)), lambda: self.pads)
         self.create_subscription(String, "/mega/pads", self._on_pads, latched)
-        self.create_timer(0.05, lambda: self.presser.tick(self._now()))   # the virtual Navs at 20 a second
+        self.create_timer(0.05, self._tick_presser)   # the virtual Navs at 20 a second
         self.create_subscription(String, "/r2/mode", self._on_mode, latched)
         # the Mega moves the feet only with auto on: that is when the lidar must already be spinning
         self.auto_on = False
@@ -235,6 +239,8 @@ class FollowNode(Node):
         w, h = self.pic.get(self.faces_cam, (0, 0))
         self.hands_at = self._now()   # the camera is in its gestures search (even with no hand)
         self.hands = hands_from_msg(m, self.hands_at, w, h)
+        if w and h:
+            self.hands_aspect = h / w
 
     def _on_pads(self, m):
         try:
@@ -368,10 +374,14 @@ class FollowNode(Node):
             self._tick_come(now, snap)
             if self.comer.state == "waiting":       # arrived (and back) or lost: listen again, hand down first
                 self.watch.reset(now, armed=False)
+            elif now - self.coming_at >= 0.2:
+                self.coming_at = now
+                self.pub_gestures.publish(String(data=gesture_state_json(
+                    coming(self.gestures_cfg), self.gesture_last, self.gesture_why, self.gestures_cfg["camera"])))
             return
         faces, why = faces_for_comer(self.faces, self.dome_at, now)
         live = self.hands_at is not None and now - self.hands_at <= HANDS_LIVE_S
-        out = self.watch.step(now, self.hands, faces, live=live)
+        out = self.watch.step(now, self.hands, faces, live=live, aspect=self.hands_aspect)
         self.gesture_why = next_why(self.gesture_why, out["state"])
         self.pub_cmd.publish(Twist())              # still, like the other modes between moves
         self.pub_dome.publish(Int16(data=0))
@@ -383,6 +393,11 @@ class FollowNode(Node):
             self.last_state = now
             self.pub_gestures.publish(String(data=gesture_state_json(out, self.gesture_last, self.gesture_why,
                                                                      self.gestures_cfg["camera"])))
+
+    def _tick_presser(self):
+        if self.presser.tick(self._now()) == "cut":       # the Mega: PAD CUT (the real Nav was used)
+            self.get_logger().warning(f"gesture {self.gesture_last}: cut, the real Nav was used")
+            self.gesture_last, self.gesture_why = "", "cut: the real Nav was used"
 
     def _do_gesture(self, now, fire):
         kind, arg = fire["action"], fire["arg"]

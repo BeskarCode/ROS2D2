@@ -421,11 +421,13 @@ mode starts, a gesture you are already holding does not count: lower your hand f
 In the card's table each gesture gets **nothing**, **Come here** (R2 comes to the face beside the hand,
 with all of Come here's checks and settings; when he arrives or loses you he listens for gestures
 again), a **controller combo** (pressed on the virtual Navs as the Remote's Shortcuts do; only the
-MarcDuino ones are offered, never a combo that starts a mode, so no gesture moves R2 except Come here)
+MarcDuino ones are offered, never a combo that starts a mode nor the Gestures mode's own, so no gesture moves R2 except Come here)
 or a **MarcDuino command** (sent to the Mega as typed, e.g. `S1:$12`, even if it is on no combo).
 *call* starts as Come here and the rest as nothing. A combo needs a Nav (real or the Remote's) on
 the controller it uses, and is not pressed while the Remote window is driving (the card says *pad
-busy*). While the mode is on, the card and the line under the camera's picture in *Cameras* say what
+busy*); if you touch the real Nav in the middle of the combo, the Mega cuts it and the card says
+*cut: the real Nav was used*. While R2 is coming because a gesture called him, the line says *Come
+here is on its way*. While the mode is on, the card and the line under the camera's picture in *Cameras* say what
 it sees (*holding like 0.4 / 0.7 s*, *done like -> md:S1:$12 · lower your hand to do it again*, *no
 face*); the picture shows each hand in a purple box with its gesture. The Mega needs ShadowMD Lite
 with the gestures mode: an older one refuses the mode's combination and the Mega bridge logs

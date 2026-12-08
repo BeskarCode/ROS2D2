@@ -169,8 +169,9 @@ def test_combo_of_a_moving_mode_refused():
         parse_modes(text)
     with pytest.raises(ModesConfigError, match="goto"):            # the default FOOT_PS_L2 -> goto
         parse_modes("gestures: {map: {ok: 'combo:FOOT_PS_L2'}}")
-    # its own combo is not a moving mode
-    parse_modes("gestures: {combo: DOME_UP_L1, map: {ok: 'combo:DOME_UP_L1'}}")
+    # its own combo would switch gestures off
+    with pytest.raises(ModesConfigError, match="gestures.map.ok.*own"):
+        parse_modes("gestures: {combo: DOME_UP_L1, map: {ok: 'combo:DOME_UP_L1'}}")
 
 
 def test_gestures_ranges():

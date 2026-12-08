@@ -60,6 +60,7 @@ export function gestureView(s) {
   if (s.state === 'lower your hand') {
     return { text: t(`${s.last ? `done ${s.last} · ` : ''}lower your hand to do it again`), cls: 'ok', pct: 100 };
   }
+  if (s.state === 'come here') return { text: t('Come here is on its way (back to gestures when it arrives)'), cls: 'ok', pct: 100 };
   if (s.state === 'waiting for the camera') return { text: t('waiting for the camera to look for hands'), cls: 'warn', pct: 0 };
   if (s.state === 'not mapped') return { text: t(`${s.gesture} has no action (Setup → Modes)`), cls: '', pct: 0 };
   return { text: t(WHY[s.state] || s.state), cls: '', pct: 0 };

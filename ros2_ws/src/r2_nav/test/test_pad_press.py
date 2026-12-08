@@ -105,3 +105,33 @@ def test_no_controller_on_the_slot_is_refused():
     p = PadPresser(wire.publish, lambda: dict(READY, D="none"))
     assert p.press("DOME_UP", 0.0) == "no controller"
     assert p.press("FOOT_UP", 0.0) == "ok"                 # the foot Nav is there
+
+
+def test_a_press_the_real_nav_cut_is_reported_once():
+    pads = dict(READY, cut={"F": 0, "D": 3})       # D was cut before: not this press
+    wire = Wire()
+    p = PadPresser(wire.publish, lambda: pads)
+    assert p.press("DOME_UP", 0.0) == "ok"
+    res = []
+    for i in range(40):
+        wire.t = i * 0.05
+        if i == 5:
+            pads["cut"] = {"F": 0, "D": 4}        # the Mega: PAD CUT D
+        res.append(p.tick(wire.t))
+    assert res.count("cut") == 1 and set(res) == {None, "cut"}
+
+
+def test_a_cut_on_a_nav_the_combo_does_not_use_is_not_its_cut():
+    pads = dict(READY, cut={"F": 0, "D": 0})
+    wire = Wire()
+    p = PadPresser(wire.publish, lambda: pads)
+    assert p.press("DOME_UP", 0.0) == "ok"
+    pads["cut"] = {"F": 1, "D": 0}
+    assert all(p.tick(i * 0.05) is None for i in range(40))
+
+
+def test_old_bridge_without_cut_counters():
+    wire = Wire()
+    p = PadPresser(wire.publish, lambda: READY)
+    assert p.press("DOME_UP", 0.0) == "ok"
+    assert all(p.tick(i * 0.05) is None for i in range(40))

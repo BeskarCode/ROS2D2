@@ -60,3 +60,17 @@ test('the indicator while the camera is not searching hands yet', () => {
   assert.equal(v.text, 'Gestures: waiting for the camera to look for hands');
   assert.equal(v.cls, 'warn');
 });
+
+test('while Come here (by a gesture) drives, the line says so', () => {
+  const v = gestureView({ state: 'come here', gesture: null, held: 0, need: 0.7, last: 'call -> come', why: '' });
+  assert.match(v.text, /Come here/);
+  assert.match(v.text, /back to gestures/);
+  assert.equal(v.cls, 'ok');
+});
+
+test('a combo the real Nav cut is shown as not done', () => {
+  const v = gestureView({ state: 'no hand', gesture: null, held: 0, need: 0.7, last: 'ok -> combo:DOME_UP',
+    why: 'cut: the real Nav was used' });
+  assert.equal(v.cls, 'bad');
+  assert.match(v.text, /cut: the real Nav was used/);
+});

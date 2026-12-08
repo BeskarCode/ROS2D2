@@ -441,11 +441,14 @@ mano primero.
 En la tabla de la tarjeta cada gesto tiene **nothing** (nada), **Come here** (R2 viene hacia la cara
 que está junto a la mano, con todas las comprobaciones y ajustes de R2 ven; al llegar o al perderte
 vuelve a escuchar gestos), una **combinación del mando** (se pulsa en los Navs virtuales como los
-atajos del Remote; solo se ofrecen las de MarcDuino, nunca una que arranque un modo, así que ningún
+atajos del Remote; solo se ofrecen las de MarcDuino, nunca una que arranque un modo ni la del propio
+modo Gestos, así que ningún
 gesto mueve a R2 salvo R2 ven) o una **orden de MarcDuino** (va al Mega tal cual, p. ej. `S1:$12`,
 aunque no esté en ninguna combinación). *call* empieza como R2 ven y el resto sin nada. Una
 combinación necesita un Nav (real o el del Remote) en el mando que usa, y no se pulsa mientras la
-ventana Remote está conduciendo (la tarjeta dice *pad busy*). Con el modo encendido, la tarjeta y la
+ventana Remote está conduciendo (la tarjeta dice *pad busy*); si tocas el Nav real a mitad de la
+combinación, el Mega la corta y la tarjeta dice *cut: the real Nav was used*. Mientras R2 viene
+porque se lo has pedido con un gesto, la línea dice *Come here is on its way*. Con el modo encendido, la tarjeta y la
 línea bajo la imagen de la cámara en *Cameras* dicen qué ve (*holding like 0.4 / 0.7 s*, *done like
 -> md:S1:$12 · lower your hand to do it again*, *no face*); en la imagen, cada mano sale en un
 recuadro morado con su gesto. El Mega necesita ShadowMD Lite con el modo gestures: uno más antiguo

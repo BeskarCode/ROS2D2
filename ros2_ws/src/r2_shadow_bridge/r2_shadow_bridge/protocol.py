@@ -233,6 +233,15 @@ def pad_line(pad, buttons, x, y):
     return f"ROS:PAD:{pad},{b:04X},{min(255, max(0, int(x)))},{min(255, max(0, int(y)))}\n"
 
 
+_PAD_CUT = re.compile(r"^PAD CUT (F|D)$")
+
+
+def parse_pad_cut(line):
+    """"PAD CUT D" (the real Nav cut a virtual press on that Nav) -> "D", or None."""
+    m = _PAD_CUT.match(line.strip())
+    return m.group(1) if m else None
+
+
 def parse_pad_report(line):
     """"PAD F:real D:none" -> {"F": "real", "D": "none"}, or None."""
     m = _PAD_REPORT.match(line.strip())

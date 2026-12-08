@@ -247,3 +247,11 @@ def test_bind_refusal_goes_to_the_console_log():
     assert "update the Mega firmware" in bind_log_line(("ERR", "unknown mode"))
     assert bind_log_line(("ERR", "BIND FULL")).endswith("BIND FULL")
     assert bind_log_line(("OK", "FOOT_UP", "goto")) is None
+
+
+def test_parse_pad_cut():
+    from r2_shadow_bridge.protocol import parse_pad_cut
+    assert parse_pad_cut("PAD CUT F") == "F"
+    assert parse_pad_cut("PAD CUT D\r") == "D"
+    assert parse_pad_cut("PAD CUT X") is None
+    assert parse_pad_cut("PAD F:real D:none") is None

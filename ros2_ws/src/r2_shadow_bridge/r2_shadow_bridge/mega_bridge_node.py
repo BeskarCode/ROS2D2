@@ -38,7 +38,9 @@ Topics:
                                                   the owner has been quiet for 1 s
   in   /r2/remote/reload      std_msgs/Empty      re-read remote.yaml (saved from Setup -> Modes)
   out  /mega/pads             std_msgs/String     JSON {"F", "D": real|virtual|none, "supported": bool|null,
-                                                  "mega": bool, "owner": id|null, "limit": pct} (latched)
+                                                  "mega": bool, "owner": id|null, "limit": pct,
+                                                  "cut": {"F", "D": how many virtual presses the real
+                                                  Nav cut ("PAD CUT F|D")}} (latched)
 Services:
   /r2/auto_mode/disable       std_srvs/Trigger    switch the autonomous mode off
   /r2/track_mode/disable      std_srvs/Trigger    switch face tracking off
@@ -63,6 +65,7 @@ from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_tick,
                                        is_auto_off_error, is_error, lines_for_mega_line,
                                        pad_line, parse_auto_line, parse_bind_reply, bind_log_line, parse_pad_report,
+                                       parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units)
 
 
@@ -120,7 +123,7 @@ class MegaBridgeNode(Node):
         self.remote = load_remote(USER_REMOTE)
         self.pad_owner = PadOwner(hold_s=1.0)
         self.pads = {"F": "none", "D": "none", "supported": None, "mega": False, "owner": None,
-                     "limit": self.remote["stick_limit_pct"]}
+                     "limit": self.remote["stick_limit_pct"], "cut": {"F": 0, "D": 0}}
         self.pad_asked_at = 0.0
         self.pub_pads = self.create_publisher(String, "/mega/pads", latched)
         self.create_subscription(String, "/pad/foot", lambda m: self._on_pad("F", m), 1)
@@ -265,6 +268,10 @@ class MegaBridgeNode(Node):
         pads = parse_pad_report(line)
         if pads is not None:
             self._set_pads(supported=True, **pads)
+            return
+        cut = parse_pad_cut(line)
+        if cut is not None:
+            self._set_pads(cut={**self.pads["cut"], cut: self.pads["cut"][cut] + 1})
             return
         if is_auto_off_error(line) and self.auto_on:
             # We missed an AUTO OFF line: the Mega is the authority. Stop sending

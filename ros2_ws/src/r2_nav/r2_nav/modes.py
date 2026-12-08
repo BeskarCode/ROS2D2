@@ -137,6 +137,9 @@ def parse_modes(text):
             kind, arg = parse_action(action)
         except ModesConfigError as e:
             raise ModesConfigError(f"gestures.map.{gesture}: {e}") from None
+        if kind == "combo" and seen.get(arg) == "gestures":
+            raise ModesConfigError(f"gestures.map.{gesture}: {arg} is the gestures mode's own combo:"
+                                   " pressing it would switch gestures off")
         # no movement from gestures except come: a combo that starts another mode would drive the feet
         if kind == "combo" and seen.get(arg, "gestures") != "gestures":
             raise ModesConfigError(f"gestures.map.{gesture}: {arg} starts the {seen[arg]} mode, which drives"

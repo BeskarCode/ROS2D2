@@ -197,3 +197,33 @@ def test_why_clears_when_a_new_gesture_is_held():
     assert next_why("pad busy", "lower your hand") == "pad busy"
     assert next_why("pad busy", "holding") == ""
     assert next_why("pad busy", "no hand") == "pad busy"
+
+
+def test_nearest_face_counts_in_pixels_not_fractions():
+    # a 4:3 picture: 0.25 of the height is 0.19 of the width, nearer than 0.22 of the width
+    w = watch()
+    hands = lambda t: [(t, 0.5, 0.5, 0.08, "call", 0.9)]
+    faces = lambda t: [(t, -10.0, 0.1, True, 0.5, 0.75), (t, 10.0, 0.1, True, 0.72, 0.5)]
+    f = None
+    for i in range(12):
+        t = i * DT
+        out = w.step(t, hands(t), faces(t), aspect=0.75)
+        f = f or out["fire"]
+    assert f is not None and f["face"][1] == -10.0
+
+
+def test_another_hand_starts_the_hold_again():
+    # one person holds ok, steps out; another shows ok far away: the hold does not carry over
+    w = watch()
+    out = run(w, 0.0, 0.5, "ok", cx=0.2)
+    assert out[-1]["state"] == "holding"
+    out = run(w, 0.5, 0.4, "ok", cx=0.8)
+    assert not fires(out) and out[-1]["held"] < 0.5
+    out = run(w, 0.9, 0.5, "ok", cx=0.8)
+    assert len(fires(out)) == 1
+
+
+def test_coming_state_while_come_here_drives():
+    from r2_nav.gesture_core import coming
+    out = coming(cfg())
+    assert out["state"] == "come here" and out["gesture"] is None and out["fire"] is None
