@@ -92,7 +92,9 @@ The lens focuses by hand: turn it while looking at `:81/stream` with a face at a
 A task on the second core searches every new picture for **faces** (Espressif's
 `human_face_detect`, MSR+MNP model), for **a colour** (the same search as
 `r2_vision/color_marker.py` on the Pi) or for **hand gestures** (faces on the picture at 1280 px,
-then `hand_detect` + `hand_gesture_recognition` in a square of 4 face widths around the biggest
+whole and in 4 overlapping tiles: the face model shrinks what it gets to 160 x 120, and on the
+whole picture alone no face further than ~1.2 m was found; the tiles make far faces bigger, at
+about 4 pictures a second instead of 10 (`face_tiles.c`), then `hand_detect` + `hand_gesture_recognition` in a square of 4 face widths around the biggest
 face, at full resolution), one at a time. `:82/faces` sends one JSON line per searched
 picture (an empty line every 2 s keeps the connection alive):
 
@@ -114,7 +116,7 @@ is the centre and area of the colour blob as fractions of the picture, or `null`
 
 | `/control?var=` | Values |
 |-----------------|--------|
-| `detect` | 0 nothing, 1 faces, 2 colour, 3 gestures (faces at 1280 px + the hands beside the biggest face, `"hands"` in the line) |
+| `detect` | 0 nothing, 1 faces, 2 colour, 3 gestures (faces at 1280 px, whole and in tiles, + the hands beside the biggest face, `"hands"` in the line) |
 | `score1`, `score2` | face detector thresholds, 1-99 % (default 30 and 40, measured on the droid; 50/50 missed most faces) |
 | `frontal_tol` | how far the nose may be off-centre to count as frontal, 5-50 % of the eye distance (default 25) |
 | `color_h` | hue 0-179 (OpenCV scale) |
