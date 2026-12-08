@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from r2_vision.remote_faces import (box_colour, control_url, faces_url, iter_lines, marker_raw_json, orient_box,
-                                   orient_point, parse_line)
+                                   orient_point, parse_line, turn_hands)
 
 ROTATIONS = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
 FLIPS = {"h": 1, "v": 0, "both": -1}
@@ -127,3 +127,25 @@ def test_box_colour_frontal_is_another_colour():
     assert box_colour(0, None) == (0, 255, 0)
     assert box_colour(1, 0) == (0, 200, 255)
     assert box_colour(0, 1) == box_colour(2, 1) == (255, 160, 0)
+
+
+GESTURES_LINE = ('{"seq":14,"lat_ms":90,"w":1280,"h":960,"rot":0,"mode":"gestures",'
+                 '"faces":[[600,300,100,120,0.91,1]],"hands":[[450,280,80,90,0.80,"like",0.93]]}')
+
+
+def test_parse_gestures_line():
+    d = parse_line(GESTURES_LINE)
+    assert d["mode"] == "gestures"
+    assert d["faces"] == [(600, 300, 100, 120, 0.91, 1)]
+    assert d["hands"] == [(450, 280, 80, 90, 0.80, "like", 0.93)]
+
+
+def test_parse_older_line_has_no_hands():
+    assert parse_line('{"lat_ms":5,"w":320,"h":240,"faces":[[10,20,30,40,0.91]]}')["hands"] == []
+    assert parse_line('{"lat_ms":5,"w":320,"h":240,"mode":"color","faces":[],"marker":null}')["hands"] == []
+
+
+def test_hands_turned_like_faces():
+    d = parse_line(GESTURES_LINE)
+    x, y, w, h = orient_box(450, 280, 80, 90, 1280, 960, 90, "h")[:4]
+    assert turn_hands(d, 90, "h") == [(x, y, w, h, 0.80, "like", 0.93)]

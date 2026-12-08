@@ -36,10 +36,12 @@ def iter_lines(stream):
 
 def parse_line(line):
     """One line from /faces -> dict(lat_ms, w, h, rot, mode, faces=[(x, y, w, h, score, frontal), ...],
-    marker=(cx, cy, area) or None) or None.
+    hands=[(x, y, w, h, score, gesture, gscore), ...], marker=(cx, cy, area) or None) or None.
 
-    mode: "faces" or "color" (cameras that only find faces send no mode: "faces"). In colour mode
-    marker is the blob the camera found, centre and area as fractions of the picture, or None.
+    mode: "faces", "color" or "gestures" (cameras that only find faces send no mode: "faces"). In
+    colour mode marker is the blob the camera found, centre and area as fractions of the picture, or
+    None. A gestures line carries the faces as a faces line does, plus the hands beside the biggest
+    face with their gesture (HaGRID name) and how sure the classifier is; other lines have no hands.
 
     frontal: 1 the face looks straight at the camera, 0 not, None the camera does not say (older firmware).
 
@@ -53,7 +55,7 @@ def parse_line(line):
         d = json.loads(line)
         marker = d.get("marker")
         return {
-            "mode": "color" if d.get("mode") == "color" else "faces",
+            "mode": d.get("mode") if d.get("mode") in ("color", "gestures") else "faces",
             "marker": tuple(float(v) for v in marker[:3]) if marker else None,
             "lat_ms": float(d.get("lat_ms", 0)),
             "w": int(d["w"]),
@@ -61,6 +63,8 @@ def parse_line(line):
             "rot": int(d.get("rot", 0)) % 360,
             "faces": [tuple(float(v) for v in f[:5]) + (int(f[5]) if len(f) > 5 else None,)
                       for f in d.get("faces", [])],
+            "hands": [tuple(float(v) for v in h[:5]) + (str(h[5]), float(h[6]))
+                      for h in d.get("hands", []) if len(h) >= 7],
         }
     except (ValueError, KeyError, TypeError, IndexError):
         return None
@@ -91,6 +95,15 @@ def orient_box(x, y, w, h, width, height, rotate=0, flip="none"):
     if flip in ("v", "both"):
         y = height - (y + h)
     return x, y, w, h, width, height
+
+
+def turn_hands(d, rotate=0, flip="none"):
+    """A gestures line's hands (parse_line) turned like the faces: [(x, y, w, h, score, gesture, gscore)]."""
+    out = []
+    for x, y, w, h, score, gesture, gscore in d["hands"]:
+        x, y, w, h = orient_box(x, y, w, h, d["w"], d["h"], rotate, flip)[:4]
+        out.append((x, y, w, h, score, gesture, gscore))
+    return out
 
 
 def orient_point(cx, cy, width, height, rotate=0, flip="none"):

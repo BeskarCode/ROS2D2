@@ -13,8 +13,14 @@ Topics (relative to the node, e.g. /cameras/cam2/...):
                                                                    when it looks straight at the camera,
                                                                    or "frontal_unknown" if the camera
                                                                    does not say)
+  out  hands                         vision_msgs/Detection2DArray  gestures mode only: the hands beside
+                                                                   the biggest face, turned like the
+                                                                   faces; results[0] the gesture (class_id
+                                                                   one..call / no_gesture, its score),
+                                                                   results[1] "hand" (detector score)
   out  faces/image/compressed        sensor_msgs/CompressedImage   the camera picture with the
-                                                                   boxes drawn, only when watched
+                                                                   boxes drawn (hands in purple, with
+                                                                   their gesture), only when watched
   out  marker_raw                    std_msgs/String               the colour blob the camera found
                                                                    (colour mode), JSON {seen, cx, cy,
                                                                    area, lat_ms}, turned like the faces
@@ -35,7 +41,10 @@ from std_msgs.msg import String
 from vision_msgs.msg import Detection2D, Detection2DArray, ObjectHypothesisWithPose
 
 from r2_vision.image_utils import image_to_bgr, pixelate
-from r2_vision.remote_faces import box_colour, control_url, iter_lines, marker_raw_json, orient_box, parse_line
+from r2_vision.remote_faces import (box_colour, control_url, iter_lines, marker_raw_json, orient_box, parse_line,
+                                   turn_hands)
+
+HAND_COLOUR = (255, 0, 255)   # BGR purple: a hand and its gesture on the console picture
 
 
 class RemoteFacesNode(Node):
@@ -56,6 +65,8 @@ class RemoteFacesNode(Node):
         self.pub_faces = self.create_publisher(Detection2DArray, "faces", 10)
         self.pub_debug = self.create_publisher(CompressedImage, "faces/image/compressed", qos)
         self.pub_marker = self.create_publisher(String, "marker_raw", 10)
+        self.pub_hands = self.create_publisher(Detection2DArray, "hands", 10)
+        self._hands = []              # the hands in the turned picture (gestures mode)
         self._image_sub = None
         self._latest = None           # (faces in the turned picture, its width, height)
         self._count = 0
@@ -148,7 +159,28 @@ class RemoteFacesNode(Node):
             width, height = orient_box(0, 0, 0, 0, d["w"], d["h"], rotate)[4:]
         self.pub_faces.publish(out)
         self._latest = (turned, width, height)
+        self._hands = turn_hands(d, rotate, self.param("flip")) if d["mode"] == "gestures" else []
+        if d["mode"] == "gestures":
+            self.pub_hands.publish(self._hands_msg(out.header))
         self._count += 1
+
+    def _hands_msg(self, header):
+        msg = Detection2DArray()
+        msg.header = header
+        for x, y, w, h, score, gesture, gscore in self._hands:
+            det = Detection2D()
+            det.header = header
+            det.bbox.center.position.x = x + w / 2
+            det.bbox.center.position.y = y + h / 2
+            det.bbox.size_x = w
+            det.bbox.size_y = h
+            for cid, sc in ((gesture, gscore), ("hand", score)):
+                hyp = ObjectHypothesisWithPose()
+                hyp.hypothesis.class_id = cid
+                hyp.hypothesis.score = sc
+                det.results.append(hyp)
+            msg.detections.append(det)
+        return msg
 
     # ---- the picture with the boxes, for the web console: only while someone watches it
 
@@ -175,6 +207,11 @@ class RemoteFacesNode(Node):
             cv2.rectangle(img, (x, y), (x + w, y + h), colour, 2)
             cv2.putText(img, f"{score:.2f}", (x, max(y - 6, 12)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, colour, 1, cv2.LINE_AA)
+        for x, y, w, h, score, gesture, gscore in self._hands:
+            x, y, w, h = int(x * sx), int(y * sy), int(w * sx), int(h * sy)
+            cv2.rectangle(img, (x, y), (x + w, y + h), HAND_COLOUR, 2)
+            cv2.putText(img, f"{gesture} {gscore:.2f}", (x, max(y - 6, 12)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, HAND_COLOUR, 2, cv2.LINE_AA)
         ok, jpeg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.param("jpeg_quality")])
         if ok:
             out = CompressedImage()
