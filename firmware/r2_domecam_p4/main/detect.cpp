@@ -15,6 +15,7 @@
 #include "esp_timer.h"
 #include "face_pose.h"
 #include "faces_line.h"
+#include "face_tiles.h"
 #include "hand_crop.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -29,9 +30,10 @@ static const char *TAG = "detect";
 #define MAX_FACES 8
 #define MAX_HANDS 2
 #define LINE_SIZE 768   // 8 faces and 2 hands
-// Gestures: faces on the picture at this width, then the hands in a square of HAND_CROP_FACES face
-// widths around the biggest face, copied at full resolution (hand_detect works at 224 x 224: on the
-// whole picture shrunk, a hand further than ~1 m is too small). Spike 2026-12-07.
+// Gestures: faces on the picture at this width, whole and in tiles (the face detector shrinks what it
+// gets to 160 x 120: on the whole picture alone a face further than ~1.2 m was never found, measured
+// on the droid 2026-12-08; face_tiles.h), then the hands in a square of HAND_CROP_FACES face widths
+// around the biggest face, copied at full resolution (hand_detect works at 224 x 224).
 #define DETECT_GESTURE_WIDTH 1280
 #define HAND_CROP_FACES 4
 #define HAND_CROP_MIN 224
@@ -61,14 +63,16 @@ static void publish(const faces_line_t *l) {
   xSemaphoreGive(s_lock);
 }
 
-// Faces on the picture, biggest first, into boxes; returns how many.
-static int find_faces(HumanFaceDetect *faces, const frame_t &f, face_box_t *boxes) {
+// Faces on a w x h RGB888 picture, biggest first, into boxes (at most max), moved by (ox, oy):
+// where that picture sits in the camera's frame. Returns how many.
+static int find_faces_on(HumanFaceDetect *faces, uint8_t *data, int w, int h, int ox, int oy, face_box_t *boxes,
+                         int max) {
   if (s_scores_changed) {
     s_scores_changed = false;
     faces->set_score_thr(s_score1 / 100.0f, 0);
     faces->set_score_thr(s_score2 / 100.0f, 1);
   }
-  dl::image::img_t img = {.data = f.buf, .width = (uint16_t)f.width, .height = (uint16_t)f.height,
+  dl::image::img_t img = {.data = data, .width = (uint16_t)w, .height = (uint16_t)h,
                           .pix_type = dl::image::DL_IMAGE_PIX_TYPE_RGB888};
   std::list<dl::detect::result_t> &res = faces->run(img);
   res.sort([](const dl::detect::result_t &a, const dl::detect::result_t &b) {   // biggest first
@@ -76,11 +80,45 @@ static int find_faces(HumanFaceDetect *faces, const frame_t &f, face_box_t *boxe
   });
   int n = 0;
   for (auto &r : res) {
-    if (n == MAX_FACES) break;
-    r.limit_box(f.width, f.height);
+    if (n == max) break;
+    r.limit_box(w, h);
     int frontal = r.keypoint.size() >= 10 && face_frontal(r.keypoint.data(), s_frontal_tol / 100.0f);
-    boxes[n++] = {r.box[0], r.box[1], r.box[2] - r.box[0], r.box[3] - r.box[1], r.score, frontal};
+    boxes[n++] = {r.box[0] + ox, r.box[1] + oy, r.box[2] - r.box[0], r.box[3] - r.box[1], r.score, frontal};
   }
+  return n;
+}
+
+// Faces on the whole picture, biggest first, into boxes (MAX_FACES); returns how many.
+static int find_faces(HumanFaceDetect *faces, const frame_t &f, face_box_t *boxes) {
+  return find_faces_on(faces, f.buf, f.width, f.height, 0, 0, boxes, MAX_FACES);
+}
+
+// Gestures: the whole picture (near faces) and its tiles (far ones: face_tiles.h), merged.
+static uint8_t *s_tile;    // the biggest tile, RGB888, in PSRAM (made the first time)
+static size_t s_tile_cap;  // its bytes
+
+static int find_faces_far(HumanFaceDetect *faces, const frame_t &f, face_box_t *boxes) {
+  face_box_t all[MAX_FACES * (FACE_TILES_MAX + 1)];
+  int n = find_faces_on(faces, f.buf, f.width, f.height, 0, 0, all, MAX_FACES);
+  face_tile_t t[FACE_TILES_MAX];
+  int nt = face_tiles(f.width, f.height, t);
+  size_t need = (size_t)t[0].w * t[0].h * 3;
+  if (!s_tile) {
+    s_tile = (uint8_t *)heap_caps_malloc(need, MALLOC_CAP_SPIRAM);
+    s_tile_cap = s_tile ? need : 0;
+    if (!s_tile) ESP_LOGE(TAG, "gestures: no memory for the %d x %d face tiles", t[0].w, t[0].h);
+  }
+  if (s_tile && need <= s_tile_cap) {
+    for (int i = 0; i < nt; i++) {
+      for (int row = 0; row < t[i].h; row++)
+        memcpy(s_tile + (size_t)row * t[i].w * 3, f.buf + ((size_t)(t[i].y + row) * f.width + t[i].x) * 3,
+               (size_t)t[i].w * 3);
+      n += find_faces_on(faces, s_tile, t[i].w, t[i].h, t[i].x, t[i].y, all + n, MAX_FACES);
+    }
+  }
+  n = face_merge(all, n);
+  if (n > MAX_FACES) n = MAX_FACES;
+  memcpy(boxes, all, sizeof(face_box_t) * n);
   return n;
 }
 
@@ -170,7 +208,7 @@ static void detect_task(void *arg) {
     l.rot = camera_rotate();
     l.mode = mode;
     if (mode == DETECT_FACES || mode == DETECT_GESTURES) {
-      l.n_faces = find_faces(faces, f, boxes);
+      l.n_faces = mode == DETECT_GESTURES ? find_faces_far(faces, f, boxes) : find_faces(faces, f, boxes);
       l.faces = boxes;
       l.hands = hboxes;
       // no face, no hand search: a gesture belongs to someone in front of R2
