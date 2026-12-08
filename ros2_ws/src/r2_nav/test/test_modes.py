@@ -85,7 +85,7 @@ def test_nav_mode_the_navigator_runs():
 
 def test_free_roam_mode():
     from r2_nav.modes import NAV_MODES, WANDER_MODES, nav_mode
-    assert MODES[-2:] == ("free", "come")            # in the firmware's order: MODE_FREE, MODE_COME
+    assert MODES[-3:] == ("free", "come", "gestures")   # the firmware's order: MODE_FREE, MODE_COME, MODE_GESTURES
     assert parse_modes("")["free"]["combo"] is None  # no combo by default
     assert bindings(parse_modes("free: {combo: FOOT_UP_PS}")) == {"FOOT_PS_L2": "goto", "FOOT_UP_PS": "free"}
     assert nav_mode("free") == "free" and "free" in NAV_MODES
@@ -94,7 +94,7 @@ def test_free_roam_mode():
 
 def test_come_mode():
     from r2_nav.modes import COME_RANGES, drives_in, nav_mode
-    assert MODES[-1] == "come"                       # after free, like the firmware's MODE_COME
+    assert MODES[-2] == "come"                       # after free, like the firmware's MODE_COME
     cfg = parse_modes("")
     c = cfg["come"]
     assert c["combo"] is None and c["distance"] == 1.0 and c["camera"] == "cam1"
@@ -132,3 +132,57 @@ def test_modes_does_not_load_numpy():
     code = "import sys, r2_nav.modes; print('numpy' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "False"
+
+
+def test_gestures_defaults():
+    from r2_nav.modes import GESTURES
+    g = parse_modes("")["gestures"]
+    assert "gestures" in MODES and MODES[-1] == "gestures"
+    assert GESTURES == ("one", "two", "three", "four", "five", "like", "dislike", "ok", "call")
+    assert g["map"] == {"call": "come"} and g["hold_s"] == 0.7 and g["cooldown_s"] == 2.0
+    assert g["combo"] is None and g["sound_recognized"] == "" and g["camera"] == "cam1"
+
+
+def test_unknown_gesture_refused():
+    with pytest.raises(ModesConfigError, match="gestures.map.wave"):
+        parse_modes("gestures: {map: {wave: come}}")
+    with pytest.raises(ModesConfigError, match="no_gesture"):
+        parse_modes("gestures: {map: {no_gesture: come}}")
+
+
+def test_actions_parsed():
+    from r2_nav.modes import parse_action
+    assert parse_action("combo:FOOT_UP") == ("combo", "FOOT_UP")
+    assert parse_action("md:S1:$12") == ("md", "S1:$12")
+    assert parse_action("come") == ("come", None)
+    assert parse_action("none") == ("none", None)
+    for bad in ("combo:NOPE", "combo:DOME_PS_L2", "md:", "md:a\nb", "dance", 3):
+        with pytest.raises(ModesConfigError):
+            parse_action(bad)
+    cfg = parse_modes("gestures: {map: {like: 'md:S1:$12', ok: 'combo:DOME_UP', two: none}}")
+    assert cfg["gestures"]["map"] == {"like": "md:S1:$12", "ok": "combo:DOME_UP", "two": "none"}
+
+
+def test_combo_of_a_moving_mode_refused():
+    text = "forward: {combo: FOOT_UP_CROSS}\ngestures: {map: {ok: 'combo:FOOT_UP_CROSS'}}"
+    with pytest.raises(ModesConfigError, match="gestures.map.ok.*forward"):
+        parse_modes(text)
+    with pytest.raises(ModesConfigError, match="goto"):            # the default FOOT_PS_L2 -> goto
+        parse_modes("gestures: {map: {ok: 'combo:FOOT_PS_L2'}}")
+    # its own combo is not a moving mode
+    parse_modes("gestures: {combo: DOME_UP_L1, map: {ok: 'combo:DOME_UP_L1'}}")
+
+
+def test_gestures_ranges():
+    with pytest.raises(ModesConfigError, match="gestures.hold_s"):
+        parse_modes("gestures: {hold_s: 5}")
+    with pytest.raises(ModesConfigError, match="gestures.cooldown_s"):
+        parse_modes("gestures: {cooldown_s: -1}")
+    with pytest.raises(ModesConfigError, match="gestures.sound_recognized"):
+        parse_modes("gestures: {sound_recognized: hello}")
+
+
+def test_follow_node_drives_gestures():
+    from r2_nav.modes import drives_in, nav_mode
+    assert drives_in("gestures", "follow") and not drives_in("gestures", "goto")
+    assert nav_mode("gestures") is None

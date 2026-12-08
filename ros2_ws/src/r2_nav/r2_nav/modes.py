@@ -15,7 +15,10 @@ import yaml
 from r2_nav.sound import SOUND
 
 USER_MODES = os.path.expanduser("~/.config/ros2d2/modes.yaml")
-MODES = ("goto", "forward", "patrol", "follow", "free", "come")      # come last, like the firmware's MODE_COME
+# the firmware's order: ... MODE_COME, MODE_GESTURES
+MODES = ("goto", "forward", "patrol", "follow", "free", "come", "gestures")
+# Hand gestures the dome camera recognises (HaGRID names, hand_gesture_recognition); no_gesture is never mapped
+GESTURES = ("one", "two", "three", "four", "five", "like", "dislike", "ok", "call")
 _DIRS = ("UP", "DOWN", "LEFT", "RIGHT")
 COMBOS = (("FOOT_PS_L2",)
           + tuple(f"FOOT_{d}{s}" for d in _DIRS for s in ("", "_CROSS", "_CIRCLE", "_L1", "_PS", "_L3"))
@@ -34,14 +37,19 @@ DEFAULTS = {
     "follow": dict(_COMMON, sound_on="S1:$12", sound_off="S1:$13", sound_lost="S1:$22", camera="cam1",
                    color=None, hue_tol=12, light_tol=70, area_ref=None, distance=1.5, max_speed=0.3,
                    search_s=5),
+    # a gesture held hold_s fires its action once: none, come (Come here), combo:<COMBO> (pressed on
+    # the virtual Navs), md:<text> (sent to the Mega as is). No other movement: see parse_modes.
+    "gestures": dict(_COMMON, sound_recognized="", camera="cam1", hold_s=0.7, cooldown_s=2.0,
+                     map={"call": "come"}),
 }
 FOLLOW_RANGES = {"hue_tol": (2, 40), "light_tol": (10, 120), "distance": (0.8, 4), "max_speed": (0.05, 0.4),
                  "search_s": (0, 20)}
 COME_RANGES = {"stare_s": (1, 6), "cooldown_s": (0, 30), "max_call_m": (1, 4), "distance": (0.6, 2.5),
                "max_speed": (0.05, 0.35), "search_s": (0, 20), "still_frac": (0.01, 0.15),
                "frontal_tol": (0.05, 0.5)}
+GESTURE_RANGES = {"hold_s": (0.3, 3.0), "cooldown_s": (0.0, 10.0)}
 _COLOR_MAX = {"h": 179, "s": 255, "v": 255}
-_SOUNDS = ("sound_on", "sound_off", "sound_lost", "sound_called", "sound_arrived")
+_SOUNDS = ("sound_on", "sound_off", "sound_lost", "sound_called", "sound_arrived", "sound_recognized")
 
 
 class ModesConfigError(ValueError):
@@ -50,6 +58,26 @@ class ModesConfigError(ValueError):
 
 def _number(v):
     return not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v)
+
+
+def parse_action(text):
+    """A gesture's action -> ("none" | "come" | "combo" | "md", arg or None). Raises ModesConfigError."""
+    if not isinstance(text, str):
+        raise ModesConfigError("must be none, come, combo:<COMBO> or md:<MarcDuino command>")
+    if text in ("none", "come"):
+        return text, None
+    kind, _, arg = text.partition(":")
+    if kind == "combo":
+        if arg == "DOME_PS_L2":
+            raise ModesConfigError("DOME_PS_L2 is face tracking, it cannot be pressed")
+        if arg not in COMBOS:
+            raise ModesConfigError(f"unknown combo {arg!r}")
+        return "combo", arg
+    if kind == "md":
+        if not arg.strip() or any(c in arg for c in "\r\n"):
+            raise ModesConfigError("md: needs a MarcDuino command on one line, like md:S1:$12")
+        return "md", arg
+    raise ModesConfigError(f"{text!r}: must be none, come, combo:<COMBO> or md:<MarcDuino command>")
 
 
 def parse_modes(text):
@@ -90,6 +118,28 @@ def parse_modes(text):
                     c[k] = ""
                 if not isinstance(c[k], str) or (c[k] and not SOUND.match(c[k])):
                     raise ModesConfigError(f"{mode}.{k}: must be empty or a command like S1:$12")
+    g = cfg["gestures"]
+    for k, (lo, hi) in GESTURE_RANGES.items():
+        if not _number(g[k]) or not lo <= g[k] <= hi:
+            raise ModesConfigError(f"gestures.{k}: must be a number from {lo} to {hi}")
+    if not isinstance(g["camera"], str) or not g["camera"]:
+        raise ModesConfigError("gestures.camera: must be a camera name")
+    if g["map"] is None:
+        g["map"] = {}
+    if not isinstance(g["map"], dict):
+        raise ModesConfigError("gestures.map: must be a block of gesture: action")
+    for gesture, action in g["map"].items():
+        if gesture not in GESTURES:
+            raise ModesConfigError(f"gestures.map.{gesture}: unknown gesture (one of {', '.join(GESTURES)};"
+                                   " no_gesture is never mapped)")
+        try:
+            kind, arg = parse_action(action)
+        except ModesConfigError as e:
+            raise ModesConfigError(f"gestures.map.{gesture}: {e}") from None
+        # no movement from gestures except come: a combo that starts another mode would drive the feet
+        if kind == "combo" and seen.get(arg, "gestures") != "gestures":
+            raise ModesConfigError(f"gestures.map.{gesture}: {arg} starts the {seen[arg]} mode, which drives"
+                                   " R2; gestures may only move R2 with come")
     co = cfg["come"]
     for k, (lo, hi) in COME_RANGES.items():
         if not _number(co[k]) or not lo <= co[k] <= hi:
@@ -128,7 +178,7 @@ def modes_path(default):
     return USER_MODES if os.path.isfile(USER_MODES) else default
 
 
-FOLLOW_NODE_MODES = ("follow", "come")             # the modes the follow node runs
+FOLLOW_NODE_MODES = ("follow", "come", "gestures")  # the modes the follow node runs
 
 
 def drives_in(mode, mine):
@@ -136,7 +186,7 @@ def drives_in(mode, mine):
     not arrived (an old bridge never sends it): the navigator then counts as goto, as before."""
     if mode is None:
         return mine == "goto"
-    if mine == "follow":                  # the follow node drives follow and come
+    if mine == "follow":                  # the follow node drives follow, come and gestures
         return mode in FOLLOW_NODE_MODES
     return mode == mine
 

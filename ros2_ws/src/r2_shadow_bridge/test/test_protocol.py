@@ -233,3 +233,9 @@ def test_dome_goes_through_with_face_tracking_or_an_automatic_mode():
     from r2_shadow_bridge.protocol import dome_allowed
     assert dome_allowed(True, False) and dome_allowed(False, True) and dome_allowed(True, True)
     assert not dome_allowed(False, False)
+
+
+def test_unknown_mode_refusal_names_the_firmware():
+    from r2_shadow_bridge.protocol import bind_refusal
+    assert "update the Mega firmware" in bind_refusal("unknown mode")
+    assert bind_refusal("BIND FULL") == "BIND FULL"

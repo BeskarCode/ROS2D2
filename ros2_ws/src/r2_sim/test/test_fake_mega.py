@@ -93,3 +93,8 @@ def test_the_log_rolls_over_and_never_grows_without_end(tmp_path):
     import os
     assert os.path.getsize(path) <= 100 + 9 and os.path.getsize(path + ".1") <= 100 + 9
     assert "line 049" in open(path).read()
+
+
+def test_gestures_mode_binds_like_the_firmware(mega):
+    mega.on_line("ROS:BIND:DOME_UP_L1,gestures")
+    assert said(mega) == ["BIND OK DOME_UP_L1 gestures"]
