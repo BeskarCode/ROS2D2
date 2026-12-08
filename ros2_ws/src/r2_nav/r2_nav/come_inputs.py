@@ -1,5 +1,5 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-"""What the follow node feeds Comer (ROS-free): the dome camera's faces as come_core wants them."""
+"""What the follow node feeds Comer and GestureWatch (ROS-free): the dome camera's faces and hands."""
 
 from r2_dome_tracker.control import bearing_deg, face_error
 
@@ -33,3 +33,18 @@ def faces_for_comer(faces, dome_at, now):
     if dome_at is None or now - dome_at > DOME_STALE:
         return [], "no dome angle"
     return faces, None
+
+
+def hands_from_msg(msg, t, width, height):
+    """Detection2DArray (/cameras/<cam>/hands: results[0] the gesture, results[1] "hand") ->
+    [(t, cx, cy, w, gesture, gscore)], cx, cy, w fractions of the picture. Nothing without its size."""
+    if not width or not height:
+        return []
+    out = []
+    for d in msg.detections:
+        if not d.results:
+            continue
+        g = d.results[0].hypothesis
+        out.append((t, d.bbox.center.position.x / width, d.bbox.center.position.y / height,
+                    d.bbox.size_x / width, g.class_id, float(g.score)))
+    return out

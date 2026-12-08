@@ -78,3 +78,35 @@ def test_faces_for_comer_needs_a_fresh_dome_angle():
     assert faces_for_comer(faces, 4.5, 5.0) == (faces, None)
     assert faces_for_comer(faces, 3.9, 5.0) == ([], "no dome angle")      # the dome tracker stopped
     assert faces_for_comer(faces, None, 5.0) == ([], "no dome angle")     # never came
+
+
+def _hands_msg(hands, w=1280, h=960):
+    """hands: [(cx, cy, bw, gesture, gscore, score)] in fractions; class_ids gesture first, then "hand"."""
+    from types import SimpleNamespace as N
+    dets = []
+    for cx, cy, bw, gesture, gscore, score in hands:
+        dets.append(N(bbox=N(center=N(position=N(x=cx * w, y=cy * h)), size_x=bw * w),
+                      results=[N(hypothesis=N(class_id=gesture, score=gscore)),
+                               N(hypothesis=N(class_id="hand", score=score))]))
+    return N(detections=dets)
+
+
+def test_hands_from_msg():
+    from r2_nav.come_inputs import hands_from_msg
+    hs = hands_from_msg(_hands_msg([(0.25, 0.5, 0.05, "like", 0.93, 0.8)]), 7.0, 1280, 960)
+    assert len(hs) == 1
+    t, cx, cy, bw, gesture, gscore = hs[0]
+    assert t == 7.0 and abs(cx - 0.25) < 1e-9 and abs(cy - 0.5) < 1e-9 and abs(bw - 0.05) < 1e-9
+    assert gesture == "like" and abs(gscore - 0.93) < 1e-9
+    assert hands_from_msg(_hands_msg([(0.2, 0.5, 0.05, "like", 0.9, 0.8)]), 0, 0, 960) == []   # no size yet
+
+
+def test_gesture_state_json():
+    from r2_nav.gesture_core import state_json
+    out = {"state": "holding", "gesture": "like", "held": 0.3, "need": 0.7, "fire": None}
+    j = json.loads(state_json(out, last="ok -> combo:DOME_UP", why=""))
+    assert j == {"state": "holding", "gesture": "like", "held": 0.3, "need": 0.7,
+                 "last": "ok -> combo:DOME_UP", "why": ""}
+    j = json.loads(state_json({"state": "fired", "gesture": "ok", "held": 0.7, "need": 0.7,
+                               "fire": {"face": (1, 2, 3, 4, 5, 6)}}, last="", why="pad busy"))
+    assert j["why"] == "pad busy" and "fire" not in j

@@ -1,6 +1,6 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 """Gestures (gesture_core.GestureWatch): a gesture held hold_s fires its action once."""
-from r2_nav.gesture_core import GAP_S, MIN_SCORE, GestureWatch
+from r2_nav.gesture_core import GAP_S, LOWER_S, MIN_SCORE, GestureWatch
 from r2_nav.modes import parse_modes
 
 DT = 0.1
@@ -58,12 +58,12 @@ def test_fires_once_after_hold_s():
 def test_lower_and_repeat():
     w = watch()
     a = run(w, 0.0, 1.0, "like")
-    b = run(w, 1.0, 0.5, None)                            # hand down >= GAP_S
-    c = run(w, 1.5, 2.0, "like")
+    b = run(w, 1.0, 1.2, None)                            # hand down >= LOWER_S
+    c = run(w, 2.2, 2.0, "like")
     assert len(fires(a)) == 1 and not fires(b)
     f = [i for i, o in enumerate(c) if o["fire"]]
     assert len(f) == 1
-    assert 1.5 + f[0] * DT >= 0.7 + 2.0 - 1e-9            # not within cooldown_s of the first
+    assert 2.2 + f[0] * DT >= 0.7 + 2.0 - 1e-9            # not within cooldown_s of the first
 
 
 def test_change_gesture_counts_anew():
@@ -97,16 +97,16 @@ def test_held_at_start_needs_a_new_gesture():
     w.reset(0.0, armed=False)                             # the mode was just switched on / Come here came back
     a = run(w, 0.0, 2.0, "like")
     assert not fires(a) and a[-1]["state"] == "lower your hand"
-    b = run(w, 2.0, 0.5, None)
-    c = run(w, 2.5, 1.0, "like")
+    b = run(w, 2.0, 1.2, None)
+    c = run(w, 3.2, 1.0, "like")
     assert len(fires(c)) == 1
 
 
 def test_not_armed_and_no_hand_then_a_hand_fires():
     w = GestureWatch(cfg())
     w.reset(0.0, armed=False)
-    run(w, 0.0, 1.0, None)
-    assert len(fires(run(w, 1.0, 1.0, "like"))) == 1
+    run(w, 0.0, 1.2, None)
+    assert len(fires(run(w, 1.2, 1.0, "like"))) == 1
 
 
 def test_come_goes_to_the_face_beside_the_hand():
@@ -141,3 +141,14 @@ def test_state_fields():
     o = run(w, 0.0, 0.4, "like")[-1]
     assert o["state"] == "holding" and o["gesture"] == "like"
     assert abs(o["held"] - 0.3) < 1e-6 and o["need"] == 0.7 and o["fire"] is None
+
+
+def test_a_short_dropout_does_not_fire_again():
+    """The camera's WiFi can stall for half a second with the hand still up: that is not lowering it."""
+    w = watch(cooldown_s=0.0)
+    a = run(w, 0.0, 1.0, "like")
+    b = run(w, 1.0, 0.5, None)
+    c = run(w, 1.5, 2.0, "like")
+    assert len(fires(a)) == 1 and not fires(b) and not fires(c)
+    assert c[-1]["state"] == "lower your hand"
+    assert GAP_S < 0.5 < LOWER_S

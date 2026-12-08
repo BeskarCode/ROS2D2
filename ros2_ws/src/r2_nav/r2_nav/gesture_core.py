@@ -11,7 +11,7 @@ their gesture (HaGRID: one two three four five like dislike ok call). GestureWat
   fired            this tick: `fire` = {gesture, action, arg, face}, the face nearest the hand (for
                    Come here); a gesture with no action (none, or not in the map) never fires
   lower your hand  the gesture that fired (or the one held when the watch started not armed) is
-                   still there: lower the hand (GAP_S) or change gesture to fire again
+                   still there: lower the hand (LOWER_S) or change gesture to fire again
   cooldown         cooldown_s after a fire, nothing fires
 
 A hand: (t, cx, cy, w, gesture, gscore), cx, cy, w fractions of the picture. A face: as Come here
@@ -21,7 +21,8 @@ gets them, (t, bearing_deg, size, frontal, cx, cy).
 from r2_nav.modes import GESTURES, parse_action
 
 MIN_SCORE = 0.6     # the classifier's score below this counts as no gesture
-GAP_S = 0.3         # s a gesture may drop out without breaking the hold (and how long "lowered" takes)
+GAP_S = 0.3         # s a gesture may drop out without breaking the hold
+LOWER_S = 1.0       # s without the hand to count as lowered (the camera's WiFi can stall for half a second)
 STALE_S = 0.5       # s: hands and faces older than this are not in front of R2 any more
 _ANY = object()     # reset(armed=False): whatever gesture is held now must not fire
 
@@ -59,8 +60,10 @@ class GestureWatch:
         hand = self._hand(now, hands) if fresh else None
         g = hand[4] if hand else None
         if g is None:
-            if now - self.last_seen > GAP_S + 1e-9:     # lowered: the hold and the "already fired" go
-                self.gesture, self.since, self.fired = None, None, None
+            if now - self.last_seen > GAP_S + 1e-9:     # gone: the hold starts again from zero
+                self.gesture, self.since = None, None
+            if now - self.last_seen > LOWER_S + 1e-9:   # lowered: it may fire again
+                self.fired = None
         else:
             if self.fired is _ANY:
                 self.fired = g
@@ -93,3 +96,11 @@ class GestureWatch:
                 out["fire"] = {"gesture": self.gesture, "action": kind, "arg": arg, "face": near}
                 self.fired, self.fired_at = self.gesture, now
         return out
+
+
+def state_json(out, last="", why=""):
+    """/gestures/state: GestureWatch.step's output without the fire, plus the last action done
+    ("ok -> combo:DOME_UP") and why one was not done ("pad busy")."""
+    import json
+    return json.dumps({"state": out["state"], "gesture": out["gesture"], "held": out["held"],
+                       "need": out["need"], "last": last, "why": why})
