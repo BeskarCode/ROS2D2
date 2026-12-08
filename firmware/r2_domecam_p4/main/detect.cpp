@@ -15,6 +15,7 @@
 #include "esp_timer.h"
 #include "face_pose.h"
 #include "faces_line.h"
+#include "hand_crop.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -86,7 +87,8 @@ static int find_faces(HumanFaceDetect *faces, const frame_t &f, face_box_t *boxe
 // The gestures models and the crop, made the first time gestures are searched (never in faces mode).
 static HandDetect *s_hands;
 static HandGestureRecognizer *s_gest;
-static uint8_t *s_crop;   // up to the picture's height squared, RGB888, in PSRAM
+static uint8_t *s_crop;   // s_crop_cap squared, RGB888, in PSRAM
+static int s_crop_cap;    // the side the crop buffer holds: the first gestures picture's shorter side
 
 // The hands in a square around the face fb, at full resolution: the biggest MAX_HANDS, with their
 // gesture. Boxes in the picture's coordinates. Returns how many.
@@ -94,18 +96,15 @@ static int find_hands(const frame_t &f, const face_box_t &fb, hand_box_t *out) {
   if (!s_hands) {
     s_hands = new HandDetect();
     s_gest = new HandGestureRecognizer();
-    s_crop = (uint8_t *)heap_caps_malloc((size_t)f.height * f.height * 3, MALLOC_CAP_SPIRAM);
-    if (!s_crop) ESP_LOGE(TAG, "gestures: no memory for the %d px crop", f.height);
+    s_crop_cap = f.width < f.height ? f.width : f.height;   // the same after a 90/270 rotate
+    s_crop = (uint8_t *)heap_caps_malloc((size_t)s_crop_cap * s_crop_cap * 3, MALLOC_CAP_SPIRAM);
+    if (!s_crop) ESP_LOGE(TAG, "gestures: no memory for the %d px crop", s_crop_cap);
   }
   if (!s_crop) return 0;
-  int side = fb.w * HAND_CROP_FACES;
-  if (side < HAND_CROP_MIN) side = HAND_CROP_MIN;
-  if (side > f.height) side = f.height;
-  int x0 = fb.x + fb.w / 2 - side / 2, y0 = fb.y + fb.h / 2 - side / 2;
-  if (x0 + side > f.width) x0 = f.width - side;
-  if (y0 + side > f.height) y0 = f.height - side;
-  if (x0 < 0) x0 = 0;
-  if (y0 < 0) y0 = 0;
+  int x0, y0;   // inside the picture and the buffer, whatever the picture's size or turn
+  int side = hand_crop(fb.x, fb.y, fb.w, fb.h, f.width, f.height, HAND_CROP_FACES, HAND_CROP_MIN, s_crop_cap, &x0,
+                       &y0);
+  if (!side) return 0;
   for (int row = 0; row < side; row++)
     memcpy(s_crop + (size_t)row * side * 3, f.buf + ((size_t)(y0 + row) * f.width + x0) * 3, (size_t)side * 3);
   dl::image::img_t cimg = {.data = s_crop, .width = (uint16_t)side, .height = (uint16_t)side,

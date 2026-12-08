@@ -54,7 +54,7 @@ from vision_msgs.msg import Detection2DArray
 from r2_dome_tracker.dome_tracker_node import cameras_from_config
 from r2_nav.come_core import Comer, StarePreview
 from r2_nav.come_inputs import faces_for_comer, faces_from_msg, hands_from_msg
-from r2_nav.gesture_core import GestureWatch
+from r2_nav.gesture_core import GestureWatch, next_why
 from r2_nav.gesture_core import state_json as gesture_state_json
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.follow_core import Follower
@@ -69,6 +69,9 @@ from r2_sensors.config import Reloader, in_use
 from r2_sensors.config import config_path as sensors_path
 
 
+HANDS_LIVE_S = 1.0   # s: hands messages older than this: the camera is not searching gestures (yet)
+
+
 class FollowNode(Node):
     def __init__(self):
         super().__init__("follow")
@@ -79,7 +82,7 @@ class FollowNode(Node):
         self.nav_path = config_path(self.get_parameter("config").value)
         self.nav_cfg, self.follow_cfg, self.come_cfg, self.mtimes = None, None, None, {}
         self.gestures_cfg, self.mode = None, None
-        self.hands, self.hands_sub = [], None
+        self.hands, self.hands_sub, self.hands_at = [], None, None   # hands_at: when the last hands message came
         self.declare_parameter("cameras_config", os.path.join(
             get_package_share_directory("r2_camera"), "config", "cameras.yaml"))
         self.cams = cameras_from_config(self.get_parameter("cameras_config").value)   # {name: (yaw_deg, hfov_deg)}
@@ -230,7 +233,8 @@ class FollowNode(Node):
 
     def _on_hands(self, m):
         w, h = self.pic.get(self.faces_cam, (0, 0))
-        self.hands = hands_from_msg(m, self._now(), w, h)
+        self.hands_at = self._now()   # the camera is in its gestures search (even with no hand)
+        self.hands = hands_from_msg(m, self.hands_at, w, h)
 
     def _on_pads(self, m):
         try:
@@ -299,7 +303,7 @@ class FollowNode(Node):
         if self.active != self.mode:              # entering: start from rest, with nothing stale
             self.active = self.mode
             self.marker, self.faces = None, []
-            self.hands = []
+            self.hands, self.hands_at = [], None
             if self.active in ("come", "gestures"):
                 self.comer.start(self._now())
                 self.watch.reset(self._now(), armed=False)   # a gesture already held does not fire
@@ -366,7 +370,9 @@ class FollowNode(Node):
                 self.watch.reset(now, armed=False)
             return
         faces, why = faces_for_comer(self.faces, self.dome_at, now)
-        out = self.watch.step(now, self.hands, faces)
+        live = self.hands_at is not None and now - self.hands_at <= HANDS_LIVE_S
+        out = self.watch.step(now, self.hands, faces, live=live)
+        self.gesture_why = next_why(self.gesture_why, out["state"])
         self.pub_cmd.publish(Twist())              # still, like the other modes between moves
         self.pub_dome.publish(Int16(data=0))
         if out["fire"]:

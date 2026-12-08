@@ -108,3 +108,15 @@ def test_camera_jobs_entering_and_leaving_gestures():
     assert jobs("gestures", "come") == [("leave", "cam1"), ("come", "cam1", 25)]
     assert jobs("follow", "gestures") == [("leave", "cam1"), ("gestures", "cam1")]
     assert jobs("", "gestures", on=False) == []
+
+
+def test_gestures_asked_again_when_its_lines_stop():
+    """Final review I4: the camera rebooted (or missed detect=3): its hands stop; ask again."""
+    from r2_vision.marker_logic import gestures_retry
+    assert gestures_retry("gestures", True, None, 10.0, since=5.0, idle=True)        # none after 5 s
+    assert not gestures_retry("gestures", True, None, 10.0, since=9.0, idle=True)    # just asked
+    assert not gestures_retry("gestures", True, 9.5, 10.0, since=0.0, idle=True)     # lines arriving
+    assert gestures_retry("gestures", True, 6.0, 10.0, since=0.0, idle=True)         # stopped 4 s ago
+    assert not gestures_retry("gestures", True, 6.0, 10.0, since=0.0, idle=False)    # a job is running
+    assert not gestures_retry("follow", True, 6.0, 10.0, since=0.0, idle=True)
+    assert not gestures_retry("gestures", False, 6.0, 10.0, since=0.0, idle=True)    # no /control

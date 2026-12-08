@@ -152,3 +152,48 @@ def test_a_short_dropout_does_not_fire_again():
     assert len(fires(a)) == 1 and not fires(b) and not fires(c)
     assert c[-1]["state"] == "lower your hand"
     assert GAP_S < 0.5 < LOWER_S
+
+
+def test_camera_late_held_gesture_still_needs_lowering():
+    """Final review I1: the camera starts sending hands 1.5 s after the mode is switched on (detect=3
+    and the model load); until then nothing is 'lowered'. A gesture held all along must not fire."""
+    w = GestureWatch(cfg())
+    w.reset(0.0, armed=False)
+    out = []
+    for i in range(15):                                   # 1.5 s with the camera not in gestures yet
+        t = i * DT
+        out.append(w.step(t, [], [face(t)], live=False))
+    assert out[-1]["state"] == "waiting for the camera"
+    a = run(w, 1.5, 2.0, "like")
+    assert not fires(a) and a[-1]["state"] == "lower your hand"
+
+
+def test_face_lost_is_not_a_lowered_hand():
+    """Final review I1: the face drops out for 2 s while the hand stays up: not lowered."""
+    w = watch(cooldown_s=0.0)
+    a = run(w, 0.0, 1.0, "like")
+    b = run(w, 1.0, 2.0, "like", faces=lambda t: [])
+    c = run(w, 3.0, 2.0, "like")
+    assert len(fires(a)) == 1 and not fires(b) and not fires(c)
+
+
+def test_fire_on_a_dropout_tick_keeps_the_face_beside_the_hand():
+    """Final review I2: hold_s is reached on a tick the hand was missed: still the face beside it."""
+    w = watch()
+    two = [(0, -20.0, 0.12, True, 0.45, 0.4), (0, 15.0, 0.08, True, 0.85, 0.4)]   # the first nearer the centre
+    fired = []
+    for i in range(12):
+        t = i * DT
+        fs = [(t,) + f[1:] for f in two]
+        hands = [] if i == 7 else [hand(t, "call", cx=0.95)]   # 0.7 s lands on the missed frame
+        o = w.step(t, hands, fs)
+        if o["fire"]:
+            fired.append((i, o["fire"]))
+    assert fired and fired[0][1]["face"][1] == 15.0
+
+
+def test_why_clears_when_a_new_gesture_is_held():
+    from r2_nav.gesture_core import next_why
+    assert next_why("pad busy", "lower your hand") == "pad busy"
+    assert next_why("pad busy", "holding") == ""
+    assert next_why("pad busy", "no hand") == "pad busy"

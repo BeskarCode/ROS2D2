@@ -142,6 +142,14 @@ def bind_refusal(text):
     return text
 
 
+def bind_log_line(reply):
+    """parse_bind_reply's answer -> the line for the console's Mega log when the Mega refused a
+    binding (with what to do about it), else None."""
+    if not reply or reply[0] != "ERR":
+        return None
+    return f"Mega refused a binding: {bind_refusal(reply[1])}"
+
+
 def parse_bind_reply(line):
     """The Mega's answer to ROS:BIND: ("OK", combo, mode), ("CLEAR",), ("RESET",),
     ("ERR", text), or None for any other line."""

@@ -74,8 +74,9 @@ def parse_action(text):
             raise ModesConfigError(f"unknown combo {arg!r}")
         return "combo", arg
     if kind == "md":
-        if not arg.strip() or any(c in arg for c in "\r\n"):
-            raise ModesConfigError("md: needs a MarcDuino command on one line, like md:S1:$12")
+        if not SOUND.match(arg):   # the Mega bridge passes only these (command_prefixes)
+            raise ModesConfigError("md: needs a Mega command starting MD:, S1: or S3: (up to 20"
+                                   " characters), like md:S1:$12")
         return "md", arg
     raise ModesConfigError(f"{text!r}: must be none, come, combo:<COMBO> or md:<MarcDuino command>")
 

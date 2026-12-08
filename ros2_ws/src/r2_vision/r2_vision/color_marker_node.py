@@ -41,13 +41,15 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import CompressedImage, Image
 from std_msgs.msg import Bool, Empty, String
+from vision_msgs.msg import Detection2DArray
 
 from r2_camera.config import config_path, load_cameras
 from r2_nav.modes import load_modes, modes_path
 from r2_vision.color_marker import ColorModel, Marker, find_marker, match_mask
 from r2_vision.image_utils import image_to_bgr
 from r2_vision.camera_commands import STALE_SEC, CameraCommander, marker_stale
-from r2_vision.marker_logic import camera_jobs, frontal_pct, marker_json, parse_pick, pick_result, wants_video
+from r2_vision.marker_logic import (GESTURES_RETRY_S, camera_jobs, frontal_pct, gestures_retry, marker_json, parse_pick,
+                                    pick_result, wants_video)
 from r2_vision.remote_faces import control_url, faces_url
 
 MASK_PERIOD = 0.2   # at most 5 mask pictures per second
@@ -68,6 +70,9 @@ class ColorMarkerNode(Node):
         self.follow = None           # the follow section of modes.yaml
         self.come = None             # the come section
         self.gestures = None         # the gestures section
+        self._hands_sub = None       # gestures: its camera's hands, only to see that they keep coming
+        self._last_hands = None      # when the last one came
+        self._gestures_asked = 0.0   # when detect=3 was last asked for
         self.cameras = {}
         self.camera = None           # name of the camera we use
         self._sub = None
@@ -167,9 +172,25 @@ class ColorMarkerNode(Node):
                 self._commander.leave(job[1])
             elif job[0] == "gestures":
                 self._commander.gestures(job[1])
+                self._gestures_asked = self.get_clock().now().nanoseconds / 1e9
             else:
                 self._commander.come(job[1], job[2])
         self._update_subscription()
+        self._watch_hands()
+
+    def _watch_hands(self):
+        """In gestures, listen to its camera's hands: if they stop (the camera rebooted into faces, or
+        detect=3 was lost) the watchdog asks again."""
+        cam = (self.gestures or {}).get("camera")
+        want = self.mode == "gestures" and cam is not None and self._on_camera(cam)
+        if self._hands_sub is not None and not want:
+            self.destroy_subscription(self._hands_sub)
+            self._hands_sub = None
+        if want and self._hands_sub is None:
+            self._last_hands = None
+            self._hands_sub = self.create_subscription(
+                Detection2DArray, f"/cameras/{cam}/hands",
+                lambda _m: setattr(self, "_last_hands", self.get_clock().now().nanoseconds / 1e9), 10)
 
     def _apply_dirty(self):
         with self._lock:
@@ -190,8 +211,15 @@ class ColorMarkerNode(Node):
 
     def _watchdog(self):
         """Following with the camera's blob, but none for a while: back to the video so R2 is
-        not blind, and ask the camera to take the colour again."""
+        not blind, and ask the camera to take the colour again. In gestures, no hands for a while:
+        ask the camera for gestures again."""
         now = self.get_clock().now().nanoseconds / 1e9
+        cam = (self.gestures or {}).get("camera")
+        if gestures_retry(self.mode, cam is not None and self._on_camera(cam), self._last_hands, now,
+                          self._gestures_asked, self._commander.idle()):
+            self.get_logger().warning(f"no hands from {cam} for {GESTURES_RETRY_S:.0f} s: asking it for gestures again")
+            self._gestures_asked = now
+            self._commander.gestures(cam)
         with self._lock:
             stale = self.mode == "follow" and self._color_on_camera and marker_stale(self._last_raw, now)
             if stale:

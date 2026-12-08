@@ -54,3 +54,9 @@ test('the indicator: holding, fired, lower your hand, no face, why it was not do
   v = gestureView({ state: 'not mapped', gesture: 'two', held: 1, need: 0.7, last: '', why: '' });
   assert.equal(v.text, 'Gestures: two has no action (Setup → Modes)');
 });
+
+test('the indicator while the camera is not searching hands yet', () => {
+  const v = gestureView({ state: 'waiting for the camera', gesture: null, held: 0, need: 0.7, last: '', why: '' });
+  assert.equal(v.text, 'Gestures: waiting for the camera to look for hands');
+  assert.equal(v.cls, 'warn');
+});

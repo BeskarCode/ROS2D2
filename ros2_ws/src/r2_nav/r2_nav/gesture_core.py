@@ -4,7 +4,10 @@
 The dome camera, in its gestures search, sends the faces and the hands beside the biggest face with
 their gesture (HaGRID: one two three four five like dislike ok call). GestureWatch decides:
 
-  no face          nobody in front of R2: no gesture counts (the camera does not look for hands then)
+  waiting for the camera  no hands message yet (the camera is still switching to gestures, or it
+                   rebooted into faces): nothing counts, and nothing counts as lowered either
+  no face          nobody in front of R2: no gesture counts (the camera does not look for hands then);
+                   not seeing the hand is not lowering it
   no hand          no hand with a known gesture at MIN_SCORE or more
   holding          the same gesture for `held` of `need` (= hold_s) s; a frame or two without it
                    (up to GAP_S) does not break the hold
@@ -43,6 +46,7 @@ class GestureWatch:
         self.last_seen = now         # when it (or, not armed, any hand) was last seen
         self.fired = None if armed else _ANY   # the gesture that already fired: not again until lowered
         self.fired_at = None
+        self.hand_xy = (0.5, 0.5)    # where the held hand was last seen: the face beside it is the one
 
     def _hand(self, now, hands):
         ok = [h for h in hands if now - h[0] <= STALE_S and h[4] in GESTURES and h[5] >= MIN_SCORE]
@@ -55,10 +59,19 @@ class GestureWatch:
             return "none", None
         return kind, arg
 
-    def step(self, now, hands, faces):
+    def step(self, now, hands, faces, live=True):
+        """live False: the camera is not sending hands (not in its gestures search yet)."""
         fresh = [f for f in faces if now - f[0] <= STALE_S]
-        hand = self._hand(now, hands) if fresh else None
+        if not live or not fresh:
+            # nothing can be seen: no hold, but not "lowered" either (it may still be up)
+            self.gesture, self.since, self.last_seen = None, None, now
+            out = {"state": "waiting for the camera" if not live else "no face", "gesture": None,
+                   "held": 0.0, "need": self.cfg["hold_s"], "fire": None}
+            return out
+        hand = self._hand(now, hands)
         g = hand[4] if hand else None
+        if hand:
+            self.hand_xy = (hand[1], hand[2])
         if g is None:
             if now - self.last_seen > GAP_S + 1e-9:     # gone: the hold starts again from zero
                 self.gesture, self.since = None, None
@@ -75,9 +88,7 @@ class GestureWatch:
         held = 0.0 if self.since is None else now - self.since
         out = {"state": "", "gesture": self.gesture, "held": round(held, 3), "need": self.cfg["hold_s"],
                "fire": None}
-        if not fresh:
-            out["state"] = "no face"
-        elif self.gesture is None:
+        if self.gesture is None:
             out["state"] = "no hand"
         elif self.fired is not None and self.gesture == self.fired:
             out["state"] = "lower your hand"
@@ -90,12 +101,17 @@ class GestureWatch:
             if kind == "none":
                 out["state"] = "not mapped"
             else:
-                h = hand or (now, 0.5, 0.5, 0.0, self.gesture, 0.0)
-                near = min(fresh, key=lambda f: (f[4] - h[1]) ** 2 + (f[5] - h[2]) ** 2)
+                hx, hy = self.hand_xy
+                near = min(fresh, key=lambda f: (f[4] - hx) ** 2 + (f[5] - hy) ** 2)
                 out["state"] = "fired"
                 out["fire"] = {"gesture": self.gesture, "action": kind, "arg": arg, "face": near}
                 self.fired, self.fired_at = self.gesture, now
         return out
+
+
+def next_why(why, state):
+    """Why the last action was not done stays on screen until a new gesture is being held."""
+    return "" if state == "holding" else why
 
 
 def state_json(out, last="", why="", camera=None):

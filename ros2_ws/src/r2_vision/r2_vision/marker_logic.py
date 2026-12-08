@@ -51,6 +51,19 @@ def camera_jobs(old_mode, new_mode, follow_cam, follow_on_camera, come_cam, come
     return jobs
 
 
+GESTURES_RETRY_S = 3.0   # s without a hands message in gestures: the camera is not searching them
+
+
+def gestures_retry(mode, on_camera, last_hands, now, since, idle, timeout=GESTURES_RETRY_S):
+    """Ask the camera for gestures (detect=3) again? In gestures, with a camera that searches itself,
+    when its hands have not arrived for `timeout` s (it rebooted into faces, or the request was lost)
+    and the last ask (`since`) was at least that long ago, with no command still going out."""
+    if mode != "gestures" or not on_camera or not idle:
+        return False
+    last = since if last_hands is None else max(last_hands, since)
+    return now - last >= timeout
+
+
 def color_controls(model):
     """The camera's /control variables for a ColorModel, in the order to send them."""
     # whole numbers: modes.yaml may hold 12.0, and the camera only takes integers

@@ -239,3 +239,11 @@ def test_unknown_mode_refusal_names_the_firmware():
     from r2_shadow_bridge.protocol import bind_refusal
     assert "update the Mega firmware" in bind_refusal("unknown mode")
     assert bind_refusal("BIND FULL") == "BIND FULL"
+
+
+def test_bind_refusal_goes_to_the_console_log():
+    """Final review I5: the console's Mega log shows the hint, not only the raw ERR."""
+    from r2_shadow_bridge.protocol import bind_log_line
+    assert "update the Mega firmware" in bind_log_line(("ERR", "unknown mode"))
+    assert bind_log_line(("ERR", "BIND FULL")).endswith("BIND FULL")
+    assert bind_log_line(("OK", "FOOT_UP", "goto")) is None

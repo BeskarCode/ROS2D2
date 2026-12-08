@@ -186,3 +186,13 @@ def test_follow_node_drives_gestures():
     from r2_nav.modes import drives_in, nav_mode
     assert drives_in("gestures", "follow") and not drives_in("gestures", "goto")
     assert nav_mode("gestures") is None
+
+
+def test_md_action_must_pass_the_bridge():
+    """Final review: the Mega bridge passes only MD:, S1: and S3: commands; anything else would show
+    as done and do nothing."""
+    from r2_nav.modes import parse_action
+    assert parse_action("md:MD:$PS1") == ("md", "MD:$PS1")
+    assert parse_action("md:S3:x") == ("md", "S3:x")
+    with pytest.raises(ModesConfigError, match="MD:, S1: or S3:"):
+        parse_action("md::SE01")

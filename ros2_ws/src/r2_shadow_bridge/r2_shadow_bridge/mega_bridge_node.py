@@ -62,7 +62,7 @@ from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_tick,
                                        is_auto_off_error, is_error, lines_for_mega_line,
-                                       pad_line, parse_auto_line, parse_bind_reply, bind_refusal, parse_pad_report,
+                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, parse_pad_report,
                                        parse_track_line, split_lines, twist_to_units)
 
 
@@ -249,8 +249,10 @@ class MegaBridgeNode(Node):
                 self._write(out)
         bind = parse_bind_reply(line)
         if bind is not None:
-            if bind[0] == "ERR":
-                self.get_logger().error(f"Mega refused a binding: {bind_refusal(bind[1])}")
+            hint = bind_log_line(bind)
+            if hint:
+                self.get_logger().error(hint)
+                self.pub_log.publish(String(data=hint))   # the console's Mega log shows what to do
             return
         auto = parse_auto_line(line)
         if auto is not None:
