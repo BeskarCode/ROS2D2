@@ -87,17 +87,23 @@ it (its camera node has the same `rotate`), so it is never turned twice.
 
 The lens focuses by hand: turn it while looking at `:81/stream` with a face at about 2 m.
 
-## Faces or colour, found on the camera
+## Faces, colour or gestures, found on the camera
 
 A task on the second core searches every new picture for **faces** (Espressif's
-`human_face_detect`, MSR+MNP model) or for **a colour** (the same search as
-`r2_vision/color_marker.py` on the Pi), never both. `:82/faces` sends one JSON line per searched
+`human_face_detect`, MSR+MNP model), for **a colour** (the same search as
+`r2_vision/color_marker.py` on the Pi) or for **hand gestures** (faces on the picture at 1280 px,
+then `hand_detect` + `hand_gesture_recognition` in a square of 4 face widths around the biggest
+face, at full resolution), one at a time. `:82/faces` sends one JSON line per searched
 picture (an empty line every 2 s keeps the connection alive):
 
 ```
 {"seq":12,"lat_ms":48,"w":640,"h":480,"rot":0,"mode":"faces","faces":[[x,y,w,h,score,frontal],...]}
 {"seq":13,"lat_ms":30,"w":320,"h":240,"rot":0,"mode":"color","faces":[],"marker":[cx,cy,area]}
+{"seq":14,"lat_ms":90,"w":1280,"h":960,"rot":0,"mode":"gestures","faces":[...],"hands":[[x,y,w,h,score,"like",gscore],...]}
 ```
+
+In gestures mode no face means no hand search (a gesture belongs to someone in front of R2); at
+most 2 hands, gestures as in HaGRID: one two three four five like dislike ok call no_gesture.
 
 Boxes in pixels of the searched picture (turned `rot` degrees clockwise), biggest first. `frontal` is
 1 when the face looks straight at the camera, 0 when not: the nose is within `frontal_tol` of the eye
@@ -108,7 +114,7 @@ is the centre and area of the colour blob as fractions of the picture, or `null`
 
 | `/control?var=` | Values |
 |-----------------|--------|
-| `detect` | 0 nothing, 1 faces, 2 colour |
+| `detect` | 0 nothing, 1 faces, 2 colour, 3 gestures (faces at 1280 px + the hands beside the biggest face, `"hands"` in the line) |
 | `score1`, `score2` | face detector thresholds, 1-99 % (default 30 and 40, measured on the droid; 50/50 missed most faces) |
 | `frontal_tol` | how far the nose may be off-centre to count as frontal, 5-50 % of the eye distance (default 25) |
 | `color_h` | hue 0-179 (OpenCV scale) |

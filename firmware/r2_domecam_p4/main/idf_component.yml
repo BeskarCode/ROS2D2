@@ -5,3 +5,4 @@ dependencies:
   espressif/esp_hosted: "1.4.*"
   espressif/esp_video: ">=2.2,<3.0"
   espressif/human_face_detect: "*"
+  espressif/hand_gesture_recognition: "~0.2.2"   # gestures mode; brings hand_detect

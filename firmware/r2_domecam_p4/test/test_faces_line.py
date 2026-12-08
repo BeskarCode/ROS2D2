@@ -49,3 +49,18 @@ def test_colour_line_without_blob(cli):
 
 def test_small_buffer_is_refused(cli):
     assert run(cli, ["small"]).strip() == "-1"
+
+
+def test_gestures_line_has_mode_and_hands(cli):
+    line = run(cli, ["gestures"]).rstrip("\n")
+    assert '"mode":"gestures"' in line
+    assert '"hands":[[10,20,30,40,0.80,"like",0.93]]' in line
+    assert '"faces":[[10,20,30,40,0.91,0]]' in line
+
+
+def test_faces_line_has_no_hands_key(cli):
+    assert '"hands"' not in run(cli, ["faces"])
+
+
+def test_gestures_line_without_hands_has_empty_list(cli):
+    assert '"hands":[]' in run(cli, ["gestures_none"])

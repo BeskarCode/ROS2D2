@@ -1,6 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // The detector task (core 1): faces with Espressif's human_face_detect, or a colour with the same
-// search as the Pi (color_detect.c). Never both. The results go out as lines on :82/faces.
+// search as the Pi (color_detect.c), or gestures (faces, then the hands beside the biggest face with
+// hand_detect + hand_gesture_recognition). One search at a time. The results go out as lines on :82/faces.
 #include "detect.h"
 
 #include <stdio.h>
@@ -9,6 +10,7 @@
 #include "camera.h"
 #include "color_detect.h"
 #include "config.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "face_pose.h"
@@ -16,13 +18,22 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "hand_detect.hpp"
+#include "hand_gesture_recognition.hpp"
 #include "human_face_detect.hpp"
 #include "web.h"
 
 static const char *TAG = "detect";
 
 #define MAX_FACES 8
-#define LINE_SIZE 512
+#define MAX_HANDS 2
+#define LINE_SIZE 768   // 8 faces and 2 hands
+// Gestures: faces on the picture at this width, then the hands in a square of HAND_CROP_FACES face
+// widths around the biggest face, copied at full resolution (hand_detect works at 224 x 224: on the
+// whole picture shrunk, a hand further than ~1 m is too small). Spike 2026-12-07.
+#define DETECT_GESTURE_WIDTH 1280
+#define HAND_CROP_FACES 4
+#define HAND_CROP_MIN 224
 
 static volatile int s_mode = CAM_DETECT_FACES ? DETECT_FACES : DETECT_NONE;
 static color_model_t s_color = {0, 0, 0, 10, 60};
@@ -49,8 +60,83 @@ static void publish(const faces_line_t *l) {
   xSemaphoreGive(s_lock);
 }
 
+// Faces on the picture, biggest first, into boxes; returns how many.
+static int find_faces(HumanFaceDetect *faces, const frame_t &f, face_box_t *boxes) {
+  if (s_scores_changed) {
+    s_scores_changed = false;
+    faces->set_score_thr(s_score1 / 100.0f, 0);
+    faces->set_score_thr(s_score2 / 100.0f, 1);
+  }
+  dl::image::img_t img = {.data = f.buf, .width = (uint16_t)f.width, .height = (uint16_t)f.height,
+                          .pix_type = dl::image::DL_IMAGE_PIX_TYPE_RGB888};
+  std::list<dl::detect::result_t> &res = faces->run(img);
+  res.sort([](const dl::detect::result_t &a, const dl::detect::result_t &b) {   // biggest first
+    return (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) > (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]);
+  });
+  int n = 0;
+  for (auto &r : res) {
+    if (n == MAX_FACES) break;
+    r.limit_box(f.width, f.height);
+    int frontal = r.keypoint.size() >= 10 && face_frontal(r.keypoint.data(), s_frontal_tol / 100.0f);
+    boxes[n++] = {r.box[0], r.box[1], r.box[2] - r.box[0], r.box[3] - r.box[1], r.score, frontal};
+  }
+  return n;
+}
+
+// The gestures models and the crop, made the first time gestures are searched (never in faces mode).
+static HandDetect *s_hands;
+static HandGestureRecognizer *s_gest;
+static uint8_t *s_crop;   // up to the picture's height squared, RGB888, in PSRAM
+
+// The hands in a square around the face fb, at full resolution: the biggest MAX_HANDS, with their
+// gesture. Boxes in the picture's coordinates. Returns how many.
+static int find_hands(const frame_t &f, const face_box_t &fb, hand_box_t *out) {
+  if (!s_hands) {
+    s_hands = new HandDetect();
+    s_gest = new HandGestureRecognizer();
+    s_crop = (uint8_t *)heap_caps_malloc((size_t)f.height * f.height * 3, MALLOC_CAP_SPIRAM);
+    if (!s_crop) ESP_LOGE(TAG, "gestures: no memory for the %d px crop", f.height);
+  }
+  if (!s_crop) return 0;
+  int side = fb.w * HAND_CROP_FACES;
+  if (side < HAND_CROP_MIN) side = HAND_CROP_MIN;
+  if (side > f.height) side = f.height;
+  int x0 = fb.x + fb.w / 2 - side / 2, y0 = fb.y + fb.h / 2 - side / 2;
+  if (x0 + side > f.width) x0 = f.width - side;
+  if (y0 + side > f.height) y0 = f.height - side;
+  if (x0 < 0) x0 = 0;
+  if (y0 < 0) y0 = 0;
+  for (int row = 0; row < side; row++)
+    memcpy(s_crop + (size_t)row * side * 3, f.buf + ((size_t)(y0 + row) * f.width + x0) * 3, (size_t)side * 3);
+  dl::image::img_t cimg = {.data = s_crop, .width = (uint16_t)side, .height = (uint16_t)side,
+                           .pix_type = dl::image::DL_IMAGE_PIX_TYPE_RGB888};
+  std::list<dl::detect::result_t> &res = s_hands->run(cimg);
+  res.sort([](const dl::detect::result_t &a, const dl::detect::result_t &b) {
+    return (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) > (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]);
+  });
+  std::list<dl::detect::result_t> top;
+  for (auto &r : res) {
+    if ((int)top.size() == MAX_HANDS) break;
+    r.limit_box(side, side);
+    top.push_back(r);
+  }
+  if (top.empty()) return 0;
+  dl::image::img_t bgr = cimg;   // the classifier needs BGR: with RGB it says no_hand (spike 1)
+  bgr.pix_type = dl::image::DL_IMAGE_PIX_TYPE_BGR888;
+  std::vector<dl::cls::result_t> g = s_gest->recognize(bgr, top);
+  int n = 0;
+  for (auto &r : top) {
+    bool known = n < (int)g.size();
+    out[n] = {x0 + r.box[0], y0 + r.box[1], r.box[2] - r.box[0], r.box[3] - r.box[1], r.score,
+              known ? g[n].cat_name : "no_gesture", known ? g[n].score : 0.0f};
+    n++;
+  }
+  return n;
+}
+
 static void detect_task(void *arg) {
   HumanFaceDetect *faces = new HumanFaceDetect();
+  hand_box_t hboxes[MAX_HANDS];
   frame_t f = {};
   color_blob_t prev = {false, 0, 0, 0};
   int last_mode = -1, frames = 0;
@@ -68,7 +154,9 @@ static void detect_task(void *arg) {
       vTaskDelay(pdMS_TO_TICKS(100));
       continue;
     }
-    int width = mode == DETECT_FACES ? DETECT_FACE_WIDTH : DETECT_COLOR_WIDTH;
+    int width = mode == DETECT_FACES      ? DETECT_FACE_WIDTH
+                : mode == DETECT_GESTURES ? DETECT_GESTURE_WIDTH
+                                          : DETECT_COLOR_WIDTH;
     if (!camera_get_frame(&f, FRAME_RGB888, width, pdMS_TO_TICKS(500))) {
       // no memory or a wrong DETECT_*_WIDTH fail at once: never spin without a pause
       vTaskDelay(pdMS_TO_TICKS(50));
@@ -82,25 +170,12 @@ static void detect_task(void *arg) {
     l.h = f.height;
     l.rot = camera_rotate();
     l.mode = mode;
-    if (mode == DETECT_FACES) {
-      if (s_scores_changed) {
-        s_scores_changed = false;
-        faces->set_score_thr(s_score1 / 100.0f, 0);
-        faces->set_score_thr(s_score2 / 100.0f, 1);
-      }
-      dl::image::img_t img = {.data = f.buf, .width = (uint16_t)f.width, .height = (uint16_t)f.height,
-                              .pix_type = dl::image::DL_IMAGE_PIX_TYPE_RGB888};
-      std::list<dl::detect::result_t> &res = faces->run(img);
-      res.sort([](const dl::detect::result_t &a, const dl::detect::result_t &b) {   // biggest first
-        return (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) > (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]);
-      });
-      for (auto &r : res) {
-        if (l.n_faces == MAX_FACES) break;
-        r.limit_box(f.width, f.height);
-        int frontal = r.keypoint.size() >= 10 && face_frontal(r.keypoint.data(), s_frontal_tol / 100.0f);
-        boxes[l.n_faces++] = {r.box[0], r.box[1], r.box[2] - r.box[0], r.box[3] - r.box[1], r.score, frontal};
-      }
+    if (mode == DETECT_FACES || mode == DETECT_GESTURES) {
+      l.n_faces = find_faces(faces, f, boxes);
       l.faces = boxes;
+      l.hands = hboxes;
+      // no face, no hand search: a gesture belongs to someone in front of R2
+      if (mode == DETECT_GESTURES && l.n_faces > 0) l.n_hands = find_hands(f, boxes[0], hboxes);
     } else {
       color_model_t m = s_color;
       prev = color_find(f.buf, f.width, f.height, &m, &prev, 1);
@@ -166,7 +241,7 @@ static esp_err_t faces_handler(httpd_req_t *req) {
 
 // ---------------------------------------------------------------- /control and /status
 
-static int set_detect(int v) { return v >= 0 && v <= 2 ? (s_mode = v, 0) : -1; }
+static int set_detect(int v) { return v >= DETECT_NONE && v <= DETECT_GESTURES ? (s_mode = v, 0) : -1; }
 
 static int set_score(volatile int *s, int v) {
   if (v < 1 || v > 99) return -1;
