@@ -33,6 +33,7 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 
 from r2_camera.info import info_due
+from r2_camera.pace import FramePacer
 from r2_camera.source import DEFAULT_FPS, is_file, is_network, list_modes, open_capture, parse_source
 
 # Changing one of these needs the camera reopened
@@ -146,6 +147,7 @@ class CameraNode(Node):
                 self._reopen.clear()
                 from_file = is_file(parse_source(self.param("source")))
                 next_t = time.monotonic()
+                self._pacer = FramePacer(self.param("fps"))   # a new fps reopens the camera
                 cap = self._open()
                 if cap is None:
                     self.get_logger().warning(
@@ -170,6 +172,10 @@ class CameraNode(Node):
                 time.sleep(self.param("reconnect_sec"))
                 continue
 
+            # a camera giving more than fps: read every picture (the newest stays next) but publish
+            # at most fps of them (a video file is already paced above)
+            if not from_file and not self._pacer.due(time.monotonic()):
+                continue
             frame = self._orient(frame)
             self._publish(frame, stamp)
             self._frames += 1
