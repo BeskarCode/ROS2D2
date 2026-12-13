@@ -22,7 +22,6 @@ import os
 import time
 
 import cv2
-import rclpy
 from ament_index_python.packages import get_package_share_directory
 from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 from rclpy.node import Node
@@ -184,15 +183,8 @@ class FaceDetectorNode(Node):
 
 
 def main():
-    rclpy.init()
-    node = FaceDetectorNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    from r2_nav.spin import run      # the EventsExecutor where this ROS has it
+    run(FaceDetectorNode)
 
 
 if __name__ == "__main__":
