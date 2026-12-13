@@ -16,7 +16,8 @@ Scripts para preparar la Raspberry Pi y tenerla al día. Se ejecutan en la Pi, s
 | `r2d2.service`, `r2d2-lidar.service` | Los servicios de systemd: ROS2D2 al arrancar (`r2_bringup`, argumentos en `R2D2_ARGS`) y el driver del lidar mientras el lidar está enchufado |
 | `r2-usb-names.sh` | Nombres fijos para los dispositivos serie USB: `/dev/r2-mega`, `/dev/r2-lidar`, `/dev/r2-pico` |
 | `r2-wifi-channel`, `r2-pico-flash`, `r2-lidar-usb`, `r2-power` | Las pequeñas herramientas que los scripts de instalación dejan en `/usr/local/sbin`, y que la consola ejecuta con sudo |
-| `test/` | Tests de `r2-wifi-channel` (pytest) |
+| `r2-perf-snapshot` | Se ejecuta en la Pi para medir: CPU y memoria de cada proceso y después la frecuencia de cámara, caras y lidar, en un estado (A reposo, B seguimiento de caras + consola, C un modo conduciendo, D Nav2). Escribe en `~/r2-perf/`; los totales van a `PERF.md` |
+| `test/` | Tests de `r2-wifi-channel` y `r2-perf-snapshot` (pytest) |
 
 Tras cambiar código Python, `sudo systemctl restart r2d2` (deploy.sh recompila, el servicio lo coge al
 reiniciar). El paso a paso completo está en el [README](../README.md#raspberry-pi-setup) principal.

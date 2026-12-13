@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+"""A snapshot of how busy the Pi is: CPU and memory of every process, then how often the camera,
+faces and lidar topics arrive. Run it on the Pi, with the r2d2 service running and ROS sourced
+(source /opt/ros/<distro>/setup.bash), once per state, before and after each change:
+
+    A  idle: nothing driving, no console page open
+    B  face tracking on and the console's main page open in a browser
+    C  the Navigation page open with an automatic mode on (on the droid: Go forward or Free roam;
+       Go to a point only works in the simulator)
+    D  Pi 5 only: Nav2 driving with slam_toolbox localization (once plan 03 has it)
+
+    python3 setup/r2-perf-snapshot A --label base-<commit>       write ~/r2-perf/<date>-A-<label>.md
+    python3 setup/r2-perf-snapshot B --seconds 60 --out ~/r2-perf
+    python3 setup/r2-perf-snapshot A --dry-run                   only print the commands
+
+The CPU is sampled first: `ros2 topic hz` on image_raw adds a subscriber, and that makes the camera
+node publish raw pictures it otherwise would not, so measuring rates first would skew the CPU.
+Needs pidstat (sudo apt-get install -y sysstat). ros2 gets the same environment as r2d2.service
+(domain 2, Cyclone DDS, localhost discovery) unless the shell already sets it. Copy the totals into
+PERF.md at the root of the repo."""
+import argparse
+import datetime
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+STATES = ("A", "B", "C", "D")
+
+
+def proc_label(cmdline):
+    """<__ns>/<__node> when the command has ROS remaps, else the program's name."""
+    toks = cmdline.split()
+    node = next((t.split(":=", 1)[1] for t in toks if t.startswith("__node:=")), None)
+    if node:
+        ns = next((t.split(":=", 1)[1] for t in toks if t.startswith("__ns:=")), "")
+        return f"{ns.rstrip('/')}/{node}"
+    for t in toks:
+        name = os.path.basename(t)
+        if not re.fullmatch(r"(python|python3|python3\.\d+|bash|sh|env)", name):
+            return name
+    return os.path.basename(toks[0]) if toks else ""
+
+
+def parse_pidstat(text):
+    """The Average: lines of `pidstat -u -r -l`: CPU and memory tables joined by PID."""
+    rows, header = {}, None
+    for line in text.splitlines():
+        if not line.startswith("Average:"):
+            header = None if not line.strip() else header
+            continue
+        toks = line.split()
+        if "PID" in toks and "Command" in toks:
+            header = toks
+            continue
+        if not header:
+            continue
+        parts = line.split(None, len(header) - 1)
+        if len(parts) < len(header):
+            continue
+        rec = dict(zip(header, parts))
+        try:
+            pid = int(rec["PID"])
+        except ValueError:
+            continue
+        r = rows.setdefault(pid, {"pid": pid, "cpu": 0.0, "rss_kb": 0, "label": proc_label(rec["Command"])})
+        if "%CPU" in rec:
+            r["cpu"] = float(rec["%CPU"])
+        if "RSS" in rec:
+            r["rss_kb"] = int(rec["RSS"])
+    return list(rows.values())
+
+
+def parse_topic_hz(text):
+    rates = re.findall(r"average rate:\s*([0-9.]+)", text)
+    return float(rates[-1]) if rates else None
+
+
+def camera_topics(topic_list):
+    return [t for t in topic_list.split() if re.fullmatch(r"/cameras/[^/]+/image_raw", t)]
+
+
+def commands(seconds, topics):
+    return [["pidstat", "-u", "-r", "-l", "5", str(max(1, seconds // 5))]] + \
+        [["timeout", "12", "ros2", "topic", "hz", t] for t in topics]
+
+
+def ros_env(env):
+    out = dict(env)
+    out.setdefault("ROS_DOMAIN_ID", "2")
+    out.setdefault("RMW_IMPLEMENTATION", "rmw_cyclonedds_cpp")
+    out.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST")
+    return out
+
+
+def board(model_path="/proc/device-tree/model", meminfo_path="/proc/meminfo"):
+    try:
+        with open(model_path, "rb") as f:
+            model = f.read().replace(b"\0", b"").decode("utf-8", "replace").strip()
+    except OSError:
+        model = "unknown (not a Raspberry Pi)"
+    mem = None
+    try:
+        with open(meminfo_path, encoding="utf-8") as f:
+            m = re.search(r"^MemTotal:\s*(\d+)\s*kB", f.read(), re.M)
+            mem = int(m.group(1)) if m else None
+    except OSError:
+        pass
+    return {"model": model, "mem_total_kb": mem}
+
+
+def render_report(state, label, procs, rates, when, board):
+    ram = f"{board['mem_total_kb'] / 1024 ** 2:.1f} GB" if board.get("mem_total_kb") else "?"
+    total = sum(p["cpu"] for p in procs)
+    lines = [f"# r2-perf-snapshot: state {state}" + (f", {label}" if label else ""), "",
+             f"- When: {when}", f"- Board: {board['model']}, {ram} (MemTotal {board.get('mem_total_kb')} kB)", "",
+             "| process | %CPU | RSS MB |", "|---|---|---|", f"| total | {total:.1f} | |"]
+    for p in sorted(procs, key=lambda p: -p["cpu"])[:10]:
+        lines.append(f"| {p['label']} | {p['cpu']:.1f} | {p['rss_kb'] / 1024:.0f} |")
+    lines += ["", "| topic | Hz |", "|---|---|"]
+    for t, r in rates.items():
+        lines.append(f"| {t} | {'–' if r is None else f'{r:.1f}'} |")
+    return "\n".join(lines) + "\n"
+
+
+def _topics(state, env):
+    try:
+        out = subprocess.run(["ros2", "topic", "list"], capture_output=True, text=True, env=env, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        out = ""
+    cams = camera_topics(out)
+    topics = cams + [c.rsplit("/", 1)[0] + "/faces" for c in cams] + ["/scan"]
+    if state == "D":
+        topics += ["/odom", "/foot/cmd_vel"]
+    return topics
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="CPU per process and topic rates, for PERF.md")
+    ap.add_argument("state", choices=STATES)
+    ap.add_argument("--label", default="")
+    ap.add_argument("--seconds", type=int, default=60)
+    ap.add_argument("--out", default=os.path.expanduser("~/r2-perf"))
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    env = ros_env(os.environ)
+    if a.dry_run:
+        topics = ["/cameras/<cam>/image_raw", "/cameras/<cam>/faces", "/scan"] + (["/odom", "/foot/cmd_vel"] if a.state == "D" else [])
+        for c in commands(a.seconds, topics):
+            print(" ".join(c))
+        return 0
+    if not shutil.which("pidstat"):
+        print("pidstat missing: sudo apt-get install -y sysstat", file=sys.stderr)
+        return 2
+    topics = _topics(a.state, env)
+    cmds = commands(a.seconds, topics)
+    procs = parse_pidstat(subprocess.run(cmds[0], capture_output=True, text=True,
+                                         env=dict(env, LC_ALL="C")).stdout)
+    rates = {}
+    for t, c in zip(topics, cmds[1:]):
+        rates[t] = parse_topic_hz(subprocess.run(c, capture_output=True, text=True, env=env).stdout)
+    now = datetime.datetime.now()
+    md = render_report(a.state, a.label, procs, rates, now.strftime("%Y-%m-%d %H:%M"), board())
+    os.makedirs(a.out, exist_ok=True)
+    name = f"{now:%Y%m%d-%H%M}-{a.state}" + (f"-{a.label}" if a.label else "") + ".md"
+    with open(os.path.join(a.out, name), "w", encoding="utf-8") as f:
+        f.write(md)
+    print(md)
+    print(f"written: {os.path.join(a.out, name)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
