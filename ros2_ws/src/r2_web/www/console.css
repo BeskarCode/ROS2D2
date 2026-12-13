@@ -24,6 +24,8 @@
 }
 
 * { box-sizing: border-box; }
+/* the hidden attribute always hides: no component class (.badge, .seg, .toolbar …) may show it again */
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: var(--fs)/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
 
 /* ---- header: the two logos, the sections, the status pills (the same on every page) ---- */

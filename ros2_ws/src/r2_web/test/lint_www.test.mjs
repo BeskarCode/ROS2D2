@@ -66,3 +66,7 @@ test('no page injects its own <style> from JS', () => {
   assert.deepEqual(inj, []);
 });
 test('every z-index uses a layer token', () => assert.deepEqual(zIndexLiterals(), []));   // in www/*.css, *.html, *.js
+test('the hidden attribute beats every component display rule', () => {
+  // a class rule with display (.badge, .seg, .toolbar …) would otherwise show an element marked hidden
+  assert.match(src('console.css'), /^\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/m);
+});
