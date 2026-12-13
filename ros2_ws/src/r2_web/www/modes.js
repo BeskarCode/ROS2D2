@@ -40,7 +40,7 @@ const GESTURE_SLIDERS = [
 ];
 const MASK_STALE_MS = 2500;     // no painted picture for this long: show the plain camera instead
 
-export function createModesTab({ status }) {
+export function createModesTab({ status, onDirty = () => {} }) {
   let loaded = { file: '', saved: false, yaml: '', modes: {}, error: null, combos: COMBOS };
   let cfg = null;
   let changed = false;
@@ -62,7 +62,7 @@ export function createModesTab({ status }) {
     loaded = api;
     locked = !!api.error;
     cfg = locked ? null : api.modes;
-    changed = false;
+    changed = false; onDirty(false);
     lastPick = null;
     cameras = Object.keys((await getJson('api/cameras?detect=0')).data?.cameras || {});
     $('m-locked').hidden = !locked;
@@ -139,8 +139,8 @@ export function createModesTab({ status }) {
       }
       const row = document.createElement('div');
       row.className = 'row';
-      row.innerHTML = `<label><i class="fa-solid ${icon}"></i>${label}</label>
-        <div class="slider"><input type="range" min="${min}" max="${max}" step="${step}" data-k="${key}"><b></b></div>`;
+      row.innerHTML = `<label for="m-f-${key}"><i class="fa-solid ${icon}"></i>${label}</label>
+        <div class="slider"><input type="range" id="m-f-${key}" min="${min}" max="${max}" step="${step}" data-k="${key}"><b></b></div>`;
       const input = row.querySelector('input');
       const out = row.querySelector('b');
       const v = f ? f[key] : min;
@@ -173,8 +173,8 @@ export function createModesTab({ status }) {
       const [min, max] = COME_LIMITS[key];
       const row = document.createElement('div');
       row.className = 'row';
-      row.innerHTML = `<label><i class="fa-solid ${icon}"></i>${label}</label>
-        <div class="slider"><input type="range" min="${min}" max="${max}" step="${step}" data-k="${key}"><b></b></div>`;
+      row.innerHTML = `<label for="m-c-${key}"><i class="fa-solid ${icon}"></i>${label}</label>
+        <div class="slider"><input type="range" id="m-c-${key}" min="${min}" max="${max}" step="${step}" data-k="${key}"><b></b></div>`;
       const input = row.querySelector('input');
       const out = row.querySelector('b');
       input.value = c ? c[key] : min;
@@ -207,8 +207,8 @@ export function createModesTab({ status }) {
       const [min, max] = GESTURE_LIMITS[key];
       const row = document.createElement('div');
       row.className = 'row';
-      row.innerHTML = `<label><i class="fa-solid ${icon}"></i>${label}</label>
-        <div class="slider"><input type="range" min="${min}" max="${max}" step="${step}"><b></b></div>`;
+      row.innerHTML = `<label for="m-gs-${key}"><i class="fa-solid ${icon}"></i>${label}</label>
+        <div class="slider"><input type="range" id="m-gs-${key}" min="${min}" max="${max}" step="${step}"><b></b></div>`;
       const input = row.querySelector('input');
       const out = row.querySelector('b');
       input.value = g ? g[key] : min;
@@ -228,7 +228,7 @@ export function createModesTab({ status }) {
       const a = actionOf(g && g.map ? g.map[gesture] : undefined);
       const row = document.createElement('div');
       row.className = 'row gmap';
-      row.innerHTML = `<label><code></code></label><span class="gact"><select aria-label="action"></select>
+      row.innerHTML = `<label for="m-gm-${gesture}"><code></code></label><span class="gact"><select id="m-gm-${gesture}" aria-label="action"></select>
         <select aria-label="controller combination" hidden></select><input type="text" placeholder="S1:$12" aria-label="MarcDuino command" hidden></span>`;
       row.querySelector('code').textContent = GESTURE_LABELS[gesture];
       const [kindSel, comboSel] = row.querySelectorAll('select');
@@ -393,7 +393,7 @@ export function createModesTab({ status }) {
   }
 
   function touched() {
-    changed = true;
+    changed = true; onDirty(true);
     status('Changed: Save to keep it (the Mega gets the new combos at once).', 'warn');
   }
 
@@ -405,7 +405,7 @@ export function createModesTab({ status }) {
     if (!saved.ok) { status(saved.error, 'bad'); toast(saved.error, 'bad', 5000); return false; }
     const res = saved.data;
     loaded = { ...loaded, yaml: body, file: res.file, saved: true, error: null };
-    changed = false;
+    changed = false; onDirty(false);
     maskAt = 0;          // the colour finder re-reads the file: its painted picture follows
     status(`Saved in ${res.file}. The Mega has the new combos.`, 'ok');
     return true;

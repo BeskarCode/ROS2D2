@@ -32,7 +32,9 @@
   .cam .body { padding: 12px 14px; display: grid; gap: 8px; }
   .cam .title { font-weight: 600; } .cam .path { color: var(--muted); font-size: var(--fs-s); word-break: break-all; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .row label { color: var(--muted); font-size: var(--fs-s); }
+  .atonce { color: var(--muted); font-size: var(--fs-s); font-style: italic; white-space: nowrap; }
+  @media (pointer: coarse) { .tabs button, .sensor .eye, .sensor .snaps button, .sensor .row select, .sensor .row input:not([type=range]):not([type=checkbox]):not([type=color]) { min-height: var(--tap); } }
+  .row label, .row .lbl { color: var(--muted); font-size: var(--fs-s); }
   .step { display: flex; align-items: center; gap: 6px; }
   .step button { width: 32px; height: 28px; padding: 0; font-size: 17px; }
   .step b { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -117,10 +119,10 @@
   .gauge .seen { position: absolute; top: 2px; bottom: 2px; background: var(--text); opacity: .45; border-radius: 2px; }
   .gauge .mark { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--text); }
   .sysboard { display: grid; gap: 6px; margin-top: 12px; max-width: 760px; }
-  .sysboard .row label { width: 230px; flex: none; }
+  .sysboard .row label, .sysboard .row .lbl { width: 230px; flex: none; }
   .sysboard .ids { display: flex; flex-wrap: wrap; gap: 4px; }
   .sysboard .ids button { padding: 2px 8px; font-size: var(--fs-s); }
-  @media (max-width: 600px) { .sysboard .row { flex-wrap: wrap; } .sysboard .row label { width: 100%; } .sysboard p { overflow-wrap: anywhere; } }
+  @media (max-width: 600px) { .sysboard .row { flex-wrap: wrap; } .sysboard .row label, .sysboard .row .lbl { width: 100%; } .sysboard p { overflow-wrap: anywhere; } }
   #brd-on.lit { background: var(--green); border-color: var(--green); color: var(--bg); }
   #brd-off.lit { background: var(--line); }
   #fw-log { max-height: 260px; overflow: auto; font-size: var(--fs-s); background: var(--bg); padding: 8px; border-radius: 6px; white-space: pre-wrap; }
@@ -151,7 +153,7 @@
   .sensor .eye.off { opacity: .55; }
   .sensor .edit { display: none; margin-top: 10px; gap: 6px; }
   .sensor.sel .edit { display: grid; }
-  .sensor .row label { width: 130px; flex: none; }
+  .sensor .row label, .sensor .row .lbl { width: 130px; flex: none; }
   .sensor .slider input[type=range] { accent-color: var(--c); width: auto; flex: 1; }
   .sensor .slider b { min-width: 80px; font-size: var(--fs-s); }
   .sensor .slider input.num { width: 58px; flex: none; padding: 2px 4px; font-size: var(--fs-s); text-align: right; }
@@ -199,7 +201,7 @@
   .mmatch { display: inline-block; padding: 6px 10px; border-radius: 999px; font-size: var(--fs); justify-self: start; }
   .mmatch.ok { background: rgba(63,185,80,.15); color: var(--green); }
   .mmatch.bad { background: rgba(248,81,73,.15); color: var(--red); }
-  .mcard .row label { width: 120px; flex: none; }
+  .mcard .row label, .mcard .row .lbl { width: 120px; flex: none; }
   .mcard .row label.chk { width: auto; }
   .mcard .gmap label { width: 150px; } .mcard .gmap code { font-size: var(--fs-s); }
   .gact { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; } .gact select, .gact input { min-width: 0; max-width: 100%; }
@@ -420,16 +422,16 @@
 <body>
 <header data-page="setup"></header>
 <main>
-  <div class="tabs">
-    <button id="tab-form" class="on" title="Cameras: which cameras R2 uses, their order, size, turn and where they point"><i class="fa-solid fa-video"></i>Cameras</button>
-    <button id="tab-sensors" title="Sensors: where each sensor sits, what it covers, the lidar's settings, and ignoring a sensor"><i class="fa-solid fa-satellite-dish"></i>Sensors</button>
-    <button id="tab-imu" title="IMU: the BNO085's settings, levelling and what it measures live"><i class="fa-solid fa-compass"></i>IMU</button>
-    <button id="tab-modes" title="Modes: the controller buttons that start each automatic mode and its settings"><i class="fa-solid fa-gamepad"></i>Modes</button>
-    <button id="tab-system" title="System: the Pi and the Pico board, their versions, telemetry, board settings and firmware"><i class="fa-solid fa-gauge-high"></i>System</button>
-    <button id="tab-file" title="File: the settings file as text, to read or edit by hand"><i class="fa-solid fa-file-code"></i>File</button>
+  <div class="tabs" role="tablist" aria-label="Setup sections">
+    <button id="tab-form" class="on" role="tab" aria-controls="form" aria-selected="true" title="Cameras: which cameras R2 uses, their order, size, turn and where they point"><i class="fa-solid fa-video"></i>Cameras</button>
+    <button id="tab-sensors" role="tab" aria-controls="sensors" aria-selected="false" title="Sensors: where each sensor sits, what it covers, the lidar's settings, and ignoring a sensor"><i class="fa-solid fa-satellite-dish"></i>Sensors</button>
+    <button id="tab-imu" role="tab" aria-controls="imu" aria-selected="false" title="IMU: the BNO085's settings, levelling and what it measures live"><i class="fa-solid fa-compass"></i>IMU</button>
+    <button id="tab-modes" role="tab" aria-controls="modes" aria-selected="false" title="Modes: the controller buttons that start each automatic mode and its settings"><i class="fa-solid fa-gamepad"></i>Modes</button>
+    <button id="tab-system" role="tab" aria-controls="system" aria-selected="false" title="System: the Pi and the Pico board, their versions, telemetry, board settings and firmware"><i class="fa-solid fa-gauge-high"></i>System</button>
+    <button id="tab-file" role="tab" aria-controls="file" aria-selected="false" title="File: the settings file as text, to read or edit by hand"><i class="fa-solid fa-file-code"></i>File</button>
   </div>
 
-  <section id="form">
+  <section id="form" role="tabpanel" aria-labelledby="tab-form">
     <div class="tabtools"><button id="identify" title="Show each camera's number on its own picture, to know which is which"><i class="fa-solid fa-hashtag"></i>Identify</button>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">Every camera plugged into the Pi is listed. Numbers go left to right, like monitors:
       press <b>Identify</b> and cover a camera with your hand to see which picture goes dark.
@@ -447,7 +449,7 @@
     </div>
   </section>
 
-  <section id="sensors" hidden>
+  <section id="sensors" role="tabpanel" aria-labelledby="tab-sensors" hidden>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">R2 seen from above, front up, to scale (rings every 50 cm). Drag a sensor on the map to move it;
       click it in the list to set where it points, how wide it sees and how far. <b>Red dots</b> are places near R2
       that no sensor covers. Pick a <b>test object</b> (top right) and drag it: the sensors that would see it light up,
@@ -497,7 +499,7 @@
     </div>
   </section>
 
-  <section id="imu" hidden>
+  <section id="imu" role="tabpanel" aria-labelledby="tab-imu" hidden>
     <div class="tabtools">
     <label class="systog" title="Read the IMU live (only while on and this tab is open)">
       <input type="checkbox" id="imu-telemetry"><i class="fa-solid fa-chart-line"></i>Telemetry
@@ -576,7 +578,7 @@
     </div>
   </section>
 
-  <section id="modes" hidden>
+  <section id="modes" role="tabpanel" aria-labelledby="tab-modes" hidden>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">Each mode starts with a combination on the controller; pressing it again switches the mode off.
       A combination given to a mode <b>no longer plays its MarcDuino action</b>. Dome PS + L2 is face tracking and cannot be
       given to a mode. For <b>Come here</b>, stare at the dome camera until R2 turns and comes to you; its settings are in its card. For <b>Follow a colour</b>, wear something of a clear colour, click on it in the picture and check
@@ -599,7 +601,7 @@
         <div class="swrow"><span class="swatch empty" id="m-swatch"></span><span id="m-rgb"></span></div>
         <div class="mmatch" id="m-match" hidden></div>
         <div class="mwarning" id="m-warning" hidden></div>
-        <div class="row"><label><i class="fa-solid fa-video"></i>camera</label><select id="m-camera"></select></div>
+        <div class="row"><label for="m-camera"><i class="fa-solid fa-video"></i>camera</label><select id="m-camera"></select></div>
         <div id="m-sliders" style="display:grid;gap:8px"></div>
       </div>
       <div class="mcard" id="m-come">
@@ -607,7 +609,7 @@
         <p class="help">Someone stares at R2 (the dome camera sees the face looking straight at it): he turns, lines the dome up,
           checks with the lidar and stops in front of them. Only a camera that marks the face as frontal (the ESP32-P4 dome camera) can call him.</p>
         <div class="mmatch" id="m-comestate" hidden></div>
-        <div class="row"><label><i class="fa-solid fa-video"></i>camera</label><select id="m-come-camera"></select></div>
+        <div class="row"><label for="m-come-camera"><i class="fa-solid fa-video"></i>camera</label><select id="m-come-camera"></select></div>
         <div id="m-come-sliders" style="display:grid;gap:8px"></div>
       </div>
       <div class="mcard" id="m-gestures">
@@ -616,8 +618,8 @@
           R2 does its action once. Lower the hand or change the gesture to do it again. <b>Come here</b> is the only
           action that moves R2; a combo here plays its MarcDuino action (combos that start a mode are not offered).</p>
         <div class="mmatch" id="m-g-state" hidden></div>
-        <div class="row"><label><i class="fa-solid fa-video"></i>camera</label><select id="m-g-camera"></select></div>
-        <div class="row"><label><i class="fa-solid fa-volume-high"></i>recognised sound</label>
+        <div class="row"><label for="m-g-camera"><i class="fa-solid fa-video"></i>camera</label><select id="m-g-camera"></select></div>
+        <div class="row"><label for="m-g-sound"><i class="fa-solid fa-volume-high"></i>recognised sound</label>
           <input type="text" id="m-g-sound" placeholder="S1:$12 (empty: none)" aria-label="sound when a gesture is recognised"></div>
         <div id="m-g-sliders" style="display:grid;gap:8px"></div>
         <h4><i class="fa-solid fa-table-list"></i>Gesture → action</h4>
@@ -625,11 +627,11 @@
       </div>
       <div class="mcard" id="m-remote">
         <h4><i class="fa-solid fa-mobile-screen"></i>Remote and phone</h4>
-        <div class="row"><label><i class="fa-solid fa-gauge"></i>stick limit</label>
-          <span class="slider"><input type="range" id="rm-limit" min="15" max="100" step="5"><b id="rm-limitv"></b></span></div>
-        <div class="row"><label><i class="fa-solid fa-user"></i>guest</label>
-          <label class="chk" title="The phone shows only the actions and STOP: to lend it to someone"><input type="checkbox" id="rm-guest"> phone with actions only</label></div>
-        <div class="row"><label><i class="fa-solid fa-link"></i>phone view</label><a id="rm-link" target="_blank" rel="noopener"></a></div>
+        <div class="row"><label for="rm-limit"><i class="fa-solid fa-gauge"></i>stick limit</label>
+          <span class="slider"><input type="range" id="rm-limit" min="15" max="100" step="5"><b id="rm-limitv"></b></span><span class="sub atonce">saves at once</span></div>
+        <div class="row"><label for="rm-guest"><i class="fa-solid fa-user"></i>guest</label>
+          <label class="chk" title="The phone shows only the actions and STOP: to lend it to someone"><input type="checkbox" id="rm-guest"> phone with actions only</label><span class="sub atonce">saves at once</span></div>
+        <div class="row"><span class="lbl"><i class="fa-solid fa-link"></i>phone view</span><a id="rm-link" target="_blank" rel="noopener"></a></div>
         <p class="help" id="rm-help">The sticks of the Remote window and of the phone go only this far (the Pi keeps them there);
           a real Nav is not touched. Changes are saved at once. On R2's own WiFi the phone view is
           <b>http://10.42.0.1:8080/phone.html</b>; in Safari, <i>Add to Home Screen</i> makes it an app.</p>
@@ -638,7 +640,7 @@
     </div>
   </section>
 
-  <section id="system" hidden>
+  <section id="system" role="tabpanel" aria-labelledby="tab-system" hidden>
     <div class="syscols">
     <div id="sys-live" class="syslive"></div>
     <div class="sysside">
@@ -695,13 +697,13 @@
         <dl class="sysdl" id="pico-info"></dl>
         <h4 class="sysh4"><i class="fa-solid fa-sliders"></i>Settings</h4>
     <div class="sysboard" id="sys-board">
-      <div class="row"><label><i class="fa-solid fa-clock"></i>display off after</label><select id="brd-timeout"></select></div>
-      <div class="row"><label><i class="fa-solid fa-sun"></i>brightness</label><select id="brd-bright"></select></div>
-      <div class="row"><label><i class="fa-solid fa-lightbulb"></i>status LEDs</label><select id="brd-leds"></select></div>
-      <div class="row"><label><i class="fa-solid fa-display"></i>display now</label>
+      <div class="row"><label for="brd-timeout"><i class="fa-solid fa-clock"></i>display off after</label><select id="brd-timeout"></select></div>
+      <div class="row"><label for="brd-bright"><i class="fa-solid fa-sun"></i>brightness</label><select id="brd-bright"></select></div>
+      <div class="row"><label for="brd-leds"><i class="fa-solid fa-lightbulb"></i>status LEDs</label><select id="brd-leds"></select></div>
+      <div class="row"><label for="brd-screen"><i class="fa-solid fa-display"></i>display now</label>
         <span><select id="brd-screen"></select> <button id="brd-on" title="Turn the Pico board's display on, showing the screen picked on the left"><i class="fa-solid fa-power-off"></i>On</button>
         <button id="brd-off" title="Turn the Pico board's display off">Off</button></span></div>
-      <div class="row"><label><i class="fa-solid fa-hashtag"></i>identify (its LED blinks 5 s)</label><span class="ids" id="brd-identify"></span></div>
+      <div class="row"><span class="lbl"><i class="fa-solid fa-hashtag"></i>identify (its LED blinks 5 s)</span><span class="ids" id="brd-identify"></span></div>
       <p class="status warn" id="brd-why" hidden></p>
       <p class="help" id="brd-file"></p>
     </div>
@@ -734,7 +736,7 @@
     </dialog>
   </section>
 
-  <section id="file" hidden>
+  <section id="file" role="tabpanel" aria-labelledby="tab-file" hidden>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">The settings of the last tab as text: <code id="filename"></code>. You can also edit this file by hand on the Pi;
       both ways edit the same file.</p></details>
     <textarea id="yaml" spellcheck="false"></textarea>
@@ -743,7 +745,8 @@
   <div class="savebar">
     <button class="primary" id="save" title="Save these settings on the Pi: they apply at once"><i class="fa-solid fa-floppy-disk"></i>Save</button>
     <button id="restart" title="Save and restart ROS2D2 so a new camera list is used (about 30 s)"><i class="fa-solid fa-power-off"></i>Save and restart</button>
-    <span class="status" id="status"></span>
+    <span class="badge warn" id="unsaved" hidden>Unsaved changes</span>
+    <span class="status" id="status" role="status"></span>
   </div>
 </main>
 <div class="restarting" id="restarting" hidden>

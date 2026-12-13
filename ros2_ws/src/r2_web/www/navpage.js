@@ -14,6 +14,7 @@ import { GROUPS, FIELDS, changedKeys, getK, liveOrder, liveParam, setK, toNavYam
 import { call } from './rosbridge.js';
 import { freeText, nearestPoint, sensorHits } from './sensormath.js';
 import { onSaveKey, toast } from './savekey.js';
+import { createDirty, guardUnload } from './dirty.js';
 import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { STALE_S, lateNotice, piClock, stampOf } from './piclock.js';
@@ -376,14 +377,16 @@ async function applyLive(key) {
     if (res && !res.successful) addLine(`· ${name}: ${res.reason}`, 'info');
   }
 }
-let settingsDirty = false;
+// the nav settings changed here and not saved yet (they are applied live already): the chip and the leave-page warning
+const unsaved = createDirty((on) => { const chip = $('unsaved'); if (chip) chip.hidden = !on; });
+guardUnload(unsaved);
 function settingsState() {
   const ch = changedKeys(P.nav, P.navDefaults);
   const st = $('settings').querySelector('.st');
   if (!st) return;
   st.textContent = (P.navError ? `nav.yaml: ${P.navError} · ` : '')
-    + (settingsDirty ? 'changed: applied now, Save to keep it' : P.navSaved ? `your settings (${ch.length} changed from the defaults)` : 'the defaults');
-  st.style.color = settingsDirty ? 'var(--amber)' : '';
+    + (unsaved.dirty() ? 'changed: applied now, Save to keep it' : P.navSaved ? `your settings (${ch.length} changed from the defaults)` : 'the defaults');
+  st.classList.toggle('warn', unsaved.dirty());
   $('settings').querySelectorAll('.f').forEach((el) => el.classList.toggle('changed', ch.includes(el.dataset.k)));
 }
 function fmt(f, v) {
@@ -394,12 +397,12 @@ function fmt(f, v) {
 function buildSettings() {
   if (!P.nav || !Object.keys(P.nav).length) return;
   const open = $('settings').querySelector('details')?.open;
-  $('settings').innerHTML = `<details${open ? ' open' : ''}><summary><i class="fa-solid fa-sliders"></i>Settings <span class="st"></span></summary>
+  $('settings').innerHTML = `<details${open ? ' open' : ''}><summary><i class="fa-solid fa-sliders"></i>Settings <span class="st"></span> <span class="badge warn" id="unsaved"${unsaved.dirty() ? '' : ' hidden'}>Unsaved changes</span></summary>
     <div class="groups">${GROUPS.map(([title, icon, fields]) => `<div><h4><i class="fa-solid ${icon}"></i> ${title}</h4>${fields.map((f) => {
-      const ctl = f.bool ? `<input type="checkbox" data-k="${f.key}">`
-        : f.options ? `<select data-k="${f.key}">${f.options.map((o) => `<option>${o}</option>`).join('')}</select>`
-        : `<input type="range" data-k="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}">`;
-      return `<div class="f" data-k="${f.key}" title="${f.help || ''}"><label>${f.label}</label>${ctl}<b></b></div>`;
+      const ctl = f.bool ? `<input type="checkbox" id="nav-${f.key}" data-k="${f.key}">`
+        : f.options ? `<select id="nav-${f.key}" data-k="${f.key}">${f.options.map((o) => `<option>${o}</option>`).join('')}</select>`
+        : `<input type="range" id="nav-${f.key}" data-k="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}">`;
+      return `<div class="f" data-k="${f.key}" title="${f.help || ''}"><label for="nav-${f.key}">${f.label}</label>${ctl}<b></b></div>`;
     }).join('')}</div>`).join('')}</div>
     <div class="acts"><button class="primary" id="nav-save" title="Keep these settings in ~/.config/ros2d2/nav.yaml"><i class="fa-solid fa-floppy-disk"></i>Save</button>
       <button id="nav-defaults" title="Every setting back to the package's defaults (applied now; Save to keep it)"><i class="fa-solid fa-rotate-left"></i>Defaults</button></div></details>`;
@@ -411,7 +414,7 @@ function buildSettings() {
     const ev = f.bool || f.options ? 'change' : 'input';
     inp.addEventListener(ev, () => {
       setK(P.nav, f.key, f.bool ? inp.checked : f.options ? inp.value : Number(inp.value));
-      settingsDirty = true; show(); settingsState();
+      unsaved.mark('settings'); show(); settingsState();
     });
     inp.addEventListener('change', () => applyLive(f.key));
   }
@@ -420,7 +423,7 @@ function buildSettings() {
     if (!(await confirmDialog(CONFIRM.navDefaults))) return;
     const order = liveOrder(P.nav, P.navDefaults);      // no step in between breaks the body-width checks
     for (const f of FIELDS) setK(P.nav, f.key, getK(P.navDefaults, f.key));
-    settingsDirty = true;
+    unsaved.mark('settings');
     buildSettings();
     $('settings').querySelector('details').open = true;
     for (const k of order) await applyLive(k);          // one at a time, in that order
@@ -431,7 +434,7 @@ function buildSettings() {
 async function saveNav() {
   if (!P.nav) return { ok: null, text: 'The nav settings have not loaded yet' };
   const r = await postJson('api/nav', { yaml: toNavYaml(P.nav) });
-  if (r.ok) { settingsDirty = false; P.navSaved = true; addLine(`· settings saved: ${r.data.file}`, 'info'); } else addLine(`· ${r.error}`, 'info');
+  if (r.ok) { unsaved.clear(); P.navSaved = true; addLine(`· settings saved: ${r.data.file}`, 'info'); } else addLine(`· ${r.error}`, 'info');
   settingsState();
   // the server's own text ("not saved: ..."), no prefix added here
   return r.ok ? { ok: true, text: `Nav settings saved in ${r.data.file}` } : { ok: false, text: r.error };

@@ -18,6 +18,7 @@ import { onSaveKey, toast } from './savekey.js';
 import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { CAMERA_COLOURS } from './palette.js';
+import { createDirty, guardUnload } from './dirty.js';
 
 const TRACKER = '/dome_tracker';
 
@@ -53,6 +54,7 @@ async function load() {
   const configured = Object.entries(api.cameras);       // [name, params] in file order
   const used = new Set();
   rows = [];
+  unsaved.clear('cameras');     // the list is rebuilt from the Pi: edits not saved are gone
   // Cameras plugged in: matched to the configured ones by their path
   for (const d of api.detected) {
     const match = configured.find(([, p]) => [d.path, d.id, d.device].includes(String(p.source)));
@@ -104,17 +106,18 @@ function render() {
     el.className = 'cam' + (r.use ? '' : ' off');
     r.el = el;
     const modes = [...new Set([r.mode, ...r.modes])];
+    const ci = rows.indexOf(r);      // makes the ids of this card's controls unique
     el.innerHTML = `
       <div class="pic"><img alt=""><div class="msg"></div><div class="num">${r.num}</div></div>
       <div class="stare" hidden title="Come here's call, rehearsed (the same stare it reacts to, nothing moves); in the Gestures mode, the gesture it sees"><div class="bar"><span></span></div><span class="txt"></span></div>
       <div class="body">
         <div class="row"><span><span class="title"></span><div class="path"></div></span>
           <label><input type="checkbox" class="use"> <i class="fa-solid fa-power-off"></i>use</label></div>
-        <div class="row"><label><i class="fa-solid fa-hashtag"></i>number</label><div class="step"><button data-a="left" title="Show this camera earlier in the list"><i class="fa-solid fa-chevron-left"></i></button><b>${r.num}</b><button data-a="right" title="Show this camera later in the list"><i class="fa-solid fa-chevron-right"></i></button></div></div>
-        <div class="row"><label><i class="fa-solid fa-expand"></i>size</label><select class="mode">${modes.map((m) => `<option>${m}</option>`).join('')}</select></div>
-        <div class="row"><label><i class="fa-solid fa-rotate-right"></i>turn</label><div class="step"><button data-turn="-90" title="Turn the picture a quarter anticlockwise"><i class="fa-solid fa-rotate-left"></i></button><b class="rotate"></b><button data-turn="90" title="Turn the picture a quarter clockwise"><i class="fa-solid fa-rotate-right"></i></button></div></div>
-        <div class="row"><label><i class="fa-solid fa-compass"></i>points to</label><div class="slider"><input type="range" class="yawr" min="-180" max="180" step="1"><b class="yaw"></b></div></div>
-        <div class="row"><label><i class="fa-solid fa-eye"></i>field of view</label><div class="slider"><input type="range" class="hfovr" min="20" max="170" step="1"><b class="hfov"></b></div></div>
+        <div class="row"><span class="lbl"><i class="fa-solid fa-hashtag"></i>number</span><div class="step"><button data-a="left" title="Show this camera earlier in the list"><i class="fa-solid fa-chevron-left"></i></button><b>${r.num}</b><button data-a="right" title="Show this camera later in the list"><i class="fa-solid fa-chevron-right"></i></button></div></div>
+        <div class="row"><label for="cam${ci}-mode"><i class="fa-solid fa-expand"></i>size</label><select class="mode" id="cam${ci}-mode">${modes.map((m) => `<option>${m}</option>`).join('')}</select></div>
+        <div class="row"><span class="lbl"><i class="fa-solid fa-rotate-right"></i>turn</span><div class="step"><button data-turn="-90" title="Turn the picture a quarter anticlockwise"><i class="fa-solid fa-rotate-left"></i></button><b class="rotate"></b><button data-turn="90" title="Turn the picture a quarter clockwise"><i class="fa-solid fa-rotate-right"></i></button></div></div>
+        <div class="row"><label for="cam${ci}-yaw"><i class="fa-solid fa-compass"></i>points to</label><div class="slider"><input type="range" id="cam${ci}-yaw" class="yawr" min="-180" max="180" step="1"><b class="yaw"></b></div></div>
+        <div class="row"><label for="cam${ci}-fov"><i class="fa-solid fa-eye"></i>field of view</label><div class="slider"><input type="range" id="cam${ci}-fov" class="hfovr" min="20" max="170" step="1"><b class="hfov"></b></div></div>
       </div>`;
     el.querySelector('.title').textContent = r.title + (r.name ? ` (${r.name})` : '');
     const badge = document.createElement('span');
@@ -141,9 +144,9 @@ function render() {
     } else {
       msg.textContent = r.use ? 'Not running yet: Save and restart to start it.' : 'Not used.';
     }
-    el.querySelector('.use').addEventListener('change', (e) => { r.use = e.target.checked; renumber(); render(); dirty(true); });
+    el.querySelector('.use').addEventListener('change', (e) => { r.use = e.target.checked; renumber(); render(); changed(true); });
     el.querySelector('.mode').addEventListener('change', (e) => {
-      r.mode = e.target.value; dirty();
+      r.mode = e.target.value; changed();
       if (r.running) {
         const [w, h, fps] = r.mode.split(/[x@]/).map(Number);
         const node = `/cameras/${r.name}/camera`;
@@ -154,7 +157,7 @@ function render() {
     el.querySelectorAll('button[data-turn]').forEach((btn) => btn.addEventListener('click', () => {
       // Live: the camera node turns the picture, and the face finder its boxes (a camera that
       // finds the faces itself is told by it to turn what its finder searches too)
-      r.rotate = (r.rotate + Number(btn.dataset.turn) + 360) % 360; dirty();
+      r.rotate = (r.rotate + Number(btn.dataset.turn) + 360) % 360; changed();
       el.querySelector('.rotate').textContent = `${r.rotate}°`;
       if (r.running) for (const node of [`/cameras/${r.name}/camera`, `/cameras/${r.name}/face_detector`]) setParam(node, 'rotate', r.rotate);
     }));
@@ -178,7 +181,7 @@ const sendTimers = {};
 function slide(r, what, value) {
   r[what] = value;
   showGeometry(r);
-  dirty();
+  changed();
   if (!r.running) return;
   const key = r.name + what;
   clearTimeout(sendTimers[key]);
@@ -218,13 +221,13 @@ function act(r, a) {
     const i = rows.indexOf(r), j = a === 'left' ? i - 1 : i + 1;
     if (j < 0 || j >= rows.length || !rows[j].use || !r.use) return;
     [rows[i].num, rows[j].num] = [rows[j].num, rows[i].num];
-    renumber(); render(); dirty(true);
+    renumber(); render(); changed(true);
     return;
   }
   if (a === 'yaw-') r.yaw -= 5; if (a === 'yaw+') r.yaw += 5;
   if (a === 'hfov-') r.hfov = Math.max(10, r.hfov - 1); if (a === 'hfov+') r.hfov = Math.min(170, r.hfov + 1);
   showGeometry(r);
-  dirty();
+  changed();
   // Live: the tracker uses the new direction straight away
   if (r.running) {
     if (a.startsWith('yaw')) setParam(TRACKER, `${r.name}.yaw_deg`, r.yaw, 'double');
@@ -239,8 +242,12 @@ $('identify').addEventListener('click', () => {
 
 // ---------- save ----------
 let needsRestart = false;
-function dirty(restart = false) {
+// The page's unsaved changes: one key per tab; the "Unsaved changes" chip and the leave-page warning follow it
+const unsaved = createDirty((on) => { $('unsaved').hidden = !on; });
+guardUnload(unsaved);
+function changed(restart = false) {
   needsRestart = needsRestart || restart;
+  unsaved.mark('cameras');
   status(needsRestart ? 'Changed: Save and restart to apply.' : 'Changed (already applied live): Save to keep it.', 'warn');
 }
 
@@ -261,10 +268,10 @@ function toYaml() {
 
 // Which settings the File tab and the Save buttons work on
 let section = 'cameras';
-const sensorsTab = createSensorsTab({ status });
+const sensorsTab = createSensorsTab({ status, onDirty: (on) => (on ? unsaved.mark('sensors') : unsaved.clear('sensors')) });
 const systemTab = createSystemTab();
 const imuTab = createImuTab();
-const modesTab = createModesTab({ status });
+const modesTab = createModesTab({ status, onDirty: (on) => (on ? unsaved.mark('modes') : unsaved.clear('modes')) });
 
 async function save(restart) {
   if (restart && !(await confirmDialog(CONFIRM.restart))) return;     // cancel saves nothing
@@ -283,6 +290,7 @@ async function save(restart) {
     if (!saved.ok) return status(saved.error, 'bad');
     const res = saved.data;
     needsRestart = false;
+    unsaved.clear('cameras');
     $('yaml').value = text;
     if (!restart) return status(`Saved in ${res.file}.`, 'ok');
   }
@@ -340,6 +348,7 @@ function restartFailed() {
 // Tabs: Cameras, Sensors, IMU, Modes, System, and File (the text of whichever of Cameras, Sensors
 // and Modes was open last; IMU and System have no file: the IMU node keeps its own settings)
 let current = 'cameras';   // the tab on screen (Ctrl+S saves it)
+const TAB_IDS = [['tab-form', 'cameras'], ['tab-sensors', 'sensors'], ['tab-imu', 'imu'], ['tab-modes', 'modes'], ['tab-system', 'system'], ['tab-file', 'file']];
 function showTab(name) {
   current = name;
   // the address says the tab: a reload, a shared link or Back opens this same one
@@ -353,12 +362,12 @@ function showTab(name) {
   $('system').hidden = name !== 'system';
   $('save').hidden = name === 'system' || name === 'imu';
   $('restart').hidden = name !== 'cameras';
-  $('tab-form').classList.toggle('on', name === 'cameras');
-  $('tab-sensors').classList.toggle('on', name === 'sensors');
-  $('tab-imu').classList.toggle('on', name === 'imu');
-  $('tab-modes').classList.toggle('on', name === 'modes');
-  $('tab-file').classList.toggle('on', name === 'file');
-  $('tab-system').classList.toggle('on', name === 'system');
+  for (const [tab, id] of TAB_IDS) {
+    const on = id === name, btn = $(tab);
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-selected', String(on));
+    btn.tabIndex = on ? 0 : -1;       // one stop in the Tab order; the arrows move between tabs
+  }
   $('identify').hidden = name !== 'cameras';
   // the Manual button opens the part of the manual about this tab
   $('manual').href = `https://github.com/BeskarCode/ROS2D2/blob/main/MANUAL.md#setup--${name}`;
@@ -404,7 +413,16 @@ $('tab-imu').addEventListener('click', () => showTab('imu'));
 $('tab-modes').addEventListener('click', () => showTab('modes'));
 $('tab-file').addEventListener('click', () => showTab('file'));
 $('tab-system').addEventListener('click', () => showTab('system'));
-$('yaml').addEventListener('input', () => (section === 'cameras' ? dirty(true) : status('Changed: Save to keep it.', 'warn')));
+// Left/Right (and Home/End) move between the tabs, as in any tab list
+$('tab-form').parentElement.addEventListener('keydown', (e) => {
+  const at = TAB_IDS.findIndex(([, id]) => id === current);
+  const to = { ArrowRight: (at + 1) % TAB_IDS.length, ArrowLeft: (at + TAB_IDS.length - 1) % TAB_IDS.length, Home: 0, End: TAB_IDS.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  showTab(TAB_IDS[to][1]);
+  $(TAB_IDS[to][0]).focus();
+});
+$('yaml').addEventListener('input', () => (section === 'cameras' ? changed(true) : (unsaved.mark(section), status('Changed: Save to keep it.', 'warn'))));
 sensorsTab.onError(() => { section = 'sensors'; showTab('file'); });
 modesTab.onError(() => { if (section === 'modes') showTab('file'); });
 
@@ -428,7 +446,7 @@ poll(async () => {
   if (!api || !api.detected) return;      // restarting: ask again at the next tick
   const now = api.detected.map((d) => d.path).join('|');
   if (plugged === null || now === plugged) return;   // null: the first load does the work
-  if ($('status').classList.contains('warn') && $('status').textContent.startsWith('Changed')) {
+  if (unsaved.keys().includes('cameras')) {
     status('A camera was plugged in or out. Save (or reload the page) to see it.', 'warn');
     plugged = now;
     return;

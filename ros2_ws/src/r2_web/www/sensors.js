@@ -27,7 +27,7 @@ const FIELDS = ['type', 'port', 'x', 'y', 'z', 'yaw_deg', 'pitch_deg', 'fov_deg'
 const PINS = { vl53l0x: ['xshut'], hcsr04: ['trig', 'echo'] };
 const r3 = (n) => Math.round(n * 1000) / 1000;
 
-export function createSensorsTab({ status }) {
+export function createSensorsTab({ status, onDirty = () => {} }) {
   let sensors = [];        // [{ name, nameEdited, found, ...fields }]
   let loaded = { file: '', saved: false, yaml: '', lidar_device: false };
   let changed = false;
@@ -115,7 +115,7 @@ export function createSensorsTab({ status }) {
     if (!api) return;                 // no answer = restarting: the next load tries again
     safetyR = Number((await getJson('api/nav')).data?.nav?.safety_radius) || 0;
     loaded = api;
-    changed = false;
+    changed = false; onDirty(false);
     locked = !!api.error;
     $('s-add').disabled = locked;
     $('s-locked').hidden = !locked;
@@ -214,7 +214,7 @@ export function createSensorsTab({ status }) {
     if (s.name !== old) moveHidden(old, s.name);
   }
   function touched() {
-    changed = true;
+    changed = true; onDirty(true);
     status('Changed: Save to keep it (the sensor poses follow at once).', 'warn');
     redraw();
   }
@@ -353,7 +353,7 @@ export function createSensorsTab({ status }) {
   const TYPED = ['yaw_deg', 'pitch_deg', 'fov_deg'];
   function slider(s, key, label, min, max, step, fmt, scale = 1) {
     const box = TYPED.includes(key) ? `<input type="number" class="num" data-for="${key}" min="${min}" max="${max}" step="${step}" value="${s[key] / scale}">°` : '';
-    return `<div class="row"><label>${label}</label><div class="slider"><input type="range" data-k="${key}" data-scale="${scale}" ` +
+    return `<div class="row"><label for="sn-${s.name}-${key}">${label}</label><div class="slider"><input type="range" id="sn-${s.name}-${key}" data-k="${key}" data-scale="${scale}" ` +
            `min="${min}" max="${max}" step="${step}" value="${s[key] / scale}">${box}<b>${fmt(s[key])}</b></div></div>`;
   }
   // quick buttons under "points to" (+ = left, as in ROS)
@@ -378,9 +378,9 @@ export function createSensorsTab({ status }) {
     const opts = CONNECTORS[s.type].map(([n, pins]) =>
       `<option value="${n}"${n === conn ? ' selected' : ''}>${n} · GP${Object.values(pins).join('/')}</option>`).join('') +
       `<option value=""${conn ? '' : ' selected'}>other pins (no board)</option>`;
-    const row = `<div class="row"><label><i class="fa-solid fa-plug"></i>connector</label><div class="pins">` +
-      `<label class="pin${clash}"><select class="conn">${opts}</select></label></div></div>`;
-    return conn ? row : row + `<div class="row"><label><i class="fa-solid fa-microchip"></i>on the Pico</label>` +
+    const row = `<div class="row"><label for="sn-${s.name}-conn"><i class="fa-solid fa-plug"></i>connector</label><div class="pins">` +
+      `<label class="pin${clash}"><select class="conn" id="sn-${s.name}-conn">${opts}</select></label></div></div>`;
+    return conn ? row : row + `<div class="row"><span class="lbl"><i class="fa-solid fa-microchip"></i>on the Pico</span>` +
       `<div class="pins">${PINS[s.type].map((p) => pinSelect(s, p, used)).join('')}</div></div>`;
   }
 
@@ -401,6 +401,10 @@ export function createSensorsTab({ status }) {
       const [cls, text] = badge(s);
       const el = document.createElement('div');
       el.className = 'sensor' + (s.name === selected ? ' sel' : '') + (s.name === hovered ? ' hover' : '');
+      // the card is not a <button> (it holds buttons of its own): focusable, Enter or Space picks it
+      el.tabIndex = 0;
+      el.setAttribute('role', 'group');
+      el.setAttribute('aria-label', `${T.label} ${s.name}${s.name === selected ? ' (selected)' : ''}`);
       el.addEventListener('mouseenter', () => hover(s.name));
       el.addEventListener('mouseleave', () => hover(null));
       el.dataset.name = s.name;
@@ -409,7 +413,7 @@ export function createSensorsTab({ status }) {
         <div class="top"><span class="title">${T.label}</span><span class="sub"></span><span class="reading">—</span>
           <span class="badge ${cls}">${text}</span>${s.enabled === false ? '<span class="badge off">ignored</span>' : ''}
           <button class="eye use${s.enabled === false ? ' off' : ''}" title="${s.enabled === false ? 'Ignored: navigation does not use it. Click to use it again' : 'In use. Click to ignore its readings (it keeps measuring)'}">
-            <i class="fa-solid ${s.enabled === false ? 'fa-toggle-off' : 'fa-toggle-on'}"></i></button>
+            <i class="fa-solid ${s.enabled === false ? 'fa-toggle-off' : 'fa-toggle-on'}"></i></button><span class="sub atonce">saves at once</span>
           <button class="eye${hidden.has(s.name) ? ' off' : ''}" title="${hidden.has(s.name) ? 'Show' : 'Hide'} its beam on the map">
             <i class="fa-solid ${hidden.has(s.name) ? 'fa-eye-slash' : 'fa-eye'}"></i></button>
           ${!isLidar(s) && connectorOf(s) ? `<button class="eye idb" title="Identify: ${connectorOf(s)}'s LED on the board blinks for 5 s">
@@ -417,8 +421,8 @@ export function createSensorsTab({ status }) {
           ${isLidar(s) ? `<button class="eye pts${hidden.has(s.name + '#points') ? ' off' : ''}" title="${hidden.has(s.name + '#points') ? 'Show' : 'Hide'} what it measures (its points) on the map">
             <i class="fa-solid ${hidden.has(s.name + '#points') ? 'fa-circle' : 'fa-braille'}"></i></button>` : ''}</div>
         <div class="edit">
-          <div class="row"><label><i class="fa-solid fa-tag"></i>name</label><input class="name" spellcheck="false"></div>
-          <div class="row"><label><i class="fa-solid fa-palette"></i>colour</label><span class="colour">
+          <div class="row"><label for="sn-${s.name}-name"><i class="fa-solid fa-tag"></i>name</label><input class="name" id="sn-${s.name}-name" spellcheck="false"></div>
+          <div class="row"><span class="lbl"><i class="fa-solid fa-palette"></i>colour</span><span class="colour">
             <button class="typecol"${s.colour ? '' : ' hidden'} title="Back to the ${T.label}'s colour"><i class="fa-solid fa-rotate-left"></i>${T.label}'s</button>
             ${PALETTE.map((c) => { const by = sensors.find((o) => o !== s && o.colour === c);
               return `<button class="sw${s.colour === c ? ' on' : ''}${by ? ' taken' : ''}" data-c="${c}" style="--sw:${c}" title="${by ? `${c}, used by ${by.name}` : c}"></button>`; }).join('')}</span></div>
@@ -430,10 +434,10 @@ export function createSensorsTab({ status }) {
           ${slider(s, 'range_max', '<i class="fa-solid fa-ruler"></i>range', T.range[0], T.range[1], 0.05, FMT.range_max)}
           ${slider(s, 'z', '<i class="fa-solid fa-arrows-up-down"></i>height', 0.03, 1.0, 0.005, FMT.z)}
           ${isLidar(s) ? '' : slider(s, 'stop_distance', '<i class="fa-solid fa-hand"></i>stop when closer', 0, Math.min(0.8, s.range_max - 0.01), 0.01, FMT.stop_distance)}
-          ${isLidar(s) ? `<div class="row"><label><i class="fa-brands fa-usb"></i>port</label><span class="sub port"></span></div>
+          ${isLidar(s) ? `<div class="row"><span class="lbl"><i class="fa-brands fa-usb"></i>port</span><span class="sub port"></span></div>
             ${lidarRows(s)}`
             : connectorRow(s, used)}
-          <div class="row"><label><i class="fa-solid fa-location-dot"></i>position</label>
+          <div class="row"><span class="lbl"><i class="fa-solid fa-location-dot"></i>position</span>
             <span class="sub pos">${posText(s)}</span></div>
           <div class="row"><span></span><span><button class="defaults" title="field of view and range back to the ${T.label}'s own (${T.fovDeg}°, ${T.rangeMax} m)"><i class="fa-solid fa-rotate-left"></i>Defaults</button>
             <button class="remove" title="Take this sensor out of sensors.yaml (Save to keep it)"><i class="fa-solid fa-trash"></i>Remove</button></span></div>
@@ -470,9 +474,11 @@ export function createSensorsTab({ status }) {
         renderList();
         touched();
       });
-      el.addEventListener('click', (e) => {
-        if (e.target.closest('input, select, button') || s.name === selected) return;
-        selected = s.name; renderList(); redraw();
+      const pick = () => { if (s.name === selected) return; selected = s.name; renderList(); redraw(); };
+      el.addEventListener('click', (e) => { if (!e.target.closest('input, select, button')) pick(); });
+      el.addEventListener('keydown', (e) => {
+        if (e.target !== el || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault(); pick(); $('slist').querySelector(`.sensor[data-name="${s.name}"]`)?.focus();
       });
       el.querySelectorAll('input[type=range]').forEach((inp) => inp.addEventListener('input', () => {
         const k = inp.dataset.k;
@@ -594,19 +600,19 @@ export function createSensorsTab({ status }) {
         <input type="number" class="num sb" min="-180" max="180" step="1" value="${b}">°
         <button class="eye srm" title="Remove this blind sector"><i class="fa-solid fa-xmark"></i></button></span>`).join('');
     return `
-      <div class="row"><label><i class="fa-brands fa-usb"></i>USB</label><span><button class="lusb" disabled title="Unplug the lidar in software (its motor stops first) or plug it back, without touching the cable. Back after a reboot">…</button>
-        <span class="sub lusbmsg"></span></span></div>
-      <div class="row"><label title="The colour of the lidar's points here and in Navigation: those that count, and those inside the navigation's safety circle. The ones it ignores (outside its view, in a blind sector or too far) are always grey"><i class="fa-solid fa-braille"></i>points</label>
+      <div class="row"><span class="lbl"><i class="fa-brands fa-usb"></i>USB</span><span><button class="lusb" disabled title="Unplug the lidar in software (its motor stops first) or plug it back, without touching the cable. Back after a reboot">…</button>
+        <span class="sub lusbmsg"></span> <span class="sub atonce">saves at once</span></span></div>
+      <div class="row"><span class="lbl" title="The colour of the lidar's points here and in Navigation: those that count, and those inside the navigation's safety circle. The ones it ignores (outside its view, in a blind sector or too far) are always grey"><i class="fa-solid fa-braille"></i>points</span>
         <span class="lptcols"><label class="chk"><input type="color" class="lpts" value="${s.points_colour || LIDAR_POINTS.far}"> outside the safety circle</label>
         <label class="chk"><input type="color" class="lnear" value="${s.near_colour || LIDAR_POINTS.near}"> inside it</label></span></div>
-      <div class="row"><label><i class="fa-solid fa-fan"></i>motor</label><select class="lmotor" title="Only with an automatic mode: R2 standing still is quiet; a mode waits up to 5 s for the lidar to spin up">
+      <div class="row"><label for="sn-${s.name}-motor"><i class="fa-solid fa-fan"></i>motor</label><select class="lmotor" id="sn-${s.name}-motor" title="Only with an automatic mode: R2 standing still is quiet; a mode waits up to 5 s for the lidar to spin up">
         ${LIDAR_MOTOR.map(([v, t]) => opt(v, t, s.motor || 'always')).join('')}</select></div>
-      <div class="row"><label><i class="fa-solid fa-wave-square"></i>scan mode</label><select class="lmode" title="The modes the lidar says it has. Changing it restarts the lidar's driver">
+      <div class="row"><label for="sn-${s.name}-scan"><i class="fa-solid fa-wave-square"></i>scan mode</label><select class="lmode" id="sn-${s.name}-scan" title="The modes the lidar says it has. Changing it restarts the lidar's driver">
         ${modes.map((m) => opt(m, m, s.scan_mode || 'Standard')).join('')}</select></div>
-      <div class="row"><label><i class="fa-solid fa-arrows-rotate"></i>upside down</label><label class="chk"><input type="checkbox" class="linv"${s.inverted ? ' checked' : ''}> mounted upside down</label></div>
-      <div class="row"><label title="Angles of the lidar's own view to ignore (R2's leg): from, counter-clockwise, to"><i class="fa-solid fa-ban"></i>blind sectors</label>
+      <div class="row"><label for="sn-${s.name}-inv"><i class="fa-solid fa-arrows-rotate"></i>upside down</label><label class="chk"><input type="checkbox" class="linv" id="sn-${s.name}-inv"${s.inverted ? ' checked' : ''}> mounted upside down</label></div>
+      <div class="row"><span class="lbl" title="Angles of the lidar's own view to ignore (R2's leg): from, counter-clockwise, to"><i class="fa-solid fa-ban"></i>blind sectors</span>
         <span>${sectors}<button class="addsec" title="Add a blind sector"><i class="fa-solid fa-plus"></i>Add</button></span></div>
-      <div class="row"><label><i class="fa-solid fa-circle-info"></i>lidar</label><span class="sub lidarinfo">${lidarInfoText(lidarInfo, scanTurns, scanPoints)}</span></div>`;
+      <div class="row"><span class="lbl"><i class="fa-solid fa-circle-info"></i>lidar</span><span class="sub lidarinfo">${lidarInfoText(lidarInfo, scanTurns, scanPoints)}</span></div>`;
   }
   // The lidar's USB, unplugged in software and back (POST api/lidar/usb): applies at once, no Save.
   // Its state (a sudo on the Pi each time) is asked on load, after a POST and in the 5 s poll;
@@ -705,7 +711,7 @@ export function createSensorsTab({ status }) {
     const sent = await postJson('api/sensors', { yaml: text ?? toYaml() });
     if (!sent.ok) { status(sent.error, 'bad'); return false; }
     const res = sent.data;
-    changed = false;
+    changed = false; onDirty(false);
     loaded = { ...loaded, file: res.file, saved: true, yaml: text ?? toYaml() };
     if (text == null) {                 // the Pi knows them by these names now (a File save reloads)
       for (const t of sensors) t.savedName = t.name;

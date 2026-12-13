@@ -153,7 +153,7 @@ lidar stopped) is not taken as "nothing there": R2 stops (state *sensor lost*) a
 in red when it is missing. On the droid the odometry comes from what went to the Mega plus the IMU
 (the *dead_reckoning* node); in the simulator, from the simulated room.
 
-**Settings**: every setting of how R2 moves on its own (nav.yaml), in groups: safety circle, speed
+**Settings**: every setting of how R2 moves on its own (nav.yaml; the title shows an **Unsaved changes** chip while a change is applied but not saved, and the browser asks before the page is closed with it pending), in groups: safety circle, speed
 (with *slowing down* for gentle slow-downs and *real braking*, the deceleration R2 really stops with:
 measure it on the droid), what to do when blocked (Go to a point: how long it waits, how far it
 backs up, when a try counts and how long the way must be clear), Go forward's slow search, **Patrol and
@@ -303,6 +303,14 @@ scroll inside. **Save** keeps the tab's settings on the Pi (they apply at once);
 **Save and restart** is only needed for the camera list, so it is only on the Cameras tab. It asks
 first, and the Pi does not restart while an automatic mode drives: the page then says "Saved, but not
 restarted" and why.
+
+An **Unsaved changes** chip appears next to Save while a tab has changes not saved yet, and the
+browser asks before you close or reload the page with them pending (it never asks when nothing is
+pending, and it never gets in the way of a stop). The tabs work from the keyboard: Left and Right
+(also Home and End) move between them. Controls that act at once, with no Save (the Remote card
+here, the *in use* switch of a sensor, the lidar's USB), say **saves at once** beside them. Every
+field has a visible label, and on a touch screen the tabs, sensor buttons and fields are big
+enough to tap. A sensor card is reached with Tab; Enter or Space picks it.
 
 ### Setup → Cameras
 

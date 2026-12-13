@@ -156,7 +156,7 @@ para ver su edad). Sin odometría (*/odom*) tampoco se mueve (estado *no odom*);
 estado dice la edad de */odom*, en rojo si falta. En el droide la odometría sale de lo que se manda a
 la Mega más la IMU (el nodo *dead_reckoning*); en el simulador, de la sala simulada.
 
-**Settings**: todos los ajustes de cómo se mueve R2 solo (nav.yaml), por grupos: círculo de
+**Settings**: todos los ajustes de cómo se mueve R2 solo (nav.yaml; el título muestra un chip **Unsaved changes** mientras un cambio está aplicado pero sin guardar, y el navegador pregunta antes de cerrar la página con él pendiente), por grupos: círculo de
 seguridad, velocidad (con *slowing down* para las frenadas suaves y *real braking*, la deceleración con
 la que R2 frena de verdad: mídela en el droide), qué hacer cuando se bloquea (Go to a point: cuánto
 espera, cuánto retrocede, cuándo cuenta un intento y cuánto tiempo debe quedar libre el camino), la
@@ -314,6 +314,15 @@ ventana y sus columnas hacen scroll por dentro. **Save** guarda los ajustes de l
 momento); **Save and restart** solo hace falta para la lista de cámaras, así que solo está en la pestaña Cameras.
 Pregunta antes, y la Pi no se reinicia mientras conduce un modo automático: la página dice entonces
 "Saved, but not restarted" y por qué.
+
+Junto a Save aparece un chip **Unsaved changes** mientras una pestaña tiene cambios sin guardar, y el
+navegador pregunta antes de cerrar o recargar la página con cambios pendientes (nunca pregunta si no
+hay nada pendiente, y nunca estorba a una parada). Las pestañas se manejan con el teclado: izquierda y
+derecha (también Inicio y Fin) pasan de una a otra. Los controles que actúan al momento, sin Save (la
+tarjeta Remote, el interruptor *in use* de un sensor, el USB del lidar), llevan al lado el texto
+**saves at once**. Cada campo tiene su etiqueta visible, y en una pantalla táctil las pestañas, los
+botones de los sensores y los campos tienen tamaño para pulsarlos. A la tarjeta de un sensor se llega
+con Tab; Intro o Espacio la elige.
 
 ### Setup → Cameras
 
