@@ -13,6 +13,7 @@ max_turn_power: 30      # Sabertooth units, like ShadowMD turnspeed
 goal_tolerance: 0.25    # m
 sensors_may_stop_earlier: true   # a sensor's own stop_distance (sensors.yaml) wins when larger
 filter: true            # median of 5 + smoothing on the distance sensors
+memory_s: 6.0           # s it remembers what only a sonar / ToF saw (a low box beside it); 0 = off
 on_blocked: turn        # turn | reverse | wait
 allow_reverse: true
 give_up_after: 3        # tries; then it stops until it gets a new goal

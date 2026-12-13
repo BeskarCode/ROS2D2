@@ -29,6 +29,7 @@
   "reaction_s": null,
   "heading_switch_cost": 0.15,
   "sudden_wait_s": 1.0,
+  "memory_s": 6.0,
   "sounds": {
     "auto_on": "S1:$11",
     "obstacle": "S1:$21",

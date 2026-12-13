@@ -135,6 +135,10 @@ su lectura se da por buena (disparan uno detrás de otro, así que un obstáculo
 en aparecer con los cinco de `sensors.yaml`): a 0,3 m/s paran unos 18 cm antes. Ese tiempo es
 `reaction_s` en `nav.yaml` (pestaña File); `null` lo calcula según cuántos ultrasonidos hay en uso.
 No tiene campo en Settings.
+Lo que solo ve un ultrasonido o un ToF (una caja baja que el lidar no ve porque pasa por encima) se
+recuerda durante *remember what only the sensors saw* (Sensors, 6 s) cuando ya está al lado de R2 y
+ningún sensor lo mira, así no gira contra ello; lo que también ve el lidar (una pared, una persona que
+pasa) no deja rastro. Con 0 se desactiva; al cambiar de modo se olvida todo.
 
 **Sensores perdidos y odometría**: un sensor que estaba dando datos y se calla (la Pico
 desenchufada, el lidar parado) no se toma como "no hay nada": R2 se para (estado *sensor lost*) y su

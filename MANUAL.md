@@ -132,6 +132,10 @@ The front ultrasonic sensors also add the way R2 covers before their reading is 
 one after another, so a new obstacle takes about 0.6 s to show with the five of `sensors.yaml`): at
 0.3 m/s they stop about 18 cm earlier. That time is `reaction_s` in `nav.yaml` (File tab); `null`
 works it out from how many ultrasonic sensors are in use; it has no field in Settings.
+Things only a sonar or ToF sees (a low box the lidar passes over) are remembered for *remember what
+only the sensors saw* (Sensors, 6 s) once they are beside R2 and no sensor looks at them, so it does not
+turn into them; what the lidar sees as well (a wall, a person walking past) leaves no trail. 0 turns it
+off; switching mode forgets it all.
 
 **Lost sensors and odometry**: a sensor that was reporting and goes silent (the Pico unplugged, the
 lidar stopped) is not taken as "nothing there": R2 stops (state *sensor lost*) and its reading shows

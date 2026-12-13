@@ -61,6 +61,7 @@ DEFAULTS = {
     "safety_cone_deg": 60, "search_turn": 0.5, "search_free": 0.3, "search_wide_deg": 60, "search_near": 0.1,
     "forward_stuck_s": 8, "wait_max_s": 4.0, "reverse_max": 0.30, "stuck_after_s": 12.0, "free_s": 0.8,
     "recover_wait_s": 1.5, "reaction_s": None, "heading_switch_cost": 0.15, "sudden_wait_s": 1.0,
+    "memory_s": 6.0,
     "sounds": {"auto_on": "S1:$11", "obstacle": "S1:$21", "blocked": "S1:$31", "give_up": "S1:$41", "arrived": "S1:$W"},
     # Patrol and Free roam (the wander node and the navigator's top speed while wandering)
     "wander": {"max_speed": 0.15, "radius": 2.0, "turn_every_s": [8, 20], "turn_deg": [30, 120], "pause_chance": 0.3,
@@ -74,13 +75,15 @@ RANGES = {"safety_radius": (0.40, 1.5), "slow_from": (0.3, 3.0), "max_speed": (0
           "safety_cone_deg": (20, 90), "search_turn": (0.2, 1.0), "search_free": (0.1, 1.0), "search_wide_deg": (20, 90),
           "search_near": (0.0, 0.5), "forward_stuck_s": (3, 30),
           "wait_max_s": (0.5, 30), "reverse_max": (0.05, 1.0), "stuck_after_s": (3, 60), "free_s": (0.2, 5.0),
-          "recover_wait_s": (0.0, 10.0), "heading_switch_cost": (0.0, 1.0), "sudden_wait_s": (0.0, 5.0)}
+          "recover_wait_s": (0.0, 10.0), "heading_switch_cost": (0.0, 1.0), "sudden_wait_s": (0.0, 5.0),
+          "memory_s": (0.0, 15.0)}
 BLOCKED_MODES = ("turn", "reverse", "wait")
 WANDER_RANGES = {"max_speed": (0.05, 0.4), "radius": (0.5, 10), "pause_chance": (0, 1), "greet_size": (0.02, 0.5),
                  "greet_s": (2, 60), "greet_cooldown_s": (0, 300), "blocked_s": (1, 20), "heading_home_deg": (0, 90)}
 WANDER_PAIRS = {"turn_every_s": (2, 120), "turn_deg": (10, 180), "pause_s": (0.5, 30)}   # [min, max] within these
 from r2_nav.sound import SOUND  # noqa: E402  (here too: the navigator and older code import it from nav_core)
 
+from r2_nav.obstacle_memory import ObstacleMemory  # noqa: E402
 from r2_nav.recovery import REVERSE_SPEED, RecoveryLadder  # noqa: E402  (0.15 m/s, the ladder's too)
 TURN_ROOM = 0.4          # m: something closer than this to the centre and it does not even turn on the spot
 SONAR_SLOT_S = 0.040     # s each HC-SR04 gets in turn (the Pico fires them one at a time, SonarRing.h)
@@ -418,6 +421,24 @@ def points_from(scan_xy, ranges, sensors):
     return np.vstack((lidar, as_points(pts))) if pts else lidar
 
 
+LIDAR_EXPLAINS = 0.15     # m: a distance sensor's reading this close to a lidar point is the lidar's too
+
+
+def lidar_explains(scan_xy, s, d):
+    """True when the lidar sees something where this sonar / ToF reading (d m) puts it: in its cone,
+    at about that distance. Then the reading is not only the distance sensors' (a wall, a person
+    walking past) and the obstacle memory does not keep it."""
+    lidar = as_points(scan_xy if scan_xy is not None else ())
+    if not len(lidar):
+        return False
+    if is_floor(s):
+        d = d * math.cos(math.radians(s["pitch_deg"]))
+    rx, ry = lidar[:, 0] - s["x"], lidar[:, 1] - s["y"]
+    off = np.abs((np.arctan2(ry, rx) - math.radians(s["yaw_deg"]) + math.pi) % (2 * math.pi) - math.pi)
+    near = np.abs(np.hypot(rx, ry) - d) < LIDAR_EXPLAINS
+    return bool((near & (off <= math.radians(s.get("fov_deg", 0.0)) / 2 + math.radians(5))).any())
+
+
 def clearances(points, headings, half_width=HALF_WIDTH):
     """clearance() for several headings at once (one pass over the points for all of them)."""
     p = as_points(points)
@@ -574,6 +595,7 @@ class Navigator:
         self.last_th = None
         self.moved_at = None           # Go forward: (time, x, y) of the last 0.15 m of progress
         self.ladder = RecoveryLadder(self.cfg["recover_wait_s"], self.cfg["reverse_max"])
+        self.memory = ObstacleMemory(decay_s=self.cfg["memory_s"])   # what only the sonars / ToF saw (item 8)
         self.ladder_again = -math.inf  # until then a new block skips the ladder (it just ended)
         self.stuck_counted = False     # this "no room to turn" already counted as a give-up
         self.ladder_stuck = False      # the ladder started because it was not getting anywhere: it runs to its end
@@ -621,6 +643,7 @@ class Navigator:
     def on_mode_change(self):
         """Another mode (or the same switched on again): give-ups start from 0."""
         self.wander_give_ups, self.give_up_at = 0, None
+        self.memory.clear()
         if self.gave_up == WANDER_STOPPED:
             self.gave_up = None
 
@@ -658,11 +681,42 @@ class Navigator:
         return bool(self._sees(math.pi) and clearance(pts, math.pi) > HALF_WIDTH + REAR_ROOM
                     and (rear is None or rear not in ranges or rear_d is None or rear_d > max(stops.get(rear, 0), 0.2)))
 
-    def _sense(self, now, scan_xy, ranges, stops, d):
+    def _remember(self, now, pose, scan_xy, ranges):
+        """Obstacle memory (item 8): keep what only a sonar / ToF saw, then give back all it keeps.
+        A sensor that now sees past what it put there takes it back (free)."""
+        if pose is None or self.cfg["memory_s"] <= 0:
+            return None
+        self.memory.decay_s = self.cfg["memory_s"]           # it may change from the console
+        views = []
+        for k, (n, s) in enumerate(self.sensors.items()):
+            if is_lidar(s) or n not in ranges:
+                continue
+            bit, v = 1 << k, ranges[n]
+            if is_floor(s):
+                # its beam passes over low things nearer than where it meets the floor: it never frees
+                if v is not None and floor_problem(s, v) == "something low" and not lidar_explains(scan_xy, s, v):
+                    self.memory.add(now, pose, points_from(None, {n: v}, self.sensors), bit)
+                continue
+            if v is None:
+                # a ToF with no echo sees nothing up to its range; a sonar's lost echo says nothing
+                if s["type"] != "vl53l0x" or not s.get("range_max"):
+                    continue
+                v = s["range_max"]
+            elif not lidar_explains(scan_xy, s, v):
+                self.memory.add(now, pose, points_from(None, {n: v}, self.sensors), bit)
+            views.append((bit, s["x"], s["y"], math.radians(s["yaw_deg"]), math.radians(s.get("fov_deg", 0.0)) / 2, v))
+        self.memory.free(pose, views)
+        return self.memory.points(now, pose)
+
+    def _sense(self, now, scan_xy, ranges, stops, d, pose=None):
         """What is around: obstacle points (base_link), the front or floor sensor that says
-        stop (or None) and, for a floor sensor, why. Adds the "obstacle" event to d."""
+        stop (or None) and, for a floor sensor, why. Adds the "obstacle" event to d. With a pose,
+        the obstacle memory adds what the sonars and ToF saw a moment ago and no longer see."""
         front = self._front()
         pts = points_from(scan_xy, ranges, self.sensors)
+        kept = self._remember(now, pose, scan_xy, ranges)
+        if kept is not None and len(kept):
+            pts = np.vstack((pts, kept))
         too_close = next((n for n in front if ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n]), None)
         floor_why = None
         if too_close is None:
@@ -694,7 +748,7 @@ class Navigator:
             d.state, d.why, d.hard_stop = "no data", NO_VIEW_AHEAD, True
             return d
         th = pose[2]
-        pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d)
+        pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d, pose)
         R = cfg["safety_radius"]
         wm, vmax = self._limits()
         if self.hold and not self.searching:
@@ -899,7 +953,7 @@ class Navigator:
             d.events.append("arrived")
             return d
         want = wrap(math.atan2(gy - y, gx - x) - th)
-        pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d)
+        pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d, pose)
         heading, clear = choose_heading(pts, want, cfg, self._sees, goal_dist=gd, prev=self._prev_rel(th))
         self.prev_heading_odom = wrap(th + heading)
 

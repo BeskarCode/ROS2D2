@@ -108,8 +108,7 @@ def test_forward_boxed_in_searches_slowly_and_gives_up():
 
 # ---------- Patrol and Free roam: the head (wander_core) and the legs (the navigator) together ----------
 def _room():
-    # the default room without its low box: low things beside the path are a known limit of the
-    # navigator (Go forward as well), not of the head
+    # the default room without its low box (the low box has its own tests below, with the obstacle memory)
     w = world_mod.World.default()
     w.apply({"op": "remove", "id": 5})
     return w
@@ -133,6 +132,14 @@ def test_free_roam_keeps_moving(seed):
     trace = wander_run(_room(), SENSORS, "free", seconds=180, seed=seed)
     walked = sum(math.hypot(b[2] - a[2], b[3] - a[3]) for a, b in zip(trace, trace[1:]))
     assert walked > 3.0, walked
+
+
+@pytest.mark.parametrize("mode", ["patrol", "free"])
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_wander_with_the_low_box_never_touches(mode, seed):
+    # the low box: only the sonars and ToF see it, and only ahead. The obstacle memory keeps it beside R2
+    rows = wander_run(world_mod.World.default(), SENSORS, mode, seconds=180, seed=seed)
+    assert not any(r[5] for r in rows), next(r for r in rows if r[5])
 
 
 def test_come_from_the_side():

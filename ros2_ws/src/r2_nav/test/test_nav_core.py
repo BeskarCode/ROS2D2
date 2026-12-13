@@ -746,3 +746,54 @@ def test_forward_carries_on_when_the_intruder_leaves():
     nav = Navigator(cfg(), SENSORS); nav.start_forward(0.0)
     run(nav, 3); run(nav, 3, scan=[(0.4, 0.0)], t0=0.3)
     assert run(nav, 3, t0=0.6)[-1].state == "forward"
+
+
+# ---------- item 8: the obstacle memory ----------
+def test_memory_s_default_range_and_off():
+    assert parse_nav("")["memory_s"] == 6.0
+    assert parse_nav("memory_s: 0")["memory_s"] == 0.0
+    with pytest.raises(NavConfigError):
+        parse_nav("memory_s: 20")
+
+
+def test_a_low_thing_seen_ahead_is_still_there_beside():
+    # a sonar saw something 0.5 m ahead; R2 turned 90 deg left on the spot: no sensor looks there now,
+    # but the memory keeps it on its right
+    nav = Navigator(cfg(), SENSORS)
+    hit = clear_ranges(sonar_front_left=0.5, sonar_front_right=0.5)
+    nav._sense(0.0, [], hit, {n: 0 for n in hit}, _D(), (0.0, 0.0, 0.0))
+    pts, _, _ = nav._sense(0.5, [], clear_ranges(), {n: 0 for n in hit}, _D(), (0.0, 0.0, math.pi / 2))
+    assert any(abs(x) < 0.45 and -0.8 < y < -0.5 for x, y in pts), pts
+
+
+def test_memory_off_forgets_at_once():
+    nav = Navigator(cfg(memory_s=0.0), SENSORS)
+    hit = clear_ranges(sonar_front_left=0.5, sonar_front_right=0.5)
+    nav._sense(0.0, [], hit, {n: 0 for n in hit}, _D(), (0.0, 0.0, 0.0))
+    pts, _, _ = nav._sense(0.5, [], clear_ranges(), {n: 0 for n in hit}, _D(), (0.0, 0.0, math.pi / 2))
+    assert len(pts) == 0
+
+
+def test_a_mode_change_clears_the_memory():
+    nav = Navigator(cfg(), SENSORS)
+    hit = clear_ranges(sonar_front_left=0.5, sonar_front_right=0.5)
+    nav._sense(0.0, [], hit, {n: 0 for n in hit}, _D(), (0.0, 0.0, 0.0))
+    nav.on_mode_change()
+    pts, _, _ = nav._sense(0.5, [], clear_ranges(), {n: 0 for n in hit}, _D(), (0.0, 0.0, math.pi / 2))
+    assert len(pts) == 0
+
+
+def test_what_the_lidar_also_sees_is_not_remembered():
+    # a person walking past: the lidar sees them too, so the sonar's hit leaves no trail
+    nav = Navigator(cfg(), SENSORS)
+    hit = clear_ranges(sonar_front_left=0.5, sonar_front_right=0.5)
+    scan = [(0.7, y / 100) for y in range(-30, 31, 2)]
+    nav._sense(0.0, scan, hit, {n: 0 for n in hit}, _D(), (0.0, 0.0, 0.0))
+    pts, _, _ = nav._sense(0.5, [], clear_ranges(), {n: 0 for n in hit}, _D(), (0.0, 0.0, math.pi / 2))
+    assert len(pts) == 0, pts
+
+
+class _D:
+    def __init__(self):
+        self.events = []
+
