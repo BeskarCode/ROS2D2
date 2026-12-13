@@ -74,9 +74,15 @@ def respawn_of(node, ctx):
     return v if isinstance(v, bool) else perform_typed_substitution(ctx, v, bool)
 
 
-def test_every_droid_node_respawns():
+def test_every_droid_node_respawns_but_the_mega_bridge():
+    # The Mega keeps an automatic mode on when the Pi goes quiet (it only stops the feet after 300 ms):
+    # a mega_bridge that came back by itself would drive again with no new order from the controller
+    # (checked with the bringup launch and docker/fake_mega.py, 2026-12-13). It is left to the service.
     ctx, found = nodes("false")
     for n in found:
+        if n.node_executable == "mega_bridge":
+            assert respawn_of(n, ctx) is False
+            continue
         assert respawn_of(n, ctx) is True, n.node_executable
         assert n._ExecuteLocal__respawn_delay == 2.0, n.node_executable
     assert {n.node_executable for n in found} >= {"color_marker", "dome_tracker", "mega_bridge", "pico_bridge", "bno085_node"}

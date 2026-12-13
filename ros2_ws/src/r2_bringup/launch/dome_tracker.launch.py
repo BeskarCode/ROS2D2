@@ -93,9 +93,9 @@ def generate_launch_description():
             package="r2_shadow_bridge",
             executable="mega_bridge",
             name="mega_bridge",
-            # if it dies, launch starts it again after 2 s (as nav.launch.py); the Mega's own watchdog
-            # has already stopped the droid, and nothing resumes until the Mega or the controller says so
-            respawn=True, respawn_delay=2.0,
+            # no respawn here, unlike the others: the Mega keeps an automatic mode on when the Pi goes
+            # quiet (it only stops the feet after 300 ms), so a bridge that came back by itself would
+            # drive again with no new order from the controller. If it dies, the droid stays still.
             parameters=[{"port": LaunchConfiguration("port")}],
             output="screen",
             # the simulation brings its own bridge, on the fake Mega's pty
