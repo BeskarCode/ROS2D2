@@ -1,4 +1,5 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+import json
 import os
 
 from r2_web.nav_api import nav_payload, save_nav
@@ -73,3 +74,10 @@ def test_the_form_writes_a_valid_wander_block():
         w = parse_nav(f.read())["wander"]
     assert w["radius"] == 3.5 and w["turn_every_s"] == [5, 12] and w["idle_sounds"] == ["S1:$15", "S1:$16"]
     assert w["hello"] == "S1:$12" and w["max_speed"] == 0.15
+
+
+def test_the_defaults_fixture_is_parse_nav():
+    # navsettings.test.mjs builds its settings from this file: a DEFAULTS key added without it fails here
+    from r2_nav.nav_core import parse_nav
+    with open(os.path.join(os.path.dirname(__file__), "fixtures", "nav_defaults.json"), encoding="utf-8") as f:
+        assert json.load(f) == parse_nav("")

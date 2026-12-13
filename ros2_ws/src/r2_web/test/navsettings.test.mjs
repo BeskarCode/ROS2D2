@@ -1,20 +1,18 @@
 // node --test ros2_ws/src/r2_web/test/*.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIELDS, changedKeys, toNavYaml } from '../www/navsettings.js';
+import { readFileSync } from 'node:fs';
+import { FIELDS, ORDER, WANDER_ORDER, changedKeys, toNavYaml } from '../www/navsettings.js';
 
-const CFG = { safety_radius: 0.55, safety_cone_deg: 60, slow_from: 0.8, max_speed: 0.35, max_turn_deg: 15, accel: 0.25,
-  decel: 0.25, brake_decel: 0.25, wait_max_s: 4, reverse_max: 0.3, stuck_after_s: 12, free_s: 0.8, turn_accel_deg: 20, max_drive_power: 40, max_turn_power: 30, goal_tolerance: 0.25, sensors_may_stop_earlier: true,
-  filter: true, on_blocked: 'turn', allow_reverse: true, give_up_after: 3, search_turn: 0.5, search_free: 0.3,
-  search_wide_deg: 60, search_near: 0.1, forward_stuck_s: 8,
-  wander: { max_speed: 0.15, radius: 2, turn_every_s: [8, 20], turn_deg: [30, 120], pause_chance: 0.3, pause_s: [3, 8],
-    greet_size: 0.08, greet_s: 10, greet_cooldown_s: 20, blocked_s: 3, heading_home_deg: 30, hello: 'S1:$12', idle_sounds: [] },
-  sounds: { auto_on: 'S1:$11', obstacle: 'S1:$21', blocked: 'S1:$31', give_up: 'S1:$41', arrived: 'S1:$W' } };
+// r2_nav's DEFAULTS as parse_nav("") gives them (test_nav_api.py checks the file is current)
+const DEFAULTS = JSON.parse(readFileSync(new URL('./fixtures/nav_defaults.json', import.meta.url), 'utf8'));
+const CFG = JSON.parse(JSON.stringify(DEFAULTS));
+const HIDDEN = {};                                            // key: why it has no field on the page
 
 test('every nav.yaml setting is on the page once', () => {
   const keys = FIELDS.map((f) => f.key);
   assert.equal(new Set(keys).size, keys.length);
-  const flat = Object.keys(CFG).filter((k) => k !== 'sounds' && k !== 'wander');
+  const flat = Object.keys(CFG).filter((k) => k !== 'sounds' && k !== 'wander' && !(k in HIDDEN));
   // the wander block: numbers one field each, a [min, max] pair two (.0 and .1); its sounds are not on the page
   const wander = Object.entries(CFG.wander).flatMap(([k, v]) => (Array.isArray(v) && k !== 'idle_sounds' ? [`wander.${k}.0`, `wander.${k}.1`]
     : typeof v === 'number' ? [`wander.${k}`] : []));
@@ -61,10 +59,33 @@ test('liveParam: the ROS parameter a field changes (a pair sends the whole list)
   assert.deepEqual(liveParam(c, 'wander.radius'), { name: 'wander.radius', value: 2 });
   assert.deepEqual(liveParam(c, 'max_speed'), { name: 'max_speed', value: 0.35 });
 });
-import { readFileSync } from 'node:fs';
 test('toNavYaml writes the fixture that parse_nav accepts (test_nav_api.py reads it back)', () => {
   const want = readFileSync(new URL('./fixtures/nav_from_form.yaml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const c = JSON.parse(JSON.stringify(CFG));
   Object.assign(c.wander, { radius: 3.5, turn_every_s: [5, 12], idle_sounds: ['S1:$15', 'S1:$16'] });
   assert.equal(toNavYaml(c), want);
+});
+
+test('toNavYaml keeps the keys and blocks it does not show', () => {
+  const y = toNavYaml({ ...CFG, future_s: 1.5, future_auto: null, future: { a: 1, b: null, c: 'x' } });
+  assert.match(y, /^future_s: 1\.5$/m);
+  assert.match(y, /^future_auto: null$/m);
+  assert.match(y, /^future:\n {2}a: 1\n {2}b: null\n {2}c: "x"$/m);
+});
+
+test('every r2_nav DEFAULTS key is written: in ORDER or kept', () => {
+  const y = toNavYaml(DEFAULTS);
+  for (const [k, v] of Object.entries(DEFAULTS)) {
+    assert.match(y, new RegExp(`^${k}:`, 'm'), k);
+    if (v && typeof v === 'object' && !Array.isArray(v))
+      for (const sub of Object.keys(v)) assert.match(y, new RegExp(`^ {2}${sub}:`, 'm'), `${k}.${sub}`);
+  }
+  assert.deepEqual(ORDER.filter((k) => !(k in DEFAULTS)), []);              // no stale ORDER entry
+  assert.deepEqual(WANDER_ORDER.filter((k) => !(k in DEFAULTS.wander)), []);
+});
+
+test('a DEFAULTS key without a field is listed in HIDDEN with its reason', () => {
+  const shown = new Set(FIELDS.map((f) => f.key));
+  const missing = Object.keys(DEFAULTS).filter((k) => !['wander', 'sounds'].includes(k) && !shown.has(k));
+  assert.deepEqual(missing.sort(), Object.keys(HIDDEN).sort());
 });

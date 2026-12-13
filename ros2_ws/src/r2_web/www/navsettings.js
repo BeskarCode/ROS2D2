@@ -59,7 +59,7 @@ export const GROUPS = [
 ];
 
 export const FIELDS = GROUPS.flatMap(([, , f]) => f);
-const ORDER = ['safety_radius', 'safety_cone_deg', 'slow_from', 'max_speed', 'max_turn_deg', 'accel', 'decel', 'brake_decel',
+export const ORDER = ['safety_radius', 'safety_cone_deg', 'slow_from', 'max_speed', 'max_turn_deg', 'accel', 'decel', 'brake_decel',
   'turn_accel_deg', 'max_drive_power', 'max_turn_power', 'goal_tolerance', 'sensors_may_stop_earlier', 'filter', 'on_blocked',
   'allow_reverse', 'give_up_after', 'wait_max_s', 'reverse_max', 'stuck_after_s', 'free_s', 'search_turn', 'search_free',
   'search_wide_deg', 'search_near', 'forward_stuck_s'];
@@ -91,18 +91,32 @@ export function liveParam(cfg, key) {
   return { name, value: getK(cfg, name) };
 }
 
-const WANDER_ORDER = ['max_speed', 'radius', 'turn_every_s', 'turn_deg', 'pause_chance', 'pause_s', 'greet_size', 'greet_s',
+export const WANDER_ORDER = ['max_speed', 'radius', 'turn_every_s', 'turn_deg', 'pause_chance', 'pause_s', 'greet_size', 'greet_s',
   'greet_cooldown_s', 'blocked_s', 'heading_home_deg', 'hello', 'idle_sounds'];
 const wval = (v) => (Array.isArray(v) ? `[${v.map((x) => (typeof x === 'string' ? `"${x}"` : x)).join(', ')}]`
   : typeof v === 'string' ? `"${v}"` : String(Math.round(v * 1000) / 1000));
 
-/** nav.yaml as text from the settings (every key, then the wander and sounds blocks). */
+// a kept value the page does not show: null, a list, a string in quotes or a number as it is
+const kval = (v) => (v === null ? 'null' : wval(v));
+
+/** nav.yaml as text from the settings: the page's keys (ORDER), then every other key the Pi sent
+ *  (the page does not show them but saving must not drop them), then the wander and sounds blocks. */
 export function toNavYaml(cfg) {
   let out = '# R2 navigation, saved from the web console (Navigation page). Hand edits are fine too.\n';
   for (const k of ORDER) if (cfg[k] !== undefined) out += `${k}: ${val(k, cfg[k])}\n`;
+  for (const [k, v] of Object.entries(cfg)) {
+    if (ORDER.includes(k) || k === 'wander' || k === 'sounds' || v === undefined) continue;
+    if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+      out += `${k}:\n`;
+      for (const [sub, sv] of Object.entries(v)) out += `  ${sub}: ${kval(sv)}\n`;
+    } else {
+      out += `${k}: ${v === null || Array.isArray(v) ? kval(v) : val(k, v)}\n`;
+    }
+  }
   if (cfg.wander) {
     out += 'wander:\n';
     for (const k of WANDER_ORDER) if (cfg.wander[k] !== undefined) out += `  ${k}: ${wval(cfg.wander[k])}\n`;
+    for (const [k, v] of Object.entries(cfg.wander)) if (!WANDER_ORDER.includes(k) && v !== undefined) out += `  ${k}: ${kval(v)}\n`;
   }
   const sounds = cfg.sounds || {};
   out += 'sounds:\n';
