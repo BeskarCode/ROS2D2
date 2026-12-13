@@ -126,7 +126,11 @@ R2 no avanza mientras haya algo dentro de él por delante (dentro de *circle wat
 cada lado por defecto): gira hacia el otro lado hasta que queda libre. Lo que tiene al lado o detrás
 (una pared por la que va pegado) no lo para. Cuanto más rápido va, más crece el círculo por delante,
 lo que necesita para frenar (*real braking*). Cuando tiene que parar por algo en el camino corta la
-velocidad al momento, sin rampa.
+velocidad al momento, sin rampa. Los ultrasonidos de delante suman además lo que R2 recorre hasta que
+su lectura se da por buena (disparan uno detrás de otro, así que un obstáculo nuevo tarda unos 0,6 s
+en aparecer con los cinco de `sensors.yaml`): a 0,3 m/s paran unos 18 cm antes. Ese tiempo es
+`reaction_s` en `nav.yaml` (pestaña File); `null` lo calcula según cuántos ultrasonidos hay en uso.
+No tiene campo en Settings.
 
 **Sensores perdidos y odometría**: un sensor que estaba dando datos y se calla (la Pico
 desenchufada, el lidar parado) no se toma como "no hay nada": R2 se para (estado *sensor lost*) y su

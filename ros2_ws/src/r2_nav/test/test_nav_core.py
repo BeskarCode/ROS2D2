@@ -65,7 +65,7 @@ def test_braking_distance_counts():
     nav = Navigator(cfg(), SENSORS)
     nav.set_goal(2.0, 0.0)
     d = nav.step(0.0, (0, 0, 0), [], clear_ranges(tof_front=0.45), True, speed=0.3)
-    assert d.state == "stop" and d.stops["tof_front"] == pytest.approx(0.32 + 0.18, abs=0.01)
+    assert d.state == "stop" and d.stops["tof_front"] == pytest.approx(0.32 + 0.18, abs=0.01)   # a ToF: no reaction term
     d2 = Navigator(cfg(), SENSORS)
     d2.set_goal(2.0, 0.0)
     assert d2.step(0.0, (0, 0, 0), [], clear_ranges(tof_front=0.45), True, speed=0.0).state != "stop"
@@ -672,6 +672,7 @@ def test_the_ladder_does_not_reverse_with_allow_reverse_off():
     assert all(d.v >= 0 for d in run(nav, 50, scan=[(0.25, 0.25), (0.45, 0.0)]))
 
 
+
 def test_turning_to_a_new_course_ends_the_ladder():
     # Patrol at the end of a dead end: a new course behind cancels the wait/back-up; turning to it and
     # the ladder must not take turns tick by tick (the feet would chatter)
@@ -684,3 +685,36 @@ def test_turning_to_a_new_course_ends_the_ladder():
     nav.steer(0.3, False)
     d = nav.step(0.2, (0, 0, 0), wall, clear_ranges(), True)
     assert d.state not in ("waiting", "reversing"), d.why
+
+# ---------- item 1: reaction time in the front sensors' stop distance; no lag on approach ----------
+def test_reaction_auto_from_the_sonar_count():
+    from r2_nav.nav_core import reaction_time
+    assert reaction_time(SENSORS) == pytest.approx(0.6)
+    assert reaction_time({n: s for n, s in SENSORS.items() if s["type"] != "hcsr04"}) == 0.0
+
+
+def test_stop_distance_grows_with_reaction_s():
+    base = Navigator(cfg(reaction_s=0.0), SENSORS); slow = Navigator(cfg(reaction_s=0.6), SENSORS)
+    for nav in (base, slow): nav.set_goal(3.0, 0.0)
+    a = base.step(0.0, (0, 0, 0), [], clear_ranges(), True, speed=0.3).stops["sonar_front_left"]
+    b = slow.step(0.0, (0, 0, 0), [], clear_ranges(), True, speed=0.3).stops["sonar_front_left"]
+    assert b - a == pytest.approx(0.18)
+    tof_a = base.step(0.1, (0, 0, 0), [], clear_ranges(), True, speed=0.3).stops["tof_front"]
+    tof_b = slow.step(0.1, (0, 0, 0), [], clear_ranges(), True, speed=0.3).stops["tof_front"]
+    assert tof_b == pytest.approx(tof_a)           # the ToFs read every few ms: only the sonars wait
+
+
+def test_reaction_s_null_is_valid_and_bad_values_are_refused():
+    assert parse_nav("reaction_s: null")["reaction_s"] is None
+    assert parse_nav("reaction_s: 1")["reaction_s"] == 1
+    with pytest.raises(NavConfigError): parse_nav("reaction_s: 2.0")
+
+
+def test_filter_follows_an_approach_without_smoothing_lag():
+    f = RangeFilter()
+    vals = [f.update(r) for r in (1.0, 0.9, 0.8, 0.7, 0.6)]
+    assert vals[2] == pytest.approx(0.9) and vals[4] == pytest.approx(0.8)   # median only
+
+
+def test_filter_still_ignores_one_ghost():           # the existing test_filter_ignores_one_ghost stays as it is
+    f = RangeFilter(); [f.update(1.0) for _ in range(5)]; assert f.update(0.2) == pytest.approx(1.0)

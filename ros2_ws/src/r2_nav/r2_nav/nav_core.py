@@ -34,6 +34,7 @@ nav.yaml (the web console's Navigation page edits it):
     wait_max_s: 4             # blocked with on_blocked: wait: seconds it waits for the way to clear
     reverse_max: 0.30         # m it backs up (Go to a point with on_blocked: reverse; Go forward, Patrol and Free roam)
     recover_wait_s: 1.5       # Go forward / Patrol / Free roam blocked: s it waits before backing up
+    reaction_s: null          # s the distance sensors take to believe something new; null = 3 x HC-SR04 count x 40 ms
     stuck_after_s: 12         # s without getting 0.15 m closer to the goal counts as a try
     free_s: 0.8               # s with the front clear before heading for the goal again
     sounds: {auto_on: "S1:$11", obstacle: "S1:$21", blocked: "S1:$31", give_up: "S1:$41", arrived: "S1:$W"}
@@ -57,7 +58,7 @@ DEFAULTS = {
     "allow_reverse": True, "give_up_after": 3,
     "safety_cone_deg": 60, "search_turn": 0.5, "search_free": 0.3, "search_wide_deg": 60, "search_near": 0.1,
     "forward_stuck_s": 8, "wait_max_s": 4.0, "reverse_max": 0.30, "stuck_after_s": 12.0, "free_s": 0.8,
-    "recover_wait_s": 1.5,
+    "recover_wait_s": 1.5, "reaction_s": None,
     "sounds": {"auto_on": "S1:$11", "obstacle": "S1:$21", "blocked": "S1:$31", "give_up": "S1:$41", "arrived": "S1:$W"},
     # Patrol and Free roam (the wander node and the navigator's top speed while wandering)
     "wander": {"max_speed": 0.15, "radius": 2.0, "turn_every_s": [8, 20], "turn_deg": [30, 120], "pause_chance": 0.3,
@@ -80,6 +81,8 @@ from r2_nav.sound import SOUND  # noqa: E402  (here too: the navigator and older
 
 from r2_nav.recovery import REVERSE_SPEED, RecoveryLadder  # noqa: E402  (0.15 m/s, the ladder's too)
 TURN_ROOM = 0.4          # m: something closer than this to the centre and it does not even turn on the spot
+SONAR_SLOT_S = 0.040     # s each HC-SR04 gets in turn (the Pico fires them one at a time, SonarRing.h)
+REACTION_MAX = 1.5       # s: the largest reaction_s nav.yaml accepts
 PUSH_SAME_SIDE_S = 30.0  # s: a push this soon after the last one searches the same side again
 LADDER_AGAIN_S = 5.0     # s after a recovery ladder ended: blocked again this soon goes straight to the search
 WANDER_GIVE_UP_AFTER = 3  # Patrol / Free roam: this many give-ups in a row and it stops until the mode changes
@@ -145,6 +148,10 @@ def parse_nav(text):
             raise NavConfigError(f"{k}: must be true or false")
     if cfg["on_blocked"] not in BLOCKED_MODES:
         raise NavConfigError(f"on_blocked: must be one of {', '.join(BLOCKED_MODES)}")
+    r = cfg["reaction_s"]
+    if r is not None and (isinstance(r, bool) or not isinstance(r, (int, float)) or not math.isfinite(r)
+                          or not 0.0 <= r <= REACTION_MAX):
+        raise NavConfigError(f"reaction_s: must be null (automatic) or a number from 0 to {REACTION_MAX}")
     cfg["give_up_after"] = int(cfg["give_up_after"])
     return cfg
 
@@ -365,8 +372,9 @@ class RangeFilter:
     (nothing seen) when fewer than 3 of the last n saw something: something is believed after 3
     readings and let go after 3 empty ones, so one clean reading never clears a stop."""
 
-    def __init__(self, n=5, alpha=0.5):
-        self.n, self.alpha, self.hist, self.value = n, alpha, [], None
+    def __init__(self, n=5, alpha=0.5, alpha_closer=1.0):
+        # coming closer is not smoothed (alpha_closer 1: the median at once); going away still is
+        self.n, self.alpha, self.alpha_closer, self.hist, self.value = n, alpha, alpha_closer, [], None
 
     def reset(self):
         """After a silence: no old readings mixed with the new ones."""
@@ -379,7 +387,8 @@ class RangeFilter:
             self.value = None
             return None
         med = vals[len(vals) // 2]
-        self.value = med if self.value is None else self.value + self.alpha * (med - self.value)
+        a = self.alpha_closer if self.value is not None and med < self.value else self.alpha
+        self.value = med if self.value is None else self.value + a * (med - self.value)
         return self.value
 
 
@@ -476,6 +485,19 @@ class Decision:
     stops: dict = field(default_factory=dict)
     hard_stop: bool = False           # stop now: the node cuts the forward speed without a ramp
     lost: list = field(default_factory=list)   # sensors that went silent and stop it
+
+
+def reaction_time(sensors):
+    """s before the filter believes something new ahead: 3 readings (RangeFilter) of every HC-SR04
+    in turn, 40 ms each. 0 without sonars (the ToFs and the lidar are much faster)."""
+    n = sum(1 for s in sensors.values() if s.get("type") == "hcsr04")
+    return 3 * n * SONAR_SLOT_S
+
+
+def reaction_of(cfg, sensors):
+    """nav.yaml's reaction_s, or the automatic one when it is null."""
+    r = cfg.get("reaction_s")
+    return reaction_time(sensors) if r is None else float(r)
 
 
 def turn_room(pts):
@@ -575,6 +597,11 @@ class Navigator:
         elif not self.searching and (self.last_t is None or self.last_t >= self.detour_until):
             self.forward_th = th
         self.hold = bool(hold)
+
+    @property
+    def reaction(self):
+        """s: nav.yaml's reaction_s, or automatic from the sonars in use (reaction_time)."""
+        return reaction_of(self.cfg, self.sensors)
 
     def on_mode_change(self):
         """Another mode (or the same switched on again): give-ups start from 0."""
@@ -798,9 +825,12 @@ class Navigator:
         self.brake = brake
         self.dt = dt
         self.speed = speed
+        # a front sonar also needs the way R2 covers before the filter believes what it sees (it waits
+        # for its turn in the ring); a ToF reads every few ms, its lag is nothing at these speeds
+        react = max(0.0, speed) * self.reaction
         for n in self._front():
             if stops.get(n):
-                stops[n] += brake
+                stops[n] += brake + (react if self.sensors[n].get("type") == "hcsr04" else 0.0)
         d = Decision(tries=self.tries, stops=stops)
         if auto_on and not self.prev_auto:
             d.events.append("auto_on")

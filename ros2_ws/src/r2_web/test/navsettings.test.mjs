@@ -7,7 +7,9 @@ import { FIELDS, ORDER, WANDER_ORDER, changedKeys, toNavYaml } from '../www/navs
 // r2_nav's DEFAULTS as parse_nav("") gives them (test_nav_api.py checks the file is current)
 const DEFAULTS = JSON.parse(readFileSync(new URL('./fixtures/nav_defaults.json', import.meta.url), 'utf8'));
 const CFG = JSON.parse(JSON.stringify(DEFAULTS));
-const HIDDEN = {};                                            // key: why it has no field on the page
+const HIDDEN = {                                              // key: why it has no field on the page
+  reaction_s: 'null = automatic from the sonar count; edit it in File',
+};
 
 test('every nav.yaml setting is on the page once', () => {
   const keys = FIELDS.map((f) => f.key);

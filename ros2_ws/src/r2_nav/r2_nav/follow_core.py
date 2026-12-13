@@ -17,7 +17,7 @@ import numpy as np
 
 from r2_nav.nav_core import (DRIVE_UNITS_PER_MPS, SIDE_SLOW_MIN, TURN_UNITS_PER_RADPS, as_points, braking, choose_heading,
                              clearance, floor_problem, is_floor, is_lidar, nearest_ahead, points_from, ramp, sees, wrap,
-                             stop_distances, TURN_ROOM, turn_room)  # noqa: F401  (TURN_ROOM: older code imports it from here)
+                             stop_distances, TURN_ROOM, turn_room, reaction_of)  # noqa: F401  (TURN_ROOM: older code imports it from here)
 
 STALE = 0.3                  # s: an older marker counts as lost
 K_TURN = 1.2                 # rad/s per rad of bearing
@@ -193,7 +193,10 @@ class Follower:
             heading, clear = choose_heading(pts, bearing, cfg, look)
         stops = stop_distances(self.sensors, cfg)
         brake = braking(self.v, cfg)
-        too_close = any(ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n] + brake for n in front)
+        react = max(0.0, self.v) * reaction_of(cfg, self.sensors)   # see Navigator.reaction
+        too_close = any(ranges.get(n) is not None and stops[n] > 0
+                        and ranges[n] < stops[n] + brake + (react if self.sensors[n].get("type") == "hcsr04" else 0.0)
+                        for n in front)
         for n, s in self.sensors.items():
             if is_floor(s) and ranges.get(n) is not None:
                 self.floor_seen.add(n)

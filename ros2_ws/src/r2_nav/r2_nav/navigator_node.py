@@ -32,7 +32,7 @@ import time
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped, Twist
 from nav_msgs.msg import Odometry
-from rcl_interfaces.msg import SetParametersResult
+from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 from rclpy.node import Node
 from rclpy.serialization import deserialize_message
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
@@ -41,7 +41,7 @@ from std_msgs.msg import Bool, Empty, Float32, String
 
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.modes import WANDER_MODES, nav_mode
-from r2_nav.nav_core import (BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator, NavConfigError, clamp_param,
+from r2_nav.nav_core import (REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator, NavConfigError, clamp_param,
                              config_path, course_fresh, declare_wander, is_lidar, load_nav, state_json,
                              wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
@@ -85,6 +85,9 @@ class NavigatorNode(Node):
                     self.declare_parameter(f"sounds.{ev}", v[ev])
             elif k == "wander":
                 declare_wander(self, v)
+            elif k == "reaction_s":
+                # null (automatic) or a number: its type may change
+                self.declare_parameter(k, v, ParameterDescriptor(dynamic_typing=True))
             else:
                 self.declare_parameter(k, v)
         self.cfg = cfg
@@ -243,6 +246,11 @@ class NavigatorNode(Node):
                 if p.name in RANGES and clamp_param(p.name, p.value) != p.value:
                     lo, hi = RANGES[p.name]
                     return SetParametersResult(successful=False, reason=f"{p.name}: must be from {lo} to {hi}")
+                if p.name == "reaction_s" and p.value is not None and (
+                        isinstance(p.value, bool) or not isinstance(p.value, (int, float))
+                        or not 0.0 <= p.value <= REACTION_MAX):
+                    return SetParametersResult(successful=False,
+                                               reason=f"reaction_s: null (automatic) or from 0 to {REACTION_MAX}")
                 if p.name == "on_blocked" and p.value not in BLOCKED_MODES:
                     return SetParametersResult(successful=False, reason=f"on_blocked: one of {', '.join(BLOCKED_MODES)}")
                 cfg[p.name] = p.value

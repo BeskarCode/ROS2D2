@@ -159,7 +159,7 @@ def wander_run(world, sensors, mode, seconds=180.0, seed=1, dt=0.1, cfg=None):
             nxt = (world.pose[0], world.pose[1], nxt[2])
         world.pose = list(nxt)
         rows.append((round(t, 1), d.state, world.pose[0], world.pose[1],
-                     math.hypot(world.pose[0] - x0, world.pose[1] - y0), bump, v, out.state))
+                     math.hypot(world.pose[0] - x0, world.pose[1] - y0), bump, v, out.state, d.why))
         t += dt
     return rows
 

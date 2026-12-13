@@ -124,6 +124,10 @@ while something is inside it ahead (within *circle watched ahead*, 60° each sid
 turns away until it is clear. Something beside or behind (a wall it runs along) does not stop it.
 The faster R2 goes, the bigger the circle ahead grows, by the distance it needs to stop (*real
 braking*). When it has to stop for something in the way it cuts its speed at once, without a ramp.
+The front ultrasonic sensors also add the way R2 covers before their reading is believed (they fire
+one after another, so a new obstacle takes about 0.6 s to show with the five of `sensors.yaml`): at
+0.3 m/s they stop about 18 cm earlier. That time is `reaction_s` in `nav.yaml` (File tab); `null`
+works it out from how many ultrasonic sensors are in use; it has no field in Settings.
 
 **Lost sensors and odometry**: a sensor that was reporting and goes silent (the Pico unplugged, the
 lidar stopped) is not taken as "nothing there": R2 stops (state *sensor lost*) and its reading shows
