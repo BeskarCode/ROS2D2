@@ -13,8 +13,8 @@ SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_s
 FRONT = ["tof_front_left", "tof_front", "tof_front_right", "sonar_front_left", "sonar_front_right"]
 
 
-# no wait nor backing up before the search turn (recovery ladder, item 4): the tests of the search itself
-NO_LADDER = {"recover_wait_s": 0.0, "allow_reverse": False}
+# no wait nor backing up before the search turn (recovery ladder, item 4; sudden wait, item 5): the tests of the search itself
+NO_LADDER = {"recover_wait_s": 0.0, "allow_reverse": False, "sudden_wait_s": 0.0}
 
 
 def cfg(**over):
@@ -718,3 +718,31 @@ def test_filter_follows_an_approach_without_smoothing_lag():
 
 def test_filter_still_ignores_one_ghost():           # the existing test_filter_ignores_one_ghost stays as it is
     f = RangeFilter(); [f.update(1.0) for _ in range(5)]; assert f.update(0.2) == pytest.approx(1.0)
+
+
+# ---------- item 5: heading hysteresis; a short wait for something that appears ahead ----------
+TWO_GAPS = [(1.0, y / 10) for y in range(-3, 4)] + [(0.8, 1.2), (0.8, -1.2)]   # wall ahead, equal ways out at +-45 deg
+
+
+def test_choose_heading_keeps_its_side_between_equal_gaps():
+    left = choose_heading(TWO_GAPS, 0.0, cfg(), prev=math.radians(40))[0]
+    right = choose_heading(TWO_GAPS, 0.0, cfg(), prev=math.radians(-40))[0]
+    assert left > 0 > right
+
+
+def test_choose_heading_without_prev_is_unchanged():
+    assert choose_heading(TWO_GAPS, 0.0, cfg())[0] <= 0          # today's tie goes right
+
+
+def test_forward_waits_for_a_sudden_intruder_then_searches():
+    nav = Navigator(cfg(), SENSORS); nav.start_forward(0.0)
+    run(nav, 3)
+    ds = run(nav, 15, scan=[(0.4, 0.0)], t0=0.3)
+    assert [d.state for d in ds[:10]] == ["waiting"] * 10 and all(d.hard_stop and d.v == 0 for d in ds[:10])
+    assert ds[-1].state != "waiting"
+
+
+def test_forward_carries_on_when_the_intruder_leaves():
+    nav = Navigator(cfg(), SENSORS); nav.start_forward(0.0)
+    run(nav, 3); run(nav, 3, scan=[(0.4, 0.0)], t0=0.3)
+    assert run(nav, 3, t0=0.6)[-1].state == "forward"

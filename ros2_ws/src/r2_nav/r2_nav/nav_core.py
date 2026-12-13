@@ -34,6 +34,8 @@ nav.yaml (the web console's Navigation page edits it):
     wait_max_s: 4             # blocked with on_blocked: wait: seconds it waits for the way to clear
     reverse_max: 0.30         # m it backs up (Go to a point with on_blocked: reverse; Go forward, Patrol and Free roam)
     recover_wait_s: 1.5       # Go forward / Patrol / Free roam blocked: s it waits before backing up
+    heading_switch_cost: 0.15 # Go forward / Go to a point: how much it prefers the way out it already took
+    sudden_wait_s: 1.0        # s it stays still for something that suddenly appears ahead, before backing up
     reaction_s: null          # s the distance sensors take to believe something new; null = 3 x HC-SR04 count x 40 ms
     stuck_after_s: 12         # s without getting 0.15 m closer to the goal counts as a try
     free_s: 0.8               # s with the front clear before heading for the goal again
@@ -58,7 +60,7 @@ DEFAULTS = {
     "allow_reverse": True, "give_up_after": 3,
     "safety_cone_deg": 60, "search_turn": 0.5, "search_free": 0.3, "search_wide_deg": 60, "search_near": 0.1,
     "forward_stuck_s": 8, "wait_max_s": 4.0, "reverse_max": 0.30, "stuck_after_s": 12.0, "free_s": 0.8,
-    "recover_wait_s": 1.5, "reaction_s": None,
+    "recover_wait_s": 1.5, "reaction_s": None, "heading_switch_cost": 0.15, "sudden_wait_s": 1.0,
     "sounds": {"auto_on": "S1:$11", "obstacle": "S1:$21", "blocked": "S1:$31", "give_up": "S1:$41", "arrived": "S1:$W"},
     # Patrol and Free roam (the wander node and the navigator's top speed while wandering)
     "wander": {"max_speed": 0.15, "radius": 2.0, "turn_every_s": [8, 20], "turn_deg": [30, 120], "pause_chance": 0.3,
@@ -72,7 +74,7 @@ RANGES = {"safety_radius": (0.40, 1.5), "slow_from": (0.3, 3.0), "max_speed": (0
           "safety_cone_deg": (20, 90), "search_turn": (0.2, 1.0), "search_free": (0.1, 1.0), "search_wide_deg": (20, 90),
           "search_near": (0.0, 0.5), "forward_stuck_s": (3, 30),
           "wait_max_s": (0.5, 30), "reverse_max": (0.05, 1.0), "stuck_after_s": (3, 60), "free_s": (0.2, 5.0),
-          "recover_wait_s": (0.0, 10.0)}
+          "recover_wait_s": (0.0, 10.0), "heading_switch_cost": (0.0, 1.0), "sudden_wait_s": (0.0, 5.0)}
 BLOCKED_MODES = ("turn", "reverse", "wait")
 WANDER_RANGES = {"max_speed": (0.05, 0.4), "radius": (0.5, 10), "pause_chance": (0, 1), "greet_size": (0.02, 0.5),
                  "greet_s": (2, 60), "greet_cooldown_s": (0, 300), "blocked_s": (1, 20), "heading_home_deg": (0, 90)}
@@ -450,12 +452,15 @@ def inside_ahead(points, radius, cone_deg=60):
     return (float(x[i]), float(y[i]), float(d[i]))
 
 
-def choose_heading(points, goal_bearing, cfg, allowed=None, goal_dist=None):
+def choose_heading(points, goal_bearing, cfg, allowed=None, goal_dist=None, prev=None):
     """The heading (-90..+90 deg, 10 deg steps) that best mixes 'towards the goal' and 'free'.
     allowed(heading) -> bool leaves out the headings no sensor looks along (0.0, 0.0 if none is).
     goal_dist (m, Go to a point): what lies further than the goal plus its safety circle does not
     count against a heading; without it a goal near a wall looked blocked by that wall behind it
-    and the droid circled round the goal until it gave up."""
+    and the droid circled round the goal until it gave up. prev (rad, relative to the droid): the
+    heading chosen last time; leaving it costs heading_switch_cost per half turn, so between two
+    equal ways out it keeps the one it took instead of swapping sides tick by tick."""
+    switch = cfg.get("heading_switch_cost", 0.0) if prev is not None else 0.0
     margin = cfg["safety_radius"] + cfg["slow_from"]
     if goal_dist is not None:
         margin = min(margin, goal_dist + cfg["safety_radius"])
@@ -466,6 +471,8 @@ def choose_heading(points, goal_bearing, cfg, allowed=None, goal_dist=None):
         h = math.radians(o)
         c = float(c)
         cost = abs(wrap(h - goal_bearing)) / math.pi + (max(0.0, margin - c) * 2.5) + abs(o) / 900
+        if switch:
+            cost += switch * abs(wrap(h - prev)) / math.pi
         if best is None or cost < best[2]:
             best = (h, c, cost)
     return (0.0, 0.0) if best is None else (best[0], best[1])
@@ -546,6 +553,10 @@ class Navigator:
         return False
 
     def _reset_try_state(self):
+        self.prev_heading_odom = None  # the heading chosen last tick, in odom (heading hysteresis)
+        self.had_intruder = False      # something was inside the circle ahead last tick
+        self.sudden_until = -math.inf  # stays still until then for something that just appeared
+        self.sudden_skip = False       # ...and then backs up without the ladder's own wait
         self.phase = None
         self.turn_dir = 0
         self.free_t = 0.0              # s with the front clear while turning away
@@ -597,6 +608,10 @@ class Navigator:
         elif not self.searching and (self.last_t is None or self.last_t >= self.detour_until):
             self.forward_th = th
         self.hold = bool(hold)
+
+    def _prev_rel(self, th):
+        """Last tick's heading relative to the droid now (None the first time)."""
+        return None if self.prev_heading_odom is None else wrap(self.prev_heading_odom - th)
 
     @property
     def reaction(self):
@@ -728,7 +743,8 @@ class Navigator:
             d.w = cfg["search_turn"] * wm * (1 if want > 0 else -1)
             d.state, d.heading, d.why = "turning", want, "turning to the new course"
             return d
-        heading, clear = choose_heading(pts, want, cfg, self._sees)
+        heading, clear = choose_heading(pts, want, cfg, self._sees, prev=self._prev_rel(th))
+        self.prev_heading_odom = wrap(th + heading)
         # boxed in, the only way is well off to a side, or not getting anywhere: search slowly
         x, y = pose[0], pose[1]
         if self.give_up_at is not None and math.hypot(x - self.give_up_at[0], y - self.give_up_at[1]) >= WANDER_FREED_M:
@@ -739,6 +755,14 @@ class Navigator:
         pushing = self._no_progress(now, pts) or (latched and self.ladder_push)
         stuck = now - self.moved_at[0] > cfg["forward_stuck_s"] or pushing or latched
         intruder = inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"])
+        if intruder is not None and not self.had_intruder and too_close is None and cfg["sudden_wait_s"] > 0:
+            # something just stepped in front (a person walking past): stay still a moment
+            self.sudden_until, self.sudden_skip = now + cfg["sudden_wait_s"], True
+        self.had_intruder = intruder is not None
+        if intruder is not None and too_close is None and now < self.sudden_until:
+            self.moved_at = None
+            d.hard_stop, d.state, d.why = True, "waiting", "something appeared ahead: waiting"
+            return d
         if (too_close is not None or clear < R + cfg["search_near"] or abs(heading) > math.radians(cfg["search_wide_deg"]) or stuck
                 or intruder is not None):
             d.hard_stop = True
@@ -747,7 +771,9 @@ class Navigator:
                 self.ladder = RecoveryLadder(cfg["recover_wait_s"], cfg["reverse_max"])
                 # not getting anywhere: waiting does not help, it backs up at once
                 self.ladder_stuck, self.ladder_push = stuck, pushing
-                self.ladder.start(now, skip_wait=stuck)
+                # it already waited for what appeared ahead: straight to backing up
+                self.ladder.start(now, skip_wait=stuck or self.sudden_skip)
+                self.sudden_skip = False
             if self.ladder.active:
                 rung = self.ladder.step(now, self.dt, False, cfg["allow_reverse"] and self._rear_free(pts, ranges, stops))
                 if rung is not None:
@@ -772,6 +798,7 @@ class Navigator:
                     d.state, d.why = "gave up", WANDER_STOPPED
                 return d
             self.moved_at = None
+            self.prev_heading_odom = None          # after the search it picks its way afresh
             self.searching, self.turned, self.last_th = True, 0.0, th
             # pushing something the sensors do not see: straight ahead looks free, so it must turn away first
             self.search_min = SEARCH_MIN_AFTER_PUSH if pushing else 0.0
@@ -793,6 +820,7 @@ class Navigator:
             self.ladder.step(now, self.dt, True, False)
             self.ladder_again = now + LADDER_AGAIN_S
         self.stuck_counted = False
+        self.sudden_until, self.sudden_skip = -math.inf, False
         slow = lambda dist: max(0.0, min(1.0, (dist - R) / cfg["slow_from"]))   # noqa: E731
         d.v = vmax * min(slow(clear), max(SIDE_SLOW_MIN, slow(nearest_ahead(pts)))) * max(0.0, math.cos(heading))
         d.w = max(-wm, min(wm, 1.0 * heading))
@@ -872,7 +900,8 @@ class Navigator:
             return d
         want = wrap(math.atan2(gy - y, gx - x) - th)
         pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d)
-        heading, clear = choose_heading(pts, want, cfg, self._sees, goal_dist=gd)
+        heading, clear = choose_heading(pts, want, cfg, self._sees, goal_dist=gd, prev=self._prev_rel(th))
+        self.prev_heading_odom = wrap(th + heading)
 
         R = cfg["safety_radius"]
         wm, vmax = self._limits()

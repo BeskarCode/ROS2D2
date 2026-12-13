@@ -118,6 +118,10 @@ behind sees it free. If it was not getting anywhere (pushing something it cannot
 once. With something so close that it cannot even turn on the spot it says *stuck* and stays still.
 Patrol and Free roam do the same; after giving up three times in a row without getting out they stop
 until the mode is switched again (that ends the endless turning in a closed room).
+Something that suddenly steps in front of it (a person walking past) makes it stay still for *wait for
+something that appears* (1 s); if it is still there, it backs up without the first wait. Between two
+equal ways round something, *keep to its side* (Go forward and Go to a point) makes it keep the one it
+already took instead of swapping from side to side; 0 turns that off.
 
 **Safety circle**: the red dashed circle round R2 (*safety circle* in Settings). R2 does not drive on
 while something is inside it ahead (within *circle watched ahead*, 60° each side by default): it

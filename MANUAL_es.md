@@ -120,6 +120,10 @@ que mira hacia atrás lo ve libre. Si no avanzaba (empujaba algo que no ve), ret
 algo tan cerca que ni siquiera puede girar sobre sí mismo, dice *stuck* y se queda quieto. Patrol y Free
 roam hacen lo mismo; si se rinden tres veces seguidas sin salir, se paran hasta que se cambia de modo
 (así se acaba el girar sin fin en un cuarto cerrado).
+Si algo se le pone delante de golpe (una persona que pasa), se queda quieto *wait for something that
+appears* (1 s); si sigue ahí, retrocede sin la primera espera. Entre dos caminos iguales para rodear
+algo, *keep to its side* (Go forward y Go to a point) hace que siga por el que ya había elegido en vez
+de cambiar de lado una y otra vez; con 0 se desactiva.
 
 **Círculo de seguridad**: el círculo rojo discontinuo alrededor de R2 (*safety circle* en Settings).
 R2 no avanza mientras haya algo dentro de él por delante (dentro de *circle watched ahead*, 60° a
