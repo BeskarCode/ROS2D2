@@ -43,8 +43,8 @@ from r2_nav.bridge_units import watch_bridge_units
 from r2_nav.profile import nav_settings
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.modes import WANDER_MODES, nav_mode
-from r2_nav.nav_core import (REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator, NavConfigError, clamp_param,
-                             config_path, course_fresh, declare_wander, is_lidar, load_nav, state_json,
+from r2_nav.nav_core import (REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator, NavConfigError, body_error,
+                             clamp_param, config_path, course_fresh, declare_wander, is_lidar, load_nav, state_json,
                              wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
@@ -81,6 +81,7 @@ def hardware_settings():
         return nav_settings(capabilities(detect_profile()))
     except Exception:                                  # noqa: BLE001 - unknown hardware: the Pi 4's
         return nav_settings({})
+
 
 class NavigatorNode(Node):
     def __init__(self):
@@ -271,9 +272,9 @@ class NavigatorNode(Node):
                 if p.name == "on_blocked" and p.value not in BLOCKED_MODES:
                     return SetParametersResult(successful=False, reason=f"on_blocked: one of {', '.join(BLOCKED_MODES)}")
                 cfg[p.name] = p.value
-        if cfg["safety_radius"] <= cfg["half_width"]:
-            return SetParametersResult(successful=False,
-                                       reason="safety_radius: must be wider than half_width (half the body)")
+        err = body_error(cfg)            # safety_radius and turn_room against half_width
+        if err:
+            return SetParametersResult(successful=False, reason=err)
         self.cfg = cfg
         self.nav.reconfigure(cfg=cfg)
         return SetParametersResult(successful=True)
@@ -337,7 +338,7 @@ class NavigatorNode(Node):
         for n, s in self.sensors.items():
             if s.get("enabled", True):
                 sources[n] = snap.ages.get(n)
-        if d.events or now - self.last_state >= STATE_EVERY - 1e-3:   # the page needs no more than 10 a second
+        if d.events or now - self.last_state >= STATE_EVERY - self.period / 2:   # the page needs no more than 10 a second
             self.last_state = now
             self.pub_state.publish(String(data=state_json(d, self.nav.goal, heading, filtered, raw, ignored,
                                                           mode=mine, sources=sources, stamp=time.time(),

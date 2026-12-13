@@ -158,10 +158,22 @@ def parse_nav(text):
     if r is not None and (isinstance(r, bool) or not isinstance(r, (int, float)) or not math.isfinite(r)
                           or not 0.0 <= r <= REACTION_MAX):
         raise NavConfigError(f"reaction_s: must be null (automatic) or a number from 0 to {REACTION_MAX}")
-    if cfg["safety_radius"] <= cfg["half_width"]:
-        raise NavConfigError("safety_radius: must be wider than half_width (half the body), or things touch a leg")
+    err = body_error(cfg)
+    if err:
+        raise NavConfigError(err)
     cfg["give_up_after"] = int(cfg["give_up_after"])
     return cfg
+
+
+def body_error(cfg):
+    """Why the settings would let things touch the body (None: fine). The node checks it on every live
+    change too: each setting alone is in its range, but the circle and the room to turn are measured
+    from the centre and must reach past half the body."""
+    if cfg["safety_radius"] <= cfg["half_width"]:
+        return "safety_radius: must be wider than half_width (half the body), or things touch a leg"
+    if cfg["turn_room"] < cfg["half_width"]:
+        return "turn_room: must be at least half_width (half the body), or the feet hit things when turning"
+    return None
 
 
 def _number(v):
@@ -428,12 +440,14 @@ def points_from(scan_xy, ranges, sensors):
 OPEN_RELS = [math.radians(a) for a in range(-90, 91, 30)]   # the ways Decision.open measures (item 9)
 UNKNOWN_CLEAR = 0.5       # m: what a way nothing looks along counts as (Decision.open, wander_core.open_at)
 LIDAR_EXPLAINS = 0.15     # m: a distance sensor's reading this close to a lidar point is the lidar's too
+LIDAR_BEHIND = 0.05       # m: ...but a lidar point farther than the reading by more than this does not explain it
 
 
 def lidar_explains(scan_xy, s, d):
     """True when the lidar sees something where this sonar / ToF reading (d m) puts it: in its cone,
-    at about that distance. Then the reading is not only the distance sensors' (a wall, a person
-    walking past) and the obstacle memory does not keep it."""
+    at about that distance and not behind it. Then the reading is not only the distance sensors' (a
+    wall, a person walking past) and the obstacle memory does not keep it. A lidar point behind the
+    reading (a sofa behind a low box the lidar passes over) does not explain it."""
     lidar = as_points(scan_xy if scan_xy is not None else ())
     if not len(lidar):
         return False
@@ -441,8 +455,9 @@ def lidar_explains(scan_xy, s, d):
         d = d * math.cos(math.radians(s["pitch_deg"]))
     rx, ry = lidar[:, 0] - s["x"], lidar[:, 1] - s["y"]
     off = np.abs((np.arctan2(ry, rx) - math.radians(s["yaw_deg"]) + math.pi) % (2 * math.pi) - math.pi)
-    near = np.abs(np.hypot(rx, ry) - d) < LIDAR_EXPLAINS
-    return bool((near & (off <= math.radians(s.get("fov_deg", 0.0)) / 2 + math.radians(5))).any())
+    gap = np.hypot(rx, ry) - d
+    near = (gap > -LIDAR_EXPLAINS) & (gap <= LIDAR_BEHIND)
+    return bool((near & (off <= math.radians(s.get("fov_deg", 0.0)) / 2)).any())
 
 
 def clearances(points, headings, half_width=HALF_WIDTH):
@@ -574,14 +589,17 @@ class Navigator:
         self.odom_quality = None       # /odom/quality: None = unknown (no check), "commands_only" or "scan_matched"
         self.slip = False              # the feet are told to turn and the IMU sees no turn
         self.progress = ScanProgress()
+        self.seen = np.empty((0, 2))   # _sense's points without the memory's (ScanProgress)
         self._sees = lambda b: False   # set every step: does a reporting sensor look along bearing b
 
-    def _no_progress(self, now, pts):
+    def _no_progress(self, now):
         """Pushing without getting anywhere, seen by the lidar: only checked when /odom comes from the
-        commands alone or the feet slip (with rf2o, /odom itself shows it is not moving)."""
+        commands alone or the feet slip (with rf2o, /odom itself shows it is not moving). Judged on
+        what the sensors see now (_sense's self.seen), not on the obstacle memory: its points are
+        fixed in odom and would seem to come closer as that odom claims motion."""
         if self.odom_quality != "commands_only" and not self.slip:
             return False
-        if self.progress.update(now, max(0.0, self.speed), clearance(pts, 0.0, self.cfg["half_width"])):
+        if self.progress.update(now, max(0.0, self.speed), clearance(self.seen, 0.0, self.cfg["half_width"])):
             self.progress.reset()
             return True
         return False
@@ -733,7 +751,7 @@ class Navigator:
         stop (or None) and, for a floor sensor, why. Adds the "obstacle" event to d. With a pose,
         the obstacle memory adds what the sonars and ToF saw a moment ago and no longer see."""
         front = self._front()
-        pts = points_from(scan_xy, ranges, self.sensors)
+        pts = self.seen = points_from(scan_xy, ranges, self.sensors)
         kept = self._remember(now, pose, scan_xy, ranges)
         if kept is not None and len(kept):
             pts = np.vstack((pts, kept))
@@ -828,7 +846,7 @@ class Navigator:
         if self.moved_at is None or math.hypot(x - self.moved_at[1], y - self.moved_at[2]) >= 0.15:
             self.moved_at = (now, x, y)
         latched = self.ladder.active and self.ladder_stuck   # straight ahead may look free: it is not
-        pushing = self._no_progress(now, pts) or (latched and self.ladder_push)
+        pushing = self._no_progress(now) or (latched and self.ladder_push)
         stuck = now - self.moved_at[0] > cfg["forward_stuck_s"] or pushing or latched
         intruder = inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"])
         if intruder is not None and not self.had_intruder and too_close is None and cfg["sudden_wait_s"] > 0:
@@ -995,7 +1013,7 @@ class Navigator:
         # goal while steering round things counts as a try too
         if self.best_t is None or gd < self.best_d - 0.15:
             self.best_d, self.best_t = gd, now
-        stuck = now - self.best_t > cfg["stuck_after_s"] or gd > self.best_d + DRIFT_AWAY or self._no_progress(now, pts)
+        stuck = now - self.best_t > cfg["stuck_after_s"] or gd > self.best_d + DRIFT_AWAY or self._no_progress(now)
         if stuck:
             self.best_d, self.best_t = gd, now
         if (blocked and not self.was_blocked) or stuck:

@@ -888,3 +888,58 @@ def test_new_sensors_clear_the_memory():
     nav.reconfigure(sensors={n: s for n, s in SENSORS.items() if n != "tof_front_left"})
     assert len(nav.memory.points(0.1, (0.0, 0.0, 0.0))) == 0
     nav.reconfigure(cfg=cfg(memory_s=8.0))                 # a new setting alone keeps it
+
+
+# ---------- final review S6 ----------
+def _arc(s, r, half_deg, n=13):
+    """Lidar points round sensor s at r m across +-half_deg of its axis (base_link)."""
+    yaw = math.radians(s["yaw_deg"])
+    return [(s["x"] + r * math.cos(yaw + math.radians(a)), s["y"] + r * math.sin(yaw + math.radians(a)))
+            for a in [-half_deg + 2 * half_deg * k / (n - 1) for k in range(n)]]
+
+
+def test_lidar_explains_only_what_is_not_farther_and_in_the_cone():
+    from r2_nav.nav_core import lidar_explains
+    s = SENSORS["sonar_front_left"]                                   # 30 deg cone
+    assert lidar_explains(_arc(s, 0.50, 10), s, 0.50)                 # the lidar sees the same thing
+    assert lidar_explains(_arc(s, 0.40, 10), s, 0.50)                 # a bit nearer: still the lidar's
+    assert not lidar_explains(_arc(s, 0.60, 10), s, 0.50)             # a sofa 0.10 m behind the box
+    assert not lidar_explains(_arc(s, 0.50, 18, n=2), s, 0.50)        # 18 deg off the axis: out of the cone
+
+
+def test_a_low_box_in_front_of_a_sofa_is_still_remembered():
+    # the sonar sees a low box at 0.45 m; the lidar passes over it and sees the sofa 0.10 m behind
+    nav = Navigator(cfg(), SENSORS)
+    s = SENSORS["sonar_front_left"]
+    hit = clear_ranges(sonar_front_left=0.45)
+    nav._sense(0.0, _arc(s, 0.55, 15), hit, {n: 0 for n in hit}, _D(), (0.0, 0.0, 0.0))
+    assert len(nav.memory.points(0.1, (0.0, 0.0, 0.0))) > 0
+
+
+def test_turn_room_stays_wider_than_the_body():
+    # turning on the spot sweeps at least half the body: a turn_room narrower than that lets the feet hit things
+    with pytest.raises(NavConfigError, match="turn_room"):
+        parse_nav("turn_room: 0.25")                                   # half_width 0.36 by default
+    with pytest.raises(NavConfigError, match="turn_room"):
+        parse_nav("half_width: 0.45\nsafety_radius: 0.55\nturn_room: 0.4")
+    assert parse_nav("half_width: 0.30\nturn_room: 0.3")["turn_room"] == 0.3
+
+
+def test_no_progress_is_judged_on_what_is_seen_not_on_the_memory():
+    # commands-only odom says R2 moves while it pushes something invisible: the lidar's wall stays 1.5 m
+    # ahead. A remembered low box (fixed in odom) seems to come closer as odom moves; it must not count
+    # as progress (ScanProgress is "seen by the lidar").
+    from r2_nav.nav_core import ScanProgress
+    nav = Navigator(cfg(), SENSORS)
+    nav.odom_quality, nav.speed = "commands_only", 0.1
+    wall = [(1.5, y / 20) for y in range(-6, 7)]
+    hit = clear_ranges(sonar_front_left=0.6, sonar_front_right=0.6)
+    nav._sense(0.0, wall, hit, {n: 0 for n in hit}, _D(), (0.0, 0.0, 0.0))
+    old, caught = ScanProgress(), False
+    for k in range(1, 36):
+        t = k / 10
+        pts, _, _ = nav._sense(t, wall, clear_ranges(), {n: 0 for n in hit}, _D(), (0.1 * t, 0.0, 0.0))
+        old_says = old.update(t, 0.1, clearance(pts, 0.0, nav.cfg["half_width"]))   # with the memory
+        assert not old_says                                                        # the box hid the push
+        caught = caught or nav._no_progress(t)
+    assert caught

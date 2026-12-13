@@ -110,3 +110,27 @@ def test_gesture_state_json():
     j = json.loads(state_json({"state": "fired", "gesture": "ok", "held": 0.7, "need": 0.7,
                                "fire": {"face": (1, 2, 3, 4, 5, 6)}}, last="", why="pad busy"))
     assert j["why"] == "pad busy" and "fire" not in j
+
+
+def _live_params(**values):
+    """NavigatorNode._on_params on a stand-in node: (successful, reason)."""
+    import pytest
+    pytest.importorskip("rclpy")
+    from types import SimpleNamespace
+    from r2_nav.nav_core import parse_nav
+    from r2_nav.navigator_node import NavigatorNode
+    node = SimpleNamespace(cfg=parse_nav(""), nav=SimpleNamespace(reconfigure=lambda **kw: None))
+    r = NavigatorNode._on_params(node, [SimpleNamespace(name=k, value=v) for k, v in values.items()])
+    return r.successful, r.reason
+
+
+def test_live_turn_room_stays_wider_than_the_body():
+    ok, why = _live_params(turn_room=0.25)                  # half_width 0.36 by default
+    assert not ok and "turn_room" in why and "half_width" in why
+    assert _live_params(half_width=0.45)[0] is False         # turn_room 0.4 would be narrower than the body
+    assert _live_params(half_width=0.30, turn_room=0.3)[0] is True
+
+
+def test_live_safety_radius_stays_wider_than_the_body():
+    ok, why = _live_params(safety_radius=0.35)               # half_width 0.36 by default
+    assert not ok and "safety_radius" in why
