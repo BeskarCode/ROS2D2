@@ -8,6 +8,7 @@ import { onSaveKey } from './savekey.js';
 import { RoomEnvironment } from './vendor/environments/RoomEnvironment.js';
 import { MODELS, loadModel } from './models.js';
 import { createModePick } from './modepick.js';
+import { CAMERA_COLOURS, hexNumber } from './palette.js';
 import { advertise, call, connect, publish, setParam, subscribe, unsubscribe } from './rosbridge.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
 import { INFO_THROTTLE_MS, tileOffline, fpsText, tileTopic } from './camtile.js';
@@ -185,7 +186,7 @@ function refreshStreams() {
 }
 
 // What each camera sees, drawn on the 3D dome as see-through fans that turn with it
-const FAN_COLOURS = [0x3b82f6, 0xf0b429, 0x3fb950, 0xf85149, 0xa371f7, 0x39c5cf];
+const FAN_COLOURS = CAMERA_COLOURS.map(hexNumber);
 function addFans() {
   if (!current) return;
   const old = current.dome.getObjectByName('fans');

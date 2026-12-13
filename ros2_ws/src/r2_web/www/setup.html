@@ -75,7 +75,7 @@
   .views.v-top, .views.v-3d { grid-template-columns: 1fr; }
   .views.v-top #view3d, .views.v-3d svg#smap { display: none; }
   @media (max-width: 1400px) { .views { grid-template-columns: 1fr; } }
-  #view3d { position: relative; aspect-ratio: 1 / 1; max-height: calc(100vh - 290px); width: 100%; background: #0b0f14;
+  #view3d { position: relative; aspect-ratio: 1 / 1; max-height: calc(100vh - 290px); width: 100%; background: var(--canvas);
             border-radius: 8px; overflow: hidden; user-select: none; -webkit-user-select: none; }
   #view3d canvas { display: block; width: 100%; height: 100%; }
   #view3d .hint { position: absolute; left: 8px; bottom: 6px; color: var(--muted); font-size: var(--fs-s); pointer-events: none; }
@@ -87,7 +87,7 @@
   .viewer.max .views { grid-template-columns: 1fr 1fr; }
   .viewer.max .views.v-top, .viewer.max .views.v-3d { grid-template-columns: 1fr; }
   svg#smap { width: 100%; max-height: calc(100vh - 290px); height: auto; aspect-ratio: 1 / 1; display: block; margin: 0 auto;
-             background: #0b0f14; border-radius: 8px;
+             background: var(--canvas); border-radius: 8px;
              touch-action: none; user-select: none; -webkit-user-select: none; }
   .slegend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: var(--fs-s); margin-top: 8px; }
   .slegend i.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
@@ -323,11 +323,11 @@
   .syslive .pcb-led.pico.on { background: #3fff6a; box-shadow: 0 0 1.2cqw #3fff6a; }
   /* the connector the display shows: a frame round it and an arrow pointing at it */
   .syslive .pcb-focus { position: absolute; border: 2px solid transparent; border-radius: 1cqw; pointer-events: none; }
-  .syslive .pcb-focus.on { border-color: #ffd60a; background: rgba(255, 214, 10, .12); box-shadow: 0 0 1.4cqw rgba(255, 214, 10, .7); }
+  .syslive .pcb-focus.on { border-color: var(--yellow); background: rgba(255, 214, 10, .12); box-shadow: 0 0 1.4cqw rgba(255, 214, 10, .7); }
   .syslive .pcb-arrow { position: absolute; display: none; width: 0; height: 0; transform: translate(-50%, -50%); pointer-events: none;
     border-top: 1.6cqw solid transparent; border-bottom: 1.6cqw solid transparent; filter: drop-shadow(0 0 .6cqw rgba(255, 214, 10, .8)); }
-  .syslive .pcb-arrow.left { border-right: 2.4cqw solid #ffd60a; }
-  .syslive .pcb-arrow.right { border-left: 2.4cqw solid #ffd60a; }
+  .syslive .pcb-arrow.left { border-right: 2.4cqw solid var(--yellow); }
+  .syslive .pcb-arrow.right { border-left: 2.4cqw solid var(--yellow); }
   .syslive .pcb-arrow.on { display: block; animation: pcb-nudge 1s ease-in-out infinite; }
   /* the connector shown has no sensor, or it does not answer: the same frame and arrow, grey */
   .syslive .pcb-focus.on.absent { border-color: var(--muted); background: rgba(139, 148, 158, .12); box-shadow: 0 0 1.4cqw rgba(139, 148, 158, .5); }
@@ -355,19 +355,19 @@
   .syslive .pcb-button i { width: 3.4cqw; height: 3.4cqw; border-radius: 50%; background: #d4b13a; display: block; }
   .syslive .pcb-button.pressed { transform: scale(.9); box-shadow: inset 0 0 .8cqw #000; }
   /* first visit: the DISPLAY button can be pressed */
-  .syslive .pcb-tipring { position: absolute; border-radius: 1cqw; border: .5cqw solid #ffd60a; pointer-events: none; animation: pcb-tip 1.4s ease-out infinite; }
+  .syslive .pcb-tipring { position: absolute; border-radius: 1cqw; border: .5cqw solid var(--yellow); pointer-events: none; animation: pcb-tip 1.4s ease-out infinite; }
   @keyframes pcb-tip { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.5); } }
   .syslive .pcb-tip { position: absolute; transform: translateX(-50%); width: max-content; max-width: min(260px, 70cqw); z-index: 3;
-    background: #1f2630; color: var(--text); border: 1px solid #ffd60a; border-radius: 8px; padding: 8px 10px; font-size: var(--fs-s); line-height: 1.35;
+    background: #1f2630; color: var(--text); border: 1px solid var(--yellow); border-radius: 8px; padding: 8px 10px; font-size: var(--fs-s); line-height: 1.35;
     box-shadow: 0 6px 20px rgba(0,0,0,.5); }
   .syslive .pcb-tip::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
-    border: 7px solid transparent; border-top-color: #ffd60a; }
+    border: 7px solid transparent; border-top-color: var(--yellow); }
   .syslive .pcb-tip button { display: block; margin: 6px 0 0 auto; font-size: var(--fs-s); padding: 3px 10px; }
   @media (prefers-reduced-motion: reduce) { .syslive .pcb-tipring { animation: none; opacity: .8; } }
   .syslive .pcb-button:disabled { cursor: not-allowed; opacity: .6; }
   .syslive .pcb-hold { background: #0b2a63; border-radius: 2px; visibility: hidden; }
   .syslive .pcb-hold.show { visibility: visible; }
-  .syslive .pcb-hold i { display: block; height: 100%; width: 0; background: #ffd400; border-radius: 2px; }
+  .syslive .pcb-hold i { display: block; height: 100%; width: 0; background: var(--yellow); border-radius: 2px; }
   .syslive .pcb-oledmod { background: #0f3d8a; border: .2cqw solid #fff; box-sizing: border-box; }
   .syslive .pcb-glass { background: #111; border-radius: .4cqw; }
   .syslive #bv-oled { image-rendering: pixelated; background: #000; display: block; }

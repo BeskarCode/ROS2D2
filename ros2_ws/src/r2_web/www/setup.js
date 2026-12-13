@@ -15,6 +15,7 @@ import { CAMERA_FPS, capFps } from './cammode.js';
 import { onSaveKey, toast } from './savekey.js';
 import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
+import { CAMERA_COLOURS } from './palette.js';
 
 const $ = (id) => document.getElementById(id);
 const TRACKER = '/dome_tracker';
@@ -185,7 +186,7 @@ function slide(r, what, value) {
 }
 
 // Top-down map: the dome, its front, and one fan per camera in use
-const COLOURS = ['#3b82f6', '#f0b429', '#3fb950', '#f85149', '#a371f7', '#39c5cf'];
+const COLOURS = CAMERA_COLOURS;
 function drawMap() {
   const svg = $('map');
   if (!svg) return;

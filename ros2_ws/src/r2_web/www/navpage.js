@@ -16,9 +16,10 @@ import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { STALE_S, lateNotice, piClock, stampOf } from './piclock.js';
 import { comeLabel, headLabel } from './wanderview.js';
+import { SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
 
 const $ = (id) => document.getElementById(id);
-const COL = { rplidar_c1: '#39c5cf', vl53l0x: '#a371f7', hcsr04: '#f0b429' };
+const COL = SENSOR_COLOURS;
 const STATE_CLASS = { going: 'ok', arrived: 'ok', forward: 'ok', avoiding: 'warn', turning: 'warn', reversing: 'warn', waiting: 'warn',
                       searching: 'warn', stop: 'bad', 'gave up': 'bad', 'no data': 'bad', 'sensor lost': 'bad', 'no odom': 'bad' };
 const ROOM_LABELS = { default: 'Test room', living: 'Living room', corridor: 'Narrow corridor', rooms: 'Several rooms', event: 'Event with people' };
@@ -260,7 +261,7 @@ function telemetry() {
     b.title = age == null ? 'never heard' : `last reading ${age.toFixed(2)} s ago`;
     const stop = stops[n] || 0, fill = el.querySelector('.fill');
     fill.style.width = `${Math.round(frac(d) * 100)}%`;
-    fill.style.background = stop && d != null && d < stop ? '#f85149' : stop && d != null && d < stop * 2 ? '#d29922' : COL[s.type];
+    fill.style.background = stop && d != null && d < stop ? STATE_COLOURS.bad : stop && d != null && d < stop * 2 ? STATE_COLOURS.warn : COL[s.type];
     const mk = el.querySelector('.stop');
     mk.style.display = stop ? '' : 'none';
     mk.style.left = `${frac(stop) * 100}%`;

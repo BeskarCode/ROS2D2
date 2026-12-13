@@ -4,6 +4,7 @@
 //   state:   the /pico/state JSON, or null if none has arrived
 //   ageMs:   how long ago that state arrived (the bridge sends it every second)
 //   reading: { range (m, Infinity = nothing in range), ageMs } or null
+import { OFF_COLOUR } from './palette.js';
 const STATE_STALE_MS = 3000;     // no state for this long = no bridge running
 const READING_STALE_MS = 500;    // the Pico sends readings every 50 ms
 
@@ -25,7 +26,7 @@ export const liveName = (s) => s.savedName ?? s.name;
 // A badge class that means the sensor is there and measuring (for "Connected only")
 export const isConnected = (cls) => cls === 'ok' || cls === 'sim';
 // A Pico sensor that is not measuring is drawn grey, a tone per type (light = ToF, dark = ultrasonic)
-export const OFF_COLOUR = { vl53l0x: '#9aa3ad', hcsr04: '#5c6570' };
+export { OFF_COLOUR };
 
 export function sensorBadge(name, state, reading, ageMs, simulated) {
   if (simulated) return { cls: 'sim', text: reading ? `simulated · ${metres(reading.range)}` : 'simulated' };

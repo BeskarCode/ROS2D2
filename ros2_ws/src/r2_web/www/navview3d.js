@@ -8,8 +8,9 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { loadModelMetres } from './models.js';
 import { textSprite } from './label3d.js';
 import { freeText, lidarPointColours, splitScan } from './sensormath.js';
+import { CANVAS, SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
 
-const COL = { rplidar_c1: '#39c5cf', vl53l0x: '#a371f7', hcsr04: '#f0b429' };
+const COL = SENSOR_COLOURS;
 const rad = (d) => d * Math.PI / 180;
 // odom/base_link (x forward, y left, z up) -> three.js (X left, Y up, Z forward)
 const V = (x, y, z) => new THREE.Vector3(y, z, x);
@@ -21,7 +22,7 @@ export function createNavView3d(container) {
   renderer.localClippingEnabled = true;
   container.append(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b0f14');
+  scene.background = new THREE.Color(CANVAS);
   const cam = new THREE.PerspectiveCamera(45, 4 / 3, 0.01, 100);
   cam.position.set(-1.5, 3.0, -4.5);
   const orbit = new OrbitControls(cam, renderer.domElement);
@@ -58,7 +59,7 @@ export function createNavView3d(container) {
       room.add(m);
     }
     for (const o of w.obstacles) {
-      const mat = new THREE.MeshStandardMaterial({ color: o.kind === 'low' ? '#f85149' : o.kind === 'wall' ? '#c9d1d9' : o.kind === 'post' && o.r > 0.1 ? '#8b949e' : '#6e7681' });
+      const mat = new THREE.MeshStandardMaterial({ color: o.kind === 'low' ? STATE_COLOURS.bad : o.kind === 'wall' ? '#c9d1d9' : o.kind === 'post' && o.r > 0.1 ? '#8b949e' : '#6e7681' });
       const m = o.kind === 'post' ? new THREE.Mesh(new THREE.CylinderGeometry(o.r, o.r, o.height, 20), mat)
         : new THREE.Mesh(new THREE.BoxGeometry(o.h, o.height, o.w), mat);
       m.position.copy(V(o.x, o.y, o.height / 2));
@@ -75,7 +76,7 @@ export function createNavView3d(container) {
       const geo = new THREE.ConeGeometry(r, L, 24, 1, true);
       geo.translate(0, -L / 2, 0);
       const hot = d != null && stop && d < stop;
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: hot ? '#f85149' : COL[s.type], transparent: true,
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: hot ? STATE_COLOURS.bad : COL[s.type], transparent: true,
         opacity: d != null ? 0.3 : 0.08, side: THREE.DoubleSide, depthWrite: false, clippingPlanes: [floor] }));
       const p = rad(s.pitch_deg), y = rad(s.yaw_deg);
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), V(Math.cos(p) * Math.cos(y), Math.cos(p) * Math.sin(y), -Math.sin(p)).normalize());
@@ -96,7 +97,7 @@ export function createNavView3d(container) {
       world.add(new THREE.Points(g, new THREE.PointsMaterial({ color: colour, size: 0.05 })));
     }
     if (st.goal) {
-      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 8), new THREE.MeshBasicMaterial({ color: '#3fb950' }));
+      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 8), new THREE.MeshBasicMaterial({ color: STATE_COLOURS.ok }));
       f.position.copy(V(st.goal[0], st.goal[1], 0.3));
       world.add(f);
     }
@@ -156,7 +157,7 @@ export function createNavView3d(container) {
       if (ring) { droid.remove(ring); dispose(ring); ring = null; }
       if (st.radius) {
         ring = new THREE.Mesh(new THREE.RingGeometry(st.radius - 0.01, st.radius + 0.01, 64),
-          new THREE.MeshBasicMaterial({ color: '#f85149', side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
+          new THREE.MeshBasicMaterial({ color: STATE_COLOURS.bad, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
         ring.rotation.x = -Math.PI / 2; ring.position.y = 0.005;
         droid.add(ring);
       }
@@ -168,7 +169,7 @@ export function createNavView3d(container) {
       keys.arrow = ak;
       if (arrow) { scene.remove(arrow); arrow.dispose?.(); arrow = null; }
       if (moving) {
-        const col = { stop: '#f85149', avoiding: '#d29922', turning: '#d29922', reversing: '#d29922', waiting: '#d29922' }[st.state] || '#3fb950';
+        const col = { stop: STATE_COLOURS.bad, avoiding: STATE_COLOURS.warn, turning: STATE_COLOURS.warn, reversing: STATE_COLOURS.warn, waiting: STATE_COLOURS.warn }[st.state] || STATE_COLOURS.ok;
         arrow = new THREE.ArrowHelper(V(Math.cos(st.heading), Math.sin(st.heading), 0), V(x, y, 0.02), 0.4 + 1.5 * Math.abs(st.v || 0), col, 0.15, 0.1);
         scene.add(arrow);
       }

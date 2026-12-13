@@ -5,8 +5,9 @@
 // the trail. Click the floor = goal; drag an obstacle = move it; right-click = remove it.
 import { R2, freeText, lidarPointColours, splitScan } from './sensormath.js';
 import { radiusCircle } from './wanderview.js';
+import { SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
 
-const COL = { rplidar_c1: '#39c5cf', vl53l0x: '#a371f7', hcsr04: '#f0b429' };
+const COL = SENSOR_COLOURS;
 const rad = (d) => d * Math.PI / 180;
 
 export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
@@ -40,7 +41,7 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
       for (const o of st.world.obstacles) {
         const sel = o.id === st.selected;
         g.fillStyle = o.kind === 'low' ? 'rgba(248,81,73,.35)' : o.kind === 'wall' ? '#8b949e' : '#2b3340';
-        g.strokeStyle = sel ? '#3b82f6' : o.kind === 'low' ? '#f85149' : '#8b949e'; g.lineWidth = sel ? 3 : 1.5;
+        g.strokeStyle = sel ? '#3b82f6' : o.kind === 'low' ? STATE_COLOURS.bad : '#8b949e'; g.lineWidth = sel ? 3 : 1.5;
         if (o.kind === 'post') { g.beginPath(); g.arc(...P(o.x, o.y), Math.max(o.r * S(), 4), 0, 7); g.fill(); g.stroke(); }
         else { const [x, y] = P(o.x - o.w / 2, o.y + o.h / 2); g.fillRect(x, y, o.w * S(), o.h * S()); g.strokeRect(x, y, o.w * S(), o.h * S()); }
         if (o.marker) { g.strokeStyle = '#ff4fa3'; g.lineWidth = 3; g.beginPath(); g.arc(...P(o.x, o.y), Math.max((o.r || 0.15) * S(), 4) + 5, 0, 7); g.stroke(); }
@@ -59,8 +60,8 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     }
     if (st.goal) {
       const [gx, gy] = P(...st.goal);
-      g.strokeStyle = '#3fb950'; g.lineWidth = 2; g.beginPath(); g.arc(gx, gy, 12, 0, 7); g.stroke();
-      g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx, gy - 26); g.stroke(); g.fillStyle = '#3fb950'; g.fillRect(gx, gy - 26, 14, 9);
+      g.strokeStyle = STATE_COLOURS.ok; g.lineWidth = 2; g.beginPath(); g.arc(gx, gy, 12, 0, 7); g.stroke();
+      g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx, gy - 26); g.stroke(); g.fillStyle = STATE_COLOURS.ok; g.fillRect(gx, gy - 26, 14, 9);
     }
     const pose = st.pose;
     if (!pose) return;
@@ -73,7 +74,7 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
         const len = floor ? 0.2 : d ?? Math.min(s.range_max, 1.5);
         const [sx, sy] = toOdom(pose, s.x, s.y);
         const a = pose.th + rad(s.yaw_deg), h = rad(s.fov_deg) / 2;
-        g.fillStyle = (d != null && stop && d < stop ? '#f85149' : COL[s.type]) + (d != null && !floor ? '55' : '22');
+        g.fillStyle = (d != null && stop && d < stop ? STATE_COLOURS.bad : COL[s.type]) + (d != null && !floor ? '55' : '22');
         g.beginPath(); g.moveTo(...P(sx, sy)); g.arc(...P(sx, sy), len * S(), -(a + h), -(a - h)); g.closePath(); g.fill();
       }
     }
@@ -117,7 +118,7 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     }
     if (st.heading != null && st.state && !['idle', 'manual', 'gave up', 'arrived', 'no data', 'sensor lost', 'no odom', 'searching'].includes(st.state)) {
       const [x0, y0] = P(pose.x, pose.y), L = 30 + 160 * Math.abs(st.v || 0);
-      g.strokeStyle = { stop: '#f85149', avoiding: '#d29922', turning: '#d29922', reversing: '#d29922', waiting: '#d29922' }[st.state] || '#3fb950';
+      g.strokeStyle = { stop: STATE_COLOURS.bad, avoiding: STATE_COLOURS.warn, turning: STATE_COLOURS.warn, reversing: STATE_COLOURS.warn, waiting: STATE_COLOURS.warn }[st.state] || STATE_COLOURS.ok;
       g.lineWidth = 4; g.beginPath(); g.moveTo(x0, y0);
       const x1 = x0 + L * Math.cos(st.heading), y1 = y0 - L * Math.sin(st.heading);
       g.lineTo(x1, y1); g.stroke(); g.beginPath(); g.arc(x1, y1, 5, 0, 7); g.fillStyle = g.strokeStyle; g.fill();

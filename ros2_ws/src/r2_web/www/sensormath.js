@@ -4,6 +4,7 @@
 // x forward, y left, z up; yaw_deg + = left, pitch_deg + = down.
 // Screens never show signs: sideText() says "30° left".
 
+import { LIDAR_POINTS, SENSOR_COLOURS, SENSOR_PALETTE } from './palette.js';
 export const R2 = {
   bodyR: 0.2286,     // 18" body
   heightM: 1.09,
@@ -16,9 +17,9 @@ export const R2 = {
 };
 
 export const TYPES = {
-  rplidar_c1: { prefix: 'lidar', label: 'RPLIDAR C1', colour: '#39c5cf', fov: [90, 360], range: [1, 12], fovDeg: 200, rangeMax: 12 },
-  vl53l0x: { prefix: 'tof', label: 'VL53L0X', colour: '#a371f7', fov: [15, 35], range: [0.3, 2], fovDeg: 25, rangeMax: 1.2 },
-  hcsr04: { prefix: 'sonar', label: 'HC-SR04', colour: '#f0b429', fov: [15, 40], range: [0.5, 4], fovDeg: 30, rangeMax: 3 },
+  rplidar_c1: { prefix: 'lidar', label: 'RPLIDAR C1', colour: SENSOR_COLOURS.rplidar_c1, fov: [90, 360], range: [1, 12], fovDeg: 200, rangeMax: 12 },
+  vl53l0x: { prefix: 'tof', label: 'VL53L0X', colour: SENSOR_COLOURS.vl53l0x, fov: [15, 35], range: [0.3, 2], fovDeg: 25, rangeMax: 1.2 },
+  hcsr04: { prefix: 'sonar', label: 'HC-SR04', colour: SENSOR_COLOURS.hcsr04, fov: [15, 40], range: [0.5, 4], fovDeg: 30, rangeMax: 3 },
 };
 // A type's own beam (as r2_sensors/config.py TYPES): what a new sensor gets, and "Defaults"
 export const beamDefaults = (type) => ({
@@ -248,7 +249,7 @@ export function blindSectorsBase(s) {
 
 /** A lidar setting as sensors.yaml writes it (lists in flow style). */
 /** The colours a sensor can take in the console: one each for the 9 Pico connectors. */
-export const PALETTE = ['#a371f7', '#f0b429', '#ff7eb6', '#58a6ff', '#fde047', '#c08457', '#2dd4bf', '#a3e635', '#f97316'];
+export const PALETTE = SENSOR_PALETTE;
 
 /** A sensor's own colour (colour: "#rrggbb" in sensors.yaml), else its type's. */
 export const COLOUR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -272,7 +273,7 @@ export function lastFrontInUse(sensors, name) {
 /** The colours of the lidar's points (its card in Setup -> Sensors, sensors.yaml points_colour and
  *  near_colour): far = they count, outside the navigation's safety circle; near = inside it;
  *  ignored = outside its field of view, in a blind sector or past its range (always grey). */
-export const LIDAR_POINTS = { far: '#3fb950', near: '#f85149', ignored: '#6e7681' };
+export { LIDAR_POINTS };
 export function lidarPointColours(sensors) {
   const l = Object.values(sensors || {}).find((s) => s && s.type === 'rplidar_c1') || {};
   const pick = (v, d) => (typeof v === 'string' && COLOUR_RE.test(v) ? v.toLowerCase() : d);

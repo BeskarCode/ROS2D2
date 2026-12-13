@@ -8,6 +8,7 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { loadModelMetres } from './models.js';
 import { TYPES, freeText, isLidar, lidarPointColours, reach, toThree } from './sensormath.js';
 import { textSprite } from './label3d.js';
+import { CANVAS } from './palette.js';
 
 const rad = (d) => d * Math.PI / 180;
 // its type's look, in its grey when it is not responding (state.colours, from sensors.js)
@@ -20,7 +21,7 @@ export function createSensorView3d(container, { onHover = () => {} } = {}) {
   renderer.localClippingEnabled = true;
   container.prepend(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b0f14');
+  scene.background = new THREE.Color(CANVAS);
   const cam = new THREE.PerspectiveCamera(45, 1, 0.01, 100);
   cam.position.set(-1.9, 1.9, 2.3);          // in front of R2, to its right, above
   const orbit = new OrbitControls(cam, renderer.domElement);

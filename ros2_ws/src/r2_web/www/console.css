@@ -4,7 +4,13 @@
 
 :root {
   --bg: #0d1117; --panel: #161b22; --line: #2a313c; --line2: #3a4250; --text: #e6edf3; --muted: #8b949e;
-  --blue: #3b82f6; --green: #3fb950; --amber: #d29922; --red: #f85149;
+  --blue: #3b82f6; --green: #3fb950; --amber: #d29922; --red: #f85149; --yellow: #ffd60a;
+  --danger: var(--red);
+  --canvas: #0b0f14;   /* behind canvases and 3D views (the same value as CANVAS in palette.js) */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;    /* spacing */
+  --r-s: 4px; --r: 6px; --r-l: 10px;                         /* corner radius */
+  --tap: 44px;                                               /* smallest touch target */
+  --z-overlay: 50; --z-modal: 100; --z-remote: 8000; --z-offline: 9000; --z-toast: 10000;   /* layers */
   --fs: 14px;        /* normal text */
   --fs-s: 12px;      /* secondary text: labels, help, pills, units */
   --gap: 10px;       /* between cards and round the page */

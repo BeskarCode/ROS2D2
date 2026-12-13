@@ -3,6 +3,7 @@
 // (LED, FB and BTN of the Pico, protocol 3), /pico/state and the rest of the console's sources.
 // Plain functions, no DOM: test/boardmirror.test.mjs.
 import { connectorOf } from './sensormath.js';
+import { OLED_COLOURS } from './palette.js';
 
 export const CONNECTOR_NAMES = ['VL1', 'VL2', 'VL3', 'VL4', 'US1', 'US2', 'US3', 'US4', 'US5'];
 export const LONG_PRESS_MS = 3000;
@@ -25,7 +26,7 @@ export function fbPixels(b64) {
 }
 
 /** The two-colour display: the top 16 rows yellow, the rest blue. */
-export const pixelColor = (y) => (y < 16 ? '#ffd400' : '#39c5cf');
+export const pixelColor = (y) => (y < 16 ? OLED_COLOURS.top : OLED_COLOURS.bottom);
 
 /** {VL1: true, ..., PICO: true} from the LED line: 9 connector digits, then the Pico's own LED. */
 export function ledsOf(digits) {

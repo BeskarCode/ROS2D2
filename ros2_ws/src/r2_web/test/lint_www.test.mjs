@@ -1,0 +1,48 @@
+// A lint of www/ that only warns while STRICT is false: it counts the places that still break the
+// console's conventions (colours in tokens, no inline style, one `$`, one definition of .seg/.stat/.toolbar,
+// every <label> tied to its control). Later tasks fix the warnings and then set STRICT = true.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const STRICT = false;
+
+const WWW = new URL('../www/', import.meta.url);
+export const src = (file) => readFileSync(new URL(file, WWW), 'utf8');
+
+const HEX_OK = ['palette.js', 'imusphere.js', 'label3d.js', 'navview3d.js', 'sensorview3d.js', 'navmap.js', 'sensormap.js'];
+const STYLE_OK = { 'boardview.js': 33 };   // allowed `style="` count per file
+const HEX_RE = /(?<![&\w#])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/g;
+const lineOf = (text, index) => text.slice(0, index).split('\n').length;
+
+/** Every place in `dir` (www/, not vendor/) that breaks a convention: { rule, file, line }[]. */
+export function lintWww(dir) {
+  const out = [];
+  const files = readdirSync(dir).filter((f) => /\.(js|html)$/.test(f));
+  for (const file of files) {
+    const text = readFileSync(join(dir, file), 'utf8');
+    const add = (rule, index) => out.push({ rule, file, line: lineOf(text, index) });
+    if (!HEX_OK.includes(file)) for (const m of text.matchAll(HEX_RE)) add('hex', m.index);
+    const styles = [...text.matchAll(/style="/g)];
+    for (const m of styles.slice(STYLE_OK[file] || 0)) add('inline-style', m.index);
+    if (file !== 'dom.js') for (const m of text.matchAll(/\bconst \$ =/g)) add('dollar', m.index);
+    for (const m of text.matchAll(/^[ \t]*\.(?:seg|stat|toolbar)\b[^{\n]*\{/gm)) add('dup-css', m.index);
+    for (const m of text.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/g)) {
+      if (!/\bfor=/.test(m[1]) && !/<(?:input|select|textarea)\b/.test(m[2])) add('label', m.index);
+    }
+  }
+  return out;
+}
+
+test('www follows the conventions (warn only)', (t) => {
+  const found = lintWww(fileURLToPathDir());
+  const byRule = {};
+  for (const w of found) byRule[w.rule] = (byRule[w.rule] || 0) + 1;
+  t.diagnostic(`lint_www: ${found.length} warnings ${JSON.stringify(byRule)}`);
+  if (STRICT) assert.deepEqual(found, []);
+});
+
+function fileURLToPathDir() {
+  return decodeURIComponent(WWW.pathname).replace(/^\/([A-Za-z]:)/, '$1');
+}

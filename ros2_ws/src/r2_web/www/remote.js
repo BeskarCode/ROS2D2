@@ -46,8 +46,8 @@ function addStyle() {
     .r2remote h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; font-size: var(--fs); }
     .r2remote .r2r-chip { font-size: var(--fs-s); padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--muted); font-weight: 400; }
     .r2remote .r2r-chip.r2r-virtual { color: var(--green); background: rgba(63,185,80,.12); }
-    .r2remote .r2r-chip.r2r-real { color: #ffd60a; background: rgba(255,214,10,.12); }
-    .r2remote .r2r-warn { display: none; font-size: var(--fs-s); color: #ffd60a; border: 1px solid rgba(255,214,10,.5); border-radius: 6px; padding: 5px 8px; margin: 0 0 8px; }
+    .r2remote .r2r-chip.r2r-real { color: var(--yellow); background: rgba(255,214,10,.12); }
+    .r2remote .r2r-warn { display: none; font-size: var(--fs-s); color: var(--yellow); border: 1px solid rgba(255,214,10,.5); border-radius: 6px; padding: 5px 8px; margin: 0 0 8px; }
     .r2remote .r2r-pad.r2r-real .r2r-warn { display: block; }
     .r2remote .r2r-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; align-items: center; justify-items: center; }
     .r2remote .r2r-shoulders, .r2remote .r2r-faces { grid-column: 1 / -1; display: flex; gap: 10px; }
@@ -55,9 +55,9 @@ function addStyle() {
       color: var(--text); font: 600 13px system-ui; cursor: pointer; user-select: none; touch-action: none; overflow: hidden; }
     .r2remote .r2r-b.r2r-round { width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; }
     .r2remote .r2r-b.r2r-down { background: #30363d; transform: scale(.96); }
-    .r2remote .r2r-b.r2r-hold, .r2remote .r2r-knob.r2r-hold { background: rgba(255,214,10,.18); border-color: #ffd60a; color: #ffd60a; box-shadow: 0 0 10px rgba(255,214,10,.45); }
+    .r2remote .r2r-b.r2r-hold, .r2remote .r2r-knob.r2r-hold { background: rgba(255,214,10,.18); border-color: var(--yellow); color: var(--yellow); box-shadow: 0 0 10px rgba(255,214,10,.45); }
     .r2remote .r2r-b.r2r-hold::after { content: 'HOLD'; position: absolute; left: 0; right: 0; bottom: 1px; font-size: 8px; letter-spacing: 1px; }
-    .r2remote .r2r-b .r2r-fill { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: #ffd60a; }
+    .r2remote .r2r-b .r2r-fill { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--yellow); }
     .r2remote .r2r-b.r2r-down .r2r-fill { width: 100%; transition: width .6s linear; }
     .r2remote .r2r-b.r2r-sent { background: rgba(63,185,80,.25); border-color: var(--green); }
     .r2remote .r2r-cross { color: #7aa2ff; } .r2remote .r2r-circle { color: #ff7b7b; } .r2remote .r2r-ps { font-size: var(--fs-s); }
