@@ -29,83 +29,17 @@ subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => { running.track = m.data
 subscribe('/r2/auto_mode', 'std_msgs/msg/Bool', (m) => { running.auto = m.data; });
 subscribe('/r2/mode', 'std_msgs/msg/String', (m) => { running.mode = m.data; });
 
-function addStyle() {
-  const s = document.createElement('style');
-  s.textContent = `
-    .r2rbtn.open { color: #fff !important; background: var(--blue) !important; border-color: var(--blue) !important; }
-    .r2remote { position: fixed; left: 50%; top: 110px; transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); z-index: 8000;
-      background: var(--panel); color: var(--text); border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,.6);
-      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-    .r2remote[hidden] { display: none; }
-    .r2remote .r2r-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: move; user-select: none; touch-action: none; }
-    .r2remote .r2r-bar b { font-size: var(--fs); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
-    .r2remote .r2r-bar .r2r-x { margin-left: auto; background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; }
-    .r2remote .r2r-pads { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px; }
-    @media (max-width: 640px) { .r2remote .r2r-pads { grid-template-columns: 1fr; } }
-    .r2remote .r2r-pad { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 14px; }
-    .r2remote .r2r-pad.r2r-off { opacity: .5; pointer-events: none; }
-    .r2remote h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; font-size: var(--fs); }
-    .r2remote .r2r-chip { font-size: var(--fs-s); padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--muted); font-weight: 400; }
-    .r2remote .r2r-chip.r2r-virtual { color: var(--green); background: rgba(63,185,80,.12); }
-    .r2remote .r2r-chip.r2r-real { color: var(--yellow); background: rgba(255,214,10,.12); }
-    .r2remote .r2r-warn { display: none; font-size: var(--fs-s); color: var(--yellow); border: 1px solid rgba(255,214,10,.5); border-radius: 6px; padding: 5px 8px; margin: 0 0 8px; }
-    .r2remote .r2r-pad.r2r-real .r2r-warn { display: block; }
-    .r2remote .r2r-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; align-items: center; justify-items: center; }
-    .r2remote .r2r-shoulders, .r2remote .r2r-faces { grid-column: 1 / -1; display: flex; gap: 10px; }
-    .r2remote .r2r-b { position: relative; min-width: 44px; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line2); background: #21262d;
-      color: var(--text); font: 600 13px system-ui; cursor: pointer; user-select: none; touch-action: none; overflow: hidden; }
-    .r2remote .r2r-b.r2r-round { width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; }
-    .r2remote .r2r-b.r2r-down { background: #30363d; transform: scale(.96); }
-    .r2remote .r2r-b.r2r-hold, .r2remote .r2r-knob.r2r-hold { background: rgba(255,214,10,.18); border-color: var(--yellow); color: var(--yellow); box-shadow: 0 0 10px rgba(255,214,10,.45); }
-    .r2remote .r2r-b.r2r-hold::after { content: 'HOLD'; position: absolute; left: 0; right: 0; bottom: 1px; font-size: 8px; letter-spacing: 1px; }
-    .r2remote .r2r-b .r2r-fill { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--yellow); }
-    .r2remote .r2r-b.r2r-down .r2r-fill { width: 100%; transition: width .6s linear; }
-    .r2remote .r2r-b.r2r-sent { background: rgba(63,185,80,.25); border-color: var(--green); }
-    .r2remote .r2r-cross { color: #7aa2ff; } .r2remote .r2r-circle { color: #ff7b7b; } .r2remote .r2r-ps { font-size: var(--fs-s); }
-    .r2remote .r2r-stickbox { width: 130px; height: 130px; border-radius: 50%; background: radial-gradient(#1c2128, #0f1318); border: 1px solid var(--line2); position: relative; touch-action: none; }
-    .r2remote .r2r-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
-      background: radial-gradient(circle at 40% 35%, #4b5563, #1f2937); border: 1px solid #6b7280; cursor: grab; display: grid; place-items: center;
-      font: 600 10px system-ui; color: var(--muted); touch-action: none; }
-    .r2remote .r2r-dpad { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 34px); gap: 3px; }
-    .r2remote .r2r-dpad .r2r-b { min-width: 0; width: 38px; height: 34px; padding: 0; }
-    .r2remote .r2r-help { margin: 0 14px 14px; font-size: var(--fs-s); color: var(--muted); }
-    .r2remote .r2r-other { display: none; margin: 8px 14px 0; padding: 6px 10px; border-radius: 6px; font-size: var(--fs-s);
-      color: var(--amber); border: 1px solid var(--amber); }
-    .r2remote.r2r-isother .r2r-other { display: block; }
-    .r2remote.r2r-isother .r2r-pads, .r2remote.r2r-isother .r2r-slist { opacity: .45; pointer-events: none; }
-    .r2remote .r2r-tabs { display: flex; gap: 4px; padding: 8px 14px 0; }
-    .r2remote .r2r-tabs button { background: transparent; border: 1px solid transparent; color: var(--muted); border-radius: 6px;
-      padding: 5px 12px; font: inherit; font-size: var(--fs); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-    .r2remote .r2r-tabs button:hover { background: var(--line); color: var(--text); }
-    .r2remote .r2r-tabs button.r2r-on { background: var(--line); border-color: var(--line2); color: var(--text); }
-    .r2remote .r2r-short { padding: 10px 14px 14px; }
-    .r2remote .r2r-sfind { width: 100%; box-sizing: border-box; margin: 0 0 8px; background: var(--bg); color: var(--text);
-      border: 1px solid var(--line2); border-radius: 6px; padding: 6px 10px; font: inherit; font-size: var(--fs); }
-    .r2remote .r2r-slist { max-height: min(52vh, 420px); overflow: auto; display: grid; gap: 4px; }
-    .r2remote .r2r-sgroup { font-size: var(--fs-s); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 0 2px; }
-    .r2remote .r2r-srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left;
-      background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--text); font: inherit;
-      font-size: var(--fs); cursor: pointer; }
-    .r2remote .r2r-srow:hover:not(:disabled) { border-color: var(--blue); }
-    .r2remote .r2r-srow:disabled { opacity: .5; cursor: default; }
-    .r2remote .r2r-srow.r2r-sent { border-color: var(--green); background: rgba(63,185,80,.12); }
-    .r2remote .r2r-srow .r2r-keys { color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
-    .r2remote .r2r-sstat { min-height: 1.3em; margin: 8px 0 0; font-size: var(--fs-s); color: var(--muted); }`;
-  document.head.append(s);
-}
-
 const button = (b, label, cls = '') =>
-  `<button type="button" class="r2r-b ${cls.split(' ').filter(Boolean).map((c) => `r2r-${c}`).join(' ')}" data-b="${b}">${label}<span class="r2r-fill"></span></button>`;
+  `<button type="button" class="r2btn r2r-b ${cls.split(' ').filter(Boolean).map((c) => `r2r-${c}`).join(' ')}" data-b="${b}">${label}<span class="r2r-fill"></span></button>`;
 const navHtml = () => `
   <div class="r2r-shoulders">${button('L1', 'L1')}${button('L2', 'L2')}</div>
-  <div class="r2r-stickbox"><div class="r2r-knob" data-b="L3">L3</div></div>
+  <div class="r2stick r2r-stickbox"><div class="r2knob r2r-knob" data-b="L3">L3</div></div>
   <div class="r2r-dpad"><span></span>${button('UP', '<i class="fa-solid fa-caret-up"></i>')}<span></span>
     ${button('LEFT', '<i class="fa-solid fa-caret-left"></i>')}${button('PS', 'PS', 'round ps')}${button('RIGHT', '<i class="fa-solid fa-caret-right"></i>')}
     <span></span>${button('DOWN', '<i class="fa-solid fa-caret-down"></i>')}<span></span></div>
   <div class="r2r-faces">${button('CROSS', '✕', 'round cross')}${button('CIRCLE', '○', 'round circle')}</div>`;
 
 function build() {
-  addStyle();
   win = document.createElement('div');
   win.className = 'r2remote';
   win.hidden = true;

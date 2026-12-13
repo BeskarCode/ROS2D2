@@ -38,8 +38,7 @@
   .step b { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
   textarea { width: 100%; min-height: 60vh; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
              padding: 12px; font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
-  .restarting { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  .restarting { position: fixed; inset: 0; z-index: var(--z-overlay); display: flex; align-items: center; justify-content: center;
                 background: rgba(13, 17, 23, .78); }
   .restarting[hidden] { display: none; }
   .restarting > div { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 32px;
@@ -60,9 +59,7 @@
   .coverage svg { width: 100%; flex: 1; min-height: 260px; max-height: 70vh; display: block; margin-bottom: 8px; }
   .coverage .legend { flex: none; }
   .coverage .legend { color: var(--muted); font-size: var(--fs-s); }
-  .cam .badge { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; font-size: var(--fs-s); vertical-align: 1px; }
-  .badge.online { background: rgba(63,185,80,.15); color: var(--green); }
-  .badge.offline { background: rgba(248,81,73,.15); color: var(--red); }
+  .cam .badge { margin-left: 6px; vertical-align: 1px; }
 
   /* Sensors */
   .slayout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(330px, 1fr); gap: 16px; align-items: start; }
@@ -79,10 +76,7 @@
             border-radius: 8px; overflow: hidden; user-select: none; -webkit-user-select: none; }
   #view3d canvas { display: block; width: 100%; height: 100%; }
   #view3d .hint { position: absolute; left: 8px; bottom: 6px; color: var(--muted); font-size: var(--fs-s); pointer-events: none; }
-  .seg { display: inline-flex; } .seg button { border-radius: 0; margin-left: -1px; }
-  .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
-  .seg button.on { background: var(--blue); border-color: var(--blue); }
-  .viewer.max { position: fixed; inset: 10px; z-index: 50; overflow: auto; box-shadow: 0 0 0 100vmax rgba(0,0,0,.6); }
+  .viewer.max { position: fixed; inset: 10px; z-index: var(--z-overlay); overflow: auto; box-shadow: 0 0 0 100vmax rgba(0,0,0,.6); }
   .viewer.max svg#smap, .viewer.max #view3d { max-height: none; height: calc(100vh - 260px); aspect-ratio: auto; }
   .viewer.max .views { grid-template-columns: 1fr 1fr; }
   .viewer.max .views.v-top, .viewer.max .views.v-3d { grid-template-columns: 1fr; }
@@ -91,16 +85,9 @@
              touch-action: none; user-select: none; -webkit-user-select: none; }
   .slegend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: var(--fs-s); margin-top: 8px; }
   .slegend i.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .slegend .sw.lidar { background: var(--s-lidar); } .slegend .sw.tof { background: var(--s-tof); } .slegend .sw.sonar { background: var(--s-sonar); }
+  .slegend .sw.tof-off { background: var(--s-tof-off); } .slegend .sw.sonar-off { background: var(--s-sonar-off); } .slegend .sw.gap { background: var(--red); }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-  .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-  .stat .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .stat .l { color: var(--muted); font-size: var(--fs-s); }
-  .stat .v small { font-size: var(--fs-s); font-weight: 400; color: var(--muted); }
-  .stat.warn .v { color: var(--amber); } .stat.bad .v { color: var(--red); }
-  .sys4 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-  .sbar { height: 4px; background: var(--line); border-radius: 2px; margin-top: 6px; overflow: hidden; }
-  .sbar i { display: block; height: 100%; background: var(--blue); }
-  .stat.warn .sbar i { background: var(--amber); } .stat.bad .sbar i { background: var(--red); }
   .tabtools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 10px; }
   .tabtools > details.howto { margin: 0; flex: 1; min-width: 200px; }
   .sysh { font-size: var(--fs-s); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 4px; display: flex; align-items: baseline; gap: 10px; }
@@ -129,8 +116,6 @@
   .gauge .z.ok { background: var(--green); } .gauge .z.warn { background: var(--amber); } .gauge .z.bad { background: var(--red); }
   .gauge .seen { position: absolute; top: 2px; bottom: 2px; background: var(--text); opacity: .45; border-radius: 2px; }
   .gauge .mark { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--text); }
-  .stat .l b.ok { color: var(--green); } .stat .l b.warn { color: var(--amber); } .stat .l b.bad { color: var(--red); }
-  .stat .l.dim { opacity: .7; }
   .sysboard { display: grid; gap: 6px; margin-top: 12px; max-width: 760px; }
   .sysboard .row label { width: 230px; flex: none; }
   .sysboard .ids { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -146,7 +131,7 @@
   .sfilter button.on { background: var(--blue); border-color: var(--blue); }
   #s-hiddenn { color: var(--muted); font-size: var(--fs-s); }
   .sensor.hover { box-shadow: 0 0 0 2px var(--text); }
-  .stip { position: fixed; z-index: 50; pointer-events: none; background: var(--bg); border: 1px solid var(--line);
+  .stip { position: fixed; z-index: var(--z-overlay); pointer-events: none; background: var(--bg); border: 1px solid var(--line);
           border-radius: 6px; padding: 5px 8px; font-size: var(--fs-s); line-height: 1.5; box-shadow: 0 4px 12px #0008; }
   .stip .sub { color: var(--muted); }
   .sensor { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
@@ -160,15 +145,10 @@
   .sensor .sub { color: var(--muted); font-size: var(--fs-s); }
   .sensor .reading { font-variant-numeric: tabular-nums; font-size: var(--fs-s); }
   .sensor.hit .reading { color: var(--green); font-weight: 600; }
-  .sensor .badge { margin-left: auto; white-space: nowrap; }
+  .sensor .badge { margin-left: auto; }
   .sensor .eye { background: none; border: 0; padding: 2px 4px; color: var(--muted); cursor: pointer; font-size: var(--fs); }
   .sensor .eye:hover { color: var(--text, var(--text)); }
   .sensor .eye.off { opacity: .55; }
-  .badge.ok { background: rgba(63,185,80,.15); color: var(--green); }
-  .badge.sim { background: rgba(59,130,246,.15); color: var(--blue); }
-  .badge.bad { background: rgba(248,81,73,.15); color: var(--red); }
-  .badge.wait { background: rgba(139,148,158,.15); color: var(--muted); }
-  .badge.off { background: rgba(139,148,158,.08); color: var(--muted); opacity: .8; }
   .sensor .edit { display: none; margin-top: 10px; gap: 6px; }
   .sensor.sel .edit { display: grid; }
   .sensor .row label { width: 130px; flex: none; }
@@ -201,7 +181,7 @@
   .mrow .mname { display: flex; align-items: center; gap: 8px; }
   .mrow .mname i { width: 16px; text-align: center; color: var(--muted); }
   .mrow .mname code { color: var(--muted); font-size: var(--fs-s); }
-  .mrow .mname .badge { margin-left: auto; padding: 0 8px; border-radius: 999px; font-size: var(--fs-s); }
+  .mrow .mname .badge { margin-left: auto; }
   .mrow .mname .badge i { color: inherit; width: auto; margin-right: 4px; }
   .mrow select { width: 100%; }
   .mwarn, .mwarning { color: var(--amber); font-size: var(--fs-s); }
@@ -357,7 +337,7 @@
   /* first visit: the DISPLAY button can be pressed */
   .syslive .pcb-tipring { position: absolute; border-radius: 1cqw; border: .5cqw solid var(--yellow); pointer-events: none; animation: pcb-tip 1.4s ease-out infinite; }
   @keyframes pcb-tip { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.5); } }
-  .syslive .pcb-tip { position: absolute; transform: translateX(-50%); width: max-content; max-width: min(260px, 70cqw); z-index: 3;
+  .syslive .pcb-tip { position: absolute; transform: translateX(-50%); width: max-content; max-width: min(260px, 70cqw); z-index: var(--z-tip);
     background: #1f2630; color: var(--text); border: 1px solid var(--yellow); border-radius: 8px; padding: 8px 10px; font-size: var(--fs-s); line-height: 1.35;
     box-shadow: 0 6px 20px rgba(0,0,0,.5); }
   .syslive .pcb-tip::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
@@ -380,8 +360,8 @@
   @media (min-width: 1000px) and (min-height: 600px) {
     body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
     main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    main > .tabs, main > .bar { flex: none; }
-    main > .bar { margin: 8px 0 0; }
+    main > .tabs, main > .savebar { flex: none; }
+    main > .savebar { margin: 8px 0 0; }
     main > section:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
     main > section > details.howto, main > section > .tabtools { flex: none; }
     #form .layout, #sensors .slayout, #modes .mlayout, #system .syscols { flex: 1; min-height: 0; }
@@ -500,12 +480,12 @@
         </div>
         <div class="views" id="views"><svg id="smap" viewBox="-1.6 -1.6 3.2 3.2" aria-label="what the sensors see, from above"></svg><div id="view3d"><div class="hint">drag to orbit · wheel to zoom · right-drag to pan</div></div></div>
         <div class="slegend">
-          <span><i class="sw" style="background:#39c5cf"></i>Lidar (Pi, USB)</span>
-          <span><i class="sw" style="background:#a371f7"></i>VL53L0X ToF (Pico)</span>
-          <span><i class="sw" style="background:#f0b429"></i>HC-SR04 ultrasonic (Pico)</span>
-          <span><i class="sw" style="background:#9aa3ad"></i>ToF not responding</span>
-          <span><i class="sw" style="background:#5c6570"></i>Ultrasonic not responding</span>
-          <span><i class="sw" style="background:#f85149"></i>Not covered</span>
+          <span><i class="sw lidar"></i>Lidar (Pi, USB)</span>
+          <span><i class="sw tof"></i>VL53L0X ToF (Pico)</span>
+          <span><i class="sw sonar"></i>HC-SR04 ultrasonic (Pico)</span>
+          <span><i class="sw tof-off"></i>ToF not responding</span>
+          <span><i class="sw sonar-off"></i>Ultrasonic not responding</span>
+          <span><i class="sw gap"></i>Not covered</span>
         </div>
         <div class="stats">
           <div class="stat"><div class="v" id="s-near">–</div><div class="l">covered up to 50 cm from R2</div></div>
@@ -770,7 +750,7 @@
     <textarea id="yaml" spellcheck="false"></textarea>
   </section>
 
-  <div class="bar">
+  <div class="savebar">
     <button class="primary" id="save" title="Save these settings on the Pi: they apply at once"><i class="fa-solid fa-floppy-disk"></i>Save</button>
     <button id="restart" title="Save and restart ROS2D2 so a new camera list is used (about 30 s)"><i class="fa-solid fa-power-off"></i>Save and restart</button>
     <span class="status" id="status"></span>

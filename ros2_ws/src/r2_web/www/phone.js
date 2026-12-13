@@ -40,7 +40,7 @@ for (const p of ['F', 'D']) {
   for (const [name, label, cls] of BUTTONS) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `ph-b ${cls || ''}`;
+    b.className = `r2btn ph-b ${cls || ''}`;
     b.textContent = label;
     let id = null;
     b.addEventListener('pointerdown', async (e) => {

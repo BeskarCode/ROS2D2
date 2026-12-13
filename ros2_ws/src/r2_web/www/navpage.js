@@ -119,10 +119,10 @@ subscribe('/r2/auto_mode', 'std_msgs/msg/Bool', (m) => {
   $('automode').innerHTML = `<i class="fa-solid fa-gamepad"></i>auto: ${m.data ? 'ON' : 'off'}`;
 });
 subscribe('/mega/tx', 'std_msgs/msg/String', (m) => {
-  if (m.data.startsWith('(not sent) ')) addLine('→ ' + m.data.slice(11) + '   (not sent)', 'unsent');
-  else addLine('→ ' + m.data, /^(S1|S3|MD):/.test(m.data) ? 'sound' : 'tx');
+  if (m.data.startsWith('(not sent) ')) addLine(m.data.slice(11) + '   (not sent)', 'unsent');   // → ← ✕ come from .mlog
+  else addLine(m.data, /^(S1|S3|MD):/.test(m.data) ? 'sound' : 'tx');
 });
-subscribe('/mega/log', 'std_msgs/msg/String', (m) => addLine('← ' + m.data, 'rx'));
+subscribe('/mega/log', 'std_msgs/msg/String', (m) => addLine(m.data, 'rx'));
 // without the Mega the telemetry still shows (lidar, Pico), but nothing reaches the feet
 // and there is no /odom: R2 stays drawn at the origin
 let megaConnected = false;

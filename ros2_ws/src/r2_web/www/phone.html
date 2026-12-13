@@ -50,14 +50,13 @@
   .ph-drive { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 100%; align-content: center; }
   .ph-nav { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .ph-nav h3 { margin: 0; font-size: var(--fs-s); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .ph-stick { width: min(42vw, 42vh, 190px); aspect-ratio: 1; border-radius: 50%; position: relative; touch-action: none;
-              background: radial-gradient(#1c2128, #0f1318); border: 1px solid var(--line2); }
-  .ph-knob { position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; margin: -17% 0 0 -17%; border-radius: 50%;
-             background: radial-gradient(circle at 40% 35%, #4b5563, #1f2937); border: 1px solid #6b7280; pointer-events: none; }
+  /* .r2stick, .r2knob, .r2btn (console.css) are the Remote window's: here only the phone's sizes */
+  .ph-stick { width: min(42vw, 42vh, 190px); aspect-ratio: 1; }
+  .ph-knob { width: 34%; aspect-ratio: 1; margin: -17% 0 0 -17%; pointer-events: none; }
   .ph-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-  .ph-b { min-width: 48px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line2); background: #21262d; font-weight: 700; touch-action: none; }
+  .ph-b { min-width: 48px; min-height: 44px; border-radius: 10px; font-weight: 700; }
   .ph-b.down { background: var(--blue); border-color: var(--blue); }
-  .ph-b.cross { color: #7aa2ff; } .ph-b.circle { color: #ff7b7b; }
+  .ph-b.cross { color: var(--pad-cross); } .ph-b.circle { color: var(--pad-circle); }
   .ph-limit { grid-column: 1 / -1; text-align: center; }
 
   /* Actions and modes: big buttons */
@@ -104,9 +103,9 @@
   <main>
     <section class="ph-tab" id="tab-drive">
       <div class="ph-drive">
-        <div class="ph-nav" data-pad="F"><h3>Foot</h3><div class="ph-stick" data-pad="F"><div class="ph-knob"></div></div>
+        <div class="ph-nav" data-pad="F"><h3>Foot</h3><div class="r2stick ph-stick" data-pad="F"><div class="r2knob ph-knob"></div></div>
           <div class="ph-btns"></div></div>
-        <div class="ph-nav" data-pad="D"><h3>Dome</h3><div class="ph-stick" data-pad="D"><div class="ph-knob"></div></div>
+        <div class="ph-nav" data-pad="D"><h3>Dome</h3><div class="r2stick ph-stick" data-pad="D"><div class="r2knob ph-knob"></div></div>
           <div class="ph-btns"></div></div>
         <p class="ph-limit ph-muted" id="ph-limit"></p>
       </div>

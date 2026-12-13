@@ -46,3 +46,23 @@ test('www follows the conventions (warn only)', (t) => {
 function fileURLToPathDir() {
   return decodeURIComponent(WWW.pathname).replace(/^\/([A-Za-z]:)/, '$1');
 }
+
+/** Every z-index in www/*.css, *.html, *.js that is not a layer token (var(--z-…)): 'file:line'[]. */
+export function zIndexLiterals(dir = fileURLToPathDir()) {
+  const out = [];
+  for (const file of readdirSync(dir).filter((f) => /\.(css|html|js)$/.test(f))) {
+    const text = readFileSync(join(dir, file), 'utf8');
+    const res = [/z-index\s*:(?!\s*var\(--z-)/g, /\.zIndex\s*=(?!\s*['"`]var\(--z-)/g];
+    for (const re of res) for (const m of text.matchAll(re)) {
+      out.push(`${file}:${lineOf(text, m.index)}`);
+    }
+  }
+  return out;
+}
+
+test('no page injects its own <style> from JS', () => {
+  // a CSS block in a template literal: a `{` that is not a `${` interpolation
+  const inj = ['dialog.js', 'savekey.js', 'offline.js', 'remote.js'].filter((f) => /createElement\('style'\)|\.textContent = `[^`]*[^$`]\{/.test(src(f)));
+  assert.deepEqual(inj, []);
+});
+test('every z-index uses a layer token', () => assert.deepEqual(zIndexLiterals(), []));   // in www/*.css, *.html, *.js

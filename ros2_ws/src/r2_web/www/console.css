@@ -11,6 +11,13 @@
   --r-s: 4px; --r: 6px; --r-l: 10px;                         /* corner radius */
   --tap: 44px;                                               /* smallest touch target */
   --z-overlay: 50; --z-modal: 100; --z-remote: 8000; --z-offline: 9000; --z-toast: 10000;   /* layers */
+  --z-raised: 2; --z-tip: 3;     /* inside their own box: a panel over a canvas, a tooltip over a board */
+  --toast-bg: #1f2630; --toast-line: #3d4652; --log-time: #5c6573;
+  /* the virtual controller (Remote window and phone view) */
+  --pad-btn: #21262d; --pad-btn-down: #30363d; --pad-cross: #7aa2ff; --pad-circle: #ff7b7b;
+  --stick-in: #1c2128; --stick-out: #0f1318; --knob-hi: #4b5563; --knob-lo: #1f2937; --knob-line: #6b7280;
+  /* the sensor types (the same values as SENSOR_COLOURS and OFF_COLOUR in palette.js) */
+  --s-lidar: #39c5cf; --s-tof: #a371f7; --s-sonar: #f0b429; --s-tof-off: #9aa3ad; --s-sonar-off: #5c6570;
   --fs: 14px;        /* normal text */
   --fs-s: 12px;      /* secondary text: labels, help, pills, units */
   --gap: 10px;       /* between cards and round the page */
@@ -96,3 +103,168 @@ dialog.r2modal > h3 { margin: 0; padding: 12px 18px; font-size: 15px; display: f
 dialog.r2modal .r2modal-x { margin-left: auto; background: none; border: none; color: var(--muted); font-size: 16px; padding: 2px 6px; }
 dialog.r2modal .r2modal-x:hover { color: var(--text); }
 dialog.r2modal > .body { padding: 14px 18px 18px; overflow: auto; }
+
+/* ---- keyboard focus: the same ring everywhere ---- */
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* ---- shared components: one definition each (the lint checks no page redefines .seg/.stat/.toolbar) ---- */
+/* buttons side by side as one control */
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin: 0; }
+.seg button + button { margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+/* the automatic modes picker (Console and Navigation, modepick.js) */
+.modepick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.modepick .mp-label { color: var(--muted); font-size: var(--fs-s); }
+.modepick .mp-state { font-size: var(--fs-s); color: var(--muted); }
+.modepick .mp-state.ok { color: var(--green); font-weight: 600; }
+/* a number with its label (.v value, .l label): boxed tiles, or .stats.cells joined along a card's foot */
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.stat .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .v small { font-size: var(--fs-s); font-weight: 400; color: var(--muted); }
+.stat .l { color: var(--muted); font-size: var(--fs-s); }
+.stat.warn .v { color: var(--amber); } .stat.bad .v { color: var(--red); }
+.stats.cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1px;
+               background: var(--line); border-top: 1px solid var(--line); }
+.stats.cells .stat { background: var(--panel); border: 0; border-radius: 0; padding: 10px 14px; }
+.stats.cells .stat .v { font-weight: 400; }
+.stats.cells .stat .l { text-transform: uppercase; letter-spacing: .8px; }
+/* a row of tools along a card's foot */
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); flex: none; }
+/* left / right speed, centred (the dome on the Console) */
+.speedbar { position: relative; height: 10px; margin: 12px 14px 4px; background: var(--line); border-radius: 5px; }
+.speedbar .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: var(--muted); }
+.speedbar .fill { position: absolute; top: 0; bottom: 0; background: var(--blue); border-radius: 5px; }
+/* Save and its status at the foot of a page */
+.savebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
+/* a small state label */
+.badge { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: var(--fs-s); white-space: nowrap; }
+.badge.ok, .badge.online { background: rgba(63,185,80,.15); color: var(--green); }
+.badge.sim { background: rgba(59,130,246,.15); color: var(--blue); }
+.badge.bad, .badge.offline { background: rgba(248,81,73,.15); color: var(--red); }
+.badge.wait { background: rgba(139,148,158,.15); color: var(--muted); }
+.badge.off { background: rgba(139,148,158,.08); color: var(--muted); opacity: .8; }
+/* the Mega's lines (Console and Navigation): one colour scheme */
+.mlog { font: 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.mlog > div { white-space: pre-wrap; word-break: break-all; }
+.mlog .tx { color: var(--text); }
+.mlog .tx::before { content: "→ "; color: var(--blue); }
+.mlog .sound { color: var(--green); }
+.mlog .sound::before { content: "→ "; color: var(--blue); }
+.mlog .rx { color: var(--muted); }
+.mlog .rx::before { content: "← "; color: var(--green); }
+.mlog .sim { color: var(--amber); }
+.mlog .sim::before { content: "→ "; color: var(--amber); }
+.mlog .unsent { color: var(--red); }
+.mlog .unsent::before { content: "✕ "; }
+.mlog .info { color: var(--muted); }
+.mlog .t { color: var(--log-time); margin-right: 8px; }
+.mlog .n { color: var(--muted); margin-left: 6px; }
+
+/* ---- the console's confirmation window (dialog.js) ---- */
+dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-radius: 12px; border: 1px solid var(--line2);
+  background: var(--panel); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  box-shadow: 0 16px 48px rgba(0,0,0,.6); }
+dialog.r2dlg::backdrop { background: rgba(1,4,9,.65); }
+.r2dlg h3 { margin: 0; padding: 14px 18px; font-size: 15px; display: flex; gap: 10px; align-items: center;
+  border-bottom: 1px solid var(--line); }
+.r2dlg .body { padding: 14px 18px; }
+.r2dlg .body p { margin: 0 0 10px; }
+.r2dlg .warn { color: var(--amber); display: flex; gap: 8px; align-items: baseline; }
+.r2dlg .acts { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.r2dlg button { background: var(--line); color: var(--text); border: 1px solid var(--line2); border-radius: 6px; padding: 6px 14px;
+  font: inherit; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.r2dlg button:hover { filter: brightness(1.15); }
+.r2dlg button.primary { background: var(--blue); border-color: var(--blue); }
+.r2dlg input { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--text); border: 1px solid var(--line2);
+  border-radius: 6px; padding: 8px 10px; font: inherit; }
+
+/* ---- the message floating at the bottom (savekey.js toast): above everything ---- */
+.r2toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); z-index: var(--z-toast);
+  max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px; font: 14px system-ui, sans-serif;
+  display: flex; gap: 10px; align-items: center; color: var(--text); background: var(--toast-bg); border: 1px solid var(--toast-line);
+  box-shadow: 0 8px 28px rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; }
+.r2toast.show { opacity: 1; transform: translate(-50%, 0); }
+.r2toast.ok { border-color: var(--green); } .r2toast.ok i { color: var(--green); }
+.r2toast.warn { border-color: var(--amber); } .r2toast.warn i { color: var(--amber); }
+.r2toast.bad { border-color: var(--red); } .r2toast.bad i { color: var(--red); }
+@media (prefers-reduced-motion: reduce) { .r2toast { transition: none; } }
+
+/* ---- the cover while the Pi does not answer (offline.js) ---- */
+.r2off { position: fixed; inset: 0; z-index: var(--z-offline); display: grid; place-items: center; padding: 16px;
+  background: rgba(1,4,9,.78); backdrop-filter: blur(2px); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.r2off[hidden] { display: none; }
+.r2off .card { max-width: 440px; width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line2);
+  border-radius: 12px; padding: 20px 22px; box-shadow: 0 16px 48px rgba(0,0,0,.6); text-align: center; }
+.r2off h3 { margin: 6px 0 8px; font-size: 17px; }
+.r2off .big { font-size: 30px; color: var(--amber); }
+.r2off p { margin: 6px 0; color: var(--muted); }
+.r2off .what { color: var(--text); }
+.r2off button { width: auto; margin: 12px auto 0; background: var(--line); color: var(--text); border: 1px solid var(--line2); border-radius: 6px;
+  padding: 6px 14px; font: inherit; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+
+/* ---- the virtual controller, shared by the Remote window and the phone view: stick, knob, buttons ---- */
+.r2stick { position: relative; border-radius: 50%; background: radial-gradient(var(--stick-in), var(--stick-out));
+           border: 1px solid var(--line2); touch-action: none; }
+.r2knob { position: absolute; left: 50%; top: 50%; border-radius: 50%;
+          background: radial-gradient(circle at 40% 35%, var(--knob-hi), var(--knob-lo)); border: 1px solid var(--knob-line); }
+.r2btn { border: 1px solid var(--line2); background: var(--pad-btn); color: var(--text); cursor: pointer; user-select: none; touch-action: none; }
+
+/* ---- the Remote window (remote.js) ---- */
+.r2rbtn.open { color: #fff !important; background: var(--blue) !important; border-color: var(--blue) !important; }
+.r2remote { position: fixed; left: 50%; top: 110px; transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); z-index: var(--z-remote);
+  background: var(--panel); color: var(--text); border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,.6);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.r2remote[hidden] { display: none; }
+.r2remote .r2r-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: move; user-select: none; touch-action: none; }
+.r2remote .r2r-bar b { font-size: var(--fs); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.r2remote .r2r-bar .r2r-x { margin-left: auto; background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+.r2remote .r2r-pads { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px; }
+@media (max-width: 640px) { .r2remote .r2r-pads { grid-template-columns: 1fr; } }
+.r2remote .r2r-pad { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 14px; }
+.r2remote .r2r-pad.r2r-off { opacity: .5; pointer-events: none; }
+.r2remote h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 8px; font-size: var(--fs); }
+.r2remote .r2r-chip { font-size: var(--fs-s); padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--muted); font-weight: 400; }
+.r2remote .r2r-chip.r2r-virtual { color: var(--green); background: rgba(63,185,80,.12); }
+.r2remote .r2r-chip.r2r-real { color: var(--yellow); background: rgba(255,214,10,.12); }
+.r2remote .r2r-warn { display: none; font-size: var(--fs-s); color: var(--yellow); border: 1px solid rgba(255,214,10,.5); border-radius: 6px; padding: 5px 8px; margin: 0 0 8px; }
+.r2remote .r2r-pad.r2r-real .r2r-warn { display: block; }
+.r2remote .r2r-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; align-items: center; justify-items: center; }
+.r2remote .r2r-shoulders, .r2remote .r2r-faces { grid-column: 1 / -1; display: flex; gap: 10px; }
+.r2remote .r2r-b { position: relative; min-width: 44px; height: 34px; padding: 0 10px; border-radius: 8px; font: 600 13px system-ui; overflow: hidden; }
+.r2remote .r2r-b.r2r-round { width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; }
+.r2remote .r2r-b.r2r-down { background: var(--pad-btn-down); transform: scale(.96); }
+.r2remote .r2r-b.r2r-hold, .r2remote .r2r-knob.r2r-hold { background: rgba(255,214,10,.18); border-color: var(--yellow); color: var(--yellow); box-shadow: 0 0 10px rgba(255,214,10,.45); }
+.r2remote .r2r-b.r2r-hold::after { content: 'HOLD'; position: absolute; left: 0; right: 0; bottom: 1px; font-size: 8px; letter-spacing: 1px; }
+.r2remote .r2r-b .r2r-fill { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--yellow); }
+.r2remote .r2r-b.r2r-down .r2r-fill { width: 100%; transition: width .6s linear; }
+.r2remote .r2r-b.r2r-sent { background: rgba(63,185,80,.25); border-color: var(--green); }
+.r2remote .r2r-cross { color: var(--pad-cross); } .r2remote .r2r-circle { color: var(--pad-circle); } .r2remote .r2r-ps { font-size: var(--fs-s); }
+.r2remote .r2r-stickbox { width: 130px; height: 130px; }
+.r2remote .r2r-knob { width: 54px; height: 54px; margin: -27px 0 0 -27px; cursor: grab; display: grid; place-items: center;
+  font: 600 10px system-ui; color: var(--muted); touch-action: none; }
+.r2remote .r2r-dpad { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 34px); gap: 3px; }
+.r2remote .r2r-dpad .r2r-b { min-width: 0; width: 38px; height: 34px; padding: 0; }
+.r2remote .r2r-help { margin: 0 14px 14px; font-size: var(--fs-s); color: var(--muted); }
+.r2remote .r2r-other { display: none; margin: 8px 14px 0; padding: 6px 10px; border-radius: 6px; font-size: var(--fs-s);
+  color: var(--amber); border: 1px solid var(--amber); }
+.r2remote.r2r-isother .r2r-other { display: block; }
+.r2remote.r2r-isother .r2r-pads, .r2remote.r2r-isother .r2r-slist { opacity: .45; pointer-events: none; }
+.r2remote .r2r-tabs { display: flex; gap: 4px; padding: 8px 14px 0; }
+.r2remote .r2r-tabs button { background: transparent; border: 1px solid transparent; color: var(--muted); border-radius: 6px;
+  padding: 5px 12px; font: inherit; font-size: var(--fs); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.r2remote .r2r-tabs button:hover { background: var(--line); color: var(--text); }
+.r2remote .r2r-tabs button.r2r-on { background: var(--line); border-color: var(--line2); color: var(--text); }
+.r2remote .r2r-short { padding: 10px 14px 14px; }
+.r2remote .r2r-sfind { width: 100%; box-sizing: border-box; margin: 0 0 8px; background: var(--bg); color: var(--text);
+  border: 1px solid var(--line2); border-radius: 6px; padding: 6px 10px; font: inherit; font-size: var(--fs); }
+.r2remote .r2r-slist { max-height: min(52vh, 420px); overflow: auto; display: grid; gap: 4px; }
+.r2remote .r2r-sgroup { font-size: var(--fs-s); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 0 2px; }
+.r2remote .r2r-srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--text); font: inherit;
+  font-size: var(--fs); cursor: pointer; }
+.r2remote .r2r-srow:hover:not(:disabled) { border-color: var(--blue); }
+.r2remote .r2r-srow:disabled { opacity: .5; cursor: default; }
+.r2remote .r2r-srow.r2r-sent { border-color: var(--green); background: rgba(63,185,80,.12); }
+.r2remote .r2r-srow .r2r-keys { color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
+.r2remote .r2r-sstat { min-height: 1.3em; margin: 8px 0 0; font-size: var(--fs-s); color: var(--muted); }

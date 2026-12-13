@@ -28,7 +28,6 @@
   #view3d canvas { display:block; width:100%; height:100%; }
   #view3d .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); }
   .hint { color:var(--muted); font-size: var(--fs-s); padding:4px 12px; }
-  .bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 12px; border-top:1px solid var(--line); flex:none; }
   .readings { padding:8px 12px; display:grid; gap:5px; flex:none; }
   .late { margin:8px 12px 0; padding:6px 10px; border-radius:6px; background:rgba(248,81,73,.15); color:var(--red); font-weight:700; font-size: var(--fs); }
   .rd.old .fill, .rd.old .raw { visibility:hidden; }
@@ -43,17 +42,7 @@
   .rd b { text-align:right; font-variant-numeric:tabular-nums; }
   .navstate { padding:8px 12px; border-top:1px solid var(--line); font-size: var(--fs); flex:none; }
   .navstate .big { font-size:16px; font-weight:700; }
-  .log { font:12px/1.5 ui-monospace,Consolas,monospace; padding:8px 12px; flex:1; min-height:80px; overflow:auto; background:var(--canvas); }
-  .log .tx { color:#79c0ff; } .log .unsent { color:var(--amber); } .log .rx { color:var(--muted); } .log .info { color:var(--muted); }
-  .log .sound { color:var(--green); }
-  .seg { display:inline-flex; }
-  .seg button { border-radius:0; margin:0; }
-  .seg button:first-child { border-radius:6px 0 0 6px; } .seg button:last-child { border-radius:0 6px 6px 0; }
-  .seg button.on { background:var(--blue); border-color:var(--blue); color:#fff; }
-  .modepick { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-  .modepick .mp-label { color:var(--muted); font-size: var(--fs-s); }
-  .modepick .mp-state { font-size: var(--fs-s); color:var(--muted); }
-  .modepick .mp-state.ok { color:var(--green); font-weight:600; }
+  #log { padding:8px 12px; flex:1; min-height:80px; overflow:auto; background:var(--canvas); }   /* its lines: .mlog in console.css */
   #settings details { border-top:1px solid var(--line); }
   #settings summary { padding:8px 12px; cursor:pointer; font-size: var(--fs); font-weight:600; display:flex; gap:10px; align-items:center; }
   #settings summary .st { font-weight:400; color:var(--muted); font-size: var(--fs-s); }
@@ -91,7 +80,7 @@
     <h2><span><i class="fa-solid fa-route"></i>Navigation</span><span class="v" id="pose">–</span></h2>
     <canvas id="map" width="900" height="600"></canvas>
     <div class="hint" id="maphint">Click the floor to send R2 there.</div>
-    <div class="bar">
+    <div class="toolbar">
       <button id="cancel" title="Forget the goal: R2 stops heading there"><i class="fa-solid fa-xmark"></i>Cancel goal</button>
       <span class="simonly"><button id="stickbtn" title="Simulated touch of the foot stick: the controller takes over"><i class="fa-solid fa-gamepad"></i>Take control</button></span>
       <span class="simonly"><button id="reset" title="Put the simulated room back as it was"><i class="fa-solid fa-rotate-left"></i>Reset room</button>
@@ -101,8 +90,8 @@
       <label class="chk"><input type="checkbox" id="rays" checked><i class="fa-solid fa-wifi"></i>sensor beams</label>
       <label class="chk"><input type="checkbox" id="trail" checked><i class="fa-solid fa-shoe-prints"></i>trail</label>
     </div>
-    <div class="bar" id="modepick"></div>
-    <div class="bar">
+    <div class="toolbar" id="modepick"></div>
+    <div class="toolbar">
       <span class="simonly"><label class="chk" title="Load a room: R2 goes back to its start"><i class="fa-solid fa-house"></i><select id="room"></select></label></span>
     </div>
     <div id="settings"></div>
@@ -111,7 +100,7 @@
   <section class="card" id="c-3d">
     <h2><span><i class="fa-solid fa-cube"></i>R2 in 3D</span><span class="v">lidar point cloud + sensor cones</span></h2>
     <div id="view3d"><div class="msg">3D view</div></div>
-    <div class="bar" id="bar3d"></div>
+    <div class="toolbar" id="bar3d"></div>
   </section>
 
   <section class="card" id="c-tele">
@@ -120,7 +109,7 @@
     <div class="readings" id="readings"></div>
     <div class="navstate" id="navstate"></div>
     <h2 style="border-top:1px solid var(--line)"><span><i class="fa-solid fa-microchip"></i>Mega</span><span class="v" id="megahint">–</span></h2>
-    <div class="log" id="log"></div>
+    <div class="mlog" id="log"></div>
   </section>
 </main>
 <script type="module" src="navpage.js"></script>
