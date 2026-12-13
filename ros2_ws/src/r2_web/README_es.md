@@ -6,7 +6,9 @@ La consola web de ROS2D2, en `http://<pi>:8080`. Cómo se usa está en el
 [manual](../../../MANUAL_es.md) ([English](../../../MANUAL.md)); aquí, cómo está hecha.
 
 - **`www/`**: las páginas (Console, Navigation, Setup) y sus scripts, módulos ES sin paso de
-  compilación. Hablan con ROS por **rosbridge** (`ws://<pi>:9090`): topics y servicios directamente
+  compilación. Hablan con ROS por **rosbridge**, que solo escucha dentro de la Pi (`127.0.0.1:9090`): las
+  páginas llegan a él por el relé del servidor web, en el mismo origen, `ws://<pi>:8080/rosbridge`
+  (`r2_web/ws_relay.py`, que rechaza las páginas de otros sitios): topics y servicios directamente
   desde el navegador, y solo los de `r2_web/rosbridge_allow.py` (rosbridge rechaza el resto;
   `test/test_rosbridge_allow.py` falla si una página usa un nombre que no está). `console.css` tiene los colores y tamaños comunes; la lógica sin página
   (formatos, el mando del Remote, los atajos, las cuentas de los sensores...) va en sus propios

@@ -2,8 +2,9 @@
 """R2 web console: serves the page that shows the cameras, their faces and a 3D R2
 whose dome turns with /dome/speed_cmd, plus the camera setup page.
 
-The pages talk to ROS through rosbridge (ws://<pi>:9090), so this node only serves files
-and a small HTTP API for what ROS topics cannot do:
+The pages talk to ROS through rosbridge, which only listens inside the Pi (127.0.0.1:9090): they
+reach it through this server, GET /rosbridge (same origin, ws_relay.py). Otherwise this node only
+serves files and a small HTTP API for what ROS topics cannot do:
 
   GET  /api/cameras   the USB cameras plugged in (stable path, name, sizes they offer),
                       the cameras in use and the cameras.yaml text in use
@@ -62,6 +63,7 @@ import functools
 import glob
 import json
 import os
+import socket
 import subprocess
 import threading
 import time
@@ -98,6 +100,7 @@ from r2_web.domecam_ota import MAX_FIRMWARE, DomecamOta, base_url
 from r2_web.http_body import MAX_BODY, BadBody, body_length, origin_ok, own_names
 from r2_web.http_cache import cache_control, etag
 from r2_web.ws_probe import probe
+from r2_web.ws_relay import PATH as RELAY_PATH, relay, upgrade_ok, upstream_request
 from r2_web.heartbeat import heartbeat_json
 from r2_web import wifi_api
 from r2_web.sensors_api import save_sensors, sensors_payload, set_enabled
@@ -143,6 +146,7 @@ class Handler(SimpleHTTPRequestHandler):
     # Content-Length: _json, the files, the errors); an idle connection is closed after 30 s
     protocol_version = "HTTP/1.1"
     timeout = 30
+    ws_port = 9090          # rosbridge, inside the Pi: GET /rosbridge relays to it
     default_config = ""
     sensors_default = ""
     nav_default = ""
@@ -215,7 +219,38 @@ class Handler(SimpleHTTPRequestHandler):
         why = {"busy": "already updating a camera", "blocked": "stop the automatic mode first"}
         return (200, {"ok": True}) if res == "ok" else (409, {"error": why.get(res, res)})
 
+    def _rosbridge(self):
+        """GET /rosbridge: the page's WebSocket, relayed to rosbridge inside the Pi (ws_relay.py)."""
+        code, why = upgrade_ok(self.headers, own_names(a["ip"] for a in addresses()))
+        if code:
+            self.close_connection = True
+            return self._json(code, {"error": why})
+        try:
+            up = socket.create_connection(("127.0.0.1", Handler.ws_port), timeout=3)
+        except OSError:
+            self.close_connection = True
+            return self._json(502, {"error": "rosbridge is not running"})
+        self.close_connection = True
+        try:
+            up.settimeout(None)
+            up.sendall(upstream_request(self.headers, Handler.ws_port))
+            self.connection.setblocking(False)       # whatever the reader already took past the request
+            try:
+                extra = self.rfile.peek(65536) or b""
+            except (BlockingIOError, OSError):
+                extra = b""
+            self.connection.settimeout(None)         # the 30 s timeout would cut a quiet socket
+            if extra:
+                up.sendall(self.rfile.read(len(extra)))
+            relay(self.connection, up)
+        except OSError:
+            pass
+        finally:
+            up.close()
+
     def do_GET(self):
+        if self.path.split("?")[0] == RELAY_PATH:
+            return self._rosbridge()
         if self.path.split("?")[0] == "/api/nav":
             return self._json(200, nav_payload(self.nav_default, NAV_USER_CONFIG))
         if self.path.split("?")[0] == "/api/modes":
@@ -416,6 +451,7 @@ class WebServerNode(Node):
         # rosbridge watchdog: a heartbeat every second, and every 15 s a check that rosbridge
         # still passes it on (it can stay alive and silent after an rclpy race when a page closes)
         self.declare_parameter("ws_port", 9090)
+        Handler.ws_port = self.get_parameter("ws_port").value
         self.pub_heartbeat = self.create_publisher(String, "/web/heartbeat", 1)
         # The heartbeat also says how long ago the last /scan came, for the status bar's lidar pill:
         # the pages subscribed to /scan just for that, and rosbridge deserialized all 10 scans a

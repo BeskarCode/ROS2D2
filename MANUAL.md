@@ -17,8 +17,11 @@ works** at its top.
 and services the pages use: nothing else can be published, called or changed through it, and no
 action goal can be sent. Any computer on the same network can **still** move the virtual pads (within
 the 20 % stick limit, one owner at a time, and the Mega stops after 300 ms without them), change the
-navigation settings live and press STOP. rosbridge does not check where a page comes from and asks
-for no password, so use R2's own WiFi (`10.42.0.1`) or a network you trust. rosbridge must be 2.7.0
+navigation settings live and press STOP. rosbridge is not on the network: it only listens inside the
+Pi, and the pages reach it through the console's own address (`:8080/rosbridge`), which only takes
+the Pi's own pages, so a web page of another site cannot reach it. A program on the network that
+pretends to be a page is still held to that list, and there is no password, so use R2's own WiFi
+(`10.42.0.1`) or a network you trust. rosbridge must be 2.7.0
 or newer: an older one is not started (the console then does not connect); update it with
 `sudo apt-get install --only-upgrade ros-${ROS_DISTRO}-rosbridge-suite`.
 

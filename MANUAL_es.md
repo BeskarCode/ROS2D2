@@ -17,8 +17,11 @@ tarjeta o pestaña tiene arriba un **How it works** plegado.
 servicios que usan las páginas: por él no se puede publicar, llamar ni cambiar nada más, ni mandar
 objetivos de acción. Cualquier equipo de la misma red **todavía** puede mover los pads virtuales (con
 el límite del 20 % en los sticks, un dueño a la vez, y el Mega para a los 300 ms sin ellos), cambiar
-los ajustes de navegación en vivo y pulsar STOP. rosbridge no mira de dónde viene la página ni pide
-contraseña, así que usa la WiFi propia de R2 (`10.42.0.1`) o una red de confianza. rosbridge tiene que
+los ajustes de navegación en vivo y pulsar STOP. rosbridge no está en la red: solo escucha dentro de
+la Pi, y las páginas llegan a él por la propia dirección de la consola (`:8080/rosbridge`), que solo
+acepta las páginas de la Pi, así que una web de otro sitio no puede alcanzarlo. Un programa de la red
+que se haga pasar por una página sigue limitado a esa lista, y no hay contraseña, así que usa la WiFi
+propia de R2 (`10.42.0.1`) o una red de confianza. rosbridge tiene que
 ser la 2.7.0 o posterior: una anterior no se arranca (y la consola no conecta); se actualiza con
 `sudo apt-get install --only-upgrade ros-${ROS_DISTRO}-rosbridge-suite`.
 

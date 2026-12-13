@@ -11,11 +11,11 @@ import { MODELS, loadModel } from './models.js';
 import { picoPill } from './picostate.js';
 import { MODE_LABELS } from './modesform.js';
 import { createModePick } from './modepick.js';
-import { connect as connectBridge } from './rosbridge.js';
+import { connect as connectBridge, wsUrl } from './rosbridge.js';
 import { showStream, stopStream } from './mjpeg.js';
 
 const params = new URLSearchParams(location.search);
-const WS_URL = params.get('ws') || `ws://${location.hostname || 'localhost'}:9090`;
+const WS_URL = params.get('ws') || wsUrl();
 // Pictures come from web_video_server as MJPEG (a plain <img>); rosbridge only carries data
 const VIDEO = (topic) => `http://${location.hostname || 'localhost'}:${params.get('video') || 8081}` +
   `/stream?topic=${topic}&type=ros_compressed&qos_profile=sensor_data`;

@@ -1,5 +1,6 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-"""Web console: rosbridge (ws :9090), the page server (http :8080) and web_video_server
+"""Web console: rosbridge (ws :9090, only inside the Pi: the pages reach it through the page
+server's same-origin relay, ws://<pi>:8080/rosbridge), the page server (http :8080) and web_video_server
 (http :8081), which sends the cameras' JPEG pictures to the browser as MJPEG without
 re-encoding them: far lighter than passing them through rosbridge.
 
@@ -44,7 +45,7 @@ def _rosbridge(context):
         # launch starts it again
         Node(package="rosbridge_server", executable="rosbridge_websocket", name="rosbridge_websocket",
              parameters=[{"port": ParameterValue(LaunchConfiguration("ws_port"), value_type=int),
-                          "address": "", "url_path": "/", **as_str(ws)}],
+                          "address": "127.0.0.1", "url_path": "/", **as_str(ws)}],
              respawn=True, output="screen"),
         Node(package="rosapi", executable="rosapi_node", name="rosapi",
              parameters=[{**as_str(rosapi), "params_timeout": 5.0}], respawn=True),

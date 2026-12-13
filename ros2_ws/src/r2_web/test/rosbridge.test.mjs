@@ -92,3 +92,10 @@ test('leaving the page lets every topic go at once, and back from the browser ca
   fire('pageshow', { persisted: true });
   assert.ok(ws.sent.slice(mid).some((m) => m.op === 'subscribe' && m.topic === '/nav/state'));
 });
+
+test('the socket goes to the web server, same origin, not to :9090', () => {
+  assert.equal(rb.wsUrl({ protocol: 'http:', host: 'r2pi:8080' }), 'ws://r2pi:8080/rosbridge');
+  assert.equal(rb.wsUrl({ protocol: 'https:', host: 'r2pi.local' }), 'wss://r2pi.local/rosbridge');
+  assert.equal(sockets[0].url, 'ws://localhost:8080/rosbridge');      // the fake location has no host: the default
+  assert.ok(sockets.every((s) => s.url === sockets[0].url));          // every reconnect goes to the same place
+});

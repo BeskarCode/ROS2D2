@@ -6,7 +6,9 @@ The ROS2D2 web console, on `http://<pi>:8080`. How to use it is in the
 [user manual](../../../MANUAL.md) ([castellano](../../../MANUAL_es.md)); this is how it is made.
 
 - **`www/`**: the pages (Console, Navigation, Setup) and their scripts, plain ES modules with no
-  build step. They talk to ROS through **rosbridge** (`ws://<pi>:9090`): topics and services straight
+  build step. They talk to ROS through **rosbridge**, which only listens inside the Pi (`127.0.0.1:9090`): the
+  pages reach it through the web server's same-origin relay, `ws://<pi>:8080/rosbridge`
+  (`r2_web/ws_relay.py`, which refuses other sites' pages): topics and services straight
   from the browser, and only the ones in `r2_web/rosbridge_allow.py` (rosbridge refuses the rest;
   `test/test_rosbridge_allow.py` fails if a page uses a name that is not there). `console.css` holds the shared colours and sizes; the logic with no page in it
   (formatting, the remote's pad, the shortcuts, the sensor maths...) is in its own modules, tested

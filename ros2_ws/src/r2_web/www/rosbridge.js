@@ -4,7 +4,12 @@
 import { reportRos } from './offline.js';
 import { topicWants } from './subthrottle.js';
 
-const WS_URL = `ws://${location.hostname || 'localhost'}:9090`;
+/** rosbridge only listens inside the Pi: the page reaches it through its own web server (the
+ *  relay of r2_web/ws_relay.py), same host and port as the page. */
+export function wsUrl(loc = location) {
+  return `${loc.protocol === 'https:' ? 'wss' : 'ws'}://${loc.host || 'localhost:8080'}/rosbridge`;
+}
+const WS_URL = wsUrl();
 
 let ws = null;
 let callId = 0;
