@@ -13,6 +13,15 @@ the console) opens this manual on GitHub, in a new tab, at the part about the pa
 on. Every button has a tooltip: hold the mouse over it, and each card or tab has a folded **How it
 works** at its top.
 
+**Network and safety.** The pages talk to ROS through rosbridge, which only lets through the topics
+and services the pages use: nothing else can be published, called or changed through it, and no
+action goal can be sent. Any computer on the same network can **still** move the virtual pads (within
+the 20 % stick limit, one owner at a time, and the Mega stops after 300 ms without them), change the
+navigation settings live and press STOP. rosbridge does not check where a page comes from and asks
+for no password, so use R2's own WiFi (`10.42.0.1`) or a network you trust. rosbridge must be 2.7.0
+or newer: an older one is not started (the console then does not connect); update it with
+`sudo apt-get install --only-upgrade ros-${ROS_DISTRO}-rosbridge-suite`.
+
 The pills next to the menu are the same on every page and say how things are: **ROS** (the
 console's link to ROS), the **Mega**, the **Navs** (which controller the Mega has on each slot, foot
 and dome: `real`, `virtual` from the Remote window or the phone, or `none`), the **Pico** board (its firmware version), the **Lidar**, the

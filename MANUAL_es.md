@@ -13,6 +13,15 @@ con ↗: sale de la consola) abre este manual (en inglés) en GitHub, en otra pe
 página o pestaña en la que estás. Todos los botones tienen una ayuda: deja el ratón encima; y cada
 tarjeta o pestaña tiene arriba un **How it works** plegado.
 
+**Red y seguridad.** Las páginas hablan con ROS por rosbridge, que solo deja pasar los topics y
+servicios que usan las páginas: por él no se puede publicar, llamar ni cambiar nada más, ni mandar
+objetivos de acción. Cualquier equipo de la misma red **todavía** puede mover los pads virtuales (con
+el límite del 20 % en los sticks, un dueño a la vez, y el Mega para a los 300 ms sin ellos), cambiar
+los ajustes de navegación en vivo y pulsar STOP. rosbridge no mira de dónde viene la página ni pide
+contraseña, así que usa la WiFi propia de R2 (`10.42.0.1`) o una red de confianza. rosbridge tiene que
+ser la 2.7.0 o posterior: una anterior no se arranca (y la consola no conecta); se actualiza con
+`sudo apt-get install --only-upgrade ros-${ROS_DISTRO}-rosbridge-suite`.
+
 Las píldoras junto al menú son las mismas en todas las páginas y dicen cómo están las cosas: **ROS**
 (el enlace de la consola con ROS), el **Mega**, los **Navs** (qué mando tiene el Mega en cada hueco,
 foot y dome: `real`, `virtual` desde la ventana Remote o el móvil, o `none` si no hay), la placa de la **Pico** (con su versión de firmware),

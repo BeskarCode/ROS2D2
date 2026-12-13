@@ -222,15 +222,14 @@ function setCameras(list) {
     c.tile.querySelector('img').alt = `camera ${i + 1} with detected faces`;
     showStream(c.tile.querySelector('img'), VIDEO(`/cameras/${c.name}/faces/image`));
     box.append(c.tile);
-    const base = `/cameras/${c.name}`;
     // One faces message per picture the detector handled: it counts the fps and tells
     // when a camera stops (unplugged)
-    subscribe(`${base}/faces`, 'vision_msgs/msg/Detection2DArray', (m) => {
+    subscribe(`/cameras/${c.name}/faces`, 'vision_msgs/msg/Detection2DArray', (m) => {
       c.frames++;
       c.lastFrame = performance.now();
       onFaces(c, m);
     });
-    subscribe(`${base}/camera_info`, 'sensor_msgs/msg/CameraInfo', (m) => { c.width = m.width; }, 2000);
+    subscribe(`/cameras/${c.name}/camera_info`, 'sensor_msgs/msg/CameraInfo', (m) => { c.width = m.width; }, 2000);
   });
   // Pixelate is remembered in this browser and put back after ROS2D2 restarts
   if (cams.length) getParams(detector(cams[0]), ['pixelate'], (v) => {
