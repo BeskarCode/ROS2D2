@@ -73,6 +73,21 @@ def parse_pidstat(text):
     return list(rows.values())
 
 
+def fill_rss(rows, proc="/proc"):
+    """pidstat -r only lists the processes that page-faulted during the sample: the others get their
+    resident memory from /proc/<pid>/status (a process that has gone keeps 0)."""
+    for r in rows:
+        if r["rss_kb"]:
+            continue
+        try:
+            with open(os.path.join(proc, str(r["pid"]), "status"), encoding="utf-8") as f:
+                m = re.search(r"^VmRSS:\s*(\d+)\s*kB", f.read(), re.M)
+            r["rss_kb"] = int(m.group(1)) if m else 0
+        except OSError:
+            pass
+    return rows
+
+
 def parse_topic_hz(text):
     rates = re.findall(r"average rate:\s*([0-9.]+)", text)
     return float(rates[-1]) if rates else None
@@ -158,6 +173,7 @@ def main(argv=None):
     cmds = commands(a.seconds, topics)
     procs = parse_pidstat(subprocess.run(cmds[0], capture_output=True, text=True,
                                          env=dict(env, LC_ALL="C")).stdout)
+    fill_rss(procs)
     rates = {}
     for t, c in zip(topics, cmds[1:]):
         rates[t] = parse_topic_hz(subprocess.run(c, capture_output=True, text=True, env=env).stdout)

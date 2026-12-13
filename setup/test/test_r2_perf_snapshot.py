@@ -61,3 +61,12 @@ def test_board_reads_model_and_ram(tmp_path):
     (tmp_path / "meminfo").write_text("MemTotal:        3884108 kB\n")
     assert p.board(str(tmp_path / "model"), str(tmp_path / "meminfo")) == \
         {"model": "Raspberry Pi 4 Model B Rev 1.4", "mem_total_kb": 3884108}
+
+
+def test_rss_missing_from_pidstat_is_read_from_proc(tmp_path):
+    # pidstat -r only lists processes that page-faulted in the interval: the rest get VmRSS from /proc
+    (tmp_path / "1234").mkdir()
+    (tmp_path / "1234" / "status").write_text("Name:\tpython3\nVmRSS:\t   96512 kB\n")
+    rows = [{"pid": 1234, "cpu": 1.0, "rss_kb": 0, "label": "x"}, {"pid": 99, "cpu": 1.0, "rss_kb": 0, "label": "gone"}]
+    p.fill_rss(rows, str(tmp_path))
+    assert rows[0]["rss_kb"] == 96512 and rows[1]["rss_kb"] == 0
