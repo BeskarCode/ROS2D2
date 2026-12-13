@@ -88,6 +88,27 @@ def load_cameras(path, found=None):
     return out
 
 
+def apply_profile(params, caps):
+    """A copy with the hardware profile's fps when cameras.yaml does not write one (written wins)."""
+    out = dict(params)
+    out.setdefault("fps", caps["camera_fps"])
+    return out
+
+
+def fps_warnings(cameras, caps, path):
+    """One line per camera with an fps written above what this hardware runs (video files excepted:
+    they keep their own pace)."""
+    top = caps["camera_fps"]
+    out = []
+    for name, params in cameras.items():
+        fps = params.get("fps")
+        if fps is None or float(fps) <= top or os.path.isfile(str(params.get("source", ""))):
+            continue
+        out.append(f"{name}: fps {fps:g} in {path} is above this hardware's {top}; "
+                   f"delete the line (or set it to {top}) to use the profile")
+    return out
+
+
 def node_params(params):
     """The camera node's own parameters (without the geometry the tracker uses)."""
     out = {k: v for k, v in params.items() if k not in NOT_FOR_CAMERA_NODE}

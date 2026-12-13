@@ -27,8 +27,9 @@ pueda compensar el retraso de la cámara.
 | Parámetro | Por defecto | |
 |---|---|---|
 | `source` | `0` | `/dev/video0`, `/dev/v4l/by-id/...` o una URL `http://.../stream` |
-| `width`, `height`, `fps` | 640, 480, 30 | Solo para USB; la cámara de red decide su formato |
-| `fourcc` | `MJPG` | Formato USB; con MJPG la mayoría de webcams dan los 30 fps |
+| `width`, `height` | 640, 480 | Solo para USB; la cámara de red decide su formato |
+| `fps` | 15 (Pi 4) / 30 (Pi 5), del perfil de hardware | Solo para USB; si se escribe aquí, gana (el launch avisa si supera el perfil) |
+| `fourcc` | `MJPG` | Formato USB; con MJPG la mayoría de webcams dan todos sus fps |
 | `frame_id` | `camera` | Nombre de la cámara en el modelo del robot |
 | `rotate` | 0 | 0, 90, 180 o 270 (sentido horario) |
 | `flip` | `none` | `none`, `h`, `v` o `both` |

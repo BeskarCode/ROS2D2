@@ -13,16 +13,22 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from r2_camera.config import config_path, load_cameras, node_params
+from r2_camera.config import apply_profile, config_path, fps_warnings, load_cameras, node_params
+from r2_sensors.hardware import capabilities, detect_profile
 
 
 def camera_nodes(context):
-    cameras = load_cameras(config_path(LaunchConfiguration("config").perform(context)))
+    path = config_path(LaunchConfiguration("config").perform(context))
+    cameras = load_cameras(path)
+    caps = capabilities(detect_profile())
+    # an fps written in the file wins over the profile: say so when it asks for more than this Pi runs
+    for line in fps_warnings(cameras, caps, path):
+        print(f"[cameras.launch] WARNING {line}")
     if not cameras:
         print("[cameras.launch] no camera found (cameras.yaml is on auto and nothing is plugged in)")
     nodes = []
     for name, params in cameras.items():
-        params = node_params(params)
+        params = node_params(apply_profile(params, caps))
         nodes.append(Node(
             package="r2_camera",
             executable="camera_node",

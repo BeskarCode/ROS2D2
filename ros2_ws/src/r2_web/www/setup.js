@@ -11,6 +11,7 @@ import { createSystemTab } from './system.js';
 import { createImuTab } from './imu.js';
 import { createModesTab } from './modes.js';
 import { showStream, stopStream } from './mjpeg.js';
+import { CAMERA_FPS, capFps } from './cammode.js';
 import { onSaveKey, toast } from './savekey.js';
 import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
@@ -27,9 +28,14 @@ let cameraFile = '';
 // The camera list loads again on every rosbridge reconnect: it only speaks (status line,
 // File text) while the cameras are the section on screen
 const camStatus = (text, cls) => { if (section === 'cameras') status(text, cls); };
+let cap = CAMERA_FPS;    // the fps this Pi runs the cameras at (its hardware profile)
 async function load() {
   if (section === 'cameras') $('status').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> loading…';
   const api = await (await fetch('api/cameras')).json();
+  try {
+    const info = (await (await fetch('api/system')).json()).info;
+    cap = info?.hardware?.capabilities?.camera_fps ?? CAMERA_FPS;
+  } catch { cap = CAMERA_FPS; }
   if (api.error) return camStatus(api.error, 'bad');
   plugged = api.detected.map((d) => d.path).join('|');
   fileText = api.yaml;
@@ -68,13 +74,13 @@ async function load() {
 
 function makeRow(entry, order, found) {
   const [name, p] = entry || [null, {}];
-  const w = p.width ?? 640, h = p.height ?? 480, fps = p.fps ?? 30;
+  const w = p.width ?? 640, h = p.height ?? 480, fps = p.fps ?? cap;
   const extra = { ...p };
   for (const k of ['source', 'yaw_deg', 'hfov_deg', 'width', 'height', 'fps', 'rotate']) delete extra[k];
   return {
     use: !!entry, name, num: entry ? order : null,
     source: entry ? String(p.source) : found.source, id: found.id,
-    title: found.title, modes: found.modes, mode: `${w}x${h}@${fps}`,
+    title: found.title, modes: (found.modes || []).map((m) => capFps(m, cap)), mode: `${w}x${h}@${fps}`,
     yaw: Number(p.yaw_deg ?? 0), hfov: Number(p.hfov_deg ?? 60), rotate: Number(p.rotate ?? 0),
     extra, running: running.includes(name),
     missing: !!found.missing,

@@ -298,6 +298,10 @@ enchufada a la Pi (o en la WiFi de R2), con:
 - **points to** y **field of view**: hacia dónde mira en R2, para que el seguimiento con el dome sepa
   dónde está una cara.
 
+*Size* ofrece como mucho los fps a los que este Pi mueve las cámaras: 15 en un Pi 4 y 30 en un Pi 5. Un
+fps escrito a mano en la pestaña File sigue ganando; si supera esa cifra, ROS2D2 lo avisa en su log en
+cada arranque.
+
 Bajo la imagen de la cámara que usa R2 ven, una línea ensaya su mirada (*staring 1.2 / 2.5 s*,
 *CALLED*) sin mover nada; con el modo Gestos encendido, la misma línea dice qué gesto ve.
 

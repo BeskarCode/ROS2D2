@@ -26,6 +26,10 @@ def is_file(source):
 NETWORK_TIMEOUTS = [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 3000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3000]
 
 
+# fps when nothing sets it: the Pi 4's (the launch gives each camera its hardware profile's fps)
+DEFAULT_FPS = 15
+
+
 def open_capture(source, width, height, fps, fourcc):
     """Open a camera and ask for the given format. Returns None if it can't be opened."""
     if is_network(source) or is_file(source):

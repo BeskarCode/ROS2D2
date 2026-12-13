@@ -47,3 +47,30 @@ def test_node_params_camera_that_finds_faces_sends_video_on_demand():
     assert node_params({"source": "http://cam/stream", "detect": "camera"})["on_demand"] is True
     assert "on_demand" not in node_params({"source": 0})
     assert node_params({"source": "x", "detect": "camera", "on_demand": False})["on_demand"] is False
+
+
+def test_fps_comes_from_the_profile_unless_written():
+    import os
+    from r2_camera.config import apply_profile
+    from r2_camera.source import DEFAULT_FPS
+    from r2_sensors.hardware import capabilities
+    path = os.path.join(os.path.dirname(__file__), "..", "config", "cameras.yaml")
+    cam = load_cameras(path, found=["/dev/v4l/by-path/port1"])["cam1"]
+    assert "fps" not in cam                                        # auto no longer fixes it
+    assert DEFAULT_FPS == 15
+    assert apply_profile(cam, capabilities("pi4"))["fps"] == 15    # the user's decision for the Pi 4
+    assert apply_profile(cam, capabilities("pi5_8gb"))["fps"] == 30
+    assert apply_profile({**cam, "fps": 20}, capabilities("pi5_8gb"))["fps"] == 20
+
+
+def test_a_written_fps_above_the_profile_is_reported(tmp_path):
+    from r2_camera.config import fps_warnings
+    from r2_sensors.hardware import capabilities
+    video = tmp_path / "clip.mp4"; video.write_bytes(b"x")
+    cams = {"cam1": {"source": "/dev/v4l/by-path/port1", "fps": 30},
+            "cam2": {"source": "/dev/v4l/by-path/port2"},                 # no fps written: the profile's
+            "cam3": {"source": "/dev/v4l/by-path/port3", "fps": 15},
+            "bench": {"source": str(video), "fps": 30}}                   # a file keeps its own pace
+    w = fps_warnings(cams, capabilities("pi4"), "/home/r2/.config/ros2d2/cameras.yaml")
+    assert len(w) == 1 and w[0].startswith("cam1: fps 30 in /home/r2/.config/ros2d2/cameras.yaml is above this hardware's 15")
+    assert fps_warnings(cams, capabilities("pi5_8gb"), "x") == []

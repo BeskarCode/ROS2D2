@@ -14,6 +14,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 from r2_camera.config import config_path, load_cameras
+from r2_sensors.hardware import capabilities, detect_profile
 from r2_vision.remote_faces import faces_url
 
 
@@ -25,6 +26,14 @@ def detector_nodes(context):
         cameras = [n.strip() for n in names.split(",") if n.strip()]
     else:
         cameras = list(config)
+    caps = capabilities(detect_profile())
+    width = LaunchConfiguration("detect_width").perform(context).strip()
+    width = int(width) if width else caps["detect_width"]       # empty: the hardware profile's
+    on_pi = [n for n in cameras if config.get(n, {}).get("detect") != "camera"]
+    if len(on_pi) > caps["face_detect_max_cameras"]:
+        # a hint, not a gate: every camera keeps its detector
+        print(f"[face_detectors.launch] {len(on_pi)} cameras search faces on the Pi; this hardware is "
+              f"meant for {caps['face_detect_max_cameras']}: expect fewer fps")
     nodes = []
     for name in cameras:
         params = config.get(name, {})
@@ -46,7 +55,7 @@ def detector_nodes(context):
                 executable="face_detector",
                 name="face_detector",
                 namespace=f"cameras/{name}",
-                parameters=[{"detect_width": int(LaunchConfiguration("detect_width").perform(context))}],
+                parameters=[{"detect_width": width}],
                 output="screen",
             ))
     return nodes
@@ -56,6 +65,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("cameras", default_value="",
                               description="Comma-separated camera names; empty = all in r2_camera's config"),
-        DeclareLaunchArgument("detect_width", default_value="320"),
+        DeclareLaunchArgument("detect_width", default_value="",
+                              description="Width the faces are searched at; empty = the hardware profile's"),
         OpaqueFunction(function=detector_nodes),
     ])

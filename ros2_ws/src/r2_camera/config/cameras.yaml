@@ -8,7 +8,7 @@ auto:
   spread_deg: 60      # two cameras: -30 and +30 degrees from the dome's front
   width: 640
   height: 480
-  fps: 30
+  # fps: from the hardware profile (15 on a Pi 4, 30 on a Pi 5); write it here to fix it
   fourcc: MJPG
 
 # Or name them one by one (then remove `auto`):
@@ -19,7 +19,7 @@ auto:
 #   hfov_deg: 60
 #   width: 640
 #   height: 480
-#   fps: 30
+#   fps: 15
 #   fourcc: MJPG
 #   rotate: 0         # 0, 90, 180, 270
 #   flip: none        # none, h, v, both

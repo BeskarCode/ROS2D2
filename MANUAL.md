@@ -285,6 +285,9 @@ plugged into the Pi (or on R2's WiFi), with:
   **turn** (the two arrows turn the picture a quarter each way: 0, 90, 180, 270°, seen at once),
 - **points to** and **field of view**: where it looks on R2, so the dome tracking knows where a face is.
 
+*Size* offers at most the fps this Pi runs the cameras at: 15 on a Pi 4, 30 on a Pi 5. An fps written
+by hand in the File tab still wins; if it is above that, ROS2D2 says so in its log at every start.
+
 Under the picture of the camera Come here uses, a line rehearses its stare (*staring 1.2 / 2.5 s*,
 *CALLED*), moving nothing; while the Gestures mode is on, the same line says which gesture it sees.
 

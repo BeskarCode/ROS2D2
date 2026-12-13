@@ -33,7 +33,7 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from sensor_msgs.msg import CameraInfo, CompressedImage, Image
 
 from r2_camera.info import info_due
-from r2_camera.source import is_file, is_network, list_modes, open_capture, parse_source
+from r2_camera.source import DEFAULT_FPS, is_file, is_network, list_modes, open_capture, parse_source
 
 # Changing one of these needs the camera reopened
 REOPEN_PARAMS = {"source", "width", "height", "fps", "fourcc"}
@@ -51,7 +51,7 @@ class CameraNode(Node):
                         "or a video file (played in a loop at fps, for testing without a camera)"))
         p("width", 640)
         p("height", 480)
-        p("fps", 30)
+        p("fps", DEFAULT_FPS)
         p("fourcc", "MJPG", ParameterDescriptor(
             description="USB pixel format; MJPG gives full fps on most webcams. Empty = driver default"))
         p("frame_id", "camera")

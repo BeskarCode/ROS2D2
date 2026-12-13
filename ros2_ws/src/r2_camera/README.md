@@ -26,8 +26,9 @@ It only publishes (and compresses) while someone is listening to that topic. Eac
 | Parameter | Default | |
 |---|---|---|
 | `source` | `0` | `/dev/video0`, `/dev/v4l/by-id/...` or a `http://.../stream` URL |
-| `width`, `height`, `fps` | 640, 480, 30 | USB only; a network camera picks its own format |
-| `fourcc` | `MJPG` | USB format; with MJPG most webcams give their 30 fps |
+| `width`, `height` | 640, 480 | USB only; a network camera picks its own format |
+| `fps` | 15 (Pi 4) / 30 (Pi 5), from the hardware profile | USB only; written here it wins (the launch warns if it is above the profile) |
+| `fourcc` | `MJPG` | USB format; with MJPG most webcams give their full fps |
 | `frame_id` | `camera` | The camera's name in the robot model |
 | `rotate` | 0 | 0, 90, 180 or 270 (clockwise) |
 | `flip` | `none` | `none`, `h`, `v` or `both` |
