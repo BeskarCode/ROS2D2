@@ -233,7 +233,7 @@ screen and with its icon; it works the same on Android.
 - **Modes**: the automatic modes with a combination in Setup → Modes, and face tracking. A tap presses
   the combination, as on the controller; again, it switches it off. *Go to a point* shows only with
   the simulator.
-- **STOP** (always on top): lets everything go and switches the mode and face tracking off.
+- **STOP** (always on top): lets everything go, cancels the go-to goal and switches the mode and face tracking off. If something does not answer (no connection to the Pi, or no Mega) it says what did not stop, in red, and tells you to use the controller: it never says "Stopped" unless it was confirmed.
 
 While the page is on screen the phone is the two Navs, on. **A locked screen, another app or a closed
 page sends nothing**, and the Mega stops by itself, as when a real controller is lost. Only one device

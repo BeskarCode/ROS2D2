@@ -244,7 +244,7 @@ en Android funciona igual.
 - **Modes**: los modos automáticos que tengan combinación en Setup → Modes, y el seguimiento de caras.
   Un toque pulsa la combinación, como en el mando; otro, lo apaga. *Go to a point* solo sale con el
   simulador.
-- **STOP** (siempre arriba): lo suelta todo y apaga el modo y el seguimiento de caras.
+- **STOP** (siempre arriba): lo suelta todo, cancela el objetivo del go-to y apaga el modo y el seguimiento de caras. Si algo no responde (sin conexión con la Pi, o sin Mega) dice en rojo qué no se ha parado y pide usar el mando: nunca dice "Stopped" si no se ha confirmado.
 
 Mientras la página está en pantalla, el móvil es los dos Navs, encendidos. **Con la pantalla bloqueada,
 otra app delante o la página cerrada no manda nada**, y el Mega se para solo, como cuando se pierde un

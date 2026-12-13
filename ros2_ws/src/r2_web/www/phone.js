@@ -9,7 +9,8 @@
 import { createPadLink } from './padlink.js';
 import { maskOf } from './padlogic.js';
 import { actionGrid, modeButtons, stickValue } from './phonelogic.js';
-import { call, connect, subscribe } from './rosbridge.js';
+import { advertise, call, connect, publish, subscribe } from './rosbridge.js';
+import { STOP_CANCEL, onStop, stopAll, stopMessage } from './stopall.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { toast } from './savekey.js';
 
@@ -199,16 +200,18 @@ function renderModes() {
   lock(link.busy());
 }
 
-// ---------- STOP: everything let go, the mode and face tracking off ----------
-$('ph-stop').addEventListener('click', async () => {
+// ---------- STOP: everything let go, the goal cancelled, the mode and face tracking off ----------
+onStop(() => {
   for (const p of ['F', 'D']) held[p].clear();
   document.querySelectorAll('.ph-b.down').forEach((b) => b.classList.remove('down'));
   document.querySelectorAll('.ph-knob').forEach((k) => { k.style.transform = ''; });
   link.releaseAll();
   link.kick();                                       // still on: the Navs at rest
-  await Promise.all([call('/r2/auto_mode/disable', 'std_srvs/srv/Trigger', {}),
-    call('/r2/track_mode/disable', 'std_srvs/srv/Trigger', {})]);
-  toast('Stopped: everything let go, mode and face tracking off', 'warn', 2500);
+});
+$('ph-stop').addEventListener('click', async () => {
+  const r = await stopAll({ call, publish });
+  const m = stopMessage(r);
+  toast(m.text, m.cls, r.ok ? 2500 : 8000);
 });
 
 // ---------- status ----------
@@ -249,7 +252,7 @@ async function load() {
   showStatus();
 }
 
-connect(() => { load(); });
+connect(() => { advertise(STOP_CANCEL.topic, STOP_CANCEL.type); load(); });
 subscribe('/web/heartbeat', 'std_msgs/msg/String', () => { heartAt = Date.now(); });
 subscribe('/r2/mode', 'std_msgs/msg/String', (m) => { mode = m.data; renderModes(); });
 subscribe('/r2/auto_mode', 'std_msgs/msg/Bool', (m) => { auto = m.data; renderModes(); });
