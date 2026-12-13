@@ -69,3 +69,33 @@ def test_warnings():
     assert color_warning(px((0, 0, 0))) == "too dark"
     assert color_warning(px((128, 128, 128))) == "too pale"
     assert color_warning(px(ORANGE)) is None
+
+
+def test_shrink_keeps_the_blob_fractions():
+    from r2_vision.color_marker import shrink
+    img = canvas(640, 480)
+    rect(img, 100, 120, 300, 360, ORANGE)
+    m = model_from_pixel(img, 200, 240, 10, 60)
+    big, small = find_marker(img, m, None), find_marker(shrink(img), m, None)
+    assert shrink(img).shape[:2] == (240, 320)
+    assert abs(big.cx - small.cx) < 0.01 and abs(big.cy - small.cy) < 0.01
+    assert abs(big.area - small.area) / big.area < 0.05
+
+
+def test_shrink_leaves_small_pictures_alone():
+    from r2_vision.color_marker import shrink
+    img = canvas(200, 100)
+    assert shrink(img) is img
+
+
+def test_find_marker_reuses_a_given_mask(monkeypatch):
+    import pytest
+    import r2_vision.color_marker as cm
+    img = canvas()
+    rect(img, 50, 20, 110, 70, ORANGE)
+    m = model_from_pixel(img, 80, 45, 10, 60)
+    mask = match_mask(img, m)
+    def again(*a):
+        raise AssertionError("mask computed again")
+    monkeypatch.setattr(cm, "match_mask", again)
+    assert cm.find_marker(img, m, None, mask=mask).cx == pytest.approx(0.4, abs=0.01)

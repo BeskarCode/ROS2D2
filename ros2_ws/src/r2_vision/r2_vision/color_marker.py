@@ -65,15 +65,26 @@ def match_fraction(bgr, m):
     return float(np.count_nonzero(match_mask(bgr, m))) / (bgr.shape[0] * bgr.shape[1])
 
 
-def find_marker(bgr, m, prev, min_area=0.004):
-    """Biggest blob (or, with prev, the one nearest to it) of at least min_area of the picture."""
+def shrink(bgr, max_width=320):
+    """The picture at most max_width wide, same proportions (the same object if it already is).
+    A colour patch is found as well at 320 px: blob positions and areas are fractions."""
     hh, ww = bgr.shape[:2]
-    n, _, stats, cents = cv2.connectedComponentsWithStats(match_mask(bgr, m), connectivity=8)
+    if ww <= max_width:
+        return bgr
+    return cv2.resize(bgr, (max_width, max(1, round(hh * max_width / ww))), interpolation=cv2.INTER_AREA)
+
+
+def find_marker(bgr, m, prev, min_area=0.004, mask=None):
+    """Biggest blob (or, with prev, the one nearest to it) of at least min_area of the picture.
+    mask: match_mask(bgr, m) when the caller already has it (computed once per picture)."""
+    hh, ww = bgr.shape[:2]
+    if mask is None:
+        mask = match_mask(bgr, m)
+    n, _, stats, cents = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    areas = stats[1:, cv2.CC_STAT_AREA] / (hh * ww)
     best, best_key = None, None
-    for i in range(1, n):
-        area = stats[i, cv2.CC_STAT_AREA] / (hh * ww)
-        if area < min_area:
-            continue
+    for i in np.flatnonzero(areas >= min_area) + 1:      # the specks are dropped in one go
+        area = areas[i - 1]
         cand = Marker(float(cents[i][0]) / ww, float(cents[i][1]) / hh, float(area))
         key = (math.hypot(cand.cx - prev.cx, cand.cy - prev.cy) if prev else -area)
         if best_key is None or key < best_key:

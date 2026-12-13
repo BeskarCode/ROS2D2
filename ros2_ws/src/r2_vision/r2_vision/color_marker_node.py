@@ -45,7 +45,7 @@ from vision_msgs.msg import Detection2DArray
 
 from r2_camera.config import config_path, load_cameras
 from r2_nav.modes import load_modes, modes_path
-from r2_vision.color_marker import ColorModel, Marker, find_marker, match_mask
+from r2_vision.color_marker import ColorModel, Marker, find_marker, match_mask, shrink
 from r2_vision.image_utils import image_to_bgr
 from r2_vision.camera_commands import STALE_SEC, CameraCommander, marker_stale
 from r2_vision.marker_logic import (GESTURES_RETRY_S, camera_jobs, frontal_pct, gestures_retry, marker_json, parse_pick,
@@ -280,13 +280,15 @@ class ColorMarkerNode(Node):
         frame = image_to_bgr(msg)
         if frame is None or frame.ndim != 3:
             return
-        self._last = frame
+        self._last = frame                  # full size, for /marker/pick
+        small = shrink(frame)               # the colour is searched at 320 px
         now = self.get_clock().now().nanoseconds / 1e9
         hfov = float(self._cam_params().get("hfov_deg", 60.0))
-        marker = None
+        marker = mask = None
         following_here = self.mode == "follow" and not self._color_on_camera
         if self._model is not None and (following_here or self.preview):
-            marker = find_marker(frame, self._model, self._prev if following_here else None)
+            mask = match_mask(small, self._model)       # once per picture, for the marker and the preview
+            marker = find_marker(small, self._model, self._prev if following_here else None, mask=mask)
         if following_here:
             self._prev = marker
             out = String()
@@ -294,11 +296,11 @@ class ColorMarkerNode(Node):
             self.pub_marker.publish(out)
         if self.preview and self._model is not None and now - self._last_mask >= MASK_PERIOD:
             self._last_mask = now
-            self._publish_mask(frame, msg.header)
+            self._publish_mask(small, mask, msg.header)
 
-    def _publish_mask(self, frame, header):
+    def _publish_mask(self, frame, mask, header):
         img = frame.copy()
-        img[match_mask(frame, self._model) > 0] = (255, 0, 255)
+        img[mask > 0] = (255, 0, 255)
         ok, jpeg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, self.get_parameter("jpeg_quality").value])
         if ok:
             out = CompressedImage()
