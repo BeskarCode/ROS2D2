@@ -250,6 +250,7 @@ def state_json(d, goal, heading_odom, filtered, raw, ignored=(), mode="goto", so
         "ignored": list(ignored), "mode": mode,
         "lost": list(d.lost), "sources": {k: (None if v is None else round(v, 2)) for k, v in (sources or {}).items()},
         "stamp": r(stamp), "odom_quality": odom_quality,
+        "open": [[round(h, 3), round(c, 2)] for h, c in d.open],
     })
 
 
@@ -421,6 +422,8 @@ def points_from(scan_xy, ranges, sensors):
     return np.vstack((lidar, as_points(pts))) if pts else lidar
 
 
+OPEN_RELS = [math.radians(a) for a in range(-90, 91, 30)]   # the ways Decision.open measures (item 9)
+UNKNOWN_CLEAR = 0.5       # m: what a way nothing looks along counts as (Decision.open, wander_core.open_at)
 LIDAR_EXPLAINS = 0.15     # m: a distance sensor's reading this close to a lidar point is the lidar's too
 
 
@@ -513,6 +516,7 @@ class Decision:
     stops: dict = field(default_factory=dict)
     hard_stop: bool = False           # stop now: the node cuts the forward speed without a ramp
     lost: list = field(default_factory=list)   # sensors that went silent and stop it
+    open: list = field(default_factory=list)   # wandering: [(heading in odom, clearance m)] -90..90 deg (item 9)
 
 
 def reaction_time(sensors):
@@ -681,6 +685,12 @@ class Navigator:
         return bool(self._sees(math.pi) and clearance(pts, math.pi) > HALF_WIDTH + REAR_ROOM
                     and (rear is None or rear not in ranges or rear_d is None or rear_d > max(stops.get(rear, 0), 0.2)))
 
+    def _open_dirs(self, pts, th):
+        """Free roam's head picks courses with this: how far it is free along each of OPEN_RELS, in odom.
+        A way no sensor looks along counts as UNKNOWN_CLEAR, not as free."""
+        c = clearances(pts, OPEN_RELS)
+        return [(wrap(th + rel), float(c[k]) if self._sees(rel) else UNKNOWN_CLEAR) for k, rel in enumerate(OPEN_RELS)]
+
     def _remember(self, now, pose, scan_xy, ranges):
         """Obstacle memory (item 8): keep what only a sonar / ToF saw, then give back all it keeps.
         A sensor that now sees past what it put there takes it back (free)."""
@@ -749,6 +759,8 @@ class Navigator:
             return d
         th = pose[2]
         pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d, pose)
+        if self.wandering:
+            d.open = self._open_dirs(pts, th)
         R = cfg["safety_radius"]
         wm, vmax = self._limits()
         if self.hold and not self.searching:

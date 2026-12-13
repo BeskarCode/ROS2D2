@@ -797,3 +797,19 @@ class _D:
     def __init__(self):
         self.events = []
 
+
+def test_wandering_decisions_carry_the_open_directions():
+    nav = Navigator(cfg(), SENSORS)
+    nav.wandering = True
+    nav.start_forward(0.0)
+    wall = [(1.0, y / 20) for y in range(-20, 21)]             # a wall 1 m ahead, open to the sides
+    d = nav.step(0.0, (0.0, 0.0, 0.0), wall, clear_ranges(), True)
+    dirs = dict((round(math.degrees(h)), c) for h, c in d.open)
+    assert sorted(dirs) == [-90, -60, -30, 0, 30, 60, 90]
+    assert dirs[0] == pytest.approx(1.0, abs=0.05) and dirs[90] == 3.0 and dirs[-90] == 3.0
+
+
+def test_not_wandering_no_open_directions():
+    nav = Navigator(cfg(), SENSORS)
+    nav.start_forward(0.0)
+    assert nav.step(0.0, (0.0, 0.0, 0.0), [], clear_ranges(), True).open == []

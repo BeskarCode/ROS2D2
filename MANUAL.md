@@ -105,7 +105,7 @@ then, sometimes stopping to look round with the dome, and saying hello (a sound)
 comes close; the dome follows the faces all the time, walking too. Something in the way: it stops, and
 if it stays blocked it turns away (120-180°). **Patrol** keeps near where it was switched on: the amber
 dashed circle on the map is its radius (2 m by default; approximate, the odometry drifts), and outside
-it the new courses point home. **Free roam** is the same without the circle. Under the state, what the
+it the new courses point home. **Free roam** is the same without the circle, and with the lidar it picks its new courses (and the way it turns away) among the most open ones, preferring places it has not been in the last two minutes. Under the state, what the
 head is doing (*walking*, *looking around*, *saying hello*, *turning away*) and, in Patrol, how far it
 is from the start.
 

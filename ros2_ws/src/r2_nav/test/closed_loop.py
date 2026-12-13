@@ -119,10 +119,10 @@ def follow(world, sensors, person_at, seconds=40.0, seed=1, dt=0.1, cfg=None, fc
     return trace
 
 
-def wander_run(world, sensors, mode, seconds=180.0, seed=1, dt=0.1, cfg=None):
+def wander_run(world, sensors, mode, seconds=180.0, seed=1, dt=0.1, cfg=None, use_open=True):
     """Patrol ("patrol") or Free roam ("free") round the simulated room: the head (wander_core) gives
     the course, the navigator drives it. No faces. Rows: (t, nav state, x, y, distance to the start,
-    bump, v, head state)."""
+    bump, v, head state, why). use_open: the head gets the navigator's open directions (item 9)."""
     import random
 
     from r2_dome_tracker.control import Gains
@@ -136,20 +136,20 @@ def wander_run(world, sensors, mode, seconds=180.0, seed=1, dt=0.1, cfg=None):
     sim = SensorSim(seed)
     inputs = SensorInputs()
     v_out = w_out = 0.0
-    nav_state = None
+    nav_state, open_dirs = None, None
     rows = []
     lidar = next(s for s in sensors.values() if s["type"] == "rplidar_c1")
     t = 0.0
     while t < seconds:
         pose = tuple(world.pose)
-        out = head.step(t, pose, nav_state, [], 0.0)
+        out = head.step(t, pose, nav_state, [], 0.0, open_dirs if use_open else None)
         nav.steer(out.heading, out.hold)
         for n, s in sensors.items():
             if s["type"] != "rplidar_c1":
                 inputs.on_range(n, t, sim.range_of(world, pose, s), cfg["filter"])
         snap = inputs.snapshot(t)
         d = nav.step(t, pose, lidar_points(sim, world, pose, lidar), snap.ranges, True, speed=v_out, lost=snap.lost)
-        nav_state = d.state
+        nav_state, open_dirs = d.state, d.open
         v_out, w_out = shape((v_out, w_out), d.v, d.w, d.hard_stop, cfg, dt)
         drive_u, turn_u = twist_to_units(v_out, w_out, DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)

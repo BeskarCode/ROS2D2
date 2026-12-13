@@ -12,6 +12,9 @@ States:
   turn_away  the navigator blocked for blocked_s: a new course 120-180 deg away (one step)
 
 Patrol keeps near where it started: outside `radius`, the new courses point home (± heading_home_deg).
+Free roam, with the navigator's open directions (Decision.open, item 9): of CANDIDATES courses drawn as
+always, plus the measured directions within turn_deg, it takes the most open and least visited one
+(the same for the turn away, 120-180 deg). Patrol, and Free roam without them, as before.
 Angles: courses in rad (odom); faces and the dome in degrees, + = right, as r2_dome_tracker.
 """
 
@@ -25,6 +28,46 @@ BLOCKED = ("searching", "gave up")      # /nav/state states that count as blocke
 SWEEP_DEG = 45.0                         # looking round: the dome goes this far each side
 FRONT_DEG = 5.0                          # within this of the front the dome counts as facing front
 CLEAR_S = 1.0                            # not blocked for this long (in a row) before the blocked count starts again
+CANDIDATES = 6                           # Free roam with open directions: courses drawn to choose from
+VISIT_WEIGHT = 0.3                       # m of clearance one recent visit of the cell 1 m ahead costs
+UNKNOWN_CLEAR = 0.5                      # m: a course no open direction measures (behind) counts as this
+OPEN_SPAN = math.radians(30)             # open directions further than this from a course do not count for it
+
+
+class VisitGrid:
+    """Where R2 has been lately: visits per cell_m cell, each forgotten after forget_s."""
+
+    def __init__(self, cell_m=0.5, forget_s=120.0):
+        self.cell, self.forget_s = cell_m, forget_s
+        self.cells = {}
+
+    def _key(self, x, y):
+        return (math.floor(x / self.cell), math.floor(y / self.cell))
+
+    def visit(self, now, x, y):
+        self.cells.setdefault(self._key(x, y), []).append(now)
+
+    def count(self, now, x, y):
+        times = self.cells.get(self._key(x, y))
+        if not times:
+            return 0
+        times[:] = [t for t in times if now - t < self.forget_s]
+        return len(times)
+
+
+def open_at(course, open_dirs):
+    """How free a course (rad, odom) is, from the open directions [(heading, clearance)]: the ones
+    within OPEN_SPAN, weighted by how close they are; what they leave uncovered (past the last one,
+    behind) counts as UNKNOWN_CLEAR."""
+    num = den = 0.0
+    for h, c in open_dirs:
+        off = abs(wrap(h - course))
+        if off < OPEN_SPAN:
+            w = 1.0 - off / OPEN_SPAN
+            num, den = num + w * c, den + w
+    if den >= 1.0:
+        return num / den
+    return num + (1.0 - den) * UNKNOWN_CLEAR
 
 
 def wrap(a):
@@ -46,11 +89,14 @@ class Wander:
         self.cfg, self.gains, self.rng, self.radius = cfg, gains, rng, radius
         self.lock = FaceLock(lock_gate_deg, lock_calm_s)
         self.tracker = DomeTracker(gains)
+        self.visits = VisitGrid()
 
     def start(self, now, pose):
         """The mode just switched on: the start (for the radius) is where R2 is now."""
         self.origin = None if pose is None else (pose[0], pose[1])
         self.heading = None if pose is None else pose[2]
+        self.now, self.pos = now, self.origin      # for the visits (Free roam)
+        self.visited = None                        # the last cell counted (a visit = entering a cell)
         self.state = "walk"
         self.next_turn = now + self.rng.uniform(*self.cfg["turn_every_s"])
         self.until = None                 # end of look or greet
@@ -77,11 +123,29 @@ class Wander:
         h = math.radians(self.cfg["heading_home_deg"])
         return wrap(home[1] + self.rng.uniform(-h, h))
 
-    def _new_course(self, home):
+    def _draw(self, lo, hi):
+        return wrap(self.heading + self.rng.choice((-1, 1)) * math.radians(self.rng.uniform(lo, hi)))
+
+    def _score(self, course, open_dirs):
+        """Free roam: open along the course, less what was visited 1 m along it lately."""
+        seen = 0 if self.pos is None else self.visits.count(
+            self.now, self.pos[0] + math.cos(course), self.pos[1] + math.sin(course))
+        return open_at(course, open_dirs) - VISIT_WEIGHT * seen
+
+    def _best(self, lo, hi, open_dirs):
+        """Free roam with open directions: of CANDIDATES drawn lo-hi deg away, plus the measured
+        directions that far away, the best scored."""
+        cands = [self._draw(lo, hi) for _ in range(CANDIDATES)]
+        cands += [h for h, _ in open_dirs if lo - 1e-6 <= math.degrees(abs(wrap(h - self.heading))) <= hi + 1e-6]
+        return max(cands, key=lambda c: self._score(c, open_dirs))
+
+    def _new_course(self, home, open_dirs=None):
         if self._outside(home):
             return self._towards_home(home)
         lo, hi = self.cfg["turn_deg"]
-        return wrap(self.heading + self.rng.choice((-1, 1)) * math.radians(self.rng.uniform(lo, hi)))
+        if self.radius or not open_dirs:
+            return self._draw(lo, hi)
+        return self._best(lo, hi, open_dirs)
 
     def _walk(self, now):
         self.state, self.until = "walk", None
@@ -111,16 +175,23 @@ class Wander:
         return self._dome_towards(-1 if dome_deg > 0 else 1)
 
     # ---------- one step ----------
-    def step(self, now, pose, nav_state, faces, dome_deg):
+    def step(self, now, pose, nav_state, faces, dome_deg, open_dirs=None):
         """faces: [(t, bearing_deg, size)] seen recently, bearing from the dome's front, size a fraction
-        of the picture width. dome_deg: the dome's estimated angle."""
+        of the picture width. dome_deg: the dome's estimated angle. open_dirs: the navigator's
+        [(heading in odom, clearance m)] (Decision.open), or None."""
         cfg = self.cfg
         out = WanderOut()
+        self.now = now
         if pose is not None:
             if self.origin is None:
                 self.origin = (pose[0], pose[1])
             if self.heading is None:
                 self.heading = pose[2]
+            self.pos = (pose[0], pose[1])
+            cell = self.visits._key(pose[0], pose[1])
+            if cell != self.visited:
+                self.visited = cell
+                self.visits.visit(now, pose[0], pose[1])
         home = self._home(pose)
 
         # faces in a frame that does not turn with the dome (as the dome tracker does)
@@ -153,7 +224,10 @@ class Wander:
                 if now - self.free_since >= CLEAR_S:
                     self.blocked_since = self.free_since = None
             if self.blocked_since is not None and now - self.blocked_since >= cfg["blocked_s"]:
-                self.heading = wrap(self.heading + self.rng.choice((-1, 1)) * math.radians(self.rng.uniform(120, 180)))
+                if self.radius or not open_dirs:
+                    self.heading = self._draw(120, 180)
+                else:
+                    self.heading = self._best(120, 180, open_dirs)
                 self.state, self.blocked_since, self.free_since = "turn_away", None, None
                 self.next_turn = now + self.rng.uniform(*cfg["turn_every_s"])
                 self.keep_until = self.next_turn       # the way home is blocked: away from it until the next course
@@ -161,7 +235,7 @@ class Wander:
                 self.heading = self._towards_home(home)       # going further out: back now
                 self.next_turn = now + self.rng.uniform(*cfg["turn_every_s"])
             elif now >= self.next_turn:
-                self.heading = self._new_course(home)
+                self.heading = self._new_course(home, open_dirs)
                 self.next_turn = now + self.rng.uniform(*cfg["turn_every_s"])
                 if self.rng.random() < cfg["pause_chance"]:
                     self.state, self.until = "look", now + self.rng.uniform(*cfg["pause_s"])

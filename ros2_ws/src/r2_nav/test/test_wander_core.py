@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("r2_dome_tracker.control")
 from r2_dome_tracker.control import Gains  # noqa: E402
 from r2_nav.nav_core import parse_nav  # noqa: E402
-from r2_nav.wander_core import Wander  # noqa: E402
+from r2_nav.wander_core import VisitGrid, Wander  # noqa: E402
 
 DT = 0.1
 
@@ -235,3 +235,49 @@ def test_switching_patrol_and_free_rebuilds_the_head():
     assert head_plan("patrol", "free") == "restart"      # straight from one to the other: a new start, no dome stop
     assert head_plan("free", None) == "stop"             # off: one dome stop
     assert head_plan(None, None) == "idle"
+
+
+# ---------- item 9: Free roam guided by the lidar ----------
+def _open(best_deg, best=3.0, rest=0.3):
+    return [(math.radians(a), best if a == best_deg else rest) for a in range(-90, 91, 30)]
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_free_roam_prefers_the_open_side(seed):
+    w = make(radius=False, seed=seed)
+    course = w._new_course(None, _open(60))
+    assert abs(wrap(course - math.radians(60))) <= math.radians(45)
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_free_roam_never_picks_a_course_outside_its_turn_range(seed):
+    w = make(radius=False, seed=seed)
+    course = w._new_course(None, _open(0))          # straight on is the most open, but it must turn 30-120
+    assert math.radians(30) - 1e-9 <= abs(wrap(course)) <= math.radians(120) + 1e-9
+
+
+def test_no_open_dirs_is_todays_behaviour():
+    a, b = make(radius=False, seed=3), make(radius=False, seed=3)
+    assert a._new_course(None) == b._new_course(None, None)
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_patrol_ignores_open_dirs(seed):
+    a, b = make(radius=True, seed=seed), make(radius=True, seed=seed)
+    assert a._new_course(None) == b._new_course(None, _open(60))
+
+
+def test_visit_grid_counts_and_forgets():
+    g = VisitGrid()
+    g.visit(0.0, 1.0, 1.0)
+    assert g.count(1.0, 1.1, 1.2) == 1 and g.count(200.0, 1.0, 1.0) == 0
+
+
+def test_free_roam_prefers_the_less_visited_of_two_equal_ways():
+    for seed in range(10):
+        w = make(radius=False, seed=seed)
+        for k in range(10):                               # it has been left of here a lot
+            w.visits.visit(float(k), 0.0, 1.0)
+        dirs = [(math.radians(a), 3.0 if abs(a) == 90 else 0.3) for a in range(-90, 91, 30)]
+        course = w._new_course(None, dirs)
+        assert wrap(course) < 0, (seed, math.degrees(course))

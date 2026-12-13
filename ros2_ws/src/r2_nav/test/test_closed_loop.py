@@ -142,6 +142,14 @@ def test_wander_with_the_low_box_never_touches(mode, seed):
     assert not any(r[5] for r in rows), next(r for r in rows if r[5])
 
 
+def test_free_roam_covers_at_least_as_much_with_the_lidar():
+    def cells(rows):
+        return len({(round(r[2] / 0.5), round(r[3] / 0.5)) for r in rows})
+    with_open = sum(cells(wander_run(_room(), SENSORS, "free", seed=s)) for s in (1, 2, 3))
+    without = sum(cells(wander_run(_room(), SENSORS, "free", seed=s, use_open=False)) for s in (1, 2, 3))
+    assert with_open >= without, (with_open, without)
+
+
 def test_come_from_the_side():
     # a person 3 m away at 60 degrees to the right stares at R2: he turns, lines the dome up, checks with
     # the lidar and ends about 1 m from them facing them, never inside the safety circle of a wall

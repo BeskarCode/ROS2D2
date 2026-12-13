@@ -87,6 +87,7 @@ class WanderNode(Node):
         self.mode, self.auto_on = "", False
         self.pose, self.odom_t = None, None
         self.nav_state = None
+        self.open_dirs = None          # the navigator's open directions (Free roam picks courses with them)
         self.dome_deg = 0.0
         self.width, self.latest = {}, {}
         self.head = None              # the Wander of the mode that is on
@@ -141,9 +142,11 @@ class WanderNode(Node):
 
     def _on_nav_state(self, m):
         try:
-            self.nav_state = json.loads(m.data).get("state")
-        except (ValueError, AttributeError):
-            self.nav_state = None
+            state = json.loads(m.data)
+            self.nav_state = state.get("state")
+            self.open_dirs = [(float(h), float(c)) for h, c in state.get("open") or []] or None
+        except (ValueError, AttributeError, TypeError):
+            self.nav_state, self.open_dirs = None, None
 
     def _on_faces(self, cam, msg):
         width = self.width.get(cam)
@@ -168,7 +171,7 @@ class WanderNode(Node):
             return
         self.head_mode = self.mode
         faces = [f for got in self.latest.values() for f in got if now - f[0] <= self.gains.lost_after]
-        out = self.head.step(now, self._pose(now), self.nav_state, faces, self.dome_deg)
+        out = self.head.step(now, self._pose(now), self.nav_state, faces, self.dome_deg, self.open_dirs)
         if out.heading is not None:
             self.pub_heading.publish(Float32(data=float(out.heading)))
         self.pub_hold.publish(Bool(data=out.hold))

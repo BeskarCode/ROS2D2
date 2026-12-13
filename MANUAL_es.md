@@ -107,7 +107,7 @@ en cuando, parándose a veces a mirar alrededor con el dome, y saludando (un son
 que se acerca; el dome sigue a las caras todo el rato, también caminando. Si algo le corta el paso se
 para, y si sigue bloqueado se da la vuelta (120-180°). **Patrol** se queda cerca de donde se encendió:
 el círculo discontinuo ámbar del mapa es su radio (2 m por defecto; aproximado, la odometría deriva) y
-fuera de él los rumbos nuevos apuntan a casa. **Free roam** es lo mismo sin círculo. Bajo el estado sale
+fuera de él los rumbos nuevos apuntan a casa. **Free roam** es lo mismo sin círculo, y con el lidar elige los rumbos nuevos (y hacia dónde se da la vuelta) entre los más despejados, prefiriendo sitios por los que no ha pasado en los dos últimos minutos. Bajo el estado sale
 lo que está haciendo la cabeza (*walking*, *looking around*, *saying hello*, *turning away*) y, en
 Patrol, a cuánto está del inicio.
 
