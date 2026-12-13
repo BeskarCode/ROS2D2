@@ -671,3 +671,16 @@ def test_the_ladder_does_not_reverse_with_allow_reverse_off():
     nav = Navigator(cfg(allow_reverse=False), SENSORS); nav.start_forward(0.0)
     assert all(d.v >= 0 for d in run(nav, 50, scan=[(0.25, 0.25), (0.45, 0.0)]))
 
+
+def test_turning_to_a_new_course_ends_the_ladder():
+    # Patrol at the end of a dead end: a new course behind cancels the wait/back-up; turning to it and
+    # the ladder must not take turns tick by tick (the feet would chatter)
+    nav = Navigator(cfg(), SENSORS); nav.wandering = True
+    nav.steer(0.0, False)
+    wall = [(0.62, y / 10) for y in range(-5, 6)]          # beyond the circle, closer than search_near
+    assert nav.step(0.0, (0, 0, 0), wall, clear_ranges(), True).state == "waiting"
+    nav.steer(2.5, False)
+    assert nav.step(0.1, (0, 0, 0), wall, clear_ranges(), True).state == "turning"
+    nav.steer(0.3, False)
+    d = nav.step(0.2, (0, 0, 0), wall, clear_ranges(), True)
+    assert d.state not in ("waiting", "reversing"), d.why

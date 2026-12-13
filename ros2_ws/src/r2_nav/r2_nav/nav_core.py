@@ -693,6 +693,10 @@ class Navigator:
                 and inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"]) is None):
             # a new course well off to a side or behind: turn to it on the spot, the way the head chose
             self.moved_at = None
+            if self.ladder.active:                 # the new course is the way out: no more waiting/backing up
+                self.ladder.stop()
+                self.ladder_again = now + LADDER_AGAIN_S
+                self.ladder_stuck = self.ladder_push = False
             d.hard_stop = True
             d.w = cfg["search_turn"] * wm * (1 if want > 0 else -1)
             d.state, d.heading, d.why = "turning", want, "turning to the new course"
