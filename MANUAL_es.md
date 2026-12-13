@@ -439,7 +439,11 @@ mira cuánto de la imagen coincide (lo que coincide se pinta en magenta). Sus de
 parecido que tiene que ser el color, la distancia a mantener, la velocidad máxima y cuánto tiempo
 busca cuando lo pierde. Con la cámara del dome ESP32-P4 (`firmware/r2_domecam_p4`) es la propia
 cámara la que busca el color mientras R2 lo sigue, así que no viaja vídeo por la WiFi; con las demás
-cámaras lo busca la Pi en el vídeo, como antes.
+cámaras lo busca la Pi en el vídeo, como antes. Si la cámara pierde el color un momento (hasta 1 s),
+R2 sigue los puntos del lidar donde estaba la persona (estado *tracking*). Si lo pierde más tiempo,
+se para, gira el cuerpo hacia donde la vio por última vez y busca con el dome, primero por ese lado.
+Cualquier cosa dentro de su círculo de seguridad por delante, aunque esté a un lado, lo para, como en
+los demás modos.
 
 La pestaña va en tres columnas: los modos, cada uno con su combinación y un dibujo pequeño de lo que
 hace; la imagen de la cámara para hacer clic en el color; y los ajustes del color.

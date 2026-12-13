@@ -70,9 +70,10 @@ def test_follow_never_reverses():
 def test_stale_marker_is_lost():
     f = follower()
     run(f, 20, scan=person(3.0))                        # moving
-    d = f.step(2.4, marker(2.0), person(3.0), clear_ranges())   # last marker 0.4 s old
+    # last marker 0.4 s old and the person gone from the lidar too (else it tracks them, item 6)
+    d = f.step(2.4, marker(2.0), [], clear_ranges())
     assert d.v == 0 and d.w == 0 and "lost" in d.events and d.state == "searching"
-    d = f.step(2.5, marker(2.0), person(3.0), clear_ranges())
+    d = f.step(2.5, marker(2.0), [], clear_ranges())
     assert "lost" not in d.events                       # once, not every step
 
 
@@ -146,7 +147,7 @@ def until_following(f, t0, mk, scan):
 def test_found_mid_search_recentres_first():
     f = follower(search_s=5)
     before = run(f, 5, scan=person(3.0))
-    lost = run(f, 15, scan=person(3.0), mk=lambda t: None, t0=0.5)      # 1.5 s: dome well to one side
+    lost = run(f, 15, scan=[], mk=lambda t: None, t0=0.5)      # 1.5 s: dome well to one side (gone from the lidar too)
     assert abs(sum(d.dome * DT for d in lost)) > DOME_SEARCH * 0.5
     back = until_following(f, 2.0, lambda t: marker(t, bearing=0.3), person(3.0, 0.3))
     assert "found" in back[0].events and back[0].state == "recentring"
@@ -159,7 +160,7 @@ def test_found_mid_search_recentres_first():
 def test_no_data_mid_search_then_recentres():
     f = follower(search_s=5)
     run(f, 5, scan=person(3.0))
-    lost = run(f, 10, scan=person(3.0), mk=lambda t: None, t0=0.5)
+    lost = run(f, 10, scan=[], mk=lambda t: None, t0=0.5)              # gone from the lidar too: no tracking
     blind = [f.step(1.5 + i * DT, None, None, {}) for i in range(5)]
     assert all(d.state == "no data" and d.dome == 0 for d in blind)
     back = until_following(f, 2.0, lambda t: marker(t), person(3.0))
@@ -204,3 +205,37 @@ def test_follower_reconfigure_with_no_sensors_in_use():
     f = follower()
     f.reconfigure(sensors={})
     assert f.sensors == {}
+
+
+# ---------- item 6: losing the target, lidar tracking, navigator safety and ramps ----------
+def test_detection_floor_keeps_three_frames_in_stale_and_gap():
+    from r2_nav.follow_core import MIN_DETECTION_HZ, STALE
+    from r2_nav.gesture_core import GAP_S
+    assert STALE >= 3 / MIN_DETECTION_HZ - 1e-9 and GAP_S >= 3 / MIN_DETECTION_HZ - 1e-9
+
+
+def test_a_point_inside_the_circle_beside_the_way_stops_it():      # the (0.30, 0.38) case
+    f = follower(); d = f.step(0.0, marker(0.0), [(2.0, 0.0), (0.30, 0.38)], clear_ranges())
+    assert d.v == 0.0
+
+
+def test_tracks_the_lidar_cluster_through_a_short_dropout():
+    f = follower(); f.step(0.0, marker(0.0, bearing=0.2), [(2.0, 0.4)], clear_ranges())
+    d = f.step(0.5, marker(0.0, bearing=0.2), [(2.0, 0.4)], clear_ranges())      # marker stamped at 0.0: stale
+    assert d.state == "tracking" and d.v > 0
+
+
+def test_tracking_ends_after_track_s():
+    f = follower(); f.step(0.0, marker(0.0, bearing=0.2), [(2.0, 0.4)], clear_ranges())
+    assert f.step(1.2, marker(0.0, bearing=0.2), [(2.0, 0.4)], clear_ranges()).state in ("searching", "lost")
+
+
+def test_cluster_that_jumps_is_not_the_person():
+    from r2_nav.follow_core import track_cluster
+    assert track_cluster([(3.0, 0.6)], 0.2, 2.0) is None
+
+
+def test_lost_turns_towards_the_last_bearing_and_sweeps_that_side_first():
+    f = follower(); f.step(0.0, marker(0.0, bearing=0.5), [], clear_ranges())
+    d = f.step(1.5, None, [], clear_ranges())
+    assert d.w > 0 and d.dome < 0

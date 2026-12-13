@@ -420,7 +420,10 @@ check how much of the picture it matches (the matches are painted magenta). Its 
 close a colour must be, the distance to keep, the top speed and how long it searches when it loses
 the colour. With the ESP32-P4 dome camera (`firmware/r2_domecam_p4`) the camera finds the colour
 itself while R2 follows it, so no video goes over the WiFi; with other cameras the Pi finds it in
-the video, as before.
+the video, as before. If the camera misses the colour for a moment (up to 1 s) R2 keeps after the
+lidar points where the person was (state *tracking*). Lost for longer, it stops, turns its body
+towards where it last saw them and looks round with the dome, that side first. Anything inside its
+safety circle ahead, even off to a side, stops it, as in the other modes.
 
 The tab has three columns: the modes, each with its combination and a small picture of what it does;
 the camera picture to click the colour on; and the colour's settings.

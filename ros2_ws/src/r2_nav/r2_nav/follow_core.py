@@ -2,8 +2,10 @@
 """Follow a colour, without ROS: drive towards the colour marker the dome camera sees (/marker)
 and stay `distance` m behind it. Same safety as the navigator (nav_core): the safety circle,
 slowing down from slow_from, the front sensors' stop distances plus braking, the floor sensor.
-It never backs up. If the marker is lost it stops at once, looks around with the dome for
-search_s seconds (ending facing forward) and then waits, still. Boxed in, it only says so.
+It never backs up. If the camera misses the marker for a moment (under TRACK_S) it keeps after the
+lidar points where the person was ("tracking"). Lost for longer, it stops, turns its body towards
+where the person was last seen, looks around with the dome for search_s seconds (that side first,
+ending facing forward) and then waits, still. Boxed in, it only says so.
 
 Frames as in nav_core: base_link, x forward, y left, + angle = left. The marker's bearing is
 relative to the droid (the dome looks forward while following). The ramps (accel,
@@ -16,8 +18,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from r2_nav.nav_core import (DRIVE_UNITS_PER_MPS, SIDE_SLOW_MIN, TURN_UNITS_PER_RADPS, as_points, braking, choose_heading,
-                             clearance, floor_problem, is_floor, is_lidar, nearest_ahead, points_from, ramp, sees, wrap,
-                             stop_distances, TURN_ROOM, turn_room, reaction_of)  # noqa: F401  (TURN_ROOM: older code imports it from here)
+                             clearance, floor_problem, inside_ahead, is_floor, is_lidar, nearest_ahead, points_from,
+                             sees, wrap, stop_distances, TURN_ROOM, turn_room, reaction_of)  # noqa: F401  (TURN_ROOM: older code imports it from here)
+from r2_nav.shaping import shape
 
 STALE = 0.3                  # s: an older marker counts as lost
 K_TURN = 1.2                 # rad/s per rad of bearing
@@ -30,13 +33,39 @@ BLOCKED_AFTER = 4.0          # s blocked before saying so
 BLOCKED_REPEAT = 15.0        # s between two "blocked" while it lasts
 WIGGLE = 2.0                 # s of dome side to side each time it says it is blocked
 GRACE = 1.0                  # s after start(): no marker yet is not "lost" (the camera needs a moment)
-STATES = ("following", "waiting", "blocked", "searching", "lost", "recentring", "no data", "sensor lost")
+MIN_DETECTION_HZ = 15.0      # the slowest marker/gesture rate the timings are made for: STALE and
+                             # gesture_core.GAP_S hold at least 3 frames of it
+TRACK_S = 1.0                # s after the camera last saw the person that the lidar cluster still counts as them
+TRACK_JUMP = 0.3             # m: a cluster further than this from where the person was is someone/something else
+TURN_TO_LAST_MAX_S = 2.0     # s at most it turns its body towards where the person was last seen
+TURN_TO_LAST = 0.7           # of the turn limit, while it turns that way
+STATES = ("following", "tracking", "waiting", "blocked", "searching", "lost", "recentring", "no data", "sensor lost")
 
 
-def sweep(e, length):
-    """Dome units for a look round of `length` s, e s in: + a quarter, - half, + a quarter (net 0)."""
+def sweep(e, length, first=1):
+    """Dome units for a look round of `length` s, e s in: a quarter to the `first` side (+ = right),
+    half to the other, a quarter back (net 0)."""
     q = length / 4
-    return DOME_SEARCH if e < q or e >= 3 * q else -DOME_SEARCH
+    return first * (DOME_SEARCH if e < q or e >= 3 * q else -DOME_SEARCH)
+
+
+def track_cluster(scan_xy, bearing, dist, max_jump=TRACK_JUMP):
+    """The person in the lidar while the camera misses them: the points within 2 x CONE of
+    `bearing` whose distance is within max_jump of `dist`. (bearing of their centroid, nearest
+    distance), or None."""
+    if scan_xy is None or bearing is None or dist is None:
+        return None
+    p = as_points(scan_xy)
+    if not len(p):
+        return None
+    d = np.hypot(p[:, 0], p[:, 1])
+    a = np.arctan2(p[:, 1], p[:, 0]) - bearing
+    off = np.abs(np.arctan2(np.sin(a), np.cos(a)))
+    sel = p[(off <= 2 * CONE) & (np.abs(d - dist) < max_jump)]
+    if not len(sel):
+        return None
+    c = sel.mean(axis=0)
+    return float(math.atan2(c[1], c[0])), float(np.hypot(sel[:, 0], sel[:, 1]).min())
 
 
 @dataclass
@@ -62,10 +91,15 @@ class Follower:
         self.wiggle_since = None     # dome side to side after saying it is blocked
         self.dt = 0.1
         self.entered = None          # set by start(): until the first marker or GRACE, silence
+        self.last_bearing = None     # rad: where the person was last (camera, then lidar while tracking)
+        self.last_dist = None        # m: how far
+        self.last_seen_t = None      # when the camera last saw them
+        self.turned_to_last = 0.0    # rad it has turned towards last_bearing since losing them
 
     def start(self, now):
         """Follow has just been switched on: give the camera GRACE s to deliver a first marker."""
         self.entered = now
+        self.last_bearing = self.last_dist = self.last_seen_t = None
 
     def reconfigure(self, follow_cfg=None, nav_cfg=None, sensors=None):
         self.fcfg = follow_cfg or self.fcfg
@@ -119,6 +153,10 @@ class Follower:
         d.dome = int(max(-DOME_SEARCH, min(DOME_SEARCH, round(-self.offset / self.dt))))
         return True
 
+    def _dome_away(self):
+        """The dome is not facing forward: a bearing from before is not relative to the body."""
+        return self.dt > 0 and round(self.offset / self.dt) != 0
+
     def step(self, now, marker, scan_xy, ranges, lost=()):
         """One decision. marker: the /marker dict or None; scan_xy: lidar points in base_link or
         None when the lidar is silent; ranges: {name: metres | None} of the sensors reporting;
@@ -153,31 +191,58 @@ class Follower:
 
         # ---- lost: stop, look around with the dome, then wait still
         seen = marker is not None and marker.get("seen") and now - marker.get("t", -math.inf) <= STALE
-        if not seen:
+        pts = points_from(scan_xy, ranges, self.sensors)
+        wm = min(math.radians(cfg["max_turn_deg"]), cfg["max_turn_power"] / TURN_UNITS_PER_RADPS)
+        tracked = None
+        if (not seen and self.lost_since is None and self.wiggle_since is None and self.last_seen_t is not None
+                and now - self.last_seen_t < TRACK_S and not self._dome_away()):
+            # the camera missed them for a moment: keep after the lidar points where they were
+            tracked = track_cluster(scan_xy, self.last_bearing, self.last_dist)
+        if not seen and tracked is None:
             self.blocked_since = self.wiggle_since = None
             if self.lost_since is None:
                 self.lost_since = now
+                self.turned_to_last = 0.0
                 d.events.append("lost")
             e, s = now - self.lost_since, f["search_s"]
+            # first the body turns towards where they were last seen, the dome sweeping that side first
+            side = 0 if not self.last_bearing else (1 if self.last_bearing > 0 else -1)
+            w_want = 0.0
+            if (side and e < TURN_TO_LAST_MAX_S and self.turned_to_last < abs(self.last_bearing)
+                    and turn_room(pts)):
+                w_want = side * TURN_TO_LAST * wm
             if e < s:
-                d.dome = sweep(e, s)
-                return self._stop(d, "searching")
-            self._recentre(d)
-            return self._stop(d, "lost")
-        if self.lost_since is not None:
-            d.events.append("found")
-        self.lost_since = None
-        if self.wiggle_since is not None and now - self.wiggle_since < WIGGLE:
-            d.dome = sweep(now - self.wiggle_since, WIGGLE)
-            return self._stop(d, "blocked")
-        self.wiggle_since = None
-        if self._recentre(d):
-            return self._stop(d, "recentring")
+                d.dome = sweep(e, s, first=-side or 1)          # dome + = right: left (+) bearing sweeps - first
+                state = "searching"
+            else:
+                self._recentre(d)
+                state = "lost"
+            self.v = 0.0
+            _, self.w = shape((0.0, self.w), 0.0, w_want, True, cfg, dt)
+            if not w_want and abs(self.w) < 1e-9:
+                self.w = 0.0
+            self.turned_to_last += abs(self.w) * dt
+            d.v, d.w, d.state = 0.0, self.w, state
+            return d
+        if seen:
+            if self.lost_since is not None:
+                d.events.append("found")
+            self.lost_since = None
+            if self.wiggle_since is not None and now - self.wiggle_since < WIGGLE:
+                d.dome = sweep(now - self.wiggle_since, WIGGLE)
+                return self._stop(d, "blocked")
+            self.wiggle_since = None
+            if self._recentre(d):
+                return self._stop(d, "recentring")
 
         # ---- what it would like to do
-        bearing = marker["bearing"]
-        dist = self._distance(bearing, marker.get("area"), scan_xy)
-        wm = min(math.radians(cfg["max_turn_deg"]), cfg["max_turn_power"] / TURN_UNITS_PER_RADPS)
+        if seen:
+            bearing = marker["bearing"]
+            dist = self._distance(bearing, marker.get("area"), scan_xy)
+            self.last_bearing, self.last_dist, self.last_seen_t = bearing, dist, now
+        else:
+            bearing, dist = tracked
+            self.last_bearing, self.last_dist = bearing, dist
         vmax = min(f["max_speed"], cfg["max_drive_power"] / DRIVE_UNITS_PER_MPS)
         v_want = 0.0
         if dist is not None and dist >= f["distance"] + NEAR:
@@ -185,7 +250,6 @@ class Follower:
 
         # ---- safety, as the navigator: the way along the bearing, else the best free heading
         R = cfg["safety_radius"]
-        pts = points_from(scan_xy, ranges, self.sensors)
         direct = clear = clearance(pts, bearing)
         heading = bearing
         # something in the way (not the person) before slow_from: steer round it like the navigator
@@ -202,6 +266,9 @@ class Follower:
                 self.floor_seen.add(n)
             if is_floor(s) and n in self.floor_seen and n in ranges and floor_problem(s, ranges[n]):
                 too_close = True
+        # anything inside the safety circle ahead (not only straight ahead) stops it, as the navigator
+        if inside_ahead(pts, R + brake, cfg["safety_cone_deg"]) is not None:
+            too_close = True
         if not look(heading):                  # only towards where a sensor looks: else turn first
             v_want = 0.0
         slow = lambda x: max(0.0, min(1.0, (x - R) / cfg["slow_from"]))   # noqa: E731
@@ -230,8 +297,12 @@ class Follower:
         else:
             w_want = max(-wm, min(wm, K_TURN * (heading if v_want > 0 else bearing)))
             d.state = "following" if v_want > 0 else "waiting"
-        self.v = max(0.0, ramp(self.v, v_want if not (blocked or too_close) else 0.0, cfg["accel"] * dt))
-        self.w = ramp(self.w, w_want, math.radians(cfg["turn_accel_deg"]) * dt)
+            if tracked is not None:
+                d.state = "tracking"
+        # the navigator's ramps (accel up, decel down; a stop cuts the speed at once)
+        self.v, self.w = shape((self.v, self.w), v_want if not (blocked or too_close) else 0.0, w_want,
+                               blocked or too_close, cfg, dt)
+        self.v = max(0.0, self.v)
         if not room:
             self.w = 0.0
         d.v, d.w = self.v, self.w
