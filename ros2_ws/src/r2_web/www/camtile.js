@@ -17,3 +17,9 @@ export function tileOffline(lastSeen, now, limit = TILE_OFFLINE_MS) {
 export function fpsText(counts) {
   return counts.length ? counts.map((n) => (n ? String(n) : '–')).join(' · ') + ' fps' : '– fps';
 }
+
+/** What a tile shows: the plain picture (no face detector needed) unless something uses the faces:
+ *  tracking, a mode (face_watch), pixelate (never show unblurred faces) or "show faces". */
+export function tileTopic(name, { trackOn = false, mode = '', pixelate = false, showFaces = false } = {}) {
+  return trackOn || mode || pixelate || showFaces ? `/cameras/${name}/faces/image` : `/cameras/${name}/image_raw`;
+}

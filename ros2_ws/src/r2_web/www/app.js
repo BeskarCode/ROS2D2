@@ -12,14 +12,13 @@ import { picoPill } from './picostate.js';
 import { MODE_LABELS } from './modesform.js';
 import { createModePick } from './modepick.js';
 import { connect as connectBridge, wsUrl } from './rosbridge.js';
-import { showStream, stopStream } from './mjpeg.js';
-import { INFO_THROTTLE_MS, tileOffline, fpsText } from './camtile.js';
+import { showStream, stopStream, streamUrl } from './mjpeg.js';
+import { INFO_THROTTLE_MS, tileOffline, fpsText, tileTopic } from './camtile.js';
 
 const params = new URLSearchParams(location.search);
 const WS_URL = params.get('ws') || wsUrl();
 // Pictures come from web_video_server as MJPEG (a plain <img>); rosbridge only carries data
-const VIDEO = (topic) => `http://${location.hostname || 'localhost'}:${params.get('video') || 8081}` +
-  `/stream?topic=${topic}&type=ros_compressed&qos_profile=sensor_data`;
+const VIDEO = (topic) => streamUrl(topic, { host: location.hostname || 'localhost', port: params.get('video') || 8081 });
 const MAX_SPEED = 80;          // ShadowMDLite clamps |DM:| to DOME_TRACKER_MAX_SPEED
 const TRACKER = '/dome_tracker';
 
@@ -77,7 +76,10 @@ function showPico() {
 setInterval(showPico, 1000);
 
 // The mode the controller switched on (/r2/mode from the Mega bridge, latched; "" = none)
+let modeNow = '';
 function showMode(mode) {
+  modeNow = mode || '';
+  refreshStreams();
   const el = $('modepill');
   el.className = 'pill ' + (mode ? 'ok' : '');
   el.innerHTML = '<i class="fa-solid fa-gamepad"></i>';
@@ -95,6 +97,13 @@ $('simulate').addEventListener('change', () => {
 $('pixelate').addEventListener('change', () => {
   savePref('pixelate', String($('pixelate').checked));
   for (const c of cams) setParam(detector(c), 'pixelate', 'bool', $('pixelate').checked);
+  refreshStreams();
+});
+// Show faces: the detector's picture with the boxes even with nothing using the faces
+$('showfaces').checked = loadPref('showfaces', 'false') === 'true';
+$('showfaces').addEventListener('change', () => {
+  savePref('showfaces', String($('showfaces').checked));
+  refreshStreams();
 });
 // Like the monitors in Windows: the number shows big on each picture for a moment
 $('identify').addEventListener('click', () => {
@@ -220,8 +229,6 @@ function setCameras(list) {
     c.tile.title = `${c.name}: ${c.yaw >= 0 ? '+' : ''}${c.yaw}°, ${c.hfov}° wide`;
     c.tile.innerHTML = '<img alt=""><div class="offline">OFFLINE</div><div class="num"></div><div class="aim"><span>simulated dome</span></div>';
     c.tile.querySelector('.num').textContent = i + 1;
-    c.tile.querySelector('img').alt = `camera ${i + 1} with detected faces`;
-    showStream(c.tile.querySelector('img'), VIDEO(`/cameras/${c.name}/faces/image`));
     box.append(c.tile);
     // One faces message per picture the detector handled: it only counts the detector's fps
     // (whether the camera is alive comes from camera_info, below)
@@ -241,8 +248,24 @@ function setCameras(list) {
     const want = pref === null ? v.pixelate : pref === 'true';
     $('pixelate').checked = want;
     if (want !== v.pixelate) for (const c of cams) setParam(detector(c), 'pixelate', 'bool', want);
+    refreshStreams();
   });
+  refreshStreams();
   addFans();
+}
+
+// Each tile shows the plain picture unless something uses the faces: then the detector's picture
+// (watching it is what wakes the detector up, see face_watch). Only reopened when it changes.
+function refreshStreams() {
+  const opts = { trackOn: !!trackOn, mode: modeNow, pixelate: $('pixelate').checked, showFaces: $('showfaces').checked };
+  cams.forEach((c, i) => {
+    const topic = tileTopic(c.name, opts);
+    if (topic === c.topic) return;
+    c.topic = topic;
+    const img = c.tile.querySelector('img');
+    img.alt = topic === tileTopic(c.name, { showFaces: true }) ? `camera ${i + 1} with detected faces` : `camera ${i + 1}`;
+    showStream(img, VIDEO(topic));
+  });
 }
 
 // What each camera sees, drawn on the 3D dome as see-through fans that turn with it
@@ -308,6 +331,7 @@ function onStatus(m) {
 
 function setTrack(on) {
   trackOn = on;
+  refreshStreams();
   $('track').innerHTML = '<i class="fa-solid fa-crosshairs"></i>Track: ' + (on ? 'ON' : 'off');
   $('track').classList.toggle('on', on);
 }

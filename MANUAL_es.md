@@ -54,7 +54,10 @@ de caras. Si algo no responde dice qué, en rojo, y pide usar el mando.
 
 **Cameras**: lo que ven las cámaras de R2, numeradas de izquierda a derecha. *Identify* pone el
 número de cada cámara sobre su imagen. *Pixelate faces* difumina las caras que encuentra (para fotos
-y vídeos de eventos). Debajo: cuántas caras ve, la mejor puntuación y dónde está la mejor.
+y vídeos de eventos). Cada imagen es la de la cámara tal cual; solo muestra los recuadros de las caras
+(la imagen del detector de caras) mientras algo usa las caras: el seguimiento, un modo, *Pixelate faces*
+o *Show faces*. Sin ninguno, el detector descansa y sus fps salen como –. Una imagen dice OFFLINE tras
+3 s sin noticias de su cámara. Debajo: cuántas caras ve, la mejor puntuación y dónde está la mejor.
 
 **Dome**: R2 en 3D con el dome girado como la Pi cree que está.
 

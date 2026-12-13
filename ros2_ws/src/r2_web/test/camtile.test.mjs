@@ -16,3 +16,12 @@ test('fps shows – for a camera whose detector is idle', async () => {
   assert.equal(fpsText([15, 0]), '15 · – fps');
   assert.equal(fpsText([]), '– fps');
 });
+
+test('the plain picture unless the faces are in use; pixelate never shows raw faces', async () => {
+  const { tileTopic } = await import('../www/camtile.js');
+  assert.equal(tileTopic('cam1'), '/cameras/cam1/image_raw');
+  assert.equal(tileTopic('cam1', { trackOn: true }), '/cameras/cam1/faces/image');
+  assert.equal(tileTopic('cam1', { mode: 'patrol' }), '/cameras/cam1/faces/image');   // face_watch: a mode wants faces
+  assert.equal(tileTopic('cam1', { pixelate: true }), '/cameras/cam1/faces/image');
+  assert.equal(tileTopic('cam1', { showFaces: true }), '/cameras/cam1/faces/image');
+});

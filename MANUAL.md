@@ -53,6 +53,9 @@ something does not answer it says what, in red, and tells you to use the control
 
 **Cameras**: the pictures of R2's cameras, numbered left to right. *Identify* shows each camera's
 number on its picture. *Pixelate faces* blurs the faces it finds (for photos and videos of events).
+Each picture is the plain camera picture; it shows the face boxes (the face detector's picture) only
+while something uses the faces: tracking, a mode, *Pixelate faces* or *Show faces*. With none of them the
+face detector rests, and its fps shows –. A picture says OFFLINE after 3 s with no news from its camera.
 Below: how many faces it sees, the best score and where the best one is.
 
 **Dome**: R2 in 3D with the dome turned as the Pi believes it is.
