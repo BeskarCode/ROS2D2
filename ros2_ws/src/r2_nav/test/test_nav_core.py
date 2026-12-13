@@ -878,3 +878,13 @@ def test_a_new_try_keeps_the_units_and_the_memory():
     nav.set_goal(2.0, 0.0)
     nav._reset_try_state()
     assert nav.units is units and nav.memory is memory
+
+
+def test_new_sensors_clear_the_memory():
+    # each sensor owns a bit of the memory by its place in the list: a new list would mix them up
+    nav = Navigator(cfg(), SENSORS)
+    hit = clear_ranges(sonar_front_left=0.5, sonar_front_right=0.5)
+    nav._sense(0.0, [], hit, {n: 0 for n in hit}, _D(), (0.0, 0.0, 0.0))
+    nav.reconfigure(sensors={n: s for n, s in SENSORS.items() if n != "tof_front_left"})
+    assert len(nav.memory.points(0.1, (0.0, 0.0, 0.0))) == 0
+    nav.reconfigure(cfg=cfg(memory_s=8.0))                 # a new setting alone keeps it

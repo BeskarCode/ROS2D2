@@ -677,6 +677,8 @@ class Navigator:
 
     def reconfigure(self, cfg=None, sensors=None):
         self.cfg = cfg or self.cfg
+        if sensors is not None and sensors != self.sensors:
+            self.memory.clear()        # each sensor owns a memory bit by its place in the list
         self.sensors = self.sensors if sensors is None else sensors   # {} = every sensor ignored
 
     def _front(self):
