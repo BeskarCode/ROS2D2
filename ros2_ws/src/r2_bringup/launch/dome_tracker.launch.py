@@ -56,6 +56,9 @@ def generate_launch_description():
             package="r2_vision",
             executable="color_marker",
             name="color_marker",
+            # if it dies, launch starts it again after 2 s (as nav.launch.py); the Mega's own watchdog
+            # has already stopped the droid, and nothing resumes until the Mega or the controller says so
+            respawn=True, respawn_delay=2.0,
             output="screen",
             # follow-a-colour needs the real cameras
             condition=IfCondition(PythonExpression(["'", LaunchConfiguration("sim"), "'.lower() != 'true'"])),
@@ -75,6 +78,9 @@ def generate_launch_description():
             package="r2_dome_tracker",
             executable="dome_tracker",
             name="dome_tracker",
+            # if it dies, launch starts it again after 2 s (as nav.launch.py); the Mega's own watchdog
+            # has already stopped the droid, and nothing resumes until the Mega or the controller says so
+            respawn=True, respawn_delay=2.0,
             parameters=[
                 share("r2_dome_tracker", "config", "dome_tracker.yaml"),
                 # No Mega: the real dome cannot turn, so close the loop in simulation
@@ -87,6 +93,9 @@ def generate_launch_description():
             package="r2_shadow_bridge",
             executable="mega_bridge",
             name="mega_bridge",
+            # if it dies, launch starts it again after 2 s (as nav.launch.py); the Mega's own watchdog
+            # has already stopped the droid, and nothing resumes until the Mega or the controller says so
+            respawn=True, respawn_delay=2.0,
             parameters=[{"port": LaunchConfiguration("port")}],
             output="screen",
             # the simulation brings its own bridge, on the fake Mega's pty
@@ -97,6 +106,9 @@ def generate_launch_description():
             package="r2_pico_bridge",
             executable="pico_bridge",
             name="pico_bridge",
+            # if it dies, launch starts it again after 2 s (as nav.launch.py); the Mega's own watchdog
+            # has already stopped the droid, and nothing resumes until the Mega or the controller says so
+            respawn=True, respawn_delay=2.0,
             output="screen",
             # the simulation publishes its own /range/<name>
             condition=IfCondition(PythonExpression(["'", LaunchConfiguration("pico"), "'.lower() == 'true' and '",
@@ -109,6 +121,9 @@ def generate_launch_description():
             package="r2_imu_bno085",
             executable="bno085_node",
             name="imu",
+            # if it dies, launch starts it again after 2 s (as nav.launch.py); the Mega's own watchdog
+            # has already stopped the droid, and nothing resumes until the Mega or the controller says so
+            respawn=True, respawn_delay=2.0,
             output="screen",
             parameters=[share("r2_imu_bno085", "config", "imu.yaml")],
         ),

@@ -50,3 +50,33 @@ def test_the_pico_bridge_runs_on_the_real_droid_only():
     assert ("node", "pico_bridge") in entities("false")
     assert ("node", "pico_bridge") not in entities("true")      # the simulation has its own /range
     assert ("node", "pico_bridge") not in entities("false", pico="false")
+
+
+def nodes(sim, mega="true", pico="true"):
+    """The launch context and the bringup's own Nodes whose condition holds (entities() without the includes)."""
+    from launch import LaunchContext
+    from launch_ros.actions import Node
+
+    path = ament.get_package_share_directory("r2_bringup") + "/launch/dome_tracker.launch.py"
+    spec = importlib.util.spec_from_file_location("bringup", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    ctx = LaunchContext()
+    ctx.launch_configurations.update({"sim": sim, "mega": mega, "pico": pico, "lidar": "auto", "web": "false", "port": "/dev/null"})
+    found = [e for e in mod.generate_launch_description().entities
+             if isinstance(e, Node) and (getattr(e, "condition", None) is None or e.condition.evaluate(ctx))]
+    return ctx, found
+
+
+def respawn_of(node, ctx):
+    from launch.utilities.type_utils import perform_typed_substitution
+    v = node._ExecuteLocal__respawn            # Jazzy: ExecuteLocal keeps it private
+    return v if isinstance(v, bool) else perform_typed_substitution(ctx, v, bool)
+
+
+def test_every_droid_node_respawns():
+    ctx, found = nodes("false")
+    for n in found:
+        assert respawn_of(n, ctx) is True, n.node_executable
+        assert n._ExecuteLocal__respawn_delay == 2.0, n.node_executable
+    assert {n.node_executable for n in found} >= {"color_marker", "dome_tracker", "mega_bridge", "pico_bridge", "bno085_node"}
