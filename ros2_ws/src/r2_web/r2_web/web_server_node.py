@@ -91,6 +91,7 @@ from r2_web.lidar_api import lidar_needs_restart
 from r2_web.lidar_usb_api import set_usb, usb_state
 from r2_web.mode_api import ModeJob
 from r2_web.power_api import PowerJob
+from r2_web.restart_api import RestartJob
 from r2_web.cameras_api import ModesCache, save_cameras
 from r2_web.domecam_api import domecams_payload
 from r2_web.domecam_ota import MAX_FIRMWARE, DomecamOta, base_url
@@ -105,7 +106,6 @@ from r2_web.firmware_api import FirmwareJob, autonomous_active
 from r2_web.pico_board_api import pico_board_payload, save_pico_board
 from r2_pico_bridge.board_settings import USER_CONFIG as BOARD_USER_CONFIG
 
-SERVICE = "r2d2"
 STARTED = time.time()   # tells the setup page a restart has really happened
 
 
@@ -284,11 +284,8 @@ class Handler(SimpleHTTPRequestHandler):
         if len(raw) < n:                         # the client went before sending it all
             self.close_connection = True
         if route == "/api/restart":
-            # Answer first: restarting stops this very server
-            self._json(200, {"ok": True})
-            threading.Timer(0.5, lambda: subprocess.run(
-                ["sudo", "-n", "systemctl", "restart", SERVICE], check=False)).start()
-            return
+            # answers first (restarting stops this very server); refused while a mode drives
+            return self._json(*Handler.restart.request())
         if route == "/api/nav":
             try:
                 text = json.loads(raw)["yaml"]
@@ -415,6 +412,7 @@ class WebServerNode(Node):
         Handler.stop_lidar_motor = staticmethod(self._stop_lidar_motor)
         Handler.power = PowerJob(autonomous=self._autonomous, stop_motor=self._stop_lidar_motor)
         Handler.mode = ModeJob(autonomous=self._autonomous)
+        Handler.restart = RestartJob(autonomous=self._autonomous)
         # rosbridge watchdog: a heartbeat every second, and every 15 s a check that rosbridge
         # still passes it on (it can stay alive and silent after an rclpy race when a page closes)
         self.declare_parameter("ws_port", 9090)
