@@ -8,7 +8,7 @@
 // /marker/pick and the answer comes back on /marker/pick_result.
 import { toast } from './savekey.js';
 import { publish, subscribe } from './rosbridge.js';
-import { showStream, stopStream } from './mjpeg.js';
+import { showStream, stopStream, streamUrl } from './mjpeg.js';
 import { comeLabel } from './wanderview.js';
 import { COMBOS, COME_LIMITS, GESTURE_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, losesAction, pickToColor, toYaml } from './modesform.js';
 import { ACTION_KINDS, GESTURES, GESTURE_LABELS, actionOf, actionText, gestureComboChoices, gestureView } from './gestureview.js';
@@ -318,7 +318,7 @@ export function createModesTab({ status }) {
     const img = $('m-pic');
     const cam = cfg ? cfg.follow.camera : null;
     if (!cam || Date.now() - maskAt < MASK_STALE_MS || img.dataset.stream) return;
-    showStream(img, `http://${location.hostname}:8081/stream?topic=/cameras/${cam}/image_raw&qos_profile=sensor_data`);
+    showStream(img, streamUrl(`/cameras/${cam}/image_raw`));
     if (!img.naturalWidth) $('m-picmsg').textContent = 'waiting for the picture…';
     $('m-picnote').textContent = cfg.follow.color
       ? 'The plain camera picture (the colour finder is not answering).'

@@ -14,6 +14,7 @@ WWW = ROOT / "www"
 # names in the pages that do not go through rosbridge, and why
 NOT_ROSBRIDGE = {
     "/cameras/*/faces/image": "web_video_server URL",
+    "/cameras/*/image_raw": "web_video_server URL",
     "/fake_lidar": "node name compared with /rosapi/nodes",
     "/sim_world": "node name compared with /rosapi/nodes",
 }

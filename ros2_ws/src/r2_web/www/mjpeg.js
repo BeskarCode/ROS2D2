@@ -12,6 +12,13 @@ const streams = new Set();     // the <img>s showing a stream (or paused with on
 let paused = false;
 let hideTimer = null;
 
+/** web_video_server's address for a topic: compressed (the camera's own JPEG, no raw transfer nor
+ *  a second encoding) unless asked otherwise. */
+export function streamUrl(topic, { host = location.hostname, port = 8081, compressed = true } = {}) {
+  return `http://${host}:${port}/stream?topic=${topic}` + (compressed ? '&type=ros_compressed' : '') +
+    '&qos_profile=sensor_data';
+}
+
 export function showStream(img, url, everyMs = 3000) {
   img.dataset.stream = url;
   streams.add(img);
