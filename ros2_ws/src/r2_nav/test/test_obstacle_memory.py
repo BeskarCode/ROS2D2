@@ -98,3 +98,33 @@ def test_a_coarse_cell_near_a_narrow_cone_is_freed_too():
     m.add(0.0, (0, 0, 0), np.array([[0.43, 0.0]]), source=1)
     m.free((0, 0, 0), [(1, 0.23, 0.0, 0.0, math.radians(12.5), 1.2)])
     assert len(m.points(0.1, (0, 0, 0))) == 0
+
+
+@pytest.mark.parametrize("turn_deg", [20, -20])
+def test_a_tof_hit_is_kept_once_r2_turns_it_out_of_the_cone(turn_deg):
+    # Pi 4 cells (10 cm): a ToF hits something on its axis, R2 turns ~20 deg, the ToF now reads far.
+    # The thing is out of its 12.5 deg half cone, so the ToF says nothing about it: it stays.
+    m = ObstacleMemory(cell_m=0.10)
+    m.add(0.0, (0, 0, 0), np.array([[0.30, 0.0]]), source=1)
+    turned = (0.0, 0.0, math.radians(turn_deg))
+    m.free(turned, [(1, 0.0, 0.0, 0.0, math.radians(12.5), 1.2)])
+    assert len(m.points(0.1, turned)) == 1
+
+
+def test_raising_memory_s_does_not_bring_back_expired_cells():
+    m = ObstacleMemory(decay_s=6.0)
+    m.add(0.0, (0, 0, 0), np.array([[0.5, 0.0]]))
+    assert len(m.points(7.0, (0, 0, 0))) == 0
+    m.decay_s = 15.0               # the console raises memory_s
+    assert len(m.points(8.0, (0, 0, 0))) == 0
+
+
+def test_rolling_keeps_the_exact_hit_with_its_cell():
+    # after the grid shifts, the exact hit still frees with its own sensor's view
+    m = ObstacleMemory(cell_m=0.10)
+    m.add(0.0, (0, 0, 0), np.array([[1.5, 0.0]]), source=1)
+    pose = (1.2, 0.0, 0.0)
+    m.points(0.1, pose)            # R2 drove 1.2 m: the grid has rolled
+    assert len(m.points(0.1, pose)) == 1
+    m.free(pose, [(1, 0.0, 0.0, 0.0, math.radians(12.5), 1.2)])
+    assert len(m.points(0.2, pose)) == 0
