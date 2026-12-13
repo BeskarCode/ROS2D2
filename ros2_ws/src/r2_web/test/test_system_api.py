@@ -113,3 +113,10 @@ def test_addresses_asked_to_ip_at_most_every_few_seconds(monkeypatch):
     assert len(calls) == 1
     system_api.addresses(now=100.0 + system_api.ADDRESSES_TTL, run=run)
     assert len(calls) == 2
+
+
+def test_system_says_the_hardware_profile(monkeypatch):
+    from r2_web.system_api import system_payload
+    monkeypatch.setenv("R2_HW_PROFILE", "pi4")
+    hw = system_payload(False, None)[0]["info"]["hardware"]
+    assert hw["profile"] == "pi4" and hw["capabilities"]["nav2"] is False

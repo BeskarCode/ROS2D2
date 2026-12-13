@@ -72,3 +72,9 @@ def test_one_switch_at_a_time():
     b = Bench()
     assert b.job.request("sim")[0] == 200
     assert b.job.request("real") == (409, {"error": "already switching: ROS2D2 is restarting"})
+
+
+def test_hardware_and_mode_api_agree_on_sim():
+    from r2_sensors import hardware
+    for t in ('R2D2_ARGS="sim:=true"', 'R2D2_ARGS="sim:=false"', "", 'R2D2_ARGS="a" \nR2D2_ARGS="sim:=true"'):
+        assert hardware.sim_mode_of(t) == (mode_of(t) == "sim"), t

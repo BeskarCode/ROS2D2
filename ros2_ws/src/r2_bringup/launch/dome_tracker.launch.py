@@ -19,12 +19,14 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
+
+from r2_sensors.hardware import hardware_info
 
 
 def share(pkg, *path):
@@ -32,7 +34,10 @@ def share(pkg, *path):
 
 
 def generate_launch_description():
+    hw = hardware_info()        # r2_sensors.hardware: what each part of R2 is given on this board
     return LaunchDescription([
+        LogInfo(msg=f"hardware profile: {hw['profile']} ({hw['source']}; "
+                    f"{hw['model'] or 'not a Raspberry Pi'}, MemTotal {hw['mem_total_kb']} kB)"),
         DeclareLaunchArgument("port", default_value="/dev/r2-mega", description="Mega serial port"),
         DeclareLaunchArgument("mega", default_value="true", description="Start the Mega bridge"),
         DeclareLaunchArgument("web", default_value="true", description="Start the web console"),

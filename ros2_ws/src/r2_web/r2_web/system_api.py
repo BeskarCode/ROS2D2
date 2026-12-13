@@ -10,6 +10,8 @@ import subprocess
 import threading
 import time
 
+from r2_sensors.hardware import hardware_info
+
 VERSION_FILE = os.path.expanduser("~/r2_ws/VERSION")
 
 
@@ -185,6 +187,7 @@ def pi_info():
         "os": parse_os_release(_read("/etc/os-release") or ""),
         "ros": os.environ.get("ROS_DISTRO"),
         "addresses": addresses(),
+        "hardware": hardware_info(),      # r2_sensors.hardware: the profile and what it is given
     }
 
 

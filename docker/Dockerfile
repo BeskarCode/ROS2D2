@@ -19,6 +19,9 @@ RUN pip3 install --break-system-packages --no-cache-dir \
       "numpy<2" "opencv-python-headless>=4.10,<4.11"
 
 ENV ROS_DOMAIN_ID=2
+# A test bench, never a droid: its benches launch nav/cameras alone, with no /etc/default/r2d2 and
+# no sim:=true, so the hardware profile (r2_sensors/hardware.py) is set here
+ENV R2_HW_PROFILE=sim
 RUN echo 'source /opt/ros/jazzy/setup.bash' >> /root/.bashrc \
  && echo '[ -f /ws/install/setup.bash ] && source /ws/install/setup.bash' >> /root/.bashrc
 
