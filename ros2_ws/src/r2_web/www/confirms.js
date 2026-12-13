@@ -1,0 +1,18 @@
+// ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+// What the pages ask before something that cannot be undone with a click. Each one is what
+// confirmDialog (dialog.js) takes. STOP never asks.
+export const CONFIRM = {
+  restart: {
+    title: 'Save and restart ROS2D2?', icon: 'fa-power-off', ok: 'Save and restart',
+    lines: ['The settings are saved and ROS2D2 restarts to use the new camera list: about 30 s without cameras, sensors or navigation.'],
+    warn: 'An automatic mode must be off: the Pi will not restart while one drives.',
+  },
+  navDefaults: {
+    title: 'Back to the defaults?', icon: 'fa-rotate-left', ok: 'Use the defaults',
+    lines: ['Every navigation setting goes back to the package defaults and is applied now. Save keeps them.'],
+  },
+  resetRoom: {
+    title: 'Reset the simulated room?', icon: 'fa-rotate-left', ok: 'Reset',
+    lines: ['The objects added or moved go back to how the room started, and the trail is cleared.'],
+  },
+};

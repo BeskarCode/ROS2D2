@@ -12,6 +12,8 @@ import { createImuTab } from './imu.js';
 import { createModesTab } from './modes.js';
 import { showStream, stopStream } from './mjpeg.js';
 import { onSaveKey, toast } from './savekey.js';
+import { confirmDialog } from './dialog.js';
+import { CONFIRM } from './confirms.js';
 
 const $ = (id) => document.getElementById(id);
 const TRACKER = '/dome_tracker';
@@ -258,6 +260,7 @@ const imuTab = createImuTab();
 const modesTab = createModesTab({ status });
 
 async function save(restart) {
+  if (restart && !(await confirmDialog(CONFIRM.restart))) return;     // cancel saves nothing
   const fromFile = !$('file').hidden;
   if (section === 'sensors') {
     const text = fromFile ? $('yaml').value : null;
@@ -269,7 +272,10 @@ async function save(restart) {
     if (fromFile) modesTab.load();
   } else {
     const text = fromFile ? $('yaml').value : toYaml();
-    const res = await (await fetch('api/cameras', { method: 'POST', body: JSON.stringify({ yaml: text }) })).json();
+    let res;
+    try {
+      res = await (await fetch('api/cameras', { method: 'POST', body: JSON.stringify({ yaml: text }) })).json();
+    } catch { return status('Not saved: the Pi does not answer', 'bad'); }
     if (res.error) return status(res.error, 'bad');
     needsRestart = false;
     $('yaml').value = text;
@@ -279,7 +285,18 @@ async function save(restart) {
   const before = await serverStarted();
   busy(true);
   status('Saved. Restarting ROS2D2…', 'warn');
-  await fetch('api/restart', { method: 'POST' });
+  let r, body;
+  try {
+    r = await fetch('api/restart', { method: 'POST' });
+    body = await r.json();
+  } catch {
+    status('Saved, but not restarted: the Pi does not answer', 'bad');
+    return busy(false);
+  }
+  if (!r.ok) {
+    status(`Saved, but not restarted: ${body.error}`, 'bad');
+    return busy(false);
+  }
   waitForRestart(before);
 }
 
@@ -335,7 +352,8 @@ function showTab(name) {
   $('modes').hidden = name !== 'modes';
   $('file').hidden = name !== 'file';
   $('system').hidden = name !== 'system';
-  $('save').hidden = $('restart').hidden = name === 'system' || name === 'imu';
+  $('save').hidden = name === 'system' || name === 'imu';
+  $('restart').hidden = name !== 'cameras';
   $('tab-form').classList.toggle('on', name === 'cameras');
   $('tab-sensors').classList.toggle('on', name === 'sensors');
   $('tab-imu').classList.toggle('on', name === 'imu');

@@ -12,6 +12,8 @@ import { GROUPS, FIELDS, changedKeys, getK, liveParam, setK, toNavYaml } from '.
 import { call } from './rosbridge.js';
 import { freeText, nearestPoint, sensorHits } from './sensormath.js';
 import { onSaveKey, toast } from './savekey.js';
+import { confirmDialog } from './dialog.js';
+import { CONFIRM } from './confirms.js';
 import { STALE_S, lateNotice, piClock, stampOf } from './piclock.js';
 import { comeLabel, headLabel } from './wanderview.js';
 
@@ -193,7 +195,10 @@ const map = createNavMap($('map'), {
   },
 });
 $('cancel').onclick = () => { publish('/nav/cancel', 'std_msgs/msg/Empty', {}); addLine('· goal cancelled', 'info'); };
-$('reset').onclick = () => { worldCmd({ op: 'reset' }); P.trail = []; };
+$('reset').onclick = async () => {
+  if (!(await confirmDialog(CONFIRM.resetRoom))) return;
+  worldCmd({ op: 'reset' }); P.trail = [];
+};
 $('stickbtn').onclick = () => worldCmd({ op: 'press', what: 'stick' });
 $('del').onclick = () => { if (P.selected != null) worldCmd({ op: 'remove', id: P.selected }); };
 const add = (kind, x, y) => worldCmd({ op: 'add', kind, x, y });
@@ -418,7 +423,8 @@ function buildSettings() {
     inp.addEventListener('change', () => applyLive(f.key));
   }
   $('nav-save').onclick = async () => { const r = await saveNav(); toast(r.text, r.ok ? 'ok' : r.ok === null ? 'warn' : 'bad'); };
-  $('nav-defaults').onclick = () => {
+  $('nav-defaults').onclick = async () => {
+    if (!(await confirmDialog(CONFIRM.navDefaults))) return;
     for (const f of FIELDS) { setK(P.nav, f.key, getK(P.navDefaults, f.key)); applyLive(f.key); }
     settingsDirty = true;
     buildSettings();

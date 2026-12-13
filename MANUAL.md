@@ -120,7 +120,7 @@ long it stops to look round, how big a face must be for a hello, how long a hell
 before another, when it turns away, how straight it heads home), and the distance sensors. The hello
 and the sounds while looking round are in `nav.yaml` (`wander: hello`, `idle_sounds`). The safety circle cannot be smaller than 0.40 m (half the body is 0.36).
 A change applies at once (try it in the simulator); **Save** keeps it in `~/.config/ros2d2/nav.yaml`,
-**Defaults** brings back the package's values. Until you save, R2 uses the defaults; a setting you
+**Defaults** brings back the package's values (it asks first). Until you save, R2 uses the defaults; a setting you
 changed from its default shows in amber.
 
 **Only where it can see**: in every automatic mode R2 only drives towards directions that a sensor
@@ -135,6 +135,7 @@ stopped.
 - **Room**: load a living room (sofa, table and chair legs, a low box), a narrow corridor with a
   door, several rooms joined by doors, or an event with people (one wearing the colour) and
   barriers. R2 goes back to its start; you can still add chair legs, boxes and people on top.
+  **Reset room** (it asks first) puts the room back as it started and clears the trail.
 - **PS + L2** (next to the mode buttons): the simulated controller's PS + L2, to start and stop the
   mode it is set to.
 - **on / off** next to each reading: simulate that sensor unplugged, to see what R2 does without it
@@ -254,7 +255,9 @@ is a convenience, not a lock: the speed limit is what keeps R2 slow.
 Setup has five tabs, each with its own address (`setup.html#cameras`, `#sensors`, `#modes`, `#system`,
 `#file`). On a computer screen the page does not scroll: each tab fills the window and its columns
 scroll inside. **Save** keeps the tab's settings on the Pi (they apply at once);
-**Save and restart** is only needed for the camera list.
+**Save and restart** is only needed for the camera list, so it is only on the Cameras tab. It asks
+first, and the Pi does not restart while an automatic mode drives: the page then says "Saved, but not
+restarted" and why.
 
 ### Setup → Cameras
 

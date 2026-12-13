@@ -124,7 +124,7 @@ para saludarla, cuánto dura el saludo y lo que espera para otro, cuándo se da 
 vuelve a casa) y los sensores de distancia. El sonido del saludo y los de mientras mira están en
 `nav.yaml` (`wander: hello`, `idle_sounds`). El círculo de seguridad no puede
 ser menor de 0,40 m (medio cuerpo son 0,36). Un cambio se aplica al momento (pruébalo en el simulador);
-**Save** lo guarda en `~/.config/ros2d2/nav.yaml` y **Defaults** vuelve a los valores del paquete.
+**Save** lo guarda en `~/.config/ros2d2/nav.yaml` y **Defaults** vuelve a los valores del paquete (pregunta antes).
 Hasta que guardes, R2 usa los de por defecto; un ajuste cambiado respecto al de por defecto sale en
 ámbar.
 
@@ -140,6 +140,7 @@ un lidar que vea detrás, con el camino libre: sin eso no retrocede, se para y g
 - **Sala**: carga un salón (sofá, patas de mesa y sillas, una caja baja), un pasillo estrecho con
   puerta, varias salas unidas por puertas o un evento con gente (una con la camiseta del color) y
   vallas. R2 vuelve a su salida; encima puedes seguir añadiendo patas, cajas y personas.
+  **Reset room** (pregunta antes) deja la sala como empezó y borra el rastro.
 - **PS + L2** (junto a los botones de modo): el PS + L2 del mando simulado, para arrancar y parar el
   modo que tenga asignado.
 - **on / off** junto a cada lectura: simula ese sensor desconectado, para ver qué hace R2 sin él
@@ -265,7 +266,9 @@ Es una comodidad, no un candado: lo que mantiene a R2 despacio es el límite de 
 Setup tiene cinco pestañas, cada una con su dirección (`setup.html#cameras`, `#sensors`, `#modes`,
 `#system`, `#file`). En la pantalla de un ordenador la página no hace scroll: cada pestaña llena la
 ventana y sus columnas hacen scroll por dentro. **Save** guarda los ajustes de la pestaña en la Pi (se aplican al
-momento); **Save and restart** solo hace falta para la lista de cámaras.
+momento); **Save and restart** solo hace falta para la lista de cámaras, así que solo está en la pestaña Cameras.
+Pregunta antes, y la Pi no se reinicia mientras conduce un modo automático: la página dice entonces
+"Saved, but not restarted" y por qué.
 
 ### Setup → Cameras
 
