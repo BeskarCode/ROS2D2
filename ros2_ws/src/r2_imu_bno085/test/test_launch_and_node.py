@@ -11,7 +11,7 @@ def test_bringup_starts_the_imu_always():
     block = t[t.index('package="r2_imu_bno085"'):]
     block = block[:block.index("IncludeLaunchDescription(")]      # only this Node(...), not the next one
     assert 'executable="bno085_node"' in block and "condition=" not in block
-    assert '"simulate"' in block            # simulate follows sim:=true
+    assert '"simulate"' not in block        # the real board also with sim:=true, never a pretend IMU (4c4eef4)
 
 
 def test_node_offers_the_services_and_status():
