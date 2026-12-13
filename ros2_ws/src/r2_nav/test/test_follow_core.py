@@ -239,3 +239,15 @@ def test_lost_turns_towards_the_last_bearing_and_sweeps_that_side_first():
     f = follower(); f.step(0.0, marker(0.0, bearing=0.5), [], clear_ranges())
     d = f.step(1.5, None, [], clear_ranges())
     assert d.w > 0 and d.dome < 0
+
+
+def test_follower_uses_the_bridge_units():
+    from r2_nav.bridge_units import BridgeUnits
+    def top_turn(units):
+        f = Follower(follow_cfg(), parse_nav("max_turn_deg: 34"), SENSORS)
+        if units:
+            f.units = units
+        ds = run(f, 40, scan=person(3.0, 1.0), mk=lambda t: marker(t, bearing=1.0))
+        return max(abs(d.w) for d in ds)
+    assert top_turn(None) > 0.5 + 1e-6                   # 30 / 30 = 1 rad/s: 34 deg/s (0.59) is the limit
+    assert top_turn(BridgeUnits(turn_per_radps=60.0)) <= 0.5 + 1e-9

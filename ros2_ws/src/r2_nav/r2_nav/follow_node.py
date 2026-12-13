@@ -54,6 +54,7 @@ from std_msgs.msg import Bool, Empty, Float32, Int16, String
 from vision_msgs.msg import Detection2DArray
 
 from r2_dome_tracker.dome_tracker_node import cameras_from_config
+from r2_nav.bridge_units import BridgeUnits, watch_bridge_units
 from r2_nav.come_core import Comer, StarePreview
 from r2_nav.come_inputs import faces_for_comer, faces_from_msg, hands_from_msg
 from r2_nav.gesture_core import GestureWatch, coming, next_why
@@ -101,6 +102,9 @@ class FollowNode(Node):
         self.sensors = self.sensors_reloader.poll() or {}
         self.follower = Follower(self.follow_cfg, self.nav_cfg, in_use(self.sensors))
         self.comer = Comer(self.come_cfg, self.nav_cfg, in_use(self.sensors), self._come_cam()[1], gains)
+        self.units = BridgeUnits()                 # the bridge's calibration, shared by Follow and Come here
+        self.follower.units = self.comer.units = self.units
+        watch_bridge_units(self, self.units)
         self.preview = StarePreview(self.come_cfg, self.nav_cfg, in_use(self.sensors), self._come_cam()[1])
         self.preview_at = 0.0
         self.watch = GestureWatch(self.gestures_cfg)
@@ -316,6 +320,7 @@ class FollowNode(Node):
                 self.gesture_last, self.gesture_why = "", ""
             else:
                 self.follower = Follower(self.follow_cfg, self.nav_cfg, in_use(self.sensors))
+                self.follower.units = self.units
                 self.follower.start(self._now())
             self.inputs.arm(self._now())
 

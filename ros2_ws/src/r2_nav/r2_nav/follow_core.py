@@ -17,7 +17,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from r2_nav.nav_core import (DRIVE_UNITS_PER_MPS, SIDE_SLOW_MIN, TURN_UNITS_PER_RADPS, as_points, braking, choose_heading,
+from r2_nav.bridge_units import BridgeUnits
+from r2_nav.nav_core import (SIDE_SLOW_MIN, as_points, braking, choose_heading,
                              clearance, floor_problem, inside_ahead, is_floor, is_lidar, nearest_ahead, points_from,
                              sees, wrap, stop_distances, TURN_ROOM, turn_room, reaction_of)  # noqa: F401  (TURN_ROOM: older code imports it from here)
 from r2_nav.shaping import shape
@@ -80,6 +81,7 @@ class FollowDecision:
 class Follower:
     def __init__(self, follow_cfg, nav_cfg, sensors):
         self.fcfg, self.cfg, self.sensors = follow_cfg, nav_cfg, sensors
+        self.units = BridgeUnits()   # the bridge's calibration (the node, or Comer, keeps it up to date)
         self.v = self.w = 0.0
         self.last_t = None
         self.lost_since = None       # when the marker went missing (None = seeing it)
@@ -192,7 +194,7 @@ class Follower:
         # ---- lost: stop, look around with the dome, then wait still
         seen = marker is not None and marker.get("seen") and now - marker.get("t", -math.inf) <= STALE
         pts = points_from(scan_xy, ranges, self.sensors)
-        wm = min(math.radians(cfg["max_turn_deg"]), cfg["max_turn_power"] / TURN_UNITS_PER_RADPS)
+        wm = min(math.radians(cfg["max_turn_deg"]), cfg["max_turn_power"] / self.units.turn_per_radps)
         tracked = None
         if (not seen and self.lost_since is None and self.wiggle_since is None and self.last_seen_t is not None
                 and now - self.last_seen_t < TRACK_S and not self._dome_away()):
@@ -209,7 +211,7 @@ class Follower:
             side = 0 if not self.last_bearing else (1 if self.last_bearing > 0 else -1)
             w_want = 0.0
             if (side and e < TURN_TO_LAST_MAX_S and self.turned_to_last < abs(self.last_bearing)
-                    and turn_room(pts)):
+                    and turn_room(pts, cfg["turn_room"])):
                 w_want = side * TURN_TO_LAST * wm
             if e < s:
                 d.dome = sweep(e, s, first=-side or 1)          # dome + = right: left (+) bearing sweeps - first
@@ -243,14 +245,14 @@ class Follower:
         else:
             bearing, dist = tracked
             self.last_bearing, self.last_dist = bearing, dist
-        vmax = min(f["max_speed"], cfg["max_drive_power"] / DRIVE_UNITS_PER_MPS)
+        vmax = min(f["max_speed"], cfg["max_drive_power"] / self.units.drive_per_mps)
         v_want = 0.0
         if dist is not None and dist >= f["distance"] + NEAR:
             v_want = min(vmax, K_SPEED * (dist - f["distance"]))
 
         # ---- safety, as the navigator: the way along the bearing, else the best free heading
         R = cfg["safety_radius"]
-        direct = clear = clearance(pts, bearing)
+        direct = clear = clearance(pts, bearing, cfg["half_width"])
         heading = bearing
         # something in the way (not the person) before slow_from: steer round it like the navigator
         if R <= direct < R + cfg["slow_from"] and not (dist is not None and direct >= dist - 0.1):
@@ -289,7 +291,7 @@ class Follower:
         else:
             self.blocked_since = None
 
-        room = turn_room(pts)
+        room = turn_room(pts, cfg["turn_room"])
         if blocked or too_close:
             self.v = 0.0                                           # a stop is a stop: no ramp down
             w_want = max(-wm, min(wm, K_TURN * bearing)) if room else 0.0

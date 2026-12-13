@@ -30,6 +30,9 @@
   "heading_switch_cost": 0.15,
   "sudden_wait_s": 1.0,
   "memory_s": 6.0,
+  "half_width": 0.36,
+  "reverse_speed": 0.15,
+  "turn_room": 0.4,
   "sounds": {
     "auto_on": "S1:$11",
     "obstacle": "S1:$21",

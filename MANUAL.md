@@ -113,9 +113,9 @@ is from the start.
 boxed in (or the only way out is well off to a side) it turns slowly on the spot looking for a free
 way and carries on along it; after a full turn with no way out it stops and plays the *give up* sound.
 Before that search it first waits a moment (*wait before backing up*, 1.5 s: a person walking past moves
-on) and then backs up a little (*reverse max*, 30 cm), only if *allow reverse* is on and something looking
+on) and then backs up a little (*reverse max*, 30 cm, at *backing-up speed*, 15 cm/s), only if *allow reverse* is on and something looking
 behind sees it free. If it was not getting anywhere (pushing something it cannot see) it backs up at
-once. With something so close that it cannot even turn on the spot it says *stuck* and stays still.
+once. With something so close that it cannot even turn on the spot (closer than *room to turn*, 40 cm from its centre) it says *stuck* and stays still.
 Patrol and Free roam do the same; after giving up three times in a row without getting out they stop
 until the mode is switched again (that ends the endless turning in a closed room).
 Something that suddenly steps in front of it (a person walking past) makes it stay still for *wait for
@@ -126,6 +126,9 @@ already took instead of swapping from side to side; 0 turns that off.
 **Safety circle**: the red dashed circle round R2 (*safety circle* in Settings). R2 does not drive on
 while something is inside it ahead (within *circle watched ahead*, 60° each side by default): it
 turns away until it is clear. Something beside or behind (a wall it runs along) does not stop it.
+To pass between things it needs a corridor *half the body width* (36 cm) to each side of its centre;
+the circle must stay wider than that. The speeds it works out are turned into foot units with the
+Mega bridge's calibration (*foot_calibrate*), so after a calibration the limits match the feet.
 The faster R2 goes, the bigger the circle ahead grows, by the distance it needs to stop (*real
 braking*). When it has to stop for something in the way it cuts its speed at once, without a ramp.
 The front ultrasonic sensors also add the way R2 covers before their reading is believed (they fire

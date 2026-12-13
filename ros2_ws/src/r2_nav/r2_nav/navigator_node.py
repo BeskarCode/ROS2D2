@@ -39,6 +39,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan, Range
 from std_msgs.msg import Bool, Empty, Float32, String
 
+from r2_nav.bridge_units import watch_bridge_units
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.modes import WANDER_MODES, nav_mode
 from r2_nav.nav_core import (REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator, NavConfigError, clamp_param,
@@ -97,6 +98,7 @@ class NavigatorNode(Node):
         self.sensors_reloader = Reloader(lambda: sensors_path(sensors_default))
         self.sensors = self.sensors_reloader.poll() or {}
         self.nav = Navigator(cfg, in_use(self.sensors))     # ignored sensors (enabled: false) left out
+        watch_bridge_units(self, self.nav.units)           # the speed limits follow foot_calibrate
         self.gate = LidarGate(motor_policy(in_use(self.sensors)))   # with_modes: wait for the lidar to spin up
 
         self.pose = (0.0, 0.0, 0.0)
@@ -254,6 +256,9 @@ class NavigatorNode(Node):
                 if p.name == "on_blocked" and p.value not in BLOCKED_MODES:
                     return SetParametersResult(successful=False, reason=f"on_blocked: one of {', '.join(BLOCKED_MODES)}")
                 cfg[p.name] = p.value
+        if cfg["safety_radius"] <= cfg["half_width"]:
+            return SetParametersResult(successful=False,
+                                       reason="safety_radius: must be wider than half_width (half the body)")
         self.cfg = cfg
         self.nav.reconfigure(cfg=cfg)
         return SetParametersResult(successful=True)

@@ -26,6 +26,7 @@ from sensor_msgs.msg import Imu
 from std_msgs.msg import String
 from tf2_msgs.msg import TFMessage
 
+from r2_nav.bridge_units import watch_bridge_units
 from r2_nav.odometry import FOOT_LASTS, IMU_STALE, DeadReckoning, SlipDetector, parse_foot, yaw_of
 from r2_nav.spin import spin
 from r2_sensors.cdr import deserialize_or, orientation_of, pose_of
@@ -65,13 +66,7 @@ class DeadReckoningNode(Node):
         self.tf_t = TransformStamped()
         self.tf_t.header.frame_id, self.tf_t.child_frame_id = "odom", "base_link"
         self.tf_msg = TFMessage(transforms=[self.tf_t])
-        self.bridge_params = None
-        try:
-            from rclpy.parameter_client import AsyncParameterClient
-            self.bridge_params = AsyncParameterClient(self, "mega_bridge")
-        except ImportError:
-            pass
-        self.create_timer(10.0, self._read_calibration)
+        watch_bridge_units(self, self.dr)               # the bridge's calibration (foot_calibrate sets it there)
         self.create_timer(0.05, self._tick)
         self.get_logger().info("dead reckoning ready: /mega/tx + /imu/data + /odom_rf2o -> /odom")
 
@@ -95,21 +90,6 @@ class DeadReckoningNode(Node):
         if got is not None:
             t, (x, y, qx, qy, qz, qw) = got
             self.dr.on_laser(t, x, y, yaw_of(qx, qy, qz, qw))
-
-    def _read_calibration(self):
-        """The bridge's own calibration (foot_calibrate sets it there)."""
-        if self.bridge_params is None or not self.bridge_params.services_are_ready():
-            return
-        fut = self.bridge_params.get_parameters(["drive_units_per_mps", "turn_units_per_radps"])
-
-        def done(f):
-            try:
-                vals = [p.double_value for p in f.result().values]
-            except Exception:                         # noqa: BLE001 - the bridge went away: keep ours
-                return
-            if len(vals) == 2 and all(v > 0 for v in vals):
-                self.dr.drive_per_mps, self.dr.turn_per_radps = vals
-        fut.add_done_callback(done)
 
     def _tick(self):
         self._take_inputs()

@@ -33,7 +33,8 @@ from dataclasses import dataclass, replace
 
 from r2_dome_tracker.control import REF_HALF_FOV, DomeTracker, FaceLock, Gains, SoundGate
 from r2_nav.follow_core import CONE, NEAR, STALE, Follower, sweep
-from r2_nav.nav_core import TURN_UNITS_PER_RADPS, as_points
+from r2_nav.bridge_units import BridgeUnits
+from r2_nav.nav_core import as_points
 
 FACE_M = 0.16               # m: about how wide a face is
 ALIGN_DOME_DEG = 6.0        # the turn is done with the dome this near the front ...
@@ -81,7 +82,18 @@ class Comer:
         # the turn ends with the face within ALIGN_ERR: the dome must rest inside that
         self.tracker = DomeTracker(replace(gains or Gains(), deadzone=DEADZONE))
         self.gates = {}
+        self._units = BridgeUnits()
         self.start(0.0)
+
+    @property
+    def units(self):
+        """The bridge's calibration; its Follower uses the same object."""
+        return self._units
+
+    @units.setter
+    def units(self, u):
+        self._units = u
+        self.follower.units = u
 
     def start(self, now):
         """The mode has just been switched on."""
@@ -89,6 +101,7 @@ class Comer:
         self.lock.reset()
         self.tracker.reset()
         self.follower = Follower(self._follow_cfg(), self.nav_cfg, self.sensors)
+        self.follower.units = self._units
         self.stare = 0.0
         self.anchor = None          # (since, bearing, cy) of the face when the stare began: it must stay there
         self.fed_t = None           # the picture time last given to the dome tracker
@@ -199,7 +212,7 @@ class Comer:
     def _turn_limit(self):
         """TURN_TIMEOUT plus what the angle to the face needs at the fastest turn nav.yaml allows."""
         c = self.nav_cfg
-        wm = min(c["max_turn_deg"], math.degrees(c["max_turn_power"] / TURN_UNITS_PER_RADPS))
+        wm = min(c["max_turn_deg"], math.degrees(c["max_turn_power"] / self.units.turn_per_radps))
         return TURN_TIMEOUT + abs(self.target or 0.0) / max(wm, 1e-6)
 
     def step(self, now, faces, dome_deg, scan_xy, ranges, lost=()):

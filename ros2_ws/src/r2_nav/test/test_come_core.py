@@ -455,3 +455,13 @@ def test_call_ignored_unless_waiting():
     target = c.target
     c.call(0.5, (0.5, -50.0, 0.1, True, 0.1, 0.4))
     assert c.state == "turning" and c.target == target
+
+
+def test_comer_uses_the_bridge_units_and_hands_them_to_its_follower():
+    from r2_nav.bridge_units import BridgeUnits
+    c = Comer(come_cfg(), parse_nav("max_turn_deg: 34"), SENSORS, HFOV, None)
+    c.target = 90.0
+    before = c._turn_limit()
+    c.units = BridgeUnits(turn_per_radps=60.0)          # 30 / 60 = 0.5 rad/s = 28.6 deg/s, under 34
+    assert c._turn_limit() > before
+    assert c.follower.units is c.units

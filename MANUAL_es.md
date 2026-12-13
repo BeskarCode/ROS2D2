@@ -115,9 +115,9 @@ Patrol, a cuánto está del inicio.
 atasca (o la única salida queda muy a un lado) gira despacio sobre sí mismo buscando un hueco libre y
 sigue por él; si da una vuelta entera sin encontrar salida, se para y suena el sonido de *give up*.
 Antes de esa búsqueda espera un momento (*wait before backing up*, 1,5 s: una persona que pasa se
-aparta) y después retrocede un poco (*reverse max*, 30 cm), solo si *allow reverse* está encendido y algo
+aparta) y después retrocede un poco (*reverse max*, 30 cm, a *backing-up speed*, 15 cm/s), solo si *allow reverse* está encendido y algo
 que mira hacia atrás lo ve libre. Si no avanzaba (empujaba algo que no ve), retrocede en el acto. Con
-algo tan cerca que ni siquiera puede girar sobre sí mismo, dice *stuck* y se queda quieto. Patrol y Free
+algo tan cerca que ni siquiera puede girar sobre sí mismo (a menos de *room to turn*, 40 cm de su centro), dice *stuck* y se queda quieto. Patrol y Free
 roam hacen lo mismo; si se rinden tres veces seguidas sin salir, se paran hasta que se cambia de modo
 (así se acaba el girar sin fin en un cuarto cerrado).
 Si algo se le pone delante de golpe (una persona que pasa), se queda quieto *wait for something that
@@ -128,7 +128,10 @@ de cambiar de lado una y otra vez; con 0 se desactiva.
 **Círculo de seguridad**: el círculo rojo discontinuo alrededor de R2 (*safety circle* en Settings).
 R2 no avanza mientras haya algo dentro de él por delante (dentro de *circle watched ahead*, 60° a
 cada lado por defecto): gira hacia el otro lado hasta que queda libre. Lo que tiene al lado o detrás
-(una pared por la que va pegado) no lo para. Cuanto más rápido va, más crece el círculo por delante,
+(una pared por la que va pegado) no lo para. Para pasar entre cosas necesita un pasillo de *half the
+body width* (36 cm) a cada lado de su centro; el círculo tiene que ser más ancho que eso. Las
+velocidades se pasan a unidades de los pies con la calibración del bridge del Mega (*foot_calibrate*),
+así que tras calibrar los límites coinciden con los pies. Cuanto más rápido va, más crece el círculo por delante,
 lo que necesita para frenar (*real braking*). Cuando tiene que parar por algo en el camino corta la
 velocidad al momento, sin rampa. Los ultrasonidos de delante suman además lo que R2 recorre hasta que
 su lectura se da por buena (disparan uno detrás de otro, así que un obstáculo nuevo tarda unos 0,6 s

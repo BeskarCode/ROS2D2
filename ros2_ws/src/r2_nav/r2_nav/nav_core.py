@@ -61,7 +61,7 @@ DEFAULTS = {
     "safety_cone_deg": 60, "search_turn": 0.5, "search_free": 0.3, "search_wide_deg": 60, "search_near": 0.1,
     "forward_stuck_s": 8, "wait_max_s": 4.0, "reverse_max": 0.30, "stuck_after_s": 12.0, "free_s": 0.8,
     "recover_wait_s": 1.5, "reaction_s": None, "heading_switch_cost": 0.15, "sudden_wait_s": 1.0,
-    "memory_s": 6.0,
+    "memory_s": 6.0, "half_width": 0.36, "reverse_speed": 0.15, "turn_room": 0.4,
     "sounds": {"auto_on": "S1:$11", "obstacle": "S1:$21", "blocked": "S1:$31", "give_up": "S1:$41", "arrived": "S1:$W"},
     # Patrol and Free roam (the wander node and the navigator's top speed while wandering)
     "wander": {"max_speed": 0.15, "radius": 2.0, "turn_every_s": [8, 20], "turn_deg": [30, 120], "pause_chance": 0.3,
@@ -76,15 +76,16 @@ RANGES = {"safety_radius": (0.40, 1.5), "slow_from": (0.3, 3.0), "max_speed": (0
           "search_near": (0.0, 0.5), "forward_stuck_s": (3, 30),
           "wait_max_s": (0.5, 30), "reverse_max": (0.05, 1.0), "stuck_after_s": (3, 60), "free_s": (0.2, 5.0),
           "recover_wait_s": (0.0, 10.0), "heading_switch_cost": (0.0, 1.0), "sudden_wait_s": (0.0, 5.0),
-          "memory_s": (0.0, 15.0)}
+          "memory_s": (0.0, 15.0), "half_width": (0.25, 0.5), "reverse_speed": (0.05, 0.3), "turn_room": (0.2, 0.6)}
 BLOCKED_MODES = ("turn", "reverse", "wait")
 WANDER_RANGES = {"max_speed": (0.05, 0.4), "radius": (0.5, 10), "pause_chance": (0, 1), "greet_size": (0.02, 0.5),
                  "greet_s": (2, 60), "greet_cooldown_s": (0, 300), "blocked_s": (1, 20), "heading_home_deg": (0, 90)}
 WANDER_PAIRS = {"turn_every_s": (2, 120), "turn_deg": (10, 180), "pause_s": (0.5, 30)}   # [min, max] within these
 from r2_nav.sound import SOUND  # noqa: E402  (here too: the navigator and older code import it from nav_core)
 
+from r2_nav.bridge_units import BridgeUnits  # noqa: E402
 from r2_nav.obstacle_memory import ObstacleMemory  # noqa: E402
-from r2_nav.recovery import REVERSE_SPEED, RecoveryLadder  # noqa: E402  (0.15 m/s, the ladder's too)
+from r2_nav.recovery import RecoveryLadder  # noqa: E402
 TURN_ROOM = 0.4          # m: something closer than this to the centre and it does not even turn on the spot
 SONAR_SLOT_S = 0.040     # s each HC-SR04 gets in turn (the Pico fires them one at a time, SonarRing.h)
 REACTION_MAX = 1.5       # s: the largest reaction_s nav.yaml accepts
@@ -97,8 +98,7 @@ OBSTACLE_QUIET = 3.0     # s between two "obstacle" sounds
 HALF_WIDTH = 0.36        # m: half the droid's width (feet), for the corridor it needs
 PROGRESS_RESETS = 0.5    # m closer to the goal since the last failed try: the count starts again
 DRIFT_AWAY = 0.5         # m further from the goal than the closest it got: counts as a try
-DRIVE_UNITS_PER_MPS = 50   # the Mega bridge's conversion (r2_shadow_bridge): units = m/s * 50
-TURN_UNITS_PER_RADPS = 30  # and rad/s * 30
+# the Mega bridge's units (m/s and rad/s to foot units): bridge_units.BridgeUnits, kept calibrated by the nodes
 SIDE_SLOW_MIN = 0.3        # things beside the path slow R2 down to this fraction at most
 FLOOR_NEAR = 0.8         # floor sensor reading below 80% of the floor: something low in the way
 WANDER_DETOUR_S = 5.0    # s Patrol / Free roam keep the way out of a search before the head's course counts again
@@ -157,6 +157,8 @@ def parse_nav(text):
     if r is not None and (isinstance(r, bool) or not isinstance(r, (int, float)) or not math.isfinite(r)
                           or not 0.0 <= r <= REACTION_MAX):
         raise NavConfigError(f"reaction_s: must be null (automatic) or a number from 0 to {REACTION_MAX}")
+    if cfg["safety_radius"] <= cfg["half_width"]:
+        raise NavConfigError("safety_radius: must be wider than half_width (half the body), or things touch a leg")
     cfg["give_up_after"] = int(cfg["give_up_after"])
     return cfg
 
@@ -490,7 +492,7 @@ def choose_heading(points, goal_bearing, cfg, allowed=None, goal_dist=None, prev
         margin = min(margin, goal_dist + cfg["safety_radius"])
     best = None
     offsets = [o for o in range(-90, 91, 10) if allowed is None or allowed(math.radians(o))]
-    clear = clearances(points, [math.radians(o) for o in offsets])      # all of them in one pass
+    clear = clearances(points, [math.radians(o) for o in offsets], cfg.get("half_width", HALF_WIDTH))   # one pass
     for o, c in zip(offsets, clear):
         h = math.radians(o)
         c = float(c)
@@ -532,18 +534,22 @@ def reaction_of(cfg, sensors):
     return reaction_time(sensors) if r is None else float(r)
 
 
-def turn_room(pts):
-    """True when nothing is within TURN_ROOM of the centre (no points: room). One numpy pass over
+def turn_room(pts, room=TURN_ROOM):
+    """True when nothing is within room (nav.yaml turn_room) of the centre (no points: room). One numpy pass over
     the N x 2 points instead of a Python loop over them (NAV-13)."""
     pts = np.asarray(pts, dtype=float)
     if not len(pts):
         return True
-    return bool(np.hypot(pts[:, 0], pts[:, 1]).min() > TURN_ROOM)
+    return bool(np.hypot(pts[:, 0], pts[:, 1]).min() > room)
 
 
 class Navigator:
     def __init__(self, cfg, sensors):
         self.cfg, self.sensors = cfg, sensors
+        # what only the sonars / ToF saw (item 8), and the bridge's calibration (the node keeps it up
+        # to date): both last for the navigator's life, not one try
+        self.memory = ObstacleMemory(decay_s=cfg["memory_s"])
+        self.units = BridgeUnits()
         self.goal = None
         self.gave_up = None            # the reason, while stopped after giving up
         self.wander_give_ups = 0       # Patrol / Free roam: give-ups in a row (a full search turn, or no room to turn)
@@ -572,7 +578,7 @@ class Navigator:
         commands alone or the feet slip (with rf2o, /odom itself shows it is not moving)."""
         if self.odom_quality != "commands_only" and not self.slip:
             return False
-        if self.progress.update(now, max(0.0, self.speed), clearance(pts, 0.0)):
+        if self.progress.update(now, max(0.0, self.speed), clearance(pts, 0.0, self.cfg["half_width"])):
             self.progress.reset()
             return True
         return False
@@ -598,8 +604,7 @@ class Navigator:
         self.turned = 0.0              # rad turned while searching
         self.last_th = None
         self.moved_at = None           # Go forward: (time, x, y) of the last 0.15 m of progress
-        self.ladder = RecoveryLadder(self.cfg["recover_wait_s"], self.cfg["reverse_max"])
-        self.memory = ObstacleMemory(decay_s=self.cfg["memory_s"])   # what only the sonars / ToF saw (item 8)
+        self.ladder = RecoveryLadder(self.cfg["recover_wait_s"], self.cfg["reverse_max"], self.cfg["reverse_speed"])
         self.ladder_again = -math.inf  # until then a new block skips the ladder (it just ended)
         self.stuck_counted = False     # this "no room to turn" already counted as a give-up
         self.ladder_stuck = False      # the ladder started because it was not getting anywhere: it runs to its end
@@ -682,13 +687,13 @@ class Navigator:
         nothing there: without a view behind it does not back up, it stops and turns instead."""
         rear = self._rear()
         rear_d = ranges.get(rear) if rear else None
-        return bool(self._sees(math.pi) and clearance(pts, math.pi) > HALF_WIDTH + REAR_ROOM
+        return bool(self._sees(math.pi) and clearance(pts, math.pi, self.cfg["half_width"]) > self.cfg["half_width"] + REAR_ROOM
                     and (rear is None or rear not in ranges or rear_d is None or rear_d > max(stops.get(rear, 0), 0.2)))
 
     def _open_dirs(self, pts, th):
         """Free roam's head picks courses with this: how far it is free along each of OPEN_RELS, in odom.
         A way no sensor looks along counts as UNKNOWN_CLEAR, not as free."""
-        c = clearances(pts, OPEN_RELS)
+        c = clearances(pts, OPEN_RELS, self.cfg["half_width"])
         return [(wrap(th + rel), float(c[k]) if self._sees(rel) else UNKNOWN_CLEAR) for k, rel in enumerate(OPEN_RELS)]
 
     def _remember(self, now, pose, scan_xy, ranges):
@@ -745,8 +750,8 @@ class Navigator:
 
     def _limits(self):
         cfg = self.cfg
-        wm = min(math.radians(cfg["max_turn_deg"]), cfg["max_turn_power"] / TURN_UNITS_PER_RADPS)
-        vmax = min(cfg["max_speed"], cfg["max_drive_power"] / DRIVE_UNITS_PER_MPS)
+        wm = min(math.radians(cfg["max_turn_deg"]), cfg["max_turn_power"] / self.units.turn_per_radps)
+        vmax = min(cfg["max_speed"], cfg["max_drive_power"] / self.units.drive_per_mps)
         if self.wandering:
             vmax = min(vmax, cfg["wander"]["max_speed"])
         return wm, vmax
@@ -774,7 +779,7 @@ class Navigator:
             self.last_th = th
             if (self.turned >= self.search_min and too_close is None
                     and inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"]) is None
-                    and clearance(pts, 0.0) >= R + cfg["search_free"]):
+                    and clearance(pts, 0.0, cfg["half_width"]) >= R + cfg["search_free"]):
                 # a way out straight ahead: carry on along it (wandering: for a while, whatever the head says)
                 self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
                 self.forward_th = th
@@ -834,7 +839,7 @@ class Navigator:
             d.hard_stop = True
             # first wait a moment and back up a little (if it can see behind and may), then search
             if not self.ladder.active and now >= self.ladder_again:
-                self.ladder = RecoveryLadder(cfg["recover_wait_s"], cfg["reverse_max"])
+                self.ladder = RecoveryLadder(cfg["recover_wait_s"], cfg["reverse_max"], cfg["reverse_speed"])
                 # not getting anywhere: waiting does not help, it backs up at once
                 self.ladder_stuck, self.ladder_push = stuck, pushing
                 # it already waited for what appeared ahead: straight to backing up
@@ -852,7 +857,7 @@ class Navigator:
                 pushing = pushing or self.ladder_push
                 self.ladder_stuck = self.ladder_push = False
             # nothing may come closer than TURN_ROOM while it turns on the spot: then it does not turn
-            if not turn_room(pts):
+            if not turn_room(pts, cfg["turn_room"]):
                 self.moved_at = None
                 if not self.stuck_counted:
                     self.stuck_counted = True
@@ -874,7 +879,7 @@ class Navigator:
                 # pushed something it cannot see again soon after: turning back would face it again
                 self.search_dir = self.last_push[1]
             else:
-                self.search_dir = 1 if clearance(pts, math.radians(60)) >= clearance(pts, math.radians(-60)) else -1
+                self.search_dir = 1 if clearance(pts, math.radians(60), cfg["half_width"]) >= clearance(pts, math.radians(-60), cfg["half_width"]) else -1
             if pushing:
                 self.last_push = (now, self.search_dir)
             d.events.append("blocked")
@@ -1022,8 +1027,8 @@ class Navigator:
             self.phase, self.waited = ("turn" if blocked else None), 0.0
         if self.phase == "reverse":
             if self.backed < cfg["reverse_max"] and rear_free and cfg["allow_reverse"]:
-                self.backed += REVERSE_SPEED * dt
-                d.v, d.state, d.heading, d.hard_stop = -REVERSE_SPEED, "reversing", math.pi, True
+                self.backed += cfg["reverse_speed"] * dt
+                d.v, d.state, d.heading, d.hard_stop = -cfg["reverse_speed"], "reversing", math.pi, True
                 d.why = f"backing up {self.backed * 100:.0f} of {cfg['reverse_max'] * 100:.0f} cm"
                 return d
             self.phase, self.backed, self.free_t = "turn", 0.0, 0.0
@@ -1032,7 +1037,7 @@ class Navigator:
                 if intruder is not None:           # away from what is inside the circle
                     self.turn_dir = -1 if intruder[1] > 0 else 1
                 else:
-                    self.turn_dir = 1 if clearance(pts, math.radians(60)) >= clearance(pts, math.radians(-60)) else -1
+                    self.turn_dir = 1 if clearance(pts, math.radians(60), cfg["half_width"]) >= clearance(pts, math.radians(-60), cfg["half_width"]) else -1
             if blocked or self.free_t < cfg["free_s"]:
                 self.free_t = 0.0 if blocked else self.free_t + dt
                 d.hard_stop = blocked

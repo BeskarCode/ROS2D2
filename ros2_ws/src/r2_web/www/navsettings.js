@@ -5,8 +5,9 @@
 
 export const GROUPS = [
   ['Safety circle', 'fa-circle-exclamation', [
-    { key: 'safety_radius', label: 'safety circle', min: 0.4, max: 1.5, step: 0.01, unit: 'm', help: 'm from the body centre: R2 keeps things ahead outside it (at least 0.40: half the body is 0.36)' },
+    { key: 'safety_radius', label: 'safety circle', min: 0.4, max: 1.5, step: 0.01, unit: 'm', help: 'm from the body centre: R2 keeps things ahead outside it (at least 0.40, and wider than half the body width)' },
     { key: 'safety_cone_deg', label: 'circle watched ahead', min: 20, max: 90, step: 1, unit: '°', help: 'something inside the circle within this angle of ahead stops it (each side)' },
+    { key: 'half_width', label: 'half the body width', min: 0.25, max: 0.5, step: 0.01, unit: 'm', help: 'from the centre to the side of the feet: the corridor it needs' },
     { key: 'slow_from', label: 'slow down from', min: 0.3, max: 3, step: 0.05, unit: 'm', help: 'm beyond the circle where it starts slowing down' },
     { key: 'goal_tolerance', label: 'arrived within', min: 0.05, max: 1, step: 0.05, unit: 'm' },
   ]],
@@ -26,6 +27,7 @@ export const GROUPS = [
     { key: 'give_up_after', label: 'give up after', min: 1, max: 20, step: 1, unit: 'tries' },
     { key: 'wait_max_s', label: 'wait for the way', min: 0.5, max: 30, step: 0.5, unit: 's', help: 'with "when blocked: wait"' },
     { key: 'reverse_max', label: 'back up', min: 0.05, max: 1, step: 0.05, unit: 'm', help: 'with "when blocked: reverse"' },
+    { key: 'reverse_speed', label: 'backing-up speed', min: 0.05, max: 0.3, step: 0.01, unit: 'm/s' },
     { key: 'stuck_after_s', label: 'a try after', min: 3, max: 60, step: 1, unit: 's', help: 'without getting 15 cm closer to the goal' },
     { key: 'free_s', label: 'clear for', min: 0.2, max: 5, step: 0.1, unit: 's', help: 'with the front clear before heading for the goal again' },
   ]],
@@ -38,6 +40,7 @@ export const GROUPS = [
     { key: 'recover_wait_s', label: 'wait before backing up', min: 0, max: 10, step: 0.5, unit: 's', help: 'blocked ahead: it waits this long, then backs up if it can see behind' },
     { key: 'heading_switch_cost', label: 'keep to its side', min: 0, max: 1, step: 0.05, unit: '', help: 'how much it prefers the way out it already took (Go forward and Go to a point)' },
     { key: 'sudden_wait_s', label: 'wait for something that appears', min: 0, max: 5, step: 0.5, unit: 's', help: 'something suddenly ahead: it stops this long before backing up or searching' },
+    { key: 'turn_room', label: 'room to turn', min: 0.2, max: 0.6, step: 0.01, unit: 'm', help: 'something closer than this to the centre and it does not even turn on the spot' },
   ]],
   ['Patrol and Free roam', 'fa-shuffle', [
     { key: 'wander.max_speed', label: 'top speed', min: 0.05, max: 0.4, step: 0.01, unit: 'm/s', help: 'slower than Go forward: it strolls' },
@@ -63,11 +66,11 @@ export const GROUPS = [
 ];
 
 export const FIELDS = GROUPS.flatMap(([, , f]) => f);
-export const ORDER = ['safety_radius', 'safety_cone_deg', 'slow_from', 'max_speed', 'max_turn_deg', 'accel', 'decel', 'brake_decel',
+export const ORDER = ['safety_radius', 'safety_cone_deg', 'half_width', 'slow_from', 'max_speed', 'max_turn_deg', 'accel', 'decel', 'brake_decel',
   'turn_accel_deg', 'max_drive_power', 'max_turn_power', 'goal_tolerance', 'sensors_may_stop_earlier', 'filter', 'memory_s', 'on_blocked',
-  'allow_reverse', 'give_up_after', 'wait_max_s', 'reverse_max', 'stuck_after_s', 'free_s', 'search_turn', 'search_free',
+  'allow_reverse', 'give_up_after', 'wait_max_s', 'reverse_max', 'reverse_speed', 'stuck_after_s', 'free_s', 'search_turn', 'search_free',
   'search_wide_deg', 'search_near', 'forward_stuck_s', 'recover_wait_s',
-  'heading_switch_cost', 'sudden_wait_s'];
+  'heading_switch_cost', 'sudden_wait_s', 'turn_room'];
 
 // a decimal setting is written with its decimals (1.0, not 1): ROS fixes a parameter's type at start-up
 const val = (k, v) => {

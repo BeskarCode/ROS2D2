@@ -1,6 +1,7 @@
 # R2 navigation, saved from the web console (Navigation page). Hand edits are fine too.
 safety_radius: 0.55
 safety_cone_deg: 60
+half_width: 0.36
 slow_from: 0.8
 max_speed: 0.35
 max_turn_deg: 15
@@ -19,6 +20,7 @@ allow_reverse: true
 give_up_after: 3
 wait_max_s: 4.0
 reverse_max: 0.3
+reverse_speed: 0.15
 stuck_after_s: 12
 free_s: 0.8
 search_turn: 0.5
@@ -29,6 +31,7 @@ forward_stuck_s: 8
 recover_wait_s: 1.5
 heading_switch_cost: 0.15
 sudden_wait_s: 1.0
+turn_room: 0.4
 reaction_s: null
 wander:
   max_speed: 0.15

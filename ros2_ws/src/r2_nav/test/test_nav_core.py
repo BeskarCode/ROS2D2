@@ -813,3 +813,68 @@ def test_not_wandering_no_open_directions():
     nav = Navigator(cfg(), SENSORS)
     nav.start_forward(0.0)
     assert nav.step(0.0, (0.0, 0.0, 0.0), [], clear_ranges(), True).open == []
+
+
+# ---------- item 2: the bridge's calibrated units and the body's geometry in nav.yaml ----------
+def test_limits_follow_the_bridge_units():
+    from r2_nav.bridge_units import BridgeUnits
+    nav = Navigator(cfg(max_drive_power=10), SENSORS)
+    assert nav._limits()[1] == pytest.approx(0.2)
+    nav.units = BridgeUnits(drive_per_mps=100.0)
+    assert nav._limits()[1] == pytest.approx(0.1)
+
+
+def test_turn_limit_follows_the_bridge_units():
+    from r2_nav.bridge_units import BridgeUnits
+    nav = Navigator(cfg(max_turn_deg=34, max_turn_power=30), SENSORS)
+    assert nav._limits()[0] == pytest.approx(math.radians(34))       # 30 / 30 = 1 rad/s: the degrees win
+    nav.units = BridgeUnits(turn_per_radps=60.0)
+    assert nav._limits()[0] == pytest.approx(0.5)
+
+
+def test_half_width_from_the_config_changes_the_corridor():
+    pts = [(1.0, 0.33)]
+    assert clearance(pts, 0.0, half_width=0.30) == 3.0 and clearance(pts, 0.0, half_width=0.36) == pytest.approx(1.0)
+    assert parse_nav("half_width: 0.30")["half_width"] == 0.30
+    # the navigator steers by it: a post 0.33 m to the side is in the way only for the wider body
+    wide, narrow = Navigator(cfg(), SENSORS), Navigator(cfg(half_width=0.30), SENSORS)
+    assert choose_heading(pts, 0.0, narrow.cfg) == (0.0, 3.0)                 # straight on, past it
+    assert choose_heading(pts, 0.0, wide.cfg)[0] != 0.0                       # round it
+
+
+def test_geometry_defaults_and_ranges():
+    c = parse_nav("")
+    assert (c["half_width"], c["reverse_speed"], c["turn_room"]) == (0.36, 0.15, 0.4)
+    for bad in ("half_width: 0.6", "reverse_speed: 0.5", "turn_room: 0.1"):
+        with pytest.raises(NavConfigError):
+            parse_nav(bad)
+
+
+def test_the_safety_circle_stays_wider_than_the_body():
+    with pytest.raises(NavConfigError):
+        parse_nav("half_width: 0.45\nsafety_radius: 0.42")
+
+
+def test_reverse_speed_from_the_config():
+    nav = Navigator(cfg(on_blocked="reverse", reverse_speed=0.1), SENSORS)
+    nav.set_goal(2.0, 0.0)
+    ds = run(nav, 5, ranges=clear_ranges(tof_front=0.2))
+    assert ds[0].state == "reversing" and ds[0].v == pytest.approx(-0.1)
+    assert Navigator(cfg(reverse_speed=0.1), SENSORS).ladder.reverse_speed == pytest.approx(0.1)
+
+
+def test_turn_room_from_the_config():
+    from r2_nav.nav_core import turn_room
+    import numpy as np
+    pts = np.array([[0.35, 0.0]])
+    assert turn_room(pts) is False and turn_room(pts, room=0.3) is True
+
+
+def test_a_new_try_keeps_the_units_and_the_memory():
+    from r2_nav.bridge_units import BridgeUnits
+    nav = Navigator(cfg(), SENSORS)
+    units, memory = BridgeUnits(drive_per_mps=80.0), nav.memory
+    nav.units = units
+    nav.set_goal(2.0, 0.0)
+    nav._reset_try_state()
+    assert nav.units is units and nav.memory is memory
