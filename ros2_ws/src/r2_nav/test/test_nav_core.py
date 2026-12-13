@@ -898,21 +898,26 @@ def _arc(s, r, half_deg, n=13):
             for a in [-half_deg + 2 * half_deg * k / (n - 1) for k in range(n)]]
 
 
-def test_lidar_explains_only_what_is_not_farther_and_in_the_cone():
+def test_lidar_explains_only_what_is_in_the_cone_and_for_a_tof_not_farther():
     from r2_nav.nav_core import lidar_explains
     s = SENSORS["sonar_front_left"]                                   # 30 deg cone
     assert lidar_explains(_arc(s, 0.50, 10), s, 0.50)                 # the lidar sees the same thing
     assert lidar_explains(_arc(s, 0.40, 10), s, 0.50)                 # a bit nearer: still the lidar's
-    assert not lidar_explains(_arc(s, 0.60, 10), s, 0.50)             # a sofa 0.10 m behind the box
     assert not lidar_explains(_arc(s, 0.50, 18, n=2), s, 0.50)        # 18 deg off the axis: out of the cone
+    assert lidar_explains(_arc(s, 0.60, 10), s, 0.50)                 # a sonar is noisy: 0.10 m is the same thing
+    assert not lidar_explains(_arc(s, 0.70, 10), s, 0.50)
+    t = SENSORS["tof_front"]                                          # 25 deg cone, precise
+    assert lidar_explains(_arc(t, 0.50, 10), t, 0.50)
+    assert not lidar_explains(_arc(t, 0.60, 10), t, 0.50)             # a sofa 0.10 m behind the box
+    assert not lidar_explains(_arc(t, 0.50, 15, n=2), t, 0.50)        # 15 deg off: out of its 12.5 deg half cone
 
 
 def test_a_low_box_in_front_of_a_sofa_is_still_remembered():
-    # the sonar sees a low box at 0.45 m; the lidar passes over it and sees the sofa 0.10 m behind
+    # the front ToF sees a low box at 0.45 m; the lidar passes over it and sees the sofa 0.10 m behind
     nav = Navigator(cfg(), SENSORS)
-    s = SENSORS["sonar_front_left"]
-    hit = clear_ranges(sonar_front_left=0.45)
-    nav._sense(0.0, _arc(s, 0.55, 15), hit, {n: 0 for n in hit}, _D(), (0.0, 0.0, 0.0))
+    s = SENSORS["tof_front"]
+    hit = clear_ranges(tof_front=0.45)
+    nav._sense(0.0, _arc(s, 0.55, 12), hit, {n: 0 for n in hit}, _D(), (0.0, 0.0, 0.0))
     assert len(nav.memory.points(0.1, (0.0, 0.0, 0.0))) > 0
 
 

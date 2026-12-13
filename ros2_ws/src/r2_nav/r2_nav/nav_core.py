@@ -440,14 +440,17 @@ def points_from(scan_xy, ranges, sensors):
 OPEN_RELS = [math.radians(a) for a in range(-90, 91, 30)]   # the ways Decision.open measures (item 9)
 UNKNOWN_CLEAR = 0.5       # m: what a way nothing looks along counts as (Decision.open, wander_core.open_at)
 LIDAR_EXPLAINS = 0.15     # m: a distance sensor's reading this close to a lidar point is the lidar's too
-LIDAR_BEHIND = 0.05       # m: ...but a lidar point farther than the reading by more than this does not explain it
+# m: a lidar point farther than the reading by more than this does not explain it (a sofa behind a low
+# box). A ToF is precise (about 1.5 cm); a sonar's noise (2-4 cm), ghosts and the filter's lag need the
+# full LIDAR_EXPLAINS, or every wall it reads would be remembered as its whole cone
+LIDAR_BEHIND = {"vl53l0x": 0.05}
 
 
 def lidar_explains(scan_xy, s, d):
     """True when the lidar sees something where this sonar / ToF reading (d m) puts it: in its cone,
-    at about that distance and not behind it. Then the reading is not only the distance sensors' (a
-    wall, a person walking past) and the obstacle memory does not keep it. A lidar point behind the
-    reading (a sofa behind a low box the lidar passes over) does not explain it."""
+    at about that distance and, for a ToF, not behind it. Then the reading is not only the distance
+    sensors' (a wall, a person walking past) and the obstacle memory does not keep it. For a ToF a
+    lidar point behind the reading (a sofa behind a low box the lidar passes over) does not explain it."""
     lidar = as_points(scan_xy if scan_xy is not None else ())
     if not len(lidar):
         return False
@@ -456,7 +459,7 @@ def lidar_explains(scan_xy, s, d):
     rx, ry = lidar[:, 0] - s["x"], lidar[:, 1] - s["y"]
     off = np.abs((np.arctan2(ry, rx) - math.radians(s["yaw_deg"]) + math.pi) % (2 * math.pi) - math.pi)
     gap = np.hypot(rx, ry) - d
-    near = (gap > -LIDAR_EXPLAINS) & (gap <= LIDAR_BEHIND)
+    near = (gap > -LIDAR_EXPLAINS) & (gap <= LIDAR_BEHIND.get(s.get("type"), LIDAR_EXPLAINS))
     return bool((near & (off <= math.radians(s.get("fov_deg", 0.0)) / 2)).any())
 
 
