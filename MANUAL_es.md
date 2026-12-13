@@ -70,7 +70,8 @@ o *Show faces*. Sin ninguno, el detector descansa y sus fps salen como –. Una 
 - El dome no tiene sensor de posición: su ángulo se calcula a partir de las órdenes de velocidad.
   Cronometra una vuelta entera a velocidad 80 y escribe `360 ÷ segundos` en **°/s at speed 80**.
 - *Simulate (no Mega)* prueba el seguimiento sin Mega: las caras se mueven como si la cámara hubiera
-  girado.
+  girado. Mientras está activado, al final de las píldoras de la cabecera sale una píldora ámbar
+  **simulated dome**.
 - *Camera view* dibuja hacia dónde mira la cámara.
 
 **Mega**: lo que se manda al Mega (→) y lo que contesta (←). La línea más nueva sale abajo y la

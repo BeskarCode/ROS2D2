@@ -69,6 +69,7 @@ Below: how many faces it sees, the best score and where the best one is.
 - The dome has no position sensor: its angle is estimated from the speed commands. Time a full
   turn at speed 80 and type `360 ÷ seconds` in **°/s at speed 80**.
 - *Simulate (no Mega)* tries the tracking with no Mega: the faces move as if the camera had turned.
+  While it is on, an amber **simulated dome** pill shows at the end of the header's pills.
 - *Camera view* draws where the camera looks.
 
 **Mega**: what goes to the Mega (→) and what it answers (←). The newest line is at the bottom and

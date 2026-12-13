@@ -2,7 +2,7 @@
 // node --test ros2_ws/src/r2_web/test/*.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { statusPills } from '../www/statuspills.js';
+import { headerParts, statusPills } from '../www/statuspills.js';
 
 const now = 100000;
 const all = { ros: true, mega: true, picoAt: now - 500, pico: { connected: true, firmware: '0.3.0', commit: 'abc' },
@@ -80,4 +80,30 @@ test('navs: not known yet, no Mega, or a firmware that does not say', () => {
 
 test('mode pill: Free roam', () => {
   assert.equal(byKey(statusPills({ ...all, auto: true, mode: 'free' }, now)).mode.text, 'Mode: Free roam');
+});
+
+test('the same header on every page, the current one marked', () => {
+  for (const p of ['console', 'nav', 'setup']) {
+    const h = headerParts(p);
+    assert.deepEqual(h.logo, { src: 'ros2d2-logo.png', alt: 'ROS2D2', href: './' });
+    assert.deepEqual(h.links.map((l) => l.text), ['Console', 'Navigation', 'Setup', 'Manual']);
+    assert.equal(h.links.filter((l) => l.on).length, 1);
+  }
+});
+
+test('the header keeps the Astromech Spain logo and the Manual opens the part about the page', () => {
+  const manual = (p) => headerParts(p).links.find((l) => l.text === 'Manual');
+  assert.match(manual('console').href, /MANUAL\.md#console$/);
+  assert.match(manual('nav').href, /MANUAL\.md#navigation$/);
+  assert.match(manual('setup').href, /MANUAL\.md#setup$/);       // setup.js turns it into #setup--<tab>
+  assert.equal(manual('setup').id, 'manual');
+  assert.equal(manual('setup').external, true);
+  assert.equal(headerParts('nav').links.find((l) => l.on).text, 'Navigation');
+  assert.equal(headerParts('setup').astromech.src, 'astromech-spain-logo.png');
+});
+
+test('the simulated dome pill only while the tracker turns a simulated dome', () => {
+  assert.equal(statusPills(all, now).some((p) => p.key === 'simdome'), false);
+  const k = byKey(statusPills({ ...all, simdome: true }, now));
+  assert.equal(k.simdome.text, 'simulated dome'); assert.equal(k.simdome.cls, 'warn');
 });

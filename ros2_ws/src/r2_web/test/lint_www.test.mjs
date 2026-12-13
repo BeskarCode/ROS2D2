@@ -70,3 +70,12 @@ test('the hidden attribute beats every component display rule', () => {
   // a class rule with display (.badge, .seg, .toolbar …) would otherwise show an element marked hidden
   assert.match(src('console.css'), /^\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/m);
 });
+test('no static pills left in the pages', () => {
+  for (const f of ['index.html', 'nav.html']) assert.doesNotMatch(src(f), /id="(conn|status|modepill|picopill|automode|navpill|megapill|simpill)"/);
+  assert.doesNotMatch(src('setup.html'), /id="picopill"/);          // its id="status" is the save line, not a pill
+});
+test('every page leaves its header to statusbar.js', () => {
+  for (const [f, page] of [['index.html', 'console'], ['nav.html', 'nav'], ['setup.html', 'setup']]) {
+    assert.match(src(f), new RegExp(`<header data-page="${page}"></header>`));
+  }
+});

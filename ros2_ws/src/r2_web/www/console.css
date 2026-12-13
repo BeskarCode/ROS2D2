@@ -30,7 +30,6 @@ body { margin: 0; background: var(--bg); color: var(--text); font: var(--fs)/1.4
 
 /* ---- header: the two logos, the sections, the status pills (the same on every page) ---- */
 header { display: flex; align-items: center; gap: 12px; padding: 6px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; flex: none; }
-header h1 { margin: 0; line-height: 0; }
 header .brand { height: 48px; width: auto; }
 header .logo { margin-left: auto; height: 40px; width: auto; }
 @media (max-width: 600px) { header .brand { height: 34px; } header .logo { height: 30px; } }
@@ -44,6 +43,7 @@ nav.modes a .ext { font-size: .7em; opacity: .75; margin: 0 0 0 -2px; }
 .pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; flex: 1 1 0; min-width: 0; }   /* they wrap among themselves: the logo stays right */
 .pill[hidden] { display: none; }
 .pill { padding: 2px 10px; border-radius: 999px; font-size: var(--fs-s); background: var(--line); color: var(--muted); white-space: nowrap; }
+a.pill { text-decoration: none; }
 .pill.ok { background: rgba(63,185,80,.15); color: var(--green); }
 .pill.warn { background: rgba(210,153,34,.15); color: var(--amber); }
 .pill.bad { background: rgba(248,81,73,.15); color: var(--red); }

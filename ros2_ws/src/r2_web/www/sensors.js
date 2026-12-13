@@ -10,7 +10,7 @@ import { call, publish, subscribe, unsubscribe } from './rosbridge.js';
 import { createSensorMap } from './sensormap.js';
 import { piClock, rangesOf, stampOf } from './piclock.js';   // piClock.late: how long a message took to get here
 import { createSensorView3d } from './sensorview3d.js';
-import { OFF_COLOUR, isConnected, liveName, picoPill, sensorBadge } from './picostate.js';
+import { OFF_COLOUR, isConnected, liveName, sensorBadge } from './picostate.js';
 import { LIDAR_MOTOR, LIDAR_POINTS, lastFrontInUse, lidarInfoText, lidarModes, lidarYamlValue, PALETTE, sensorColour } from './sensormath.js';
 import { CONNECTORS, PICO_GPIO, R2, TYPES, beamDefaults, connectorOf, connectorPins, coverage, freeConnector, defaultName, isLidar, nearestPoint, rayCounts, sensorHits, sees, sideText, uniqueName } from './sensormath.js';
 
@@ -313,18 +313,8 @@ export function createSensorsTab({ status }) {
     try { pico = JSON.parse(m.data); picoAt = Date.now(); } catch { return; }   // a frame that is not JSON is not ours: ignored
     live();
   });
-  // The header's Pico pill (whatever tab is open)
-  function showPico() {
-    const el = $('picopill');
-    if (!el) return;
-    const p = picoPill(pico, Date.now() - picoAt);
-    el.hidden = true;               // the shared status bar (statusbar.js) shows the Pico now
-    el.className = 'pill ' + p.cls;
-    el.innerHTML = '<i class="fa-solid fa-microchip"></i>';
-    el.append(p.text);
-  }
-  // so a Pico or a reading that went quiet shows it
-  setInterval(() => { showPico(); live(); }, 1000);
+  // so a Pico or a reading that went quiet shows it (the header's Pico pill is statusbar.js's)
+  setInterval(live, 1000);
   // Every sensor's reading in one /ranges message (r2_sensors/range_summary.py), only while this tab
   // is on screen: the 9 /range/<name> topics came to ~105 messages a second through rosbridge.
   // A sensor left out of it has no reading now (it goes stale here as before); null = nothing in range.

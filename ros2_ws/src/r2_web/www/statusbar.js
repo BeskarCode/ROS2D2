@@ -1,15 +1,67 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-// The header's status pills, the same on every page (statuspills.js decides what they say). Each page
-// imports this: it puts them right after the section links and keeps them up to date from ROS.
+// The header of every desktop page, the same everywhere: the ROS2D2 logo, the section links, the status
+// pills (statuspills.js decides what they say), the STOP and the Astromech Spain logo. Each page has an
+// empty <header data-page="console|nav|setup"> and imports this first: it builds the header while the
+// module loads (so remote.js and the page find nav.modes and #manual) and keeps the pills up to date.
 import { getJson, poll } from './api.js';
 import { advertise, call, connect, publish, subscribe } from './rosbridge.js';
 import { STOP_CANCEL, stopAll } from './stopall.js';
 import { createStopButton } from './stopbutton.js';
 import { toast } from './savekey.js';
-import { scanAgeOf, statusPills } from './statuspills.js';
+import { headerParts, scanAgeOf, statusPills } from './statuspills.js';
 
-const st = { run: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null };
+const st = { run: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false };
 let box = null, heartAt = 0, started = false;
+
+/** What only a page knows, for its optional pill (the Console's { simdome: true|false }). */
+export function setStatus(patch) {
+  Object.assign(st, patch);
+  render();
+}
+
+function icon(name, cls = '') {
+  const i = document.createElement('i');
+  i.className = `fa-solid ${name}${cls ? ` ${cls}` : ''}`;
+  return i;
+}
+
+function buildHeader(header) {
+  const h = headerParts(header.dataset.page);
+  const brand = document.createElement('a');
+  brand.href = h.logo.href;
+  const img = document.createElement('img');
+  img.className = 'brand';
+  img.src = h.logo.src;
+  img.alt = h.logo.alt;
+  brand.append(img);
+  const nav = document.createElement('nav');
+  nav.className = 'modes';
+  for (const l of h.links) {
+    const a = document.createElement('a');
+    a.href = l.href;
+    if (l.id) a.id = l.id;
+    if (l.on) a.className = 'on';
+    if (l.title) a.title = l.title;
+    a.append(icon(l.icon), document.createTextNode(l.text));
+    if (l.external) {
+      a.target = '_blank';
+      a.rel = 'noopener';
+      const ext = icon('fa-arrow-up-right-from-square', 'ext');
+      ext.setAttribute('aria-label', '(opens GitHub in a new tab)');
+      a.append(ext);
+    }
+    nav.append(a);
+  }
+  box = document.createElement('span');
+  box.className = 'pills';
+  // the STOP: no confirm, never disabled, on every page that has this header
+  const stop = createStopButton(document, { stop: () => stopAll({ call, publish }), notify: toast });
+  const logo = document.createElement('img');
+  logo.className = 'logo';
+  logo.src = h.astromech.src;
+  logo.alt = h.astromech.alt;
+  header.replaceChildren(brand, nav, box, stop, logo);
+}
 
 function render() {
   if (!box) return;
@@ -19,22 +71,17 @@ function render() {
     const el = document.createElement(p.href ? 'a' : 'span');
     el.className = `pill ${p.cls}`;
     el.title = p.title;
-    if (p.href) { el.href = p.href; el.style.textDecoration = 'none'; }
-    const i = document.createElement('i');
-    i.className = `fa-solid ${p.icon}`;
-    el.append(i, document.createTextNode(p.text));     // text goes in as text
+    if (p.href) el.href = p.href;
+    el.append(icon(p.icon), document.createTextNode(p.text));     // text goes in as text
     return el;
   }));
 }
 
 function start() {
-  const nav = document.querySelector('header nav.modes');
-  if (!nav || started) return;
+  const header = document.querySelector('header[data-page]');
+  if (!header || started) return;
   started = true;
-  box = document.createElement('span');
-  box.className = 'pills';
-  nav.after(box);
-  box.after(createStopButton(document, { stop: () => stopAll({ call, publish }), notify: toast }));
+  buildHeader(header);
   render();
   connect(() => { advertise(STOP_CANCEL.topic, STOP_CANCEL.type); if (!heartAt) heartAt = Date.now(); render(); });   // the shared socket; the heartbeat keeps it honest
   // the heartbeat also says how long ago the last /scan came (r2_web/heartbeat.py): the lidar pill

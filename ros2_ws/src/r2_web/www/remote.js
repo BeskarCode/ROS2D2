@@ -8,6 +8,7 @@
 // modes off. So closing the window, leaving the page or hiding the tab is switching the controllers
 // off: everything is let go and the Mega stops the motors by itself. One window at a time across tabs;
 // the sending itself (and the one-page-at-a-time rule with the phone view) is padlink.js.
+import './statusbar.js';      // first: it builds the header whose nav.modes gets the Remote button
 import { getJson } from './api.js';
 import { shortcutList } from './shortcuts.js';
 import { createPadLink } from './padlink.js';

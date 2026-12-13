@@ -47,7 +47,32 @@ export function statusPills(s, now) {
   if (s.auto && s.mode) { mode = MODE_LABELS[s.mode] || s.mode; modeCls = 'ok'; }
   else if (s.track) { mode = 'face tracking'; modeCls = 'ok'; }
   out.push(pill('mode', 'fa-gamepad', `Mode: ${mode}`, modeCls, 'The automatic mode on, or face tracking (Setup → Modes)', 'setup.html#modes'));
+  // only on the Console page, while its dome tracker turns a simulated dome (its Simulate box)
+  if (s.simdome) out.push(pill('simdome', 'fa-flask', 'simulated dome', 'warn', 'The dome tracker turns a simulated dome (no Mega to turn the real one)'));
   return out;
+}
+
+const MANUAL = 'https://github.com/BeskarCode/ROS2D2/blob/main/MANUAL.md';
+const PAGES = [
+  { page: 'console', href: './', text: 'Console', icon: 'fa-gauge-high', manual: 'console' },
+  { page: 'nav', href: 'nav.html', text: 'Navigation', icon: 'fa-route', manual: 'navigation' },
+  { page: 'setup', href: 'setup.html', text: 'Setup', icon: 'fa-gear', manual: 'setup' },
+];
+
+/** The header every desktop page shows (statusbar.js builds it): the ROS2D2 logo, the section links
+ *  with the current one marked, the Manual at the part about this page, and the Astromech Spain logo.
+ *  page: 'console' | 'nav' | 'setup'. */
+export function headerParts(page) {
+  const here = PAGES.find((p) => p.page === page) || PAGES[0];
+  return {
+    logo: { src: 'ros2d2-logo.png', alt: 'ROS2D2', href: './' },
+    astromech: { src: 'astromech-spain-logo.png', alt: 'Astromech Spain — Be happy and build droids' },
+    links: [
+      ...PAGES.map((p) => ({ href: p.href, text: p.text, icon: p.icon, on: p === here })),
+      { href: `${MANUAL}#${here.manual}`, text: 'Manual', icon: 'fa-book', on: false, id: 'manual', external: true,
+        title: 'The user manual on GitHub: what each part of this page does (opens a new tab)' },
+    ],
+  };
 }
 
 /** Seconds since the last /scan from a /web/heartbeat ({"t", "scan_age"}), or null (none yet, or an

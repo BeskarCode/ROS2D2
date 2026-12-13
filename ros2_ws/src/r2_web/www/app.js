@@ -1,7 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // ROS2D2 web console: talks to ROS through the page's shared rosbridge socket (rosbridge.js).
 import { $ } from './dom.js';
-import './statusbar.js';
+import { setStatus } from './statusbar.js';
 import './remote.js';
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
@@ -59,8 +59,9 @@ function readParams() {
   });
 }
 
-let simOn = false;
-function showSim(on) { simOn = on; $('simpill').hidden = !on; }
+// the tracker turns a simulated dome (its Simulate box): the aim marks show, and the header says so
+let domeSimulated = false;
+function showSim(on) { domeSimulated = on; setStatus({ simdome: on }); }
 
 // The mode the controller switched on (/r2/mode from the Mega bridge, latched; "" = none): it picks
 // each tile's picture (the mode pill itself is in the shared status bar, statusbar.js)
@@ -102,7 +103,6 @@ $('identify').addEventListener('click', () => {
 let trackOn = null;
 
 subscribe('/dome/speed_cmd', 'std_msgs/msg/Int16', onSpeed);
-subscribe('/dome_tracker/status', 'std_msgs/msg/String', onStatus);
 subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => setTrack(m.data));
 subscribe('/mega/tx', 'std_msgs/msg/String', onTx);
 subscribe('/mega/log', 'std_msgs/msg/String', (m) => { if ($('megarx').checked) addLine(m.data, 'rx'); });
@@ -116,14 +116,6 @@ function onRosOpen() {
   advertise('/r2/track_mode', 'std_msgs/msg/Bool', { latch: true });
   advertise('/dome/angle_reset', 'std_msgs/msg/Empty');
   readParams();
-}
-
-const PILL_ICONS = { status: 'fa-crosshairs' };
-function setPill(id, text, cls) {
-  const el = $(id);
-  el.innerHTML = PILL_ICONS[id] ? `<i class="fa-solid ${PILL_ICONS[id]}"></i>` : '';
-  el.append(text);
-  el.className = 'pill ' + cls;
 }
 
 // ---------- camera and faces ----------
@@ -239,11 +231,6 @@ function onFaces(c, m) {
   const best = fresh.reduce((a, b) => (b.size > a.size ? b : a));
   $('score').textContent = best.score == null ? '–' : best.score.toFixed(2);
   $('facex').textContent = (best.bearing >= 0 ? 'right ' : 'left ') + Math.abs(best.bearing).toFixed(0) + '°';
-}
-
-function onStatus(m) {
-  const cls = { tracking: 'ok', 'no face': 'warn', 'track off': '', disabled: 'bad' }[m.data] ?? '';
-  setPill('status', 'tracker: ' + m.data, cls);
 }
 
 function setTrack(on) {
@@ -525,7 +512,7 @@ function placeAim() {
   for (const c of cams) {
     const aim = c.tile.querySelector('.aim');
     const frac = 0.5 + (angleDeg - c.yaw) / c.hfov;      // where the simulated dome looks, in this picture
-    if (!simOn || frac < 0 || frac > 1) { aim.style.display = 'none'; continue; }
+    if (!domeSimulated || frac < 0 || frac > 1) { aim.style.display = 'none'; continue; }
     const img = c.tile.querySelector('img');
     const bw = img.clientWidth, bh = img.clientHeight;
     const ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 4 / 3;

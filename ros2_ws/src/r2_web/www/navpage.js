@@ -29,7 +29,7 @@ export const page = {
   // until /odom arrives (it needs the Mega or the simulator) the droid stands at the origin,
   // so the lidar and the sensors still show with R2 on the bench
   sensors: {}, nav: {}, world: null, simSensors: null, pose: { x: 0, y: 0, th: 0 }, prevPose: null, poseAt: 0,
-  scan: [], state: {}, wander: null, wanderAt: 0, auto: null, selected: null, trail: [], stateTimes: [],
+  scan: [], state: {}, wander: null, wanderAt: 0, selected: null, trail: [], stateTimes: [],
   mode: '',
 };
 const P = page;
@@ -113,11 +113,6 @@ subscribe('/sim/world', 'std_msgs/msg/String', (m) => {
   if (P.world.error) addLine(`· room: ${P.world.error}`, 'info');
 });
 subscribe('/sim/sensors', 'std_msgs/msg/String', (m) => { P.simSensors = JSON.parse(m.data); buildReadings(); });
-subscribe('/r2/auto_mode', 'std_msgs/msg/Bool', (m) => {
-  P.auto = m.data;
-  $('automode').className = 'pill ' + (m.data ? 'ok' : '');
-  $('automode').innerHTML = `<i class="fa-solid fa-gamepad"></i>auto: ${m.data ? 'ON' : 'off'}`;
-});
 subscribe('/mega/tx', 'std_msgs/msg/String', (m) => {
   if (m.data.startsWith('(not sent) ')) addLine(m.data.slice(11) + '   (not sent)', 'unsent');   // → ← ✕ come from .mlog
   else addLine(m.data, /^(S1|S3|MD):/.test(m.data) ? 'sound' : 'tx');
@@ -128,20 +123,17 @@ subscribe('/mega/log', 'std_msgs/msg/String', (m) => addLine(m.data, 'rx'));
 let megaConnected = false;
 subscribe('/mega/connected', 'std_msgs/msg/Bool', (m) => { megaConnected = m.data; showMega(); });
 function showMega() {
-  $('megapill').className = 'pill ' + (megaConnected ? 'ok' : 'bad');
-  $('megapill').innerHTML = `<i class="fa-solid fa-microchip"></i>mega: ${megaConnected ? 'connected' : 'not connected'}`;
-  if (!$('simpill').hidden) return;
+  if (simulated) return;
   $('megahint').textContent = megaConnected ? 'connected' : 'not connected: telemetry only, the feet will not move';
 }
 
-connect(() => {
-  $('conn').className = 'pill ok';
-  $('conn').innerHTML = '<i class="fa-solid fa-plug"></i>rosbridge ok';
-  loadFiles();
-});
+connect(() => loadFiles());
 
+// the simulator is running (it sent /sim/world): its tools show and the Mega is a simulated one; the
+// header's first pill (statuspills.js) says SIMULATION on every page
+let simulated = false;
 function simMode(on) {
-  $('simpill').hidden = !on;
+  simulated = on;
   document.querySelectorAll('.simonly').forEach((e) => { e.hidden = !on; });
   if (on) $('megahint').textContent = 'simulated Mega';
   else showMega();
@@ -175,7 +167,7 @@ $('room').onchange = () => {
 // the mode PS + L2 starts, which is on, Stop; in simulation also the fake controller's PS + L2
 createModePick($('modepick'), { onPress: () => worldCmd({ op: 'press', what: 'button' }), log: (t) => addLine(t, 'info') });
 $('modepick').querySelector('.mp-press').classList.add('simonly');
-$('modepick').querySelector('.mp-press').hidden = $('simpill').hidden;     // made after simMode(false) ran
+$('modepick').querySelector('.mp-press').hidden = !simulated;     // made after simMode(false) ran
 function onFloor(x, y) {
   sendGoal(x, y);
 }
@@ -272,8 +264,6 @@ function telemetry() {
     if (r0 != null) rw.style.left = `${frac(r0) * 100}%`;
   }
   const state = st.state || '?';
-  $('navpill').className = 'pill ' + (STATE_CLASS[state] || '');
-  $('navpill').textContent = 'nav: ' + state;
   const col = { ok: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)' }[STATE_CLASS[state]] || 'var(--muted)';
   $('navstate').innerHTML = `<div class="big" style="color:${col}"></div><div class="why"></div>
     <div style="color:var(--muted);margin-top:4px">/foot/cmd_vel: ${(st.v ?? 0).toFixed(2)} m/s, ${Math.round((st.w ?? 0) * 180 / Math.PI)}°/s
