@@ -1,6 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // Camera setup: which cameras R2 uses, their number, size, direction and field of view.
 // Saves cameras.yaml on the Pi through the web console's /api/cameras.
+import { $ } from './dom.js';
 import './statusbar.js';
 import './remote.js';
 import { call, connect, setParam, subscribe } from './rosbridge.js';
@@ -17,7 +18,6 @@ import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { CAMERA_COLOURS } from './palette.js';
 
-const $ = (id) => document.getElementById(id);
 const TRACKER = '/dome_tracker';
 
 let rows = [];           // one per camera: { use, num, name, source, id, title, modes, mode, yaw, hfov, rotate, extra, running }

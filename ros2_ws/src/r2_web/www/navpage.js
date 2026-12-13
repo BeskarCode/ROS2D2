@@ -1,6 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // Navigation page: watch the navigator drive R2 (the real one or the simulated one), give it a
 // goal, edit the simulated room, and read the telemetry and what goes to the Mega.
+import { $ } from './dom.js';
 import './statusbar.js';
 import './remote.js';
 import { connect, publish, subscribe } from './rosbridge.js';
@@ -18,7 +19,6 @@ import { STALE_S, lateNotice, piClock, stampOf } from './piclock.js';
 import { comeLabel, headLabel } from './wanderview.js';
 import { SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
 
-const $ = (id) => document.getElementById(id);
 const COL = SENSOR_COLOURS;
 const STATE_CLASS = { going: 'ok', arrived: 'ok', forward: 'ok', avoiding: 'warn', turning: 'warn', reversing: 'warn', waiting: 'warn',
                       searching: 'warn', stop: 'bad', 'gave up': 'bad', 'no data': 'bad', 'sensor lost': 'bad', 'no odom': 'bad' };

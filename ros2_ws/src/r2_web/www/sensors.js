@@ -2,6 +2,7 @@
 // Setup -> Sensors: place the lidar and the distance sensors on the droid, see what they
 // cover and what they miss, and save sensors.yaml (the TF follows at once on the Pi).
 // Sensors are kept as in sensors.yaml (metres, degrees, ROS axes: + yaw = left).
+import { $ } from './dom.js';
 import { MODELS } from './models.js';
 import { call, publish, subscribe, unsubscribe } from './rosbridge.js';
 import { createSensorMap } from './sensormap.js';
@@ -11,7 +12,6 @@ import { OFF_COLOUR, isConnected, liveName, picoPill, sensorBadge } from './pico
 import { LIDAR_MOTOR, LIDAR_POINTS, lastFrontInUse, lidarInfoText, lidarModes, lidarYamlValue, PALETTE, sensorColour } from './sensormath.js';
 import { CONNECTORS, PICO_GPIO, R2, TYPES, beamDefaults, connectorOf, connectorPins, coverage, freeConnector, defaultName, isLidar, nearestPoint, rayCounts, sensorHits, sees, sideText, uniqueName } from './sensormath.js';
 
-const $ = (id) => document.getElementById(id);
 const OBJECTS = {
   none: { label: 'none', none: true },
   chair: { label: 'chair leg Ø4 cm', size: 0.04, heightTop: 0.75 },

@@ -1,5 +1,6 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // ROS2D2 web console: talks to ROS through the page's shared rosbridge socket (rosbridge.js).
+import { $ } from './dom.js';
 import './statusbar.js';
 import './remote.js';
 import * as THREE from 'three';
@@ -19,7 +20,6 @@ const VIDEO = (topic) => streamUrl(topic, { host: location.hostname || 'localhos
 const MAX_SPEED = 80;          // ShadowMDLite clamps |DM:| to DOME_TRACKER_MAX_SPEED
 const TRACKER = '/dome_tracker';
 
-const $ = (id) => document.getElementById(id);
 
 // ---------- node parameters, changed live through rosbridge ----------
 // The cameras the tracker follows, left to right: { name, yaw, hfov, width, frames, latest, tile }

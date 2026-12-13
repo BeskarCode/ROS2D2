@@ -6,6 +6,7 @@
 // hidden tab or a closed page sends nothing, and the Mega stops by itself. The Pi keeps the sticks
 // within remote.yaml's limit (20 % by default) and lets one device drive at a time. Actions and modes
 // press their combination, as a controller would: the Pi never switches a mode on by itself.
+import { $ } from './dom.js';
 import { createPadLink } from './padlink.js';
 import { maskOf } from './padlogic.js';
 import { actionGrid, modeButtons, stickValue } from './phonelogic.js';
@@ -14,7 +15,6 @@ import { STOP_CANCEL, onStop, stopAll, stopMessage } from './stopall.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { toast } from './savekey.js';
 
-const $ = (id) => document.getElementById(id);
 const link = createPadLink();
 let remote = { stick_limit_pct: 20, guest: false, favorites: [] };
 let modes = {}, sim = false, mode = '', auto = false, track = false, heartAt = 0;

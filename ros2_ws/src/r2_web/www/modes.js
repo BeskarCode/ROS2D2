@@ -6,6 +6,7 @@
 // While this tab is on screen the page publishes /marker/preview true (color_marker then sends
 // /marker/mask/compressed: the picture with the matches painted magenta). A click publishes
 // /marker/pick and the answer comes back on /marker/pick_result.
+import { $ } from './dom.js';
 import { toast } from './savekey.js';
 import { publish, subscribe } from './rosbridge.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
@@ -13,7 +14,6 @@ import { comeLabel } from './wanderview.js';
 import { COMBOS, COME_LIMITS, GESTURE_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, losesAction, pickToColor, toYaml } from './modesform.js';
 import { ACTION_KINDS, GESTURES, GESTURE_LABELS, actionOf, actionText, gestureComboChoices, gestureView } from './gestureview.js';
 
-const $ = (id) => document.getElementById(id);
 const FOLLOW_SLIDERS = [
   // key, label, icon, min, max, step, how it reads
   ['hue_tol', 'hue margin', 'fa-palette', 2, 40, 1, (v) => `±${v}`],

@@ -3,13 +3,13 @@
 // cameras) and the mirror of the Pico board (its LEDs, its display pixel for pixel and its
 // DISPLAY button, which works both ways). The Pico sends the mirror only while this tab asks
 // for it (/pico/mirror_request every 2 s; the bridge renews MIR, the Pico stops 5 s after).
+import { esc } from './dom.js';
 import { CONNECTOR_NAMES, LONG_PRESS_MS, fbPixels, isLive, ledsOf, pixelColor, pressKind, pwrLit, readingsByConnector, shownConnectors, stripItems } from './boardmirror.js';
 import { rangesOf } from './piclock.js';
 import { advertise, publish, subscribe, unsubscribe } from './rosbridge.js';
 import { sensorColour } from './sensormath.js';
 
 const ASK_MS = 2000;
-const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const metres = (m) => (m === undefined ? '—' : m === Infinity ? 'nothing' : `${m.toFixed(2)} m`);
 
 // The board drawn to scale from the PCB (80 x 90 mm, origin top left, KiCad coordinates in mm):
@@ -82,8 +82,8 @@ export function createBoardView(root) {
   root.innerHTML = `
     <div class="strip" id="bv-strip"></div>
     <div class="pcb" id="bv-pcb">${boardHtml()}<div class="pcb-cover" id="bv-cover" hidden></div></div>`;
-  const $ = (id) => root.querySelector(`#${id}`);
-  const oled = $('bv-oled').getContext('2d');
+  const q = (id) => root.querySelector(`#${id}`);
+  const oled = q('bv-oled').getContext('2d');
 
   let visible = false, askTimer = null;
   let pico = null, picoAt = 0, mega = false, sensors = {}, lidarDevice = false, cameras = [], piTemp = null;
@@ -104,7 +104,7 @@ export function createBoardView(root) {
     };
     const wire = (ok) => `<span class="wire ${ok ? 'ok' : 'off'}">USB</span>`;
     const [m, p, l, b, ...cams] = items;
-    $('bv-strip').innerHTML = piece(m) + wire(m.ok) + piece(p) + wire(l.ok) + piece(l) + wire(b.ok) + piece(b) + cams.map(piece).join('');
+    q('bv-strip').innerHTML = piece(m) + wire(m.ok) + piece(p) + wire(l.ok) + piece(l) + wire(b.ok) + piece(b) + cams.map(piece).join('');
   }
 
   // ---------- the board ----------
@@ -113,10 +113,10 @@ export function createBoardView(root) {
     const leds = live ? ledsOf(mirror.leds) : null;
     const old = live && (pico.mirror_supported === false);
     const cover = !live ? 'Pico disconnected' : old ? 'Needs Pico firmware 0.3.0 (System → Pico firmware)' : '';
-    $('bv-cover').hidden = !cover;
-    $('bv-cover').textContent = cover;
-    $('bv-pcb').classList.toggle('dead', !live || old);
-    $('bv-btn').disabled = !live || old;
+    q('bv-cover').hidden = !cover;
+    q('bv-cover').textContent = cover;
+    q('bv-pcb').classList.toggle('dead', !live || old);
+    q('bv-btn').disabled = !live || old;
     tipShow(live && !old);
     for (const c of CONNECTOR_NAMES) root.querySelector(`[data-led="${c}"]`).classList.toggle('on', !!(leds && leds[c]));
     // the connectors whose sensors the display shows (the DISPLAY button steps through them;
@@ -133,10 +133,10 @@ export function createBoardView(root) {
         el.classList.toggle('absent', absent);
       }
     }
-    $('bv-picoled').classList.toggle('on', !!(leds && leds.PICO));
+    q('bv-picoled').classList.toggle('on', !!(leds && leds.PICO));
     const pwr = live ? pwrLit(pico) : null;
-    $('bv-pwr').classList.toggle('on', pwr === true);
-    $('bv-pwr').classList.toggle('unknown', pwr === null);
+    q('bv-pwr').classList.toggle('on', pwr === true);
+    q('bv-pwr').classList.toggle('unknown', pwr === null);
     for (const c of CONNECTOR_NAMES) {
       const r = byConn[c];
       const st = r && live && pico.sensors ? pico.sensors[r.name] : null;
@@ -160,13 +160,13 @@ export function createBoardView(root) {
   let downAt = 0, holdTimer = null, holdAnim = null;
   const press = (kind) => publish('/pico/command', 'std_msgs/msg/String', { data: `PRESS ${kind}` });
   function down(e) {
-    if ($('bv-btn').disabled || downAt) return;
+    if (q('bv-btn').disabled || downAt) return;
     e.preventDefault();
     downAt = Date.now();
-    $('bv-btn').classList.add('pressed');
+    q('bv-btn').classList.add('pressed');
     press('short');
     holdTimer = setTimeout(() => { if (pressKind(Date.now() - downAt) === 'long') press('long'); }, LONG_PRESS_MS);
-    const bar = $('bv-hold');
+    const bar = q('bv-hold');
     bar.classList.add('show');
     holdAnim = setInterval(() => { bar.firstElementChild.style.width = `${Math.min(100, (Date.now() - downAt) / LONG_PRESS_MS * 100)}%`; }, 50);
   }
@@ -175,9 +175,9 @@ export function createBoardView(root) {
     downAt = 0;
     clearTimeout(holdTimer);
     clearInterval(holdAnim);
-    $('bv-btn').classList.remove('pressed');
-    $('bv-hold').classList.remove('show');
-    $('bv-hold').firstElementChild.style.width = '0';
+    q('bv-btn').classList.remove('pressed');
+    q('bv-hold').classList.remove('show');
+    q('bv-hold').firstElementChild.style.width = '0';
   }
   // the first-visit hint: shown while the board is live and nobody has pressed or closed it yet
   const TIP_KEY = 'r2web.tip.display';
@@ -186,16 +186,16 @@ export function createBoardView(root) {
   function tipDismiss() {
     tipDone = true;
     try { localStorage.setItem(TIP_KEY, '1'); } catch { /* private window */ }
-    $('bv-tip').hidden = $('bv-tipring').hidden = true;
+    q('bv-tip').hidden = q('bv-tipring').hidden = true;
   }
-  function tipShow(live) { $('bv-tip').hidden = $('bv-tipring').hidden = tipDone || !live; }
-  $('bv-tipok').addEventListener('click', tipDismiss);
-  $('bv-btn').addEventListener('pointerdown', () => { if (!tipDone) tipDismiss(); });
-  $('bv-btn').addEventListener('pointerdown', down);
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => $('bv-btn').addEventListener(ev, up));
+  function tipShow(live) { q('bv-tip').hidden = q('bv-tipring').hidden = tipDone || !live; }
+  q('bv-tipok').addEventListener('click', tipDismiss);
+  q('bv-btn').addEventListener('pointerdown', () => { if (!tipDone) tipDismiss(); });
+  q('bv-btn').addEventListener('pointerdown', down);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => q('bv-btn').addEventListener(ev, up));
   function flashButton() {          // the real button was pressed (BTN)
-    $('bv-btn').classList.add('pressed');
-    setTimeout(() => { if (!downAt) $('bv-btn').classList.remove('pressed'); }, 250);
+    q('bv-btn').classList.add('pressed');
+    setTimeout(() => { if (!downAt) q('bv-btn').classList.remove('pressed'); }, 250);
   }
 
   // ---------- sources ----------

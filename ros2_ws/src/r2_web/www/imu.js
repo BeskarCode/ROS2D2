@@ -2,13 +2,13 @@
 // Setup → IMU: the BNO085 node's status (/imu/status, always while the tab is open), what it measures
 // (/imu/data, only with Telemetry on: the same switch as System), its settings (parameters of /imu,
 // checked and saved by the node) and its three buttons (std_srvs/Trigger services).
+import { $ } from './dom.js';
 import { call, setParam, subscribe, unsubscribe } from './rosbridge.js';
 import { confirmDialog } from './dialog.js';
 import { toast } from './savekey.js';
 import { createImuSphere } from './imusphere.js';
 import { BUMP_ALARM, bar, boxMismatch, createChecks, euler, linearAccel, statusPills, tiltClass, tiltOf } from './imulogic.js';
 
-const $ = (id) => document.getElementById(id);
 const DEG = 180 / Math.PI;
 const RATE_S = 10;          // the turn-rate graph's last seconds
 const RATE_FULL = 90;       // °/s at the top and bottom of the graph

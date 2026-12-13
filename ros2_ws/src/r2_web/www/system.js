@@ -4,6 +4,7 @@
 // api/system?telemetry=1; the dome cameras' from GET api/domecams (the Pi asks each one); the
 // Pico's from /pico/state, asked for with /pico/telemetry_request every 2 s whatever the period
 // (the bridge sends TM 0 once the requests stop). Temperature and load show the ranges they move in.
+import { $, esc } from './dom.js';
 import { CONNECTORS, OPTIONS, toYaml } from './boardform.js';
 import { createBoardView } from './boardview.js';
 import { publish, subscribe } from './rosbridge.js';
@@ -14,7 +15,6 @@ import {
   uptime, versionText, zone,
 } from './systemfmt.js';
 
-const $ = (id) => document.getElementById(id);
 const PICO_ASK_MS = 2000;   // the bridge stops the Pico's telemetry 5 s after the last ask
 
 export function createSystemTab() {
@@ -29,7 +29,6 @@ export function createSystemTab() {
     if (TELEMETRY_PERIODS.includes(p)) period = p;
   } catch { /* private window */ }
   let pico = null, picoAt = 0, camsKnown = false;
-  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const seen = {};               // key -> { min, max } since the tab was first opened
 
   // A ring gauge: the zones' colour ranges as a faint track, the value filled in its zone's colour,
