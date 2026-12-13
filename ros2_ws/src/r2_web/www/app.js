@@ -13,6 +13,7 @@ import { MODE_LABELS } from './modesform.js';
 import { createModePick } from './modepick.js';
 import { connect as connectBridge, wsUrl } from './rosbridge.js';
 import { showStream, stopStream } from './mjpeg.js';
+import { INFO_THROTTLE_MS, tileOffline, fpsText } from './camtile.js';
 
 const params = new URLSearchParams(location.search);
 const WS_URL = params.get('ws') || wsUrl();
@@ -222,14 +223,17 @@ function setCameras(list) {
     c.tile.querySelector('img').alt = `camera ${i + 1} with detected faces`;
     showStream(c.tile.querySelector('img'), VIDEO(`/cameras/${c.name}/faces/image`));
     box.append(c.tile);
-    // One faces message per picture the detector handled: it counts the fps and tells
-    // when a camera stops (unplugged)
+    // One faces message per picture the detector handled: it only counts the detector's fps
+    // (whether the camera is alive comes from camera_info, below)
     subscribe(`/cameras/${c.name}/faces`, 'vision_msgs/msg/Detection2DArray', (m) => {
       c.frames++;
       c.lastFrame = performance.now();
       onFaces(c, m);
     });
-    subscribe(`/cameras/${c.name}/camera_info`, 'sensor_msgs/msg/CameraInfo', (m) => { c.width = m.width; }, 2000);
+    subscribe(`/cameras/${c.name}/camera_info`, 'sensor_msgs/msg/CameraInfo', (m) => {
+      c.width = m.width;
+      c.lastInfo = performance.now();
+    }, INFO_THROTTLE_MS);
   });
   // Pixelate is remembered in this browser and put back after ROS2D2 restarts
   if (cams.length) getParams(detector(cams[0]), ['pixelate'], (v) => {
@@ -269,11 +273,11 @@ $('showfov').addEventListener('change', () => {
   if (f) f.visible = $('showfov').checked;
 });
 setInterval(() => {
-  $('fps').textContent = cams.length ? cams.map((c) => c.frames).join(' · ') + ' fps' : '– fps';
-  // No picture for 2 s: unplugged or stuck (the camera node keeps trying to reopen it)
+  $('fps').textContent = fpsText(cams.map((c) => c.frames));
+  // No camera_info nor picture for 3 s: unplugged or stuck (the camera node keeps trying to reopen it)
   for (const c of cams) {
     c.frames = 0;
-    c.tile.classList.toggle('off', !c.lastFrame || performance.now() - c.lastFrame > 2000);
+    c.tile.classList.toggle('off', tileOffline(Math.max(c.lastInfo || 0, c.lastFrame || 0) || null, performance.now()));
   }
 }, 1000);
 

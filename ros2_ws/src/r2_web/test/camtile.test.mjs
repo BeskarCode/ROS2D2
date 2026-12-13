@@ -1,0 +1,18 @@
+// ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+test('a tile stays online on camera_info alone and goes OFFLINE after 3 s', async () => {
+  const { tileOffline, TILE_OFFLINE_MS, INFO_THROTTLE_MS } = await import('../www/camtile.js');
+  assert.equal(INFO_THROTTLE_MS, 1000);
+  assert.equal(TILE_OFFLINE_MS, 3000);
+  assert.equal(tileOffline(null, 10_000), true);
+  assert.equal(tileOffline(10_000 - 2_100, 10_000), false);   // one camera_info a little late: no flicker
+  assert.equal(tileOffline(10_000 - 3_001, 10_000), true);
+});
+
+test('fps shows – for a camera whose detector is idle', async () => {
+  const { fpsText } = await import('../www/camtile.js');
+  assert.equal(fpsText([15, 0]), '15 · – fps');
+  assert.equal(fpsText([]), '– fps');
+});
