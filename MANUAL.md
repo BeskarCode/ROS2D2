@@ -115,7 +115,8 @@ way and carries on along it; after a full turn with no way out it stops and play
 Before that search it first waits a moment (*wait before backing up*, 1.5 s: a person walking past moves
 on) and then backs up a little (*reverse max*, 30 cm, at *backing-up speed*, 15 cm/s), only if *allow reverse* is on and something looking
 behind sees it free. If it was not getting anywhere (pushing something it cannot see) it backs up at
-once. With something so close that it cannot even turn on the spot (closer than *room to turn*, 40 cm from its centre) it says *stuck* and stays still.
+once. With something so close that it cannot even turn on the spot (closer than *room to turn*, 40 cm from its centre) it says *stuck* and stays still. *Room to turn*
+cannot be less than *half the body width*: the feet sweep at least that much when it turns.
 Patrol and Free roam do the same; after giving up three times in a row without getting out they stop
 until the mode is switched again (that ends the endless turning in a closed room).
 Something that suddenly steps in front of it (a person walking past) makes it stay still for *wait for
@@ -159,8 +160,11 @@ Free roam** (top speed, Patrol's radius, how often it changes course and by how 
 long it stops to look round, how big a face must be for a hello, how long a hello lasts and the wait
 before another, when it turns away, how straight it heads home), and the distance sensors. The hello
 and the sounds while looking round are in `nav.yaml` (`wander: hello`, `idle_sounds`). The safety circle cannot be smaller than 0.40 m (half the body is 0.36).
+The safety circle must stay wider than *half the body width* and *room to turn* at least as wide: a change that
+breaks that is refused, and the console's info line says why (for example `turn_room: must be at least half_width`).
 A change applies at once (try it in the simulator); **Save** keeps it in `~/.config/ros2d2/nav.yaml`,
-**Defaults** brings back the package's values (it asks first). Until you save, R2 uses the defaults; a setting you
+**Defaults** brings back the package's values (it asks first; it sends the body width first or last, so none of
+those checks refuses a step on the way). Until you save, R2 uses the defaults; a setting you
 changed from its default shows in amber.
 
 **Only where it can see**: in every automatic mode R2 only drives towards directions that a sensor

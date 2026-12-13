@@ -8,7 +8,7 @@ import { MODELS } from './models.js';
 import { createNavMap } from './navmap.js';
 import { createNavView3d } from './navview3d.js';
 import { createModePick } from './modepick.js';
-import { GROUPS, FIELDS, changedKeys, getK, liveParam, setK, toNavYaml } from './navsettings.js';
+import { GROUPS, FIELDS, changedKeys, getK, liveOrder, liveParam, setK, toNavYaml } from './navsettings.js';
 import { call } from './rosbridge.js';
 import { freeText, nearestPoint, sensorHits } from './sensormath.js';
 import { onSaveKey, toast } from './savekey.js';
@@ -425,10 +425,12 @@ function buildSettings() {
   $('nav-save').onclick = async () => { const r = await saveNav(); toast(r.text, r.ok ? 'ok' : r.ok === null ? 'warn' : 'bad'); };
   $('nav-defaults').onclick = async () => {
     if (!(await confirmDialog(CONFIRM.navDefaults))) return;
-    for (const f of FIELDS) { setK(P.nav, f.key, getK(P.navDefaults, f.key)); applyLive(f.key); }
+    const order = liveOrder(P.nav, P.navDefaults);      // no step in between breaks the body-width checks
+    for (const f of FIELDS) setK(P.nav, f.key, getK(P.navDefaults, f.key));
     settingsDirty = true;
     buildSettings();
     $('settings').querySelector('details').open = true;
+    for (const k of order) await applyLive(k);          // one at a time, in that order
   };
   settingsState();
 }

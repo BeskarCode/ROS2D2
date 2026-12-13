@@ -91,3 +91,24 @@ test('a DEFAULTS key without a field is listed in HIDDEN with its reason', () =>
   const missing = Object.keys(DEFAULTS).filter((k) => !['wander', 'sounds'].includes(k) && !shown.has(k));
   assert.deepEqual(missing.sort(), Object.keys(HIDDEN).sort());
 });
+
+import { liveOrder } from '../www/navsettings.js';
+test('liveOrder: the body width goes first when it shrinks, last when it grows (the node checks each step)', () => {
+  const keys = FIELDS.map((f) => f.key);
+  const down = liveOrder({ half_width: 0.45 }, { half_width: 0.36 });
+  const up = liveOrder({ half_width: 0.30 }, { half_width: 0.36 });
+  for (const o of [down, up]) assert.deepEqual([...o].sort(), [...keys].sort());
+  assert.equal(down[0], 'half_width');
+  assert.equal(up[up.length - 1], 'half_width');
+  // every step stays valid: safety_radius > half_width and turn_room >= half_width
+  const check = (from, to, order) => {
+    const cur = { ...from };
+    for (const k of order) {
+      if (k in to) cur[k] = to[k];
+      assert.ok(cur.safety_radius > cur.half_width && cur.turn_room >= cur.half_width, `${k}: ${JSON.stringify(cur)}`);
+    }
+  };
+  const user = { half_width: 0.45, safety_radius: 0.5, turn_room: 0.5 }, defs = { half_width: 0.36, safety_radius: 0.4, turn_room: 0.4 };
+  check(user, defs, liveOrder(user, defs));
+  check(defs, user, liveOrder(defs, user));
+});

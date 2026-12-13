@@ -117,7 +117,8 @@ sigue por él; si da una vuelta entera sin encontrar salida, se para y suena el 
 Antes de esa búsqueda espera un momento (*wait before backing up*, 1,5 s: una persona que pasa se
 aparta) y después retrocede un poco (*reverse max*, 30 cm, a *backing-up speed*, 15 cm/s), solo si *allow reverse* está encendido y algo
 que mira hacia atrás lo ve libre. Si no avanzaba (empujaba algo que no ve), retrocede en el acto. Con
-algo tan cerca que ni siquiera puede girar sobre sí mismo (a menos de *room to turn*, 40 cm de su centro), dice *stuck* y se queda quieto. Patrol y Free
+algo tan cerca que ni siquiera puede girar sobre sí mismo (a menos de *room to turn*, 40 cm de su centro), dice *stuck* y se queda quieto. *Room to turn* no
+puede ser menor que *half the body width*: al girar, los pies barren al menos eso. Patrol y Free
 roam hacen lo mismo; si se rinden tres veces seguidas sin salir, se paran hasta que se cambia de modo
 (así se acaba el girar sin fin en un cuarto cerrado).
 Si algo se le pone delante de golpe (una persona que pasa), se queda quieto *wait for something that
@@ -163,8 +164,11 @@ cuánto cambia de rumbo, cada cuánto y cuánto rato se para a mirar, lo grande 
 para saludarla, cuánto dura el saludo y lo que espera para otro, cuándo se da la vuelta y lo recto que
 vuelve a casa) y los sensores de distancia. El sonido del saludo y los de mientras mira están en
 `nav.yaml` (`wander: hello`, `idle_sounds`). El círculo de seguridad no puede
-ser menor de 0,40 m (medio cuerpo son 0,36). Un cambio se aplica al momento (pruébalo en el simulador);
-**Save** lo guarda en `~/.config/ros2d2/nav.yaml` y **Defaults** vuelve a los valores del paquete (pregunta antes).
+ser menor de 0,40 m (medio cuerpo son 0,36). El círculo de seguridad tiene que ser más ancho que *half the
+body width* y *room to turn* al menos igual: un cambio que lo rompa se rechaza, y la línea de información de la
+consola dice por qué (por ejemplo `turn_room: must be at least half_width`). Un cambio se aplica al momento (pruébalo en el simulador);
+**Save** lo guarda en `~/.config/ros2d2/nav.yaml` y **Defaults** vuelve a los valores del paquete (pregunta antes; manda el ancho del cuerpo el primero o el
+último, para que ninguna de esas comprobaciones rechace un paso intermedio).
 Hasta que guardes, R2 usa los de por defecto; un ajuste cambiado respecto al de por defecto sale en
 ámbar.
 

@@ -40,7 +40,7 @@ export const GROUPS = [
     { key: 'recover_wait_s', label: 'wait before backing up', min: 0, max: 10, step: 0.5, unit: 's', help: 'blocked ahead: it waits this long, then backs up if it can see behind' },
     { key: 'heading_switch_cost', label: 'keep to its side', min: 0, max: 1, step: 0.05, unit: '', help: 'how much it prefers the way out it already took (Go forward and Go to a point)' },
     { key: 'sudden_wait_s', label: 'wait for something that appears', min: 0, max: 5, step: 0.5, unit: 's', help: 'something suddenly ahead: it stops this long before backing up or searching' },
-    { key: 'turn_room', label: 'room to turn', min: 0.2, max: 0.6, step: 0.01, unit: 'm', help: 'something closer than this to the centre and it does not even turn on the spot' },
+    { key: 'turn_room', label: 'room to turn', min: 0.2, max: 0.6, step: 0.01, unit: 'm', help: 'something closer than this to the centre and it does not even turn on the spot (at least half the body width)' },
   ]],
   ['Patrol and Free roam', 'fa-shuffle', [
     { key: 'wander.max_speed', label: 'top speed', min: 0.05, max: 0.4, step: 0.01, unit: 'm/s', help: 'slower than Go forward: it strolls' },
@@ -90,6 +90,13 @@ export function setK(cfg, key, v) {
   const last = parts.pop();
   const o = parts.reduce((x, p) => x[p], cfg);
   o[last] = v;
+}
+/** The order to send every field live when going from settings `from` to `to` (Defaults): the navigator
+ *  checks each change on its own (safety_radius > half_width, turn_room >= half_width), so the body width
+ *  goes first when it shrinks and last when it grows; then no step in between is refused. */
+export function liveOrder(from, to) {
+  const rest = FIELDS.map((f) => f.key).filter((k) => k !== 'half_width');
+  return getK(to, 'half_width') > getK(from, 'half_width') ? [...rest, 'half_width'] : ['half_width', ...rest];
 }
 /** The ROS parameter a field changes: { name, value } (a pair sends its whole [min, max]). */
 export function liveParam(cfg, key) {
