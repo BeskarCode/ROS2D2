@@ -188,6 +188,7 @@ class NavigatorNode(Node):
         roam wait for the wander node's course; leaving any of them forgets where it was going."""
         before = self.running
         self.running = (mine, auto)
+        self.nav.on_mode_change()                   # boxed-in give-ups start from 0 in every mode
         self.nav.wandering = mine in WANDER_MODES
         if before is not None and before[0] in ("forward",) + WANDER_MODES and before[1]:
             self.nav.cancel()

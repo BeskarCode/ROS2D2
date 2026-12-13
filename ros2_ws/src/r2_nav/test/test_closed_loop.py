@@ -188,7 +188,6 @@ def test_forward_through_a_0_9_m_door():
     assert max(t[3] for t in trace) > 1.0
 
 
-@pytest.mark.xfail(strict=True, reason="item 4: wander spins for ever in a closed room")
 @pytest.mark.parametrize("mode", ["patrol", "free"])
 def test_wander_in_a_closed_room_ends_stopped(mode):
     w = world_mod.World.empty(); w.room = (-0.75, 0.75, -0.75, 0.75); w.pose = [0.0, 0.0, 0.0]
@@ -205,7 +204,7 @@ def test_patrol_dead_end_turns_back_and_keeps_going():
     rows = wander_run(w, SENSORS, "patrol", seconds=180)
     assert not any(r[5] for r in rows)
     xs = [r[2] for r in rows]
-    far = xs.index(max(xs))
+    far = next(i for i, x in enumerate(xs) if x > max(xs) - 0.1)   # the first time it got to the end
     assert max(xs) > -2.5                                  # it got to the dead end
     assert min(xs[far:]) < max(xs) - 0.6                   # and came back along the corridor
 
@@ -226,5 +225,15 @@ def test_forward_commands_only_notices_an_invisible_push():
     trace = drive(w, SENSORS, None, seconds=30, odom="commands", invisible=(box,),
                   nav_setup=lambda n: setattr(n, "odom_quality", "commands_only"))
     assert any(t[7] for t in trace)                               # it did push something it cannot see
-    first = next(t for t in trace if t[1] == "searching")
-    assert first[0] < 8.0 and sum(t[7] for t in trace) < 60
+    first = next(t for t in trace if t[1] in ("searching", "reversing"))
+    assert first[0] < 8.0
+    # each push is cut by the lidar's progress check (3 s window); then it backs up and turns away,
+    # the second time to the same side: at most two pushes, never one that goes on
+    pushes, run_ = [], 0
+    for t in trace:
+        if t[7]:
+            run_ += 1
+        elif run_:
+            pushes.append(run_); run_ = 0
+    pushes += [run_] if run_ else []
+    assert len(pushes) <= 2 and max(pushes) < 35, pushes

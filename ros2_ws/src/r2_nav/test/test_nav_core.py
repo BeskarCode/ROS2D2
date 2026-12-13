@@ -13,6 +13,10 @@ SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_s
 FRONT = ["tof_front_left", "tof_front", "tof_front_right", "sonar_front_left", "sonar_front_right"]
 
 
+# no wait nor backing up before the search turn (recovery ladder, item 4): the tests of the search itself
+NO_LADDER = {"recover_wait_s": 0.0, "allow_reverse": False}
+
+
 def cfg(**over):
     c = parse_nav("")
     c.update(over)
@@ -415,7 +419,7 @@ def test_forward_keeps_its_heading_after_steering():
 
 
 def test_forward_turns_slowly_when_blocked_and_leaves_by_the_gap():
-    c = cfg()
+    c = cfg(**NO_LADDER)
     nav = Navigator(c, SENSORS)
     nav.start_forward(0.0)
     left_free = wall_ahead() + [(0.2 + k / 10, -0.5) for k in range(10)]   # something on the right too
@@ -485,7 +489,7 @@ def test_something_inside_the_circle_behind_does_not_stop_it():
 
 
 def test_forward_searches_with_something_inside_the_circle_ahead():
-    nav = Navigator(cfg(), SENSORS)
+    nav = Navigator(cfg(**NO_LADDER), SENSORS)
     nav.start_forward(0.0)
     d = run(nav, 3, scan=BESIDE_LEFT)[-1]
     assert d.state == "searching" and d.v == 0 and d.w < 0
@@ -502,7 +506,7 @@ def test_new_settings_have_defaults_and_ranges():
 
 
 def test_search_turn_comes_from_the_settings():
-    c = cfg(search_turn=1.0)
+    c = cfg(search_turn=1.0, **NO_LADDER)
     nav = Navigator(c, SENSORS)
     nav.start_forward(0.0)
     d = run(nav, 3, scan=wall_ahead() + [(0.2 + k / 10, -0.5) for k in range(10)])[-1]
@@ -580,7 +584,7 @@ def test_wander_speed_cap():
 
 
 def test_steer_does_not_interrupt_search():
-    c = cfg()
+    c = cfg(**NO_LADDER)
     nav = Navigator(c, SENSORS)
     nav.steer(0.0, False)
     left_free = wall_ahead() + [(0.2 + k / 10, -0.5) for k in range(10)]
@@ -619,7 +623,7 @@ def test_wander_turns_on_the_spot_to_a_course_behind():
 
 
 def test_wander_keeps_the_way_out_for_a_while():
-    nav = Navigator(cfg(), SENSORS)
+    nav = Navigator(cfg(**NO_LADDER), SENSORS)
     nav.wandering = True
     nav.steer(0.0, False)
     left_free = wall_ahead() + [(0.2 + k / 10, -0.5) for k in range(10)]
@@ -647,3 +651,23 @@ def test_scan_progress_ok_when_the_wall_gets_closer():
 def test_scan_progress_ignores_open_space():
     from r2_nav.nav_core import ScanProgress
     p = ScanProgress(); assert not any(p.update(t / 10, 0.1, 3.0) for t in range(40))
+
+
+# ---------- item 4: recovery ladder and give-ups in Go forward / wander ----------
+def test_forward_without_room_to_turn_does_not_turn():
+    nav = Navigator(cfg(), SENSORS); nav.start_forward(0.0)
+    d = run(nav, 50, scan=[(0.25, 0.25), (0.45, 0.0)])[-1]     # wait 1.5 s + reverse 2 s (fixed pose), then stuck
+    assert d.w == 0.0 and d.hard_stop and d.state == "stuck"
+
+
+def test_wander_stops_for_good_after_three_give_ups():
+    nav = Navigator(cfg(), SENSORS); nav.wandering = True
+    nav.wander_give_ups = 3
+    nav.steer(0.0, False); assert nav.forward_th is None
+    nav.on_mode_change(); nav.steer(0.0, False); assert nav.forward_th == 0.0
+
+
+def test_the_ladder_does_not_reverse_with_allow_reverse_off():
+    nav = Navigator(cfg(allow_reverse=False), SENSORS); nav.start_forward(0.0)
+    assert all(d.v >= 0 for d in run(nav, 50, scan=[(0.25, 0.25), (0.45, 0.0)]))
+

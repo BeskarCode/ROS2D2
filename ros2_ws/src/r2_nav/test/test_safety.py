@@ -41,6 +41,8 @@ def test_something_in_the_safety_circle_stops_at_once():
 @pytest.mark.parametrize("state_maker", ["no data", "gave up", "waiting", "reversing", "searching"])
 def test_every_stop_of_the_logic_is_a_hard_stop(state_maker):
     c = cfg(on_blocked={"waiting": "wait", "reversing": "reverse"}.get(state_maker, "turn"))
+    if state_maker == "searching":
+        c.update(recover_wait_s=0.0, allow_reverse=False)   # straight to the search (no recovery ladder)
     nav = Navigator(c, SENSORS)
     pose = (0.0, 0.0, 0.0)
     if state_maker == "no data":

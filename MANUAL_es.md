@@ -114,6 +114,12 @@ Patrol, a cuánto está del inicio.
 **Go forward**: R2 avanza recto en la dirección en la que miraba, esquivando lo que encuentra. Si se
 atasca (o la única salida queda muy a un lado) gira despacio sobre sí mismo buscando un hueco libre y
 sigue por él; si da una vuelta entera sin encontrar salida, se para y suena el sonido de *give up*.
+Antes de esa búsqueda espera un momento (*wait before backing up*, 1,5 s: una persona que pasa se
+aparta) y después retrocede un poco (*reverse max*, 30 cm), solo si *allow reverse* está encendido y algo
+que mira hacia atrás lo ve libre. Si no avanzaba (empujaba algo que no ve), retrocede en el acto. Con
+algo tan cerca que ni siquiera puede girar sobre sí mismo, dice *stuck* y se queda quieto. Patrol y Free
+roam hacen lo mismo; si se rinden tres veces seguidas sin salir, se paran hasta que se cambia de modo
+(así se acaba el girar sin fin en un cuarto cerrado).
 
 **Círculo de seguridad**: el círculo rojo discontinuo alrededor de R2 (*safety circle* en Settings).
 R2 no avanza mientras haya algo dentro de él por delante (dentro de *circle watched ahead*, 60° a

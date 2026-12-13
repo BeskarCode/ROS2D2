@@ -17,7 +17,7 @@ import numpy as np
 
 from r2_nav.nav_core import (DRIVE_UNITS_PER_MPS, SIDE_SLOW_MIN, TURN_UNITS_PER_RADPS, as_points, braking, choose_heading,
                              clearance, floor_problem, is_floor, is_lidar, nearest_ahead, points_from, ramp, sees, wrap,
-                             stop_distances)
+                             stop_distances, TURN_ROOM, turn_room)  # noqa: F401  (TURN_ROOM: older code imports it from here)
 
 STALE = 0.3                  # s: an older marker counts as lost
 K_TURN = 1.2                 # rad/s per rad of bearing
@@ -28,19 +28,9 @@ CONE_MAX = 4.0               # m: further lidar points are not the person
 DOME_SEARCH = 25             # DM: units while looking around
 BLOCKED_AFTER = 4.0          # s blocked before saying so
 BLOCKED_REPEAT = 15.0        # s between two "blocked" while it lasts
-TURN_ROOM = 0.4              # m: something closer than this to the centre and it does not even turn
 WIGGLE = 2.0                 # s of dome side to side each time it says it is blocked
 GRACE = 1.0                  # s after start(): no marker yet is not "lost" (the camera needs a moment)
 STATES = ("following", "waiting", "blocked", "searching", "lost", "recentring", "no data", "sensor lost")
-
-
-def turn_room(pts):
-    """True when nothing is within TURN_ROOM of the centre (no points: room). One numpy pass over
-    the N x 2 points instead of a Python loop over them (NAV-13)."""
-    pts = np.asarray(pts, dtype=float)
-    if not len(pts):
-        return True
-    return bool(np.hypot(pts[:, 0], pts[:, 1]).min() > TURN_ROOM)
 
 
 def sweep(e, length):

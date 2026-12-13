@@ -25,6 +25,7 @@ search_free: 0.3
 search_wide_deg: 60
 search_near: 0.1
 forward_stuck_s: 8
+recover_wait_s: 1.5
 wander:
   max_speed: 0.15
   radius: 3.5

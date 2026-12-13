@@ -112,6 +112,12 @@ is from the start.
 **Go forward**: R2 drives straight on along the way it was facing, steering round things. When it is
 boxed in (or the only way out is well off to a side) it turns slowly on the spot looking for a free
 way and carries on along it; after a full turn with no way out it stops and plays the *give up* sound.
+Before that search it first waits a moment (*wait before backing up*, 1.5 s: a person walking past moves
+on) and then backs up a little (*reverse max*, 30 cm), only if *allow reverse* is on and something looking
+behind sees it free. If it was not getting anywhere (pushing something it cannot see) it backs up at
+once. With something so close that it cannot even turn on the spot it says *stuck* and stays still.
+Patrol and Free roam do the same; after giving up three times in a row without getting out they stop
+until the mode is switched again (that ends the endless turning in a closed room).
 
 **Safety circle**: the red dashed circle round R2 (*safety circle* in Settings). R2 does not drive on
 while something is inside it ahead (within *circle watched ahead*, 60° each side by default): it

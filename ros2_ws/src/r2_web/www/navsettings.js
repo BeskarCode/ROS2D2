@@ -35,6 +35,7 @@ export const GROUPS = [
     { key: 'search_wide_deg', label: 'search when gap beyond', min: 20, max: 90, step: 1, unit: '°', help: 'a way out further off to a side than this is searched for slowly' },
     { key: 'search_near', label: 'boxed in under', min: 0, max: 0.5, step: 0.01, unit: 'm', help: 'm beyond the circle: closer than this ahead counts as boxed in' },
     { key: 'forward_stuck_s', label: 'stuck after', min: 3, max: 30, step: 1, unit: 's', help: 'without moving 15 cm: search for a way out' },
+    { key: 'recover_wait_s', label: 'wait before backing up', min: 0, max: 10, step: 0.5, unit: 's', help: 'blocked ahead: it waits this long, then backs up if it can see behind' },
   ]],
   ['Patrol and Free roam', 'fa-shuffle', [
     { key: 'wander.max_speed', label: 'top speed', min: 0.05, max: 0.4, step: 0.01, unit: 'm/s', help: 'slower than Go forward: it strolls' },
@@ -62,7 +63,7 @@ export const FIELDS = GROUPS.flatMap(([, , f]) => f);
 export const ORDER = ['safety_radius', 'safety_cone_deg', 'slow_from', 'max_speed', 'max_turn_deg', 'accel', 'decel', 'brake_decel',
   'turn_accel_deg', 'max_drive_power', 'max_turn_power', 'goal_tolerance', 'sensors_may_stop_earlier', 'filter', 'on_blocked',
   'allow_reverse', 'give_up_after', 'wait_max_s', 'reverse_max', 'stuck_after_s', 'free_s', 'search_turn', 'search_free',
-  'search_wide_deg', 'search_near', 'forward_stuck_s'];
+  'search_wide_deg', 'search_near', 'forward_stuck_s', 'recover_wait_s'];
 
 // a decimal setting is written with its decimals (1.0, not 1): ROS fixes a parameter's type at start-up
 const val = (k, v) => {

@@ -32,7 +32,8 @@ nav.yaml (the web console's Navigation page edits it):
     search_near: 0.1          # m beyond the circle: closer than this ahead counts as boxed in
     forward_stuck_s: 8        # s without moving 0.15 m in Go forward: search for a way out
     wait_max_s: 4             # blocked with on_blocked: wait: seconds it waits for the way to clear
-    reverse_max: 0.30         # m it backs up with on_blocked: reverse
+    reverse_max: 0.30         # m it backs up (Go to a point with on_blocked: reverse; Go forward, Patrol and Free roam)
+    recover_wait_s: 1.5       # Go forward / Patrol / Free roam blocked: s it waits before backing up
     stuck_after_s: 12         # s without getting 0.15 m closer to the goal counts as a try
     free_s: 0.8               # s with the front clear before heading for the goal again
     sounds: {auto_on: "S1:$11", obstacle: "S1:$21", blocked: "S1:$31", give_up: "S1:$41", arrived: "S1:$W"}
@@ -56,6 +57,7 @@ DEFAULTS = {
     "allow_reverse": True, "give_up_after": 3,
     "safety_cone_deg": 60, "search_turn": 0.5, "search_free": 0.3, "search_wide_deg": 60, "search_near": 0.1,
     "forward_stuck_s": 8, "wait_max_s": 4.0, "reverse_max": 0.30, "stuck_after_s": 12.0, "free_s": 0.8,
+    "recover_wait_s": 1.5,
     "sounds": {"auto_on": "S1:$11", "obstacle": "S1:$21", "blocked": "S1:$31", "give_up": "S1:$41", "arrived": "S1:$W"},
     # Patrol and Free roam (the wander node and the navigator's top speed while wandering)
     "wander": {"max_speed": 0.15, "radius": 2.0, "turn_every_s": [8, 20], "turn_deg": [30, 120], "pause_chance": 0.3,
@@ -68,14 +70,21 @@ RANGES = {"safety_radius": (0.40, 1.5), "slow_from": (0.3, 3.0), "max_speed": (0
           "goal_tolerance": (0.05, 1.0), "give_up_after": (1, 20),
           "safety_cone_deg": (20, 90), "search_turn": (0.2, 1.0), "search_free": (0.1, 1.0), "search_wide_deg": (20, 90),
           "search_near": (0.0, 0.5), "forward_stuck_s": (3, 30),
-          "wait_max_s": (0.5, 30), "reverse_max": (0.05, 1.0), "stuck_after_s": (3, 60), "free_s": (0.2, 5.0)}
+          "wait_max_s": (0.5, 30), "reverse_max": (0.05, 1.0), "stuck_after_s": (3, 60), "free_s": (0.2, 5.0),
+          "recover_wait_s": (0.0, 10.0)}
 BLOCKED_MODES = ("turn", "reverse", "wait")
 WANDER_RANGES = {"max_speed": (0.05, 0.4), "radius": (0.5, 10), "pause_chance": (0, 1), "greet_size": (0.02, 0.5),
                  "greet_s": (2, 60), "greet_cooldown_s": (0, 300), "blocked_s": (1, 20), "heading_home_deg": (0, 90)}
 WANDER_PAIRS = {"turn_every_s": (2, 120), "turn_deg": (10, 180), "pause_s": (0.5, 30)}   # [min, max] within these
 from r2_nav.sound import SOUND  # noqa: E402  (here too: the navigator and older code import it from nav_core)
 
-REVERSE_SPEED = 0.15     # m/s
+from r2_nav.recovery import REVERSE_SPEED, RecoveryLadder  # noqa: E402  (0.15 m/s, the ladder's too)
+TURN_ROOM = 0.4          # m: something closer than this to the centre and it does not even turn on the spot
+PUSH_SAME_SIDE_S = 30.0  # s: a push this soon after the last one searches the same side again
+LADDER_AGAIN_S = 5.0     # s after a recovery ladder ended: blocked again this soon goes straight to the search
+WANDER_GIVE_UP_AFTER = 3  # Patrol / Free roam: this many give-ups in a row and it stops until the mode changes
+WANDER_FREED_M = 0.5     # m travelled since the last give-up that starts the count again
+WANDER_STOPPED = "boxed in: gave up 3 times in a row: stopped until the mode is switched again"
 OBSTACLE_QUIET = 3.0     # s between two "obstacle" sounds
 HALF_WIDTH = 0.36        # m: half the droid's width (feet), for the corridor it needs
 PROGRESS_RESETS = 0.5    # m closer to the goal since the last failed try: the count starts again
@@ -469,11 +478,24 @@ class Decision:
     lost: list = field(default_factory=list)   # sensors that went silent and stop it
 
 
+def turn_room(pts):
+    """True when nothing is within TURN_ROOM of the centre (no points: room). One numpy pass over
+    the N x 2 points instead of a Python loop over them (NAV-13)."""
+    pts = np.asarray(pts, dtype=float)
+    if not len(pts):
+        return True
+    return bool(np.hypot(pts[:, 0], pts[:, 1]).min() > TURN_ROOM)
+
+
 class Navigator:
     def __init__(self, cfg, sensors):
         self.cfg, self.sensors = cfg, sensors
         self.goal = None
         self.gave_up = None            # the reason, while stopped after giving up
+        self.wander_give_ups = 0       # Patrol / Free roam: give-ups in a row (a full search turn, or no room to turn)
+        self.give_up_at = None         # (x, y) of the last of them
+        self.dt = 0.1                  # s since the previous step
+        self.last_push = (-math.inf, 0)  # (time, search side) of the last search after a push the lidar caught
         self.prev_auto = False
         self._reset_try_state()
         self.tries = 0
@@ -518,6 +540,11 @@ class Navigator:
         self.turned = 0.0              # rad turned while searching
         self.last_th = None
         self.moved_at = None           # Go forward: (time, x, y) of the last 0.15 m of progress
+        self.ladder = RecoveryLadder(self.cfg["recover_wait_s"], self.cfg["reverse_max"])
+        self.ladder_again = -math.inf  # until then a new block skips the ladder (it just ended)
+        self.stuck_counted = False     # this "no room to turn" already counted as a give-up
+        self.ladder_stuck = False      # the ladder started because it was not getting anywhere: it runs to its end
+        self.ladder_push = False       # ...because it pushed something the sensors miss: then turn away 45 deg
         if hasattr(self, "progress"):
             self.progress.reset()
 
@@ -540,10 +567,30 @@ class Navigator:
         or it gave up after a full turn): set off. While it turns to find a way out it keeps doing
         that; the new course counts once it is out. hold: feet still."""
         if self.forward_th is None:
+            if self.wandering and self.wander_give_ups >= WANDER_GIVE_UP_AFTER:
+                self.gave_up = WANDER_STOPPED      # boxed in for good: still until the mode is switched
+                self.hold = bool(hold)
+                return
             self.start_forward(th)
         elif not self.searching and (self.last_t is None or self.last_t >= self.detour_until):
             self.forward_th = th
         self.hold = bool(hold)
+
+    def on_mode_change(self):
+        """Another mode (or the same switched on again): give-ups start from 0."""
+        self.wander_give_ups, self.give_up_at = 0, None
+        if self.gave_up == WANDER_STOPPED:
+            self.gave_up = None
+
+    def _count_give_up(self, pose):
+        """A give-up in Patrol / Free roam: the third in a row stops it until the mode changes."""
+        if not self.wandering:
+            return
+        self.wander_give_ups += 1
+        self.give_up_at = (pose[0], pose[1])
+        if self.wander_give_ups >= WANDER_GIVE_UP_AFTER:
+            self.forward_th = None
+            self.gave_up = WANDER_STOPPED
 
     def cancel(self):
         self.goal = None
@@ -560,6 +607,14 @@ class Navigator:
 
     def _rear(self):
         return next((n for n, s in self.sensors.items() if not is_lidar(s) and not is_floor(s) and abs(s["yaw_deg"]) > 150), None)
+
+    def _rear_free(self, pts, ranges, stops):
+        """Backing up needs something looking behind (a rear sensor or a lidar that sees there) and
+        nothing there: without a view behind it does not back up, it stops and turns instead."""
+        rear = self._rear()
+        rear_d = ranges.get(rear) if rear else None
+        return bool(self._sees(math.pi) and clearance(pts, math.pi) > HALF_WIDTH + REAR_ROOM
+                    and (rear is None or rear not in ranges or rear_d is None or rear_d > max(stops.get(rear, 0), 0.2)))
 
     def _sense(self, now, scan_xy, ranges, stops, d):
         """What is around: obstacle points (base_link), the front or floor sensor that says
@@ -621,6 +676,7 @@ class Navigator:
                 self.gave_up = "no way out after a full turn: stopped"
                 self.forward_th = None
                 self._reset_try_state()
+                self._count_give_up(pose)
                 d.state, d.why = "gave up", self.gave_up
                 d.events.append("give_up")
                 return d
@@ -644,27 +700,68 @@ class Navigator:
         heading, clear = choose_heading(pts, want, cfg, self._sees)
         # boxed in, the only way is well off to a side, or not getting anywhere: search slowly
         x, y = pose[0], pose[1]
+        if self.give_up_at is not None and math.hypot(x - self.give_up_at[0], y - self.give_up_at[1]) >= WANDER_FREED_M:
+            self.wander_give_ups, self.give_up_at = 0, None      # it got out: the count starts again
         if self.moved_at is None or math.hypot(x - self.moved_at[1], y - self.moved_at[2]) >= 0.15:
             self.moved_at = (now, x, y)
-        pushing = self._no_progress(now, pts)
-        stuck = now - self.moved_at[0] > cfg["forward_stuck_s"] or pushing
+        latched = self.ladder.active and self.ladder_stuck   # straight ahead may look free: it is not
+        pushing = self._no_progress(now, pts) or (latched and self.ladder_push)
+        stuck = now - self.moved_at[0] > cfg["forward_stuck_s"] or pushing or latched
         intruder = inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"])
         if (too_close is not None or clear < R + cfg["search_near"] or abs(heading) > math.radians(cfg["search_wide_deg"]) or stuck
                 or intruder is not None):
             d.hard_stop = True
+            # first wait a moment and back up a little (if it can see behind and may), then search
+            if not self.ladder.active and now >= self.ladder_again:
+                self.ladder = RecoveryLadder(cfg["recover_wait_s"], cfg["reverse_max"])
+                # not getting anywhere: waiting does not help, it backs up at once
+                self.ladder_stuck, self.ladder_push = stuck, pushing
+                self.ladder.start(now, skip_wait=stuck)
+            if self.ladder.active:
+                rung = self.ladder.step(now, self.dt, False, cfg["allow_reverse"] and self._rear_free(pts, ranges, stops))
+                if rung is not None:
+                    self.moved_at = None
+                    d.v, d.hard_stop, d.state, d.why = rung.v, rung.hard_stop, rung.state, rung.why
+                    if rung.v < 0:
+                        d.heading = math.pi
+                    return d
+                self.ladder_again = now + LADDER_AGAIN_S
+                pushing = pushing or self.ladder_push
+                self.ladder_stuck = self.ladder_push = False
+            # nothing may come closer than TURN_ROOM while it turns on the spot: then it does not turn
+            if not turn_room(pts):
+                self.moved_at = None
+                if not self.stuck_counted:
+                    self.stuck_counted = True
+                    d.events.append("blocked")
+                    self._count_give_up(pose)
+                d.w = 0.0
+                d.state, d.why = "stuck", "boxed in with no room to turn: stopped"
+                if self.gave_up == WANDER_STOPPED:
+                    d.state, d.why = "gave up", WANDER_STOPPED
+                return d
             self.moved_at = None
             self.searching, self.turned, self.last_th = True, 0.0, th
             # pushing something the sensors do not see: straight ahead looks free, so it must turn away first
             self.search_min = SEARCH_MIN_AFTER_PUSH if pushing else 0.0
             if intruder is not None:               # away from what is inside the circle
                 self.search_dir = -1 if intruder[1] > 0 else 1
+            elif pushing and now - self.last_push[0] < PUSH_SAME_SIDE_S:
+                # pushed something it cannot see again soon after: turning back would face it again
+                self.search_dir = self.last_push[1]
             else:
                 self.search_dir = 1 if clearance(pts, math.radians(60)) >= clearance(pts, math.radians(-60)) else -1
+            if pushing:
+                self.last_push = (now, self.search_dir)
             d.events.append("blocked")
             d.w = cfg["search_turn"] * wm * self.search_dir
             d.state, d.heading = "searching", 0.0
             d.why = f"blocked{' by ' + too_close if too_close else ''}: turning slowly to find a way out"
             return d
+        if self.ladder.active:                     # the way ahead opened while it waited or backed up
+            self.ladder.step(now, self.dt, True, False)
+            self.ladder_again = now + LADDER_AGAIN_S
+        self.stuck_counted = False
         slow = lambda dist: max(0.0, min(1.0, (dist - R) / cfg["slow_from"]))   # noqa: E731
         d.v = vmax * min(slow(clear), max(SIDE_SLOW_MIN, slow(nearest_ahead(pts)))) * max(0.0, math.cos(heading))
         d.w = max(-wm, min(wm, 1.0 * heading))
@@ -695,6 +792,7 @@ class Navigator:
         stops = stop_distances(self.sensors, cfg)
         brake = braking(max(0.0, speed), cfg)
         self.brake = brake
+        self.dt = dt
         self.speed = speed
         for n in self._front():
             if stops.get(n):
@@ -781,13 +879,8 @@ class Navigator:
         d.tries = self.tries
 
         # when blocked: a sequence that runs to its end before heading for the goal again
-        rear = self._rear()
-        rear_d = ranges.get(rear) if rear else None
-        # backing up needs something looking behind (a rear sensor or a lidar that sees there) and
-        # nothing there: without a view behind it does not back up, it stops and turns instead
         see_back = self._sees(math.pi)
-        rear_free = (see_back and clearance(pts, math.pi) > HALF_WIDTH + REAR_ROOM
-                     and (rear is None or rear not in ranges or rear_d is None or rear_d > max(stops.get(rear, 0), 0.2)))
+        rear_free = self._rear_free(pts, ranges, stops)
         if blocked and self.phase is None:
             mode = cfg["on_blocked"]
             self.phase = "reverse" if mode == "reverse" and cfg["allow_reverse"] else ("wait" if mode == "wait" else "turn")
