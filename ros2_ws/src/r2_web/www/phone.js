@@ -7,6 +7,7 @@
 // within remote.yaml's limit (20 % by default) and lets one device drive at a time. Actions and modes
 // press their combination, as a controller would: the Pi never switches a mode on by itself.
 import { $ } from './dom.js';
+import { getJson, postJson } from './api.js';
 import { createPadLink } from './padlink.js';
 import { maskOf } from './padlogic.js';
 import { actionGrid, modeButtons, stickValue } from './phonelogic.js';
@@ -165,14 +166,11 @@ function remoteYaml(r) {
     `stick_limit_pct: ${r.stick_limit_pct}\nguest: ${r.guest}\nfavorites:${favs ? `\n${favs}` : ' []'}\n`;
 }
 async function saveRemote(r) {
-  try {
-    const res = await (await fetch('api/remote', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ yaml: remoteYaml(r) }) })).json();
-    if (res.error) { toast(res.error, 'bad', 5000); return; }
-    remote = r;
-    toast('Favourites saved on R2', 'ok', 1800);
-    renderActions();
-  } catch { toast('Not saved: R2 does not answer', 'bad', 5000); }
+  const res = await postJson('api/remote', { yaml: remoteYaml(r) });
+  if (!res.ok) { toast(res.error, 'bad', 5000); return; }
+  remote = r;
+  toast('Favourites saved on R2', 'ok', 1800);
+  renderActions();
 }
 
 // ---------- Modes ----------
@@ -236,14 +234,10 @@ setInterval(showStatus, 1000);
 
 // ---------- loading ----------
 async function load() {
-  try {
-    const r = await (await fetch('api/remote', { cache: 'no-store' })).json();
-    remote = r.remote;
-  } catch { /* the defaults */ }
-  try {
-    const m = await (await fetch('api/modes', { cache: 'no-store' })).json();
-    if (!m.error) modes = m.modes;
-  } catch { /* none yet */ }
+  const r = (await getJson('api/remote')).data;
+  if (r && r.remote) remote = r.remote;           // no answer: the defaults
+  const m = (await getJson('api/modes')).data;
+  if (m && !m.error) modes = m.modes;             // no answer: none yet
   document.querySelector('nav.ph-tabs button[data-tab="drive"]').hidden = remote.guest;
   document.querySelector('nav.ph-tabs button[data-tab="modes"]').hidden = remote.guest;
   showTab(remote.guest ? 'actions' : tab);

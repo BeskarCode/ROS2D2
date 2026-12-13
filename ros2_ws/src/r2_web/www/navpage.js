@@ -2,6 +2,7 @@
 // Navigation page: watch the navigator drive R2 (the real one or the simulated one), give it a
 // goal, edit the simulated room, and read the telemetry and what goes to the Mega.
 import { $ } from './dom.js';
+import { getJson, postJson } from './api.js';
 import './statusbar.js';
 import './remote.js';
 import { connect, publish, subscribe } from './rosbridge.js';
@@ -35,14 +36,15 @@ const P = page;
 
 // ---------- settings from the web server (sensors.yaml, nav.yaml) ----------
 async function loadFiles() {
-  try { P.sensors = (await (await fetch('api/sensors', { cache: 'no-store' })).json()).sensors || {}; } catch { /* restarting */ }
-  try {
-    const api = await (await fetch('api/nav', { cache: 'no-store' })).json();
+  const sens = (await getJson('api/sensors')).data;
+  if (sens) P.sensors = sens.sensors || {};      // no answer = restarting: keep what we had
+  const api = (await getJson('api/nav')).data;
+  if (api) {
     P.nav = api.nav || {};
     P.navDefaults = api.defaults || {};
     P.navSaved = api.saved;
     P.navError = api.error;
-  } catch { /* restarting */ }
+  }
   buildSettings();
   buildReadings();
 }
@@ -82,11 +84,11 @@ subscribe('/scan', 'sensor_msgs/msg/LaserScan', (m) => {
 }, 200);
 // Patrol and Free roam's head (the wander node): its state, and Patrol's start and radius
 subscribe('/wander/state', 'std_msgs/msg/String', (m) => {
-  try { P.wander = JSON.parse(m.data); P.wanderAt = performance.now(); } catch { /* ignore */ }
+  try { P.wander = JSON.parse(m.data); P.wanderAt = performance.now(); } catch { /* a frame that is not JSON is not ours */ }
 });
 // Come here (the follow node, /come/state): what it is doing, only while it publishes
 subscribe('/come/state', 'std_msgs/msg/String', (m) => {
-  try { P.come = JSON.parse(m.data); P.comeAt = performance.now(); } catch { /* ignore */ }
+  try { P.come = JSON.parse(m.data); P.comeAt = performance.now(); } catch { /* a frame that is not JSON is not ours */ }
 });
 const comeNow = () => (P.come && performance.now() - P.comeAt < 1000 ? P.come : null);
 const wanderNow = () => (P.wander && performance.now() - P.wanderAt < 1000 ? P.wander : null);
@@ -438,13 +440,10 @@ function buildSettings() {
 
 async function saveNav() {
   if (!P.nav) return { ok: null, text: 'The nav settings have not loaded yet' };
-  let r, body;
-  try {
-    r = await fetch('api/nav', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ yaml: toNavYaml(P.nav) }) });
-    body = await r.json();
-  } catch { return { ok: false, text: 'Not saved: the Pi does not answer' }; }
-  if (r.ok) { settingsDirty = false; P.navSaved = true; addLine(`· settings saved: ${body.file}`, 'info'); } else addLine(`· ${body.error}`, 'info');
+  const r = await postJson('api/nav', { yaml: toNavYaml(P.nav) });
+  if (r.ok) { settingsDirty = false; P.navSaved = true; addLine(`· settings saved: ${r.data.file}`, 'info'); } else addLine(`· ${r.error}`, 'info');
   settingsState();
-  return r.ok ? { ok: true, text: `Nav settings saved in ${body.file}` } : { ok: false, text: `Not saved: ${body.error}` };
+  // the server's own text ("not saved: ..."), no prefix added here
+  return r.ok ? { ok: true, text: `Nav settings saved in ${r.data.file}` } : { ok: false, text: r.error };
 }
 onSaveKey(saveNav);

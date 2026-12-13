@@ -3,6 +3,8 @@
 // cover and what they miss, and save sensors.yaml (the TF follows at once on the Pi).
 // Sensors are kept as in sensors.yaml (metres, degrees, ROS axes: + yaw = left).
 import { $ } from './dom.js';
+import { getJson, postJson, poll } from './api.js';
+import { toast } from './savekey.js';
 import { MODELS } from './models.js';
 import { call, publish, subscribe, unsubscribe } from './rosbridge.js';
 import { createSensorMap } from './sensormap.js';
@@ -109,9 +111,9 @@ export function createSensorsTab({ status }) {
 
   // ---------- load ----------
   async function load() {
-    let api;
-    try { api = await (await fetch('api/sensors', { cache: 'no-store' })).json(); } catch { return; }
-    try { safetyR = Number((await (await fetch('api/nav', { cache: 'no-store' })).json()).nav.safety_radius) || 0; } catch { safetyR = 0; }
+    const api = (await getJson('api/sensors')).data;
+    if (!api) return;                 // no answer = restarting: the next load tries again
+    safetyR = Number((await getJson('api/nav')).data?.nav?.safety_radius) || 0;
     loaded = api;
     changed = false;
     locked = !!api.error;
@@ -198,7 +200,7 @@ export function createSensorsTab({ status }) {
   setInterval(() => { if (scan && (scanLate || Date.now() - scanAt > 3000)) { scan = null; scanTurns = null; renderList(); redraw(); } }, 250);
   // what the lidar says about itself (the driver publishes it once, latched); fills the scan modes
   subscribe('/lidar/info', 'std_msgs/msg/String', (m) => {
-    try { lidarInfo = JSON.parse(m.data); } catch { return; }
+    try { lidarInfo = JSON.parse(m.data); } catch { return; }   // a frame that is not JSON is not ours: ignored
     renderList();
   });
 
@@ -308,7 +310,7 @@ export function createSensorsTab({ status }) {
     liveTimer = setTimeout(() => { liveTimer = null; redraw(); }, 250);
   }
   subscribe('/pico/state', 'std_msgs/msg/String', (m) => {
-    try { pico = JSON.parse(m.data); picoAt = Date.now(); } catch { return; }
+    try { pico = JSON.parse(m.data); picoAt = Date.now(); } catch { return; }   // a frame that is not JSON is not ours: ignored
     live();
   });
   // The header's Pico pill (whatever tab is open)
@@ -328,7 +330,7 @@ export function createSensorsTab({ status }) {
   // A sensor left out of it has no reading now (it goes stale here as before); null = nothing in range.
   function onRanges(m) {
     let d;
-    try { d = JSON.parse(m.data); } catch { return; }
+    try { d = JSON.parse(m.data); } catch { return; }   // a frame that is not JSON is not ours: ignored
     Object.assign(ranges, rangesOf(d));        // dated by when the Pi made them, not when they got here
     live();
   }
@@ -579,11 +581,9 @@ export function createSensorsTab({ status }) {
   // ---------- in use / ignored: saved at once, only that line (never the card's unsaved changes) ----------
   async function setInUse(s, use) {
     const warn = !use && lastFrontInUse(sensors, s.name);
-    let res;
-    try {
-      res = await (await fetch('api/sensors/enabled', { method: 'POST', body: JSON.stringify({ name: s.name, enabled: use }) })).json();
-    } catch { status('Not changed: the Pi does not answer.', 'bad'); return; }
-    if (res.error) { status(res.error, 'bad'); return; }
+    const sent = await postJson('api/sensors/enabled', { name: s.name, enabled: use });
+    if (!sent.ok) { status(sent.error, 'bad'); toast(sent.error, 'bad', 5000); return; }
+    const res = sent.data;
     s.enabled = use;
     // the File tab shows (and would save) the file as it is now, with this line changed
     loaded = { ...loaded, file: res.file, saved: true, yaml: res.yaml ?? loaded.yaml };
@@ -625,7 +625,8 @@ export function createSensorsTab({ status }) {
   let usbBusy = false;      // a POST under way: the poll does not repaint the button meanwhile
   const lidarCard = () => [...$('slist').children].find((c) => c.querySelector('.lusb'));
   async function refreshUsb() {
-    try { usbLast = await (await fetch('api/lidar/usb', { cache: 'no-store' })).json(); } catch { usbLast = { error: 'no answer from the Pi' }; }
+    const got = await getJson('api/lidar/usb');
+    usbLast = got.data || { error: got.error };
     const el = lidarCard();
     if (el && !usbBusy) paintUsb(el, usbLast);
   }
@@ -635,12 +636,12 @@ export function createSensorsTab({ status }) {
     const btn = el.querySelector('.lusb'), msg = el.querySelector('.lusbmsg');
     btn.disabled = true;
     msg.textContent = body.connected ? 'connecting…' : 'stopping the motor and disconnecting…';
-    let r;
-    try {
-      r = await (await fetch('api/lidar/usb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
-    } catch { r = { error: 'no answer from the Pi' }; }
-    if (!r.error) {   // the answer may be a step behind: read the state again
-      try { r = await (await fetch('api/lidar/usb', { cache: 'no-store' })).json(); } catch { /* keep the POST's */ }
+    const sent = await postJson('api/lidar/usb', body);
+    let r = sent.data || { error: sent.error };
+    if (r.error) toast(r.error, 'bad', 5000);
+    else {            // the answer may be a step behind: read the state again (no answer: keep the POST's)
+      const again = (await getJson('api/lidar/usb')).data;
+      if (again) r = again;
     }
     usbLast = r;
     usbBusy = false;
@@ -711,10 +712,9 @@ export function createSensorsTab({ status }) {
 
   async function save(text) {
     if (text == null && locked) { status('sensors.yaml is broken: fix it in the File tab first.', 'bad'); return false; }
-    const body = JSON.stringify({ yaml: text ?? toYaml() });
-    let res;
-    try { res = await (await fetch('api/sensors', { method: 'POST', body })).json(); } catch { status('Not saved: the Pi does not answer.', 'bad'); return false; }
-    if (res.error) { status(res.error, 'bad'); return false; }
+    const sent = await postJson('api/sensors', { yaml: text ?? toYaml() });
+    if (!sent.ok) { status(sent.error, 'bad'); return false; }
+    const res = sent.data;
     changed = false;
     loaded = { ...loaded, file: res.file, saved: true, yaml: text ?? toYaml() };
     if (text == null) {                 // the Pi knows them by these names now (a File save reloads)
@@ -759,17 +759,18 @@ export function createSensorsTab({ status }) {
   const objSel = $('s-object');
   objSel.innerHTML = Object.entries(OBJECTS).map(([k, o]) => `<option value="${k}">${o.label}</option>`).join('');
   objSel.addEventListener('change', () => { object = { ...object, none: false, ...OBJECTS[objSel.value] }; redraw(); });
-  setInterval(async () => {
+  poll(async () => {
     if (!visible) return;
-    try {
-      const api = await (await fetch('api/sensors', { cache: 'no-store' })).json();
+    {
+      const api = (await getJson('api/sensors')).data;
+      if (!api) return;               // restarting: ask again at the next tick
       const before = loaded.lidar_device;
       loaded.lidar_device = api.lidar_device;
       const sim = simulated;
       await checkLidar();
       if (before !== api.lidar_device || sim !== simulated) { renderList(); redraw(); }
       if (sensors.some(isLidar)) refreshUsb();
-    } catch { /* restarting */ }
+    }
   }, 5000);
 
   return {

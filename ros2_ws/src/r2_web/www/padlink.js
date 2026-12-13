@@ -90,7 +90,7 @@ export function createPadLink({ onTick = () => {} } = {}) {
   }
 
   subscribe('/mega/pads', 'std_msgs/msg/String', (m) => {
-    try { pads = { ...pads, ...JSON.parse(m.data) }; } catch { return; }
+    try { pads = { ...pads, ...JSON.parse(m.data) }; } catch { return; }   // a frame that is not JSON is not ours: ignored
     listeners.forEach((fn) => fn(pads));
   });
   document.addEventListener('visibilitychange', () => {

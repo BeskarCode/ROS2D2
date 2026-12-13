@@ -87,7 +87,7 @@ async function pingWeb() {
     const r = await fetch('api/ping', { cache: 'no-store', signal: ctl.signal });   // alive, and the Pi's clock
     if (r.ok) { try { piClock.add(t0, Date.now(), (await r.json()).t); } catch { /* an older Pi: no clock */ } }
     return r.ok;
-  } catch { return false; } finally { clearTimeout(t); }
+  } catch { return false; } finally { clearTimeout(t); }   // no answer (or the timeout): the Pi is not there
 }
 
 async function tick() {

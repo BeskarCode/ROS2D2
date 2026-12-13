@@ -3,6 +3,8 @@
 // Only the controller switches a mode on (the Mega refuses it from the Pi): picking a mode here
 // gives it PS + L2 in modes.yaml (POST /api/modes/start, the same file as Setup -> Modes) and the
 // Mega bridge sends the new bindings; Stop is /r2/auto_mode/disable.
+import { getJson, postJson } from './api.js';
+import { toast } from './savekey.js';
 import { call, subscribe } from './rosbridge.js';
 import { MODES, MODE_ICONS as ICONS, MODE_LABELS, startMode } from './modesform.js';
 
@@ -31,23 +33,23 @@ export function createModePick(el, { onPress, log = () => {} } = {}) {
     if (press) press.innerHTML = auto ? '<i class="fa-solid fa-stop"></i>PS + L2' : '<i class="fa-solid fa-play"></i>PS + L2';
   }
   async function load() {
-    try {
-      const p = await (await fetch('api/modes', { cache: 'no-store' })).json();
+    const p = (await getJson('api/modes')).data;
+    if (p) {                                     // no answer = restarting: keep what we had
       start = p.error ? null : startMode(p.modes);
       if (p.error) log(`· modes.yaml: ${p.error}`);
-    } catch { /* restarting */ }
+    }
     show();
   }
   el.querySelectorAll('.mp-modes button').forEach((b) => {
     b.onclick = async () => {
       if (b.dataset.mode === start || busy) return;
       busy = true; show();
-      try {
-        const r = await fetch('api/modes/start', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: b.dataset.mode }) });
-        const body = await r.json();
-        if (r.ok) { start = body.start; log(`· Foot Nav PS + L2 now starts ${MODE_LABELS[start]}`); } else log(`· ${body.error}`);
-      } catch (e) { log(`· could not save: ${e}`); }
+      const r = await postJson('api/modes/start', { mode: b.dataset.mode });
+      if (r.ok) {
+        start = r.data.start;
+        log(`· Foot Nav PS + L2 now starts ${MODE_LABELS[start]}`);
+        toast(`Foot Nav PS + L2 now starts ${MODE_LABELS[start]}`, 'ok');
+      } else { log(`· ${r.error}`); toast(r.error, 'bad', 5000); }
       busy = false; show();
     };
   });

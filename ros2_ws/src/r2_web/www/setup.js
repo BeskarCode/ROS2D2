@@ -2,6 +2,7 @@
 // Camera setup: which cameras R2 uses, their number, size, direction and field of view.
 // Saves cameras.yaml on the Pi through the web console's /api/cameras.
 import { $ } from './dom.js';
+import { getJson, postJson, poll } from './api.js';
 import './statusbar.js';
 import './remote.js';
 import { call, connect, setParam, subscribe } from './rosbridge.js';
@@ -32,12 +33,11 @@ const camStatus = (text, cls) => { if (section === 'cameras') status(text, cls);
 let cap = CAMERA_FPS;    // the fps this Pi runs the cameras at (its hardware profile)
 async function load() {
   if (section === 'cameras') $('status').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> loading…';
-  const api = await (await fetch('api/cameras')).json();
-  try {
-    const info = (await (await fetch('api/system')).json()).info;
-    cap = info?.hardware?.capabilities?.camera_fps ?? CAMERA_FPS;
-  } catch { cap = CAMERA_FPS; }
-  if (api.error) return camStatus(api.error, 'bad');
+  const got = await getJson('api/cameras');
+  const api = got.data;
+  const sys = await getJson('api/system');
+  cap = sys.data?.info?.hardware?.capabilities?.camera_fps ?? CAMERA_FPS;
+  if (!api || got.error) return camStatus(got.error, 'bad');
   plugged = api.detected.map((d) => d.path).join('|');
   fileText = api.yaml;
   if (section === 'cameras') $('yaml').value = fileText;
@@ -279,11 +279,9 @@ async function save(restart) {
     if (fromFile) modesTab.load();
   } else {
     const text = fromFile ? $('yaml').value : toYaml();
-    let res;
-    try {
-      res = await (await fetch('api/cameras', { method: 'POST', body: JSON.stringify({ yaml: text }) })).json();
-    } catch { return status('Not saved: the Pi does not answer', 'bad'); }
-    if (res.error) return status(res.error, 'bad');
+    const saved = await postJson('api/cameras', { yaml: text });
+    if (!saved.ok) return status(saved.error, 'bad');
+    const res = saved.data;
     needsRestart = false;
     $('yaml').value = text;
     if (!restart) return status(`Saved in ${res.file}.`, 'ok');
@@ -292,23 +290,17 @@ async function save(restart) {
   const before = await serverStarted();
   busy(true);
   status('Saved. Restarting ROS2D2…', 'warn');
-  let r, body;
-  try {
-    r = await fetch('api/restart', { method: 'POST' });
-    body = await r.json();
-  } catch {
-    status('Saved, but not restarted: the Pi does not answer', 'bad');
-    return busy(false);
-  }
-  if (!r.ok) {
-    status(`Saved, but not restarted: ${body.error}`, 'bad');
+  const restarted = await postJson('api/restart', {});
+  if (!restarted.ok) {
+    status(`Saved, but not restarted: ${restarted.error}`, 'bad');
+    toast(`Saved, but not restarted: ${restarted.error}`, 'bad', 5000);
     return busy(false);
   }
   waitForRestart(before);
 }
 
 async function serverStarted() {
-  try { return (await (await fetch('api/cameras?detect=0', { cache: 'no-store' })).json()).started; } catch { return null; }
+  return (await getJson('api/cameras?detect=0')).data?.started ?? null;
 }
 
 // The page stays (it is cached): a spinner on top while ROS2D2 restarts, asking every second
@@ -429,20 +421,19 @@ function status(text, cls = '') { $('status').textContent = text; $('status').cl
 // Cameras plugged in or out while the page is open: reload the list (unless there are
 // unsaved changes, which a reload would throw away)
 // (only while the Cameras tab or its File is on screen)
-let plugged = '';
-setInterval(async () => {
-  if (section !== 'cameras' || (current !== 'cameras' && current !== 'file') || document.visibilityState !== 'visible') return;
-  try {
-    const api = await (await fetch('api/cameras', { cache: 'no-store' })).json();
-    const now = api.detected.map((d) => d.path).join('|');
-    if (now === plugged) return;
-    if ($('status').classList.contains('warn') && $('status').textContent.startsWith('Changed')) {
-      status('A camera was plugged in or out. Save (or reload the page) to see it.', 'warn');
-      plugged = now;
-      return;
-    }
-    load();
-  } catch { /* restarting */ }
+let plugged = null;     // null until the first load has told which are plugged in
+poll(async () => {
+  if (section !== 'cameras' || (current !== 'cameras' && current !== 'file')) return;
+  const api = (await getJson('api/cameras')).data;
+  if (!api || !api.detected) return;      // restarting: ask again at the next tick
+  const now = api.detected.map((d) => d.path).join('|');
+  if (plugged === null || now === plugged) return;   // null: the first load does the work
+  if ($('status').classList.contains('warn') && $('status').textContent.startsWith('Changed')) {
+    status('A camera was plugged in or out. Save (or reload the page) to see it.', 'warn');
+    plugged = now;
+    return;
+  }
+  load();
 }, 3000);
 
 connect(load);
@@ -472,12 +463,12 @@ function showStare(r, s) {
 }
 subscribe('/come/preview', 'std_msgs/msg/String', (m) => {
   let s;
-  try { s = JSON.parse(m.data); } catch { return; }
+  try { s = JSON.parse(m.data); } catch { return; }   // a frame that is not JSON is not ours: ignored
   stareAt = Date.now();
   for (const r of rows) showStare(r, r.name === s.camera ? s : null);
 }, 200);
 subscribe('/gestures/state', 'std_msgs/msg/String', (m) => {
-  try { gest = JSON.parse(m.data); } catch { return; }
+  try { gest = JSON.parse(m.data); } catch { return; }   // a frame that is not JSON is not ours: ignored
   gestAt = Date.now();
   for (const r of rows) showStare(r, null);
 }, 200);

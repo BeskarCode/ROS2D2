@@ -7,6 +7,7 @@
 // /marker/mask/compressed: the picture with the matches painted magenta). A click publishes
 // /marker/pick and the answer comes back on /marker/pick_result.
 import { $ } from './dom.js';
+import { getJson, postJson } from './api.js';
 import { toast } from './savekey.js';
 import { publish, subscribe } from './rosbridge.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
@@ -56,14 +57,14 @@ export function createModesTab({ status }) {
 
   // ---------- load ----------
   async function load() {
-    let api;
-    try { api = await (await fetch('api/modes', { cache: 'no-store' })).json(); } catch { return; }
+    const api = (await getJson('api/modes')).data;
+    if (!api) return;               // the Pi does not answer (restarting): the next load tries again
     loaded = api;
     locked = !!api.error;
     cfg = locked ? null : api.modes;
     changed = false;
     lastPick = null;
-    try { cameras = Object.keys((await (await fetch('api/cameras?detect=0', { cache: 'no-store' })).json()).cameras || {}); } catch { cameras = []; }
+    cameras = Object.keys((await getJson('api/cameras?detect=0')).data?.cameras || {});
     $('m-locked').hidden = !locked;
     if (visible) $('save').disabled = locked;
     render();
@@ -351,7 +352,7 @@ export function createModesTab({ status }) {
   function onPickResult(msg) {
     if (!visible || !cfg || locked) return;
     let r;
-    try { r = JSON.parse(msg.data); } catch { return; }
+    try { r = JSON.parse(msg.data); } catch { return; }   // a frame that is not JSON is not ours
     cfg = pickToColor(r, cfg);
     showColor(r);
     touched();
@@ -369,7 +370,7 @@ export function createModesTab({ status }) {
   let comeAt = 0;
   function onCome(msg) {
     let st;
-    try { st = JSON.parse(msg.data); } catch { return; }
+    try { st = JSON.parse(msg.data); } catch { return; }   // a frame that is not JSON is not ours
     comeAt = Date.now();
     const el = $('m-comestate');
     el.hidden = false;
@@ -381,7 +382,7 @@ export function createModesTab({ status }) {
   let gestAt = 0;
   function onGestures(msg) {
     let st;
-    try { st = JSON.parse(msg.data); } catch { return; }
+    try { st = JSON.parse(msg.data); } catch { return; }   // a frame that is not JSON is not ours
     const v = gestureView(st);
     if (!v) return;
     gestAt = Date.now();
@@ -400,11 +401,9 @@ export function createModesTab({ status }) {
   async function save(text) {
     const body = text ?? (cfg ? toYaml(cfg) : null);
     if (body === null) { status('modes.yaml has a mistake: fix it in the File tab.', 'bad'); return false; }
-    let res;
-    try {
-      res = await (await fetch('api/modes', { method: 'POST', body: JSON.stringify({ yaml: body }) })).json();
-    } catch (e) { status(`not saved: ${e}`, 'bad'); return false; }
-    if (res.error) { status(res.error, 'bad'); return false; }
+    const saved = await postJson('api/modes', { yaml: body });
+    if (!saved.ok) { status(saved.error, 'bad'); toast(saved.error, 'bad', 5000); return false; }
+    const res = saved.data;
     loaded = { ...loaded, yaml: body, file: res.file, saved: true, error: null };
     changed = false;
     maskAt = 0;          // the colour finder re-reads the file: its painted picture follows
@@ -415,7 +414,9 @@ export function createModesTab({ status }) {
   // ---------- Remote and phone (remote.yaml): saved as soon as it changes ----------
   let remote = null;
   async function loadRemote() {
-    try { remote = (await (await fetch('api/remote', { cache: 'no-store' })).json()).remote; } catch { return; }
+    const got = (await getJson('api/remote')).data;
+    if (!got || !got.remote) return;   // the Pi does not answer: the next load tries again
+    remote = got.remote;
     $('rm-limit').value = remote.stick_limit_pct;
     $('rm-limitv').textContent = `${remote.stick_limit_pct} %`;
     $('rm-guest').checked = remote.guest;
@@ -427,11 +428,8 @@ export function createModesTab({ status }) {
     const favs = next.favorites.map((f) => `  - {combo: ${f.combo}, name: ${JSON.stringify(f.name)}}`).join('\n');
     const yaml = `# ROS2D2 Remote window and phone view (saved from the web console).\n` +
       `stick_limit_pct: ${next.stick_limit_pct}\nguest: ${next.guest}\nfavorites:${favs ? `\n${favs}` : ' []'}\n`;
-    let res;
-    try {
-      res = await (await fetch('api/remote', { method: 'POST', body: JSON.stringify({ yaml }) })).json();
-    } catch (e) { toast(`Not saved: ${e}`, 'bad', 5000); return; }
-    if (res.error) { toast(res.error, 'bad', 5000); loadRemote(); return; }
+    const saved = await postJson('api/remote', { yaml });
+    if (!saved.ok) { toast(saved.error, 'bad', 5000); loadRemote(); return; }
     remote = next;
     toast(`Saved: the virtual Navs' sticks go up to ${next.stick_limit_pct} %${next.guest ? ', the phone shows only the actions' : ''}`, 'ok', 2500);
   }

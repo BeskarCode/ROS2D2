@@ -4,6 +4,7 @@
 // DISPLAY button, which works both ways). The Pico sends the mirror only while this tab asks
 // for it (/pico/mirror_request every 2 s; the bridge renews MIR, the Pico stops 5 s after).
 import { esc } from './dom.js';
+import { getJson } from './api.js';
 import { CONNECTOR_NAMES, LONG_PRESS_MS, fbPixels, isLive, ledsOf, pixelColor, pressKind, pwrLit, readingsByConnector, shownConnectors, stripItems } from './boardmirror.js';
 import { rangesOf } from './piclock.js';
 import { advertise, publish, subscribe, unsubscribe } from './rosbridge.js';
@@ -201,7 +202,7 @@ export function createBoardView(root) {
   // ---------- sources ----------
   subscribe('/pico/mirror', 'std_msgs/msg/String', (m) => {
     let msg;
-    try { msg = JSON.parse(m.data); } catch { return; }
+    try { msg = JSON.parse(m.data); } catch { return; }   // a frame that is not JSON is not ours: ignored
     mirror = msg;
     if (msg.btn) flashButton();
     if (visible) showBoard();
@@ -211,25 +212,23 @@ export function createBoardView(root) {
   // is on screen: rosbridge receives every message of a topic it is subscribed to. null = inf.
   function onRanges(m) {
     let d;
-    try { d = JSON.parse(m.data); } catch { return; }
+    try { d = JSON.parse(m.data); } catch { return; }   // a frame that is not JSON is not ours: ignored
     Object.assign(ranges, rangesOf(d));        // dated by when the Pi made them, not when they got here
   }
   async function loadSources() {
-    try {
-      const s = await (await fetch('api/sensors', { cache: 'no-store' })).json();
+    const s = (await getJson('api/sensors')).data;
+    if (s) {                          // no answer = restarting: keep what we had
       sensors = s.sensors || {};
       lidarDevice = !!s.lidar_device;
-    } catch { /* restarting */ }
-    try {
-      const c = await (await fetch('api/cameras', { cache: 'no-store' })).json();
+    }
+    const c = (await getJson('api/cameras')).data;
+    if (c) {
       const found = new Set((c.detected || []).flatMap((d) => [d.path, d.id, d.device].map(String)));
       // network cameras: asked by the Pi for their /status at most every 5 s
       if (Date.now() - netAt > 5000) {
         netAt = Date.now();
-        try {
-          const d = await (await fetch('api/domecams', { cache: 'no-store' })).json();
-          net = Object.fromEntries((d.cameras || []).map((x) => [x.name, x]));
-        } catch { /* restarting */ }
+        const d = (await getJson('api/domecams')).data;
+        if (d) net = Object.fromEntries((d.cameras || []).map((x) => [x.name, x]));
       }
       cameras = Object.entries(c.cameras || {}).map(([name, p]) => {
         const src = String(p.source ?? '');
@@ -239,7 +238,7 @@ export function createBoardView(root) {
         return n.status ? { title: name, ok: true, detail: `online${Number.isFinite(n.status.rssi) ? ` · ${n.status.rssi} dBm` : ''}` }
           : { title: name, ok: false, detail: 'offline' };
       });
-    } catch { /* restarting */ }
+    }
     showStrip();
   }
   function ask() {

@@ -352,7 +352,7 @@ scene.add(sun);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
 let current = null;     // { root, dome } of the model on screen
-function loadPref(key, fallback) { try { return localStorage.getItem('r2web.' + key) || fallback; } catch { return fallback; } }
+function loadPref(key, fallback) { try { return localStorage.getItem('r2web.' + key) || fallback; } catch { return fallback; } }   // storage off (private mode): the default
 function savePref(key, v) { try { localStorage.setItem('r2web.' + key, v); } catch { /* private window */ } }
 
 for (const [key, m] of Object.entries(MODELS)) {

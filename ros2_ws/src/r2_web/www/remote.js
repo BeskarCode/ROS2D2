@@ -8,6 +8,7 @@
 // modes off. So closing the window, leaving the page or hiding the tab is switching the controllers
 // off: everything is let go and the Mega stops the motors by itself. One window at a time across tabs;
 // the sending itself (and the one-page-at-a-time rule with the phone view) is padlink.js.
+import { getJson } from './api.js';
 import { shortcutList } from './shortcuts.js';
 import { createPadLink } from './padlink.js';
 import { closeWarning } from './padlogic.js';
@@ -225,10 +226,8 @@ function showTab(name) {
 }
 
 async function loadShortcuts() {
-  try {
-    const p = await (await fetch('api/modes', { cache: 'no-store' })).json();
-    if (!p.error) shortcuts = shortcutList(p.modes || {});
-  } catch { /* restarting: the MarcDuino ones still work */ }
+  const p = (await getJson('api/modes')).data;     // no answer = restarting: the MarcDuino ones still work
+  if (p && !p.error) shortcuts = shortcutList(p.modes || {});
   renderShortcuts();
 }
 

@@ -56,5 +56,5 @@ export function scanAgeOf(data) {
   try {
     const d = JSON.parse(data);
     return d && typeof d.scan_age === 'number' ? d.scan_age : null;
-  } catch { return null; }
+  } catch { return null; }   // not JSON: no scan age
 }

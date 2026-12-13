@@ -13,7 +13,7 @@ const W = 128, H = 64;
 export function fbPixels(b64) {
   if (!b64) return null;
   let bin;
-  try { bin = atob(b64); } catch { return null; }
+  try { bin = atob(b64); } catch { return null; }   // not base64: no picture
   if (bin.length !== W * H / 8) return null;
   const px = new Uint8Array(W * H);
   for (let page = 0; page < 8; page++) {

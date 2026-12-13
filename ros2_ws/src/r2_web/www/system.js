@@ -5,6 +5,8 @@
 // Pico's from /pico/state, asked for with /pico/telemetry_request every 2 s whatever the period
 // (the bridge sends TM 0 once the requests stop). Temperature and load show the ranges they move in.
 import { $, esc } from './dom.js';
+import { getJson, postJson } from './api.js';
+import { toast } from './savekey.js';
 import { CONNECTORS, OPTIONS, toYaml } from './boardform.js';
 import { createBoardView } from './boardview.js';
 import { publish, subscribe } from './rosbridge.js';
@@ -192,7 +194,8 @@ export function createSystemTab() {
     if ((busy || other) && visible) otaTimer = setTimeout(loadOta, 1000);
   }
   async function loadOta() {
-    try { ota = await (await fetch('api/domecam/ota', { cache: 'no-store' })).json(); } catch { /* restarting */ }
+    const got = (await getJson('api/domecam/ota')).data;
+    if (got) ota = got;               // no answer = restarting: keep what we had
     showOta();
   }
   $('ota-pick').addEventListener('click', () => { $('ota-file').value = ''; $('ota-file').click(); });
@@ -207,13 +210,15 @@ export function createSystemTab() {
     otaUpload = file;
     showOta();
     let res;
+    // the firmware goes up as raw bytes, not JSON: the one POST that does not go through api.js
     try {
       res = await (await fetch(`api/domecam/ota?camera=${encodeURIComponent(name)}`,
         { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' } })).json();
-    } catch { res = { error: 'the Pi does not answer' }; }
+    } catch { res = { error: 'the Pi does not answer' }; }   // the answer is the notice
     otaUpload = null;
     if (res.error) {
       ota = { camera: name, state: 'failed', error: res.error };
+      toast(res.error, 'bad', 5000);
       showOta();
       return;
     }
@@ -243,21 +248,19 @@ export function createSystemTab() {
     if (tune && tune.running) tunePoll = setTimeout(loadWifi, 3000);
   }
   async function loadWifi() {
-    try {
-      const r = await (await fetch('api/wifi', { cache: 'no-store' })).json();
-      const by = r.pick && r.pick.by === 'measured' ? 'tested with the camera'
-        : r.pick && r.pick.by === 'trying' ? 'testing' : 'picked when the access point started';
-      showWifi(r.pick, r.pick ? by : (r.error || 'unknown'));
-      showTune(r.tune);
-    } catch { showWifi(null, 'the Pi does not answer'); }
+    const got = await getJson('api/wifi');
+    const r = got.data;
+    if (!r) { showWifi(null, got.error); return; }
+    const by = r.pick && r.pick.by === 'measured' ? 'tested with the camera'
+      : r.pick && r.pick.by === 'trying' ? 'testing' : 'picked when the access point started';
+    showWifi(r.pick, r.pick ? by : (r.error || 'unknown'));
+    showTune(r.tune);
   }
   $('wifi-check').addEventListener('click', async () => {
     $('wifi-text').textContent = 'Looking at the channels…';
-    try {
-      const r = await (await fetch('api/wifi/survey', { method: 'POST' })).json();
-      showWifi(r.survey, r.error ? '' : 'just now');
-      if (r.error) showWifi(null, r.error);
-    } catch { showWifi(null, 'the Pi does not answer'); }
+    const got = await postJson('api/wifi/survey', {});
+    if (got.data) showWifi(got.data.survey, got.error ? '' : 'just now');
+    if (got.error) { showWifi(null, got.error); toast(got.error, 'bad', 5000); }
   });
   $('wifi-move').addEventListener('click', async () => {
     const ok = await confirmDialog({ title: "Test R2's WiFi channels?", icon: 'fa-wifi', ok: 'Test them',
@@ -265,10 +268,8 @@ export function createSystemTab() {
       warn: 'The cameras and anything else on R2\'s WiFi drop while it tests. If this page is on R2\'s WiFi, it comes back when the test ends.' });
     if (!ok) return;
     $('wifi-tune-text').textContent = 'Starting the test…';
-    try {
-      const r = await (await fetch('api/wifi/move', { method: 'POST' })).json();
-      if (r.error) showWifi(null, r.error); else setTimeout(loadWifi, 2000);
-    } catch { showWifi(null, 'the Pi does not answer'); }
+    const r = await postJson('api/wifi/move', {});
+    if (r.error) { showWifi(null, r.error); toast(r.error, 'bad', 5000); } else setTimeout(loadWifi, 2000);
   });
 
   // ---------- the Pi's power: Restart, Shut down ----------
@@ -282,13 +283,10 @@ export function createSystemTab() {
         lines: ['ROS2D2 stops and the Pi restarts; the console comes back in about a minute.'] });
     if (!ok) return;
     const note = $('sys-pi-power');
-    let r;
-    try {
-      r = await (await fetch('api/system/power', { method: 'POST', body: JSON.stringify({ action }) })).json();
-    } catch { r = { error: 'the Pi does not answer' }; }
+    const sent = await postJson('api/system/power', { action });
     note.hidden = false;
-    note.classList.toggle('bad', !!r.error);
-    if (r.error) { note.textContent = `Not done: ${r.error}`; return; }
+    note.classList.toggle('bad', !sent.ok);
+    if (!sent.ok) { note.textContent = `Not done: ${sent.error}`; toast(sent.error, 'bad', 5000); return; }
     $('sys-pi-restart').disabled = $('sys-pi-off').disabled = true;
     note.textContent = off
       ? "Shutting down. Wait until the Pi's green LED stops blinking (about 20 s), then cut the power. It starts again on its own when the power comes back."
@@ -301,7 +299,7 @@ export function createSystemTab() {
   // ---------- ROS2D2 on the real droid or in the simulation ----------
   let mode = null;
   async function loadMode() {
-    try { mode = (await (await fetch('api/system/mode', { cache: 'no-store' })).json()).mode || null; } catch { mode = null; }
+    mode = (await getJson('api/system/mode')).data?.mode || null;
     const b = $('sys-pi-mode');
     b.querySelector('span').textContent = mode === 'sim' ? 'Simulation' : mode === 'real' ? 'Real droid' : 'Mode…';
     b.querySelector('i').className = `fa-solid ${mode === 'sim' ? 'fa-flask' : 'fa-robot'}`;
@@ -322,13 +320,11 @@ export function createSystemTab() {
         warn: 'The feet can move again: R2 on the floor with room round it, or up on a stand.' });
     if (!ok) return;
     const note = $('sys-pi-power');
-    let r;
-    try {
-      r = await (await fetch('api/system/mode', { method: 'POST', body: JSON.stringify({ mode: to }) })).json();
-    } catch { r = { error: 'the Pi does not answer' }; }
+    const sent = await postJson('api/system/mode', { mode: to });
+    const r = sent.data || {};
     note.hidden = false;
-    note.classList.toggle('bad', !!r.error);
-    if (r.error) { note.textContent = `Not done: ${r.error}`; return; }
+    note.classList.toggle('bad', !sent.ok);
+    if (!sent.ok) { note.textContent = `Not done: ${sent.error}`; toast(sent.error, 'bad', 5000); return; }
     if (r.unchanged) { note.textContent = `Already ${to === 'sim' ? 'in the simulation' : 'on the real droid'}.`; loadMode(); return; }
     $('sys-pi-mode').disabled = true;
     note.textContent = `Restarting ROS2D2 ${to === 'sim' ? 'in the simulation' : 'on the real droid'}: back in about 30 s.`;
@@ -388,7 +384,7 @@ export function createSystemTab() {
       ring('pico-temp', 'chip temperature', `${tm.temp_c.toFixed(0)} °C`, tm.temp_c, PICO_TEMP_ZONES, 10, 90, ' °C'));
   }
   subscribe('/pico/state', 'std_msgs/msg/String', (m) => {
-    try { pico = JSON.parse(m.data); picoAt = Date.now(); } catch { return; }
+    try { pico = JSON.parse(m.data); picoAt = Date.now(); } catch { return; }   // a frame that is not JSON is not ours: ignored
     boardView.pico(pico);
     showPico();
     boardEnabled();
@@ -423,7 +419,9 @@ export function createSystemTab() {
     if (d.screen && document.activeElement !== $('brd-screen')) $('brd-screen').value = d.screen;
   }
   async function loadBoard() {
-    try { board = await (await fetch('api/pico_board', { cache: 'no-store' })).json(); } catch { return; }
+    const got = (await getJson('api/pico_board')).data;
+    if (!got) return;                 // no answer = restarting: the next load tries again
+    board = got;
     const s = board.settings || { display_timeout_s: 30, brightness: 2, leds: 'auto' };
     $('brd-timeout').value = s.display_timeout_s;
     $('brd-bright').value = s.brightness;
@@ -432,9 +430,10 @@ export function createSystemTab() {
   }
   async function saveBoard() {
     const s = { display_timeout_s: Number($('brd-timeout').value), brightness: Number($('brd-bright').value), leds: $('brd-leds').value };
-    let res;
-    try { res = await (await fetch('api/pico_board', { method: 'POST', body: JSON.stringify({ yaml: toYaml(s) }) })).json(); } catch { res = { error: 'the Pi does not answer' }; }
-    $('brd-file').textContent = res.error ? `Not saved: ${res.error}` : `Saved in ${res.file}: the Pico has it now.`;
+    const res = await postJson('api/pico_board', { yaml: toYaml(s) });
+    const text = res.ok ? `Saved in ${res.data.file}: the Pico has it now.` : res.error;
+    $('brd-file').textContent = text;
+    toast(text, res.ok ? 'ok' : 'bad', res.ok ? 2500 : 5000);
   }
   ['brd-timeout', 'brd-bright', 'brd-leds'].forEach((id) => $(id).addEventListener('change', saveBoard));
   const command = (line) => publish('/pico/command', 'std_msgs/msg/String', { data: line });
@@ -486,17 +485,20 @@ export function createSystemTab() {
     if (busy && visible) fwTimer = setTimeout(loadFirmware, 1000);
   }
   async function loadFirmware() {
-    try { fw = await (await fetch('api/firmware', { cache: 'no-store' })).json(); } catch { return; }
+    const got = (await getJson('api/firmware')).data;
+    if (!got) return;                 // no answer = restarting: the next load tries again
+    fw = got;
     showFirmware();
   }
   async function fwPost(what) {
-    let res;
-    try { res = await (await fetch(`api/firmware/${what}`, { method: 'POST' })).json(); } catch { res = { error: 'the Pi does not answer' }; }
+    const sent = await postJson(`api/firmware/${what}`, {});
+    const res = sent.data || { error: sent.error };
     if (res.error) {
       const why = { busy: 'Already busy flashing.', blocked: 'Stop the automatic mode first.', 'not installed': 'Run setup/install_pico_toolchain.sh on the Pi first.' };
       $('fw-step').hidden = false;
       $('fw-step').className = 'status bad';
       $('fw-step').textContent = why[res.error] || res.error;
+      toast($('fw-step').textContent, 'bad', 5000);
       return;
     }
     if (what === 'check') { fw = res; showFirmware(); } else loadFirmware();
@@ -517,13 +519,15 @@ export function createSystemTab() {
   async function poll() {
     timer = null;
     if (!visible) return;
-    try {
-      const api = await (await fetch(`api/system${telemetry ? '?telemetry=1' : ''}`, { cache: 'no-store' })).json();
+    const api = (await getJson(`api/system${telemetry ? '?telemetry=1' : ''}`)).data;
+    if (api) {                       // no answer = restarting: keep showing the last one
       showPi(api);
       boardView.pi(api);
-    } catch { /* restarting */ }
+    }
     if (telemetry || !camsKnown) {
-      try { showCams(await (await fetch('api/domecams', { cache: 'no-store' })).json(), telemetry); camsKnown = true; } catch { showCams(null); }
+      const cams = (await getJson('api/domecams')).data;
+      showCams(cams, telemetry);
+      if (cams) camsKnown = true;
     }
     showPico();
     if (visible) timer = setTimeout(poll, telemetry ? period : 5000);

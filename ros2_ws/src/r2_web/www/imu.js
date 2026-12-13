@@ -52,7 +52,7 @@ export function createImuTab() {
     document.querySelectorAll('input[name="imu-box"]').forEach((r) => { if (keep !== r) r.checked = r.value === st.box; });
   }
   const onStatus = (m) => {
-    try { st = JSON.parse(m.data); stAt = Date.now(); } catch { return; }
+    try { st = JSON.parse(m.data); stAt = Date.now(); } catch { return; }   // a frame that is not JSON is not ours: ignored
     showStatus();
   };
 
@@ -164,7 +164,7 @@ export function createImuTab() {
   return {
     show() {
       visible = true;
-      try { telemetry = localStorage.getItem('r2web.telemetry') === '1'; } catch { telemetry = false; }
+      try { telemetry = localStorage.getItem('r2web.telemetry') === '1'; } catch { telemetry = false; }   // storage off (private mode): the default
       $('imu-telemetry').checked = telemetry;
       if (!sphere) {
         try { sphere = createImuSphere($('imu-sphere')); } catch { /* no WebGL: the dials still work */ }
