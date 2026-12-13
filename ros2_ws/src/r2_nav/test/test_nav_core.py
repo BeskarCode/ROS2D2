@@ -631,3 +631,19 @@ def test_wander_keeps_the_way_out_for_a_while():
     run(nav, 1, pose=(0.0, 0.0, 1.2), t0=6.5)
     nav.steer(0.0, False)
     assert nav.forward_th == pytest.approx(0.0)           # 5 s later the head's course counts again
+
+
+# ---------- item 3: progress seen by the lidar when the odometry only has the commands ----------
+def test_scan_progress_flags_a_push_without_progress():
+    from r2_nav.nav_core import ScanProgress
+    p = ScanProgress(); assert not any(p.update(t / 10, 0.1, 1.5) for t in range(20)); assert p.update(3.1, 0.1, 1.5)
+
+
+def test_scan_progress_ok_when_the_wall_gets_closer():
+    from r2_nav.nav_core import ScanProgress
+    p = ScanProgress(); assert not any(p.update(t / 10, 0.1, 2.0 - 0.01 * t) for t in range(40))
+
+
+def test_scan_progress_ignores_open_space():
+    from r2_nav.nav_core import ScanProgress
+    p = ScanProgress(); assert not any(p.update(t / 10, 0.1, 3.0) for t in range(40))

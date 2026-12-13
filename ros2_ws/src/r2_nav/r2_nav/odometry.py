@@ -23,6 +23,9 @@ LASER_STALE = 0.3         # s: an older laser odometry is not used (rf2o runs at
 LASER_JUMP_K = 2.0        # at most this many times the commanded speed...
 LASER_MAX_IDLE_MPS = 0.5  # ...or this, with the feet still (driving by hand reaches 0.4 m/s)
 LASER_TURN_MIN = 0.03     # rad: smaller turns are noise, their sign means nothing
+# How good /odom is: "scan_matched" while rf2o's steps are used, else "commands_only" (from what was
+# sent to the feet: R2 pushing something it cannot see still "moves")
+QUALITIES = ("scan_matched", "commands_only")
 
 
 def parse_foot(line):
@@ -49,6 +52,22 @@ def laser_step_ok(step, cmd_v, dt, imu_turn):
     return True
 
 
+class SlipDetector:
+    """The feet are told to turn but the IMU does not see R2 turn: they slip, or it is stuck."""
+
+    def __init__(self, hold_s=1.0, min_w=0.15, ratio=0.25):
+        self.hold_s, self.min_w, self.ratio = hold_s, min_w, ratio
+        self.since = None
+
+    def update(self, now, cmd_w, imu_w):
+        if imu_w is None or abs(cmd_w) < self.min_w or abs(imu_w) >= self.ratio * abs(cmd_w):
+            self.since = None
+            return False
+        if self.since is None:
+            self.since = now
+        return now - self.since >= self.hold_s
+
+
 class DeadReckoning:
     def __init__(self, drive_per_mps=50.0, turn_per_radps=30.0):
         self.drive_per_mps, self.turn_per_radps = drive_per_mps, turn_per_radps
@@ -62,6 +81,10 @@ class DeadReckoning:
         self.last = None
         self.laser_used = False   # the last step's movement came from the laser odometry
         self.laser_rejected = 0   # laser steps not believed so far (laser_step_ok)
+
+    @property
+    def quality(self):
+        return QUALITIES[0] if self.laser_used else QUALITIES[1]
 
     def on_foot(self, now, drive, turn):
         self.foot = (now, drive, turn)

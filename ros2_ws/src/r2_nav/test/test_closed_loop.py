@@ -208,3 +208,23 @@ def test_patrol_dead_end_turns_back_and_keeps_going():
     far = xs.index(max(xs))
     assert max(xs) > -2.5                                  # it got to the dead end
     assert min(xs[far:]) < max(xs) - 0.6                   # and came back along the corridor
+
+
+def test_forward_commands_only_notices_an_invisible_push():
+    w = world_mod.World.empty(); w.pose = [1.0, 0.0, 0.0]
+    assert w.apply({"op": "add", "kind": "box", "x": 1.6, "y": 0.0, "w": 0.2, "h": 1.0, "height": 0.9}) is None
+    box = w.obstacles[-1]["id"]                                   # the id apply() assigned
+    lidar = next(s for s in SENSORS.values() if s["type"] == "rplidar_c1")
+    ahead = lambda pts: [p for p in pts if 0.0 < p[0] < 0.8 and abs(p[1]) < 0.5]   # noqa: E731
+    seen = sensor_world(w, (box,))
+    assert ahead(lidar_points(world_mod.SensorSim(1), w, tuple(w.pose), lidar))      # the box is really there
+    assert not ahead(lidar_points(world_mod.SensorSim(1), seen, tuple(w.pose), lidar))   # and the sensors miss it
+    front = [s for s in SENSORS.values() if s["type"] != "rplidar_c1" and s.get("pitch_deg", 0) <= 30]
+    near = lambda world: [r for r in (world_mod.SensorSim(1).range_of(world, tuple(w.pose), s) for s in front)   # noqa: E731
+                          if r is not None and r < 1.0]
+    assert near(w) and not near(seen)                             # the wall 2 m ahead may echo; the box must not
+    trace = drive(w, SENSORS, None, seconds=30, odom="commands", invisible=(box,),
+                  nav_setup=lambda n: setattr(n, "odom_quality", "commands_only"))
+    assert any(t[7] for t in trace)                               # it did push something it cannot see
+    first = next(t for t in trace if t[1] == "searching")
+    assert first[0] < 8.0 and sum(t[7] for t in trace) < 60

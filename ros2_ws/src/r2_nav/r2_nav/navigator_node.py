@@ -8,6 +8,7 @@ its own node.
   in   /nav/goal          geometry_msgs/PoseStamped  where to go (frame odom)
   in   /nav/cancel        std_msgs/Empty             forget the goal
   in   /odom              nav_msgs/Odometry          where R2 is (the simulator, later the odometry)
+  in   /odom/quality      std_msgs/String            JSON from dead_reckoning: commands-only odometry or slips -> the lidar checks progress
   in   /scan              sensor_msgs/LaserScan      the lidar, already cut to what R2 does not hide
   in   /range/<name>      sensor_msgs/Range          each distance sensor of sensors.yaml
   in   /r2/auto_mode      std_msgs/Bool              from the Mega bridge (latched)
@@ -23,6 +24,7 @@ Parameters: every key of nav.yaml (sounds as sounds.<event>), changeable live; `
     ros2 run r2_nav navigator
 """
 
+import json
 import math
 import os
 import time
@@ -51,6 +53,7 @@ from r2_sensors.config import config_path as sensors_path
 
 ODOM_STALE = 0.5     # s: odometry older than this is no odometry
 COURSE_STALE = 2.0   # s: no course from the wander node for this long = stop
+QUALITY_STALE = 2.0  # s: an older /odom/quality is unknown (no extra progress check)
 
 
 def read_range(data):
@@ -120,6 +123,9 @@ class NavigatorNode(Node):
         self.create_subscription(Float32, "/wander/heading", self._on_course, 10)
         self.create_subscription(Bool, "/wander/hold", self._on_hold, 10)
         self.create_subscription(Bool, "/r2/auto_mode", self._on_auto, latched)
+        # how good /odom is (dead_reckoning): with commands-only odometry the lidar checks the progress
+        self.quality = None         # (time, {"quality", "slip", ...}) of the last /odom/quality
+        self.create_subscription(String, "/odom/quality", self._on_quality, 10)
         self._subscribe_ranges()
         self.create_timer(1.0, self._reload_sensors)
         self.create_timer(0.1, self._tick)
@@ -140,6 +146,14 @@ class NavigatorNode(Node):
             self.nav.reconfigure(sensors=in_use(sensors))
             self.gate.policy = motor_policy(in_use(sensors))
             self._subscribe_ranges()
+
+    def _on_quality(self, m):
+        try:
+            q = json.loads(m.data)
+        except ValueError:
+            return
+        if isinstance(q, dict):
+            self.quality = (self._now(), q)
 
     def _now(self):
         # the ROS clock is the system's (no node uses sim time): the same number, without a Time object
@@ -270,6 +284,9 @@ class NavigatorNode(Node):
             else:
                 self.nav.cancel()                        # no course: stand still until one comes
                 waiting = True
+        # an /odom/quality older than 2 s (or none, as in the simulator): unknown, no extra check
+        q = self.quality[1] if self.quality and now - self.quality[0] <= QUALITY_STALE else {}
+        self.nav.odom_quality, self.nav.slip = q.get("quality"), bool(q.get("slip", False))
         d = self.nav.step(now, self.pose if odom_ok else None, scan_xy, ranges, auto, speed=self.out[0], lost=snap.lost)
         if waiting and d.state == "idle":
             d.why = "waiting for the wander node"
@@ -292,7 +309,8 @@ class NavigatorNode(Node):
             if s.get("enabled", True):
                 sources[n] = snap.ages.get(n)
         self.pub_state.publish(String(data=state_json(d, self.nav.goal, heading, filtered, raw, ignored,
-                                                      mode=mine, sources=sources, stamp=time.time())))
+                                                      mode=mine, sources=sources, stamp=time.time(),
+                                                      odom_quality=self.nav.odom_quality)))
 
 
 def main():

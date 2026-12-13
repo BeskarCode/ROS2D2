@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from r2_nav.odometry import DeadReckoning, laser_step_ok, parse_foot, yaw_of
+from r2_nav.odometry import DeadReckoning, SlipDetector, laser_step_ok, parse_foot, yaw_of
 
 
 def run(dr, seconds, dt=0.1, t0=0.0, foot=None, imu=None, laser=None):
@@ -114,3 +114,15 @@ def test_a_laser_turn_against_the_imu_is_rejected():
 
 def test_manual_driving_with_the_feet_still_is_accepted():
     assert laser_step_ok((0.02, 0.0, 0.0), 0.0, 0.05, None)      # 0.4 m/s with no command
+
+
+# ---------- item 3: odometry quality and slips ----------
+def test_quality_follows_the_laser():
+    dr = DeadReckoning(); run(dr, 0.5, foot=(10, 0)); assert dr.quality == "commands_only"
+    run(dr, 0.5, t0=0.5, foot=(10, 0), laser=lambda t: (0.2 * t, 0.0, 0.0)); assert dr.quality == "scan_matched"
+
+
+def test_slip_when_the_imu_does_not_see_the_commanded_turn():
+    s = SlipDetector()
+    assert not s.update(0.0, 0.3, 0.0) and not s.update(0.5, 0.3, 0.0) and s.update(1.05, 0.3, 0.01)
+    assert not SlipDetector().update(5.0, 0.3, None)

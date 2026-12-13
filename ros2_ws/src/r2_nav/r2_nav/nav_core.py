@@ -214,7 +214,8 @@ def ramp(current, wanted, max_step):
     return current + max(-max_step, min(max_step, wanted - current))
 
 
-def state_json(d, goal, heading_odom, filtered, raw, ignored=(), mode="goto", sources=None, stamp=None):
+def state_json(d, goal, heading_odom, filtered, raw, ignored=(), mode="goto", sources=None, stamp=None,
+               odom_quality=None):
     """What /nav/state carries for the web page (one JSON object). sources: {name: s since its
     last message} for odom, the lidar and each distance sensor (None: never heard). stamp: when it
     was published (Pi wall clock, s), so the page can tell a message held up on the way from a
@@ -227,8 +228,37 @@ def state_json(d, goal, heading_odom, filtered, raw, ignored=(), mode="goto", so
         "filtered": {k: r(v) for k, v in filtered.items()}, "raw": {k: r(v) for k, v in raw.items()},
         "ignored": list(ignored), "mode": mode,
         "lost": list(d.lost), "sources": {k: (None if v is None else round(v, 2)) for k, v in (sources or {}).items()},
-        "stamp": r(stamp),
+        "stamp": r(stamp), "odom_quality": odom_quality,
     })
+
+
+SEARCH_MIN_AFTER_PUSH = math.radians(45)   # after a push the lidar caught: turn at least this before going on
+
+
+class ScanProgress:
+    """Is R2 really getting anywhere? For an /odom made only from the commands (no rf2o), which says
+    it moves while R2 pushes something it cannot see. True when, over window_s, the feet were told
+    to go at least min_travel but what the lidar sees straight ahead got less than min_change closer,
+    with something within `far` all the time (in open space there is nothing to measure against)."""
+
+    def __init__(self, window_s=3.0, min_travel=0.15, min_change=0.03, far=2.9):
+        self.window_s, self.min_travel, self.min_change, self.far = window_s, min_travel, min_change, far
+        self.reset()
+
+    def reset(self):
+        self.samples = []      # (t, v, ahead_m)
+        self.start = None
+
+    def update(self, now, v, ahead_m):
+        if self.start is None:
+            self.start = now
+        self.samples.append((now, v, ahead_m))
+        self.samples = [x for x in self.samples if x[0] >= now - self.window_s]
+        if now - self.start < self.window_s or len(self.samples) < 2:
+            return False
+        travel = sum(a[1] * (b[0] - a[0]) for a, b in zip(self.samples, self.samples[1:]))
+        aheads = [x[2] for x in self.samples]
+        return travel >= self.min_travel and max(aheads) - ahead_m < self.min_change and max(aheads) < self.far
 
 
 # ---------- geometry ----------
@@ -455,7 +485,21 @@ class Navigator:
         self.hold = False              # the wander node wants the feet still (looking round, saying hello)
         self.detour_until = -math.inf  # wandering: until then the way out of a search wins over the head's course
         self.brake = 0.0               # m it needs to stop at the speed it goes now
+        self.speed = 0.0               # m/s the feet are doing now (step's speed)
+        self.odom_quality = None       # /odom/quality: None = unknown (no check), "commands_only" or "scan_matched"
+        self.slip = False              # the feet are told to turn and the IMU sees no turn
+        self.progress = ScanProgress()
         self._sees = lambda b: False   # set every step: does a reporting sensor look along bearing b
+
+    def _no_progress(self, now, pts):
+        """Pushing without getting anywhere, seen by the lidar: only checked when /odom comes from the
+        commands alone or the feet slip (with rf2o, /odom itself shows it is not moving)."""
+        if self.odom_quality != "commands_only" and not self.slip:
+            return False
+        if self.progress.update(now, max(0.0, self.speed), clearance(pts, 0.0)):
+            self.progress.reset()
+            return True
+        return False
 
     def _reset_try_state(self):
         self.phase = None
@@ -469,10 +513,13 @@ class Navigator:
         self.try_d = math.inf          # the closest it had been to the goal at the last failed try
         self.closest = math.inf        # the closest it has been to the goal
         self.searching = False         # Go forward: turning slowly to find a way out
+        self.search_min = 0.0          # rad it must turn before a way out counts (the way it was pushing is not one)
         self.search_dir = 0
         self.turned = 0.0              # rad turned while searching
         self.last_th = None
         self.moved_at = None           # Go forward: (time, x, y) of the last 0.15 m of progress
+        if hasattr(self, "progress"):
+            self.progress.reset()
 
     def set_goal(self, x, y):
         self.forward_th = None
@@ -562,7 +609,8 @@ class Navigator:
             if self.last_th is not None:
                 self.turned += abs(wrap(th - self.last_th))
             self.last_th = th
-            if (too_close is None and inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"]) is None
+            if (self.turned >= self.search_min and too_close is None
+                    and inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"]) is None
                     and clearance(pts, 0.0) >= R + cfg["search_free"]):
                 # a way out straight ahead: carry on along it (wandering: for a while, whatever the head says)
                 self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
@@ -598,13 +646,16 @@ class Navigator:
         x, y = pose[0], pose[1]
         if self.moved_at is None or math.hypot(x - self.moved_at[1], y - self.moved_at[2]) >= 0.15:
             self.moved_at = (now, x, y)
-        stuck = now - self.moved_at[0] > cfg["forward_stuck_s"]
+        pushing = self._no_progress(now, pts)
+        stuck = now - self.moved_at[0] > cfg["forward_stuck_s"] or pushing
         intruder = inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"])
         if (too_close is not None or clear < R + cfg["search_near"] or abs(heading) > math.radians(cfg["search_wide_deg"]) or stuck
                 or intruder is not None):
             d.hard_stop = True
             self.moved_at = None
             self.searching, self.turned, self.last_th = True, 0.0, th
+            # pushing something the sensors do not see: straight ahead looks free, so it must turn away first
+            self.search_min = SEARCH_MIN_AFTER_PUSH if pushing else 0.0
             if intruder is not None:               # away from what is inside the circle
                 self.search_dir = -1 if intruder[1] > 0 else 1
             else:
@@ -644,6 +695,7 @@ class Navigator:
         stops = stop_distances(self.sensors, cfg)
         brake = braking(max(0.0, speed), cfg)
         self.brake = brake
+        self.speed = speed
         for n in self._front():
             if stops.get(n):
                 stops[n] += brake
@@ -706,7 +758,7 @@ class Navigator:
         # goal while steering round things counts as a try too
         if self.best_t is None or gd < self.best_d - 0.15:
             self.best_d, self.best_t = gd, now
-        stuck = now - self.best_t > cfg["stuck_after_s"] or gd > self.best_d + DRIFT_AWAY
+        stuck = now - self.best_t > cfg["stuck_after_s"] or gd > self.best_d + DRIFT_AWAY or self._no_progress(now, pts)
         if stuck:
             self.best_d, self.best_t = gd, now
         if (blocked and not self.was_blocked) or stuck:

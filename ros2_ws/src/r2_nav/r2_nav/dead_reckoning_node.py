@@ -8,6 +8,8 @@ plus the IMU's heading. The simulator publishes its own /odom: this node runs on
                                        the movement from the lidar, so the feet's slips do not add up
   out  /odom       nav_msgs/Odometry   20 Hz, frame odom -> base_link
   out  /tf         odom -> base_link
+  out  /odom/quality std_msgs/String   2 Hz, JSON {"quality": scan_matched|commands_only, "slip": bool,
+                                       "rejected": laser steps not believed so far}
 
 Parameters: drive_units_per_mps, turn_units_per_radps (the same calibration as the Mega bridge;
 they are read from the running mega_bridge every 10 s when it is there).
@@ -24,11 +26,12 @@ from sensor_msgs.msg import Imu
 from std_msgs.msg import String
 from tf2_msgs.msg import TFMessage
 
-from r2_nav.odometry import DeadReckoning, parse_foot, yaw_of
+from r2_nav.odometry import FOOT_LASTS, IMU_STALE, DeadReckoning, SlipDetector, parse_foot, yaw_of
 from r2_nav.spin import spin
 from r2_sensors.cdr import deserialize_or, orientation_of, pose_of
 from r2_sensors.latest import Latest
 
+import json
 import math
 import time
 
@@ -41,6 +44,9 @@ class DeadReckoningNode(Node):
         self.dr = DeadReckoning(drive, turn)
         self.pub_odom = self.create_publisher(Odometry, "/odom", 10)
         self.pub_tf = self.create_publisher(TFMessage, "/tf", 10)
+        self.pub_quality = self.create_publisher(String, "/odom/quality", 10)
+        self.slip = SlipDetector()
+        self.ticks = 0
         self.create_subscription(String, "/mega/tx", self._on_tx, 50)
         # The IMU comes at 100 Hz and the laser odometry at 10 Hz, the loop runs at 20 Hz and only
         # wants the newest of each: kept as bytes, deserialized once per tick (Latest)
@@ -122,6 +128,18 @@ class DeadReckoningNode(Node):
         t.transform.translation.x, t.transform.translation.y = x, y
         t.transform.rotation.z, t.transform.rotation.w = qz, qw
         self.pub_tf.publish(self.tf_msg)
+        self._quality(now.nanoseconds * 1e-9)
+
+    def _quality(self, now):
+        """How good /odom is, for the navigator's stuck checks (every 10 ticks: 2 Hz)."""
+        dr = self.dr
+        cmd_w = dr.foot[2] / dr.turn_per_radps if dr.foot and now - dr.foot[0] < FOOT_LASTS else 0.0
+        imu_w = dr.w if dr.imu and now - dr.imu[0] < IMU_STALE else None
+        slip = self.slip.update(now, cmd_w, imu_w)
+        self.ticks += 1
+        if self.ticks % 10 == 0:
+            self.pub_quality.publish(String(data=json.dumps(
+                {"quality": dr.quality, "slip": slip, "rejected": dr.laser_rejected})))
 
 
 def main():
