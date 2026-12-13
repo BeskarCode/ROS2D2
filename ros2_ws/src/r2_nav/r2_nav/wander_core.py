@@ -34,17 +34,30 @@ UNKNOWN_CLEAR = 0.5                      # m: a course no open direction measure
 OPEN_SPAN = math.radians(30)             # open directions further than this from a course do not count for it
 
 
+VISIT_SWEEP_S = 60.0                     # s between sweeps of the visits grid (it stays bounded)
+
+
 class VisitGrid:
-    """Where R2 has been lately: visits per cell_m cell, each forgotten after forget_s."""
+    """Where R2 has been lately: visits per cell_m cell, each forgotten after forget_s. Every
+    VISIT_SWEEP_S visit() drops the forgotten visits and the cells left without any."""
 
     def __init__(self, cell_m=0.5, forget_s=120.0):
         self.cell, self.forget_s = cell_m, forget_s
         self.cells = {}
+        self.swept = None
 
     def _key(self, x, y):
         return (math.floor(x / self.cell), math.floor(y / self.cell))
 
     def visit(self, now, x, y):
+        if self.swept is None or now - self.swept >= VISIT_SWEEP_S:
+            self.swept = now
+            for k in list(self.cells):
+                times = [t for t in self.cells[k] if now - t < self.forget_s]
+                if times:
+                    self.cells[k] = times
+                else:
+                    del self.cells[k]
         self.cells.setdefault(self._key(x, y), []).append(now)
 
     def count(self, now, x, y):

@@ -281,3 +281,12 @@ def test_free_roam_prefers_the_less_visited_of_two_equal_ways():
         dirs = [(math.radians(a), 3.0 if abs(a) == 90 else 0.3) for a in range(-90, 91, 30)]
         course = w._new_course(None, dirs)
         assert wrap(course) < 0, (seed, math.degrees(course))
+
+
+def test_visit_grid_forgets_old_cells():
+    # hours in a house: cells not visited for forget_s are dropped, not kept as empty keys
+    g = VisitGrid(forget_s=120.0)
+    for k in range(50):
+        g.visit(float(k), k * 0.5, 0.0)                      # 50 cells, one visit each
+    g.visit(300.0, 0.0, 5.0)                                 # long after: the sweep runs
+    assert len(g.cells) == 1 and g.count(300.0, 0.0, 5.0) == 1
