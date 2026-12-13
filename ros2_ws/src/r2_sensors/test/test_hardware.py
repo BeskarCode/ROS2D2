@@ -82,3 +82,9 @@ def test_map_and_planner_settings_are_plan_03s():          # 03-modos-autonomos-
         assert (c["obstacle_memory_size_m"], c["slam_resolution"], c["slam_min_time_interval"],
                 c["planner_replan_s"], c["planner_downsample"]) == v, p
     assert capabilities("pi4")["web_3d_quality"] == "standard" and capabilities("pi5_8gb")["web_3d_quality"] == "high"
+
+
+def test_our_two_boards_as_read_on_them(tmp_path):
+    # read on the droid's boards on 2026-12-13 (tr -d '\0' < /proc/device-tree/model; grep MemTotal)
+    assert detect_profile(**fake(tmp_path, "Raspberry Pi 4 Model B Rev 1.1", 3869460)) == "pi4"
+    assert detect_profile(**fake(tmp_path, "Raspberry Pi 5 Model B Rev 1.1", 8127684)) == "pi5_8gb"
