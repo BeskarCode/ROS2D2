@@ -28,10 +28,28 @@ def lidar_points(sim, world, pose, lidar):
     return pts
 
 
-def drive(world, sensors, goal, cfg=None, seconds=120.0, seed=1, dt=0.1):
-    """goal: (x, y) for Go to a point, or None for Go forward (along R2's heading)."""
+def sensor_world(world, invisible):
+    """What the sensors see: a copy of world without the obstacles in `invisible` (ids), which R2
+    still bumps into (glass, a thin chair leg...). Same pose as world."""
+    seen = World.from_json(world.to_json())
+    for i in invisible:
+        seen.apply({"op": "remove", "id": i})
+    seen.pose = list(world.pose)
+    return seen
+
+
+def drive(world, sensors, goal, cfg=None, seconds=120.0, seed=1, dt=0.1, odom="real", invisible=(),
+          nav_setup=None):
+    """goal: (x, y) for Go to a point, or None for Go forward (along R2's heading).
+    odom: "real" gives the navigator the true pose; "commands" the pose integrated from what reached
+    the feet, bumps ignored (the droid without rf2o). invisible: obstacle ids the sensors miss but R2
+    bumps into. nav_setup(nav): called once after the Navigator is made. world.pose stays the truth."""
     cfg = cfg or parse_nav("")
     nav = Navigator(cfg, sensors)
+    if nav_setup is not None:
+        nav_setup(nav)
+    seen = sensor_world(world, invisible) if invisible else world
+    odom_pose = tuple(world.pose)
     if goal is None:
         nav.start_forward(world.pose[2])
     else:
@@ -44,14 +62,18 @@ def drive(world, sensors, goal, cfg=None, seconds=120.0, seed=1, dt=0.1):
     t = 0.0
     while t < seconds:
         pose = tuple(world.pose)
+        seen.pose = list(pose)
         for n, s in sensors.items():
             if s["type"] != "rplidar_c1":
-                inputs.on_range(n, t, sim.range_of(world, pose, s), cfg["filter"])
+                inputs.on_range(n, t, sim.range_of(seen, pose, s), cfg["filter"])
         snap = inputs.snapshot(t)
-        d = nav.step(t, pose, lidar_points(sim, world, pose, lidar), snap.ranges, True, speed=v_out, lost=snap.lost)
+        nav_pose = odom_pose if odom == "commands" else pose
+        d = nav.step(t, nav_pose, lidar_points(sim, seen, pose, lidar), snap.ranges, True, speed=v_out,
+                     lost=snap.lost)
         v_out, w_out = shape((v_out, w_out), d.v, d.w, d.hard_stop, cfg, dt)
         drive_u, turn_u = twist_to_units(v_out, w_out, DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)
+        odom_pose = step_pose(odom_pose, v, w, dt)           # what the feet were told, bumps or not
         nxt = step_pose(world.pose, v, w, dt)
         bump = blocked_move(world, nxt) and v != 0
         if bump:

@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 world_mod = pytest.importorskip("r2_sim.world")
 pytest.importorskip("r2_shadow_bridge.protocol")
-from closed_loop import come_run, drive, follow, wander_run  # noqa: E402
+from closed_loop import come_run, drive, follow, lidar_points, sensor_world, wander_run  # noqa: E402
 from r2_sensors.config import load_sensors  # noqa: E402
 
 SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
@@ -155,3 +155,56 @@ def test_come_from_the_side():
     x0, x1, y0, y1 = w.room
     r = parse_nav("")["safety_radius"]
     assert min(min(row[2] - x0, x1 - row[2], row[3] - y0, y1 - row[3]) for row in rows) >= r
+
+
+# ---------- item 10: commands-only odometry, doors, closed rooms, dead ends ----------
+def _door_world(gap):
+    """The corridor (1.4 m between walls) with nothing in it but a thin wall across at x = 0 with a
+    door `gap` wide centred on y = 0."""
+    w = world_mod.World.preset("corridor")
+    for i in (3, 4, 5):
+        w.apply({"op": "remove", "id": i})
+    side = 0.7 - gap / 2
+    for sign in (1, -1):
+        w.apply({"op": "add", "kind": "box", "x": 0.0, "y": sign * (gap / 2 + side / 2), "w": 0.05, "h": side,
+                 "height": 0.9})
+    return w
+
+
+def test_commands_odometry_matches_the_truth_without_bumps():
+    w = world_mod.World.empty(); w.pose = [-2.0, 0.0, 0.0]
+    trace = drive(w, SENSORS, (1.0, 0.0), odom="commands", seconds=40)
+    assert trace[-1][1] == "arrived" and math.hypot(w.pose[0] - 1.0, w.pose[1]) < 0.35
+
+
+def test_forward_through_a_1_0_m_door():
+    trace = drive(_door_world(1.0), SENSORS, None, seconds=90)
+    assert not any(t[7] for t in trace) and max(t[3] for t in trace) > 1.0
+
+
+@pytest.mark.xfail(strict=True, reason="item 10: doors under ~0.94 m stop R2 (calculated)")
+def test_forward_through_a_0_9_m_door():
+    trace = drive(_door_world(0.9), SENSORS, None, seconds=90)
+    assert max(t[3] for t in trace) > 1.0
+
+
+@pytest.mark.xfail(strict=True, reason="item 4: wander spins for ever in a closed room")
+@pytest.mark.parametrize("mode", ["patrol", "free"])
+def test_wander_in_a_closed_room_ends_stopped(mode):
+    w = world_mod.World.empty(); w.room = (-0.75, 0.75, -0.75, 0.75); w.pose = [0.0, 0.0, 0.0]
+    rows = wander_run(w, SENSORS, mode, seconds=300)
+    assert all(r[6] == 0.0 for r in rows[-100:]) and rows[-1][1] == "gave up"
+    assert not any(r[5] for r in rows)
+
+
+def test_patrol_dead_end_turns_back_and_keeps_going():
+    # the corridor closed 1.9 m ahead: between walls 1.4 m apart Patrol goes slowly (about 1.5 cm/s on
+    # average, much of it searching), so a dead end further away is not reached in 3 minutes
+    w = world_mod.World.preset("corridor"); w.apply({"op": "remove", "id": 5})
+    w.apply({"op": "add", "kind": "box", "x": -1.5, "y": 0.0, "w": 0.05, "h": 1.4, "height": 0.9})
+    rows = wander_run(w, SENSORS, "patrol", seconds=180)
+    assert not any(r[5] for r in rows)
+    xs = [r[2] for r in rows]
+    far = xs.index(max(xs))
+    assert max(xs) > -2.5                                  # it got to the dead end
+    assert min(xs[far:]) < max(xs) - 0.6                   # and came back along the corridor
