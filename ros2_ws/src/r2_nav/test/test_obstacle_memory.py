@@ -90,3 +90,11 @@ def test_two_sensors_on_one_cell_need_both_to_see_past_it():
     assert len(m.points(0.1, (0, 0, 0))) == 1
     m.free((0, 0, 0), [(2, 0.0, 0.0, 0.0, math.radians(10), 1.2)])
     assert len(m.points(0.1, (0, 0, 0))) == 0
+
+
+def test_a_coarse_cell_near_a_narrow_cone_is_freed_too():
+    # Pi 4 cells are 10 cm: the centre of the cell a ToF hit falls in can be just outside its 25 deg cone
+    m = ObstacleMemory(cell_m=0.10)
+    m.add(0.0, (0, 0, 0), np.array([[0.43, 0.0]]), source=1)
+    m.free((0, 0, 0), [(1, 0.23, 0.0, 0.0, math.radians(12.5), 1.2)])
+    assert len(m.points(0.1, (0, 0, 0))) == 0

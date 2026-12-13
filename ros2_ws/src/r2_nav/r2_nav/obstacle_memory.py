@@ -102,8 +102,11 @@ class ObstacleMemory:
         src = self.src[i, j]
         for bit, x, y, yaw, half, reading in views:
             rx, ry = bx - x, by - y
+            dist = np.hypot(rx, ry)
             off = np.abs((np.arctan2(ry, rx) - yaw + math.pi) % (2 * math.pi) - math.pi)
-            past = (src & bit).astype(bool) & (off <= half) & (np.hypot(rx, ry) < reading - FREE_MARGIN)
+            # a cell counts as in the cone when any of it is: its centre may be off the hit by half a cell
+            slack = np.arctan2(self.cell * 0.71, dist.clip(min=1e-6))
+            past = (src & bit).astype(bool) & (off <= half + slack) & (dist < reading - FREE_MARGIN)
             src = np.where(past, src & ~bit, src)
         self.src[i, j] = src
         gone = src == 0

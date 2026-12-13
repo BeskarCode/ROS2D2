@@ -143,6 +143,10 @@ recuerda durante *remember what only the sensors saw* (Sensors, 6 s) cuando ya e
 ningún sensor lo mira, así no gira contra ello; lo que también ve el lidar (una pared, una persona que
 pasa) no deja rastro. Con 0 se desactiva; al cambiar de modo se olvida todo.
 
+**Pi 4 y Pi 5**: en un Pi 4 la navegación decide 10 veces por segundo y recuerda lo que solo vieron
+los sensores en cuadros de 10 cm; en un Pi 5 (8 GB) decide 20 veces por segundo, en cuadros de 5 cm.
+Todos los modos funcionan igual en los dos.
+
 **Sensores perdidos y odometría**: un sensor que estaba dando datos y se calla (la Pico
 desenchufada, el lidar parado) no se toma como "no hay nada": R2 se para (estado *sensor lost*) y su
 lectura sale **LOST** en rojo con los segundos desde su último dato (pasa el ratón por una lectura

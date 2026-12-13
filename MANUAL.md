@@ -140,6 +140,10 @@ only the sensors saw* (Sensors, 6 s) once they are beside R2 and no sensor looks
 turn into them; what the lidar sees as well (a wall, a person walking past) leaves no trail. 0 turns it
 off; switching mode forgets it all.
 
+**Pi 4 and Pi 5**: on a Pi 4 the navigation decides 10 times a second and remembers what only the
+sensors saw in 10 cm squares; on a Pi 5 (8 GB) it decides 20 times a second, in 5 cm squares. Every
+mode works the same on both.
+
 **Lost sensors and odometry**: a sensor that was reporting and goes silent (the Pico unplugged, the
 lidar stopped) is not taken as "nothing there": R2 stops (state *sensor lost*) and its reading shows
 **LOST** in red with the seconds since it last spoke (hover a reading for its age). Without odometry

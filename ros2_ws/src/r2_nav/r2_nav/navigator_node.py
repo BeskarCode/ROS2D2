@@ -15,9 +15,9 @@ its own node.
   in   /wander/heading    std_msgs/Float32           Patrol / Free roam: the course (rad, odom); none for 2 s = stop
   in   /wander/hold       std_msgs/Bool              Patrol / Free roam: true = feet still (looking round, hello)
   in   /r2/mode           std_msgs/String            which mode is on (latched); it drives in goto, forward, patrol, free
-  out  /foot/cmd_vel      geometry_msgs/Twist        10 Hz, with acceleration ramps
+  out  /foot/cmd_vel      geometry_msgs/Twist        10 Hz (20 Hz on a Pi 5), with acceleration ramps
   out  /mega/command      std_msgs/String            the sound of each event (S1:$..)
-  out  /nav/state         std_msgs/String            JSON for the web console (see nav_core.state_json)
+  out  /nav/state         std_msgs/String            JSON for the web console (see nav_core.state_json), at most 10 Hz
 
 Parameters: every key of nav.yaml (sounds as sounds.<event>), changeable live; `config`.
 
@@ -40,6 +40,7 @@ from sensor_msgs.msg import LaserScan, Range
 from std_msgs.msg import Bool, Empty, Float32, String
 
 from r2_nav.bridge_units import watch_bridge_units
+from r2_nav.profile import nav_settings
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.modes import WANDER_MODES, nav_mode
 from r2_nav.nav_core import (REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator, NavConfigError, clamp_param,
@@ -70,6 +71,17 @@ def read_pose(data):
     return x, y, math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
 
 
+STATE_EVERY = 0.1         # s between /nav/state messages (and at once when there is an event)
+
+
+def hardware_settings():
+    """The navigation's settings for this brain (r2_sensors.hardware); the Pi 4's if it cannot tell."""
+    try:
+        from r2_sensors.hardware import capabilities, detect_profile
+        return nav_settings(capabilities(detect_profile()))
+    except Exception:                                  # noqa: BLE001 - unknown hardware: the Pi 4's
+        return nav_settings({})
+
 class NavigatorNode(Node):
     def __init__(self):
         super().__init__("navigator")
@@ -97,7 +109,8 @@ class NavigatorNode(Node):
         sensors_default = os.path.join(get_package_share_directory("r2_sensors"), "config", "sensors.yaml")
         self.sensors_reloader = Reloader(lambda: sensors_path(sensors_default))
         self.sensors = self.sensors_reloader.poll() or {}
-        self.nav = Navigator(cfg, in_use(self.sensors))     # ignored sensors (enabled: false) left out
+        self.hw = hardware_settings()
+        self.nav = Navigator(cfg, in_use(self.sensors), self.hw)     # ignored sensors (enabled: false) left out
         watch_bridge_units(self, self.nav.units)           # the speed limits follow foot_calibrate
         self.gate = LidarGate(motor_policy(in_use(self.sensors)))   # with_modes: wait for the lidar to spin up
 
@@ -133,7 +146,9 @@ class NavigatorNode(Node):
         self.create_subscription(String, "/odom/quality", self._on_quality, 10)
         self._subscribe_ranges()
         self.create_timer(1.0, self._reload_sensors)
-        self.create_timer(0.1, self._tick)
+        self.period = 1.0 / self.hw["rate_hz"]          # 10 Hz on a Pi 4, 20 Hz on a Pi 5 (the profile)
+        self.last_state = -math.inf
+        self.create_timer(self.period, self._tick)
         self.get_logger().info(f"navigator ready ({path})")
 
     # ---------- inputs ----------
@@ -263,7 +278,7 @@ class NavigatorNode(Node):
         self.nav.reconfigure(cfg=cfg)
         return SetParametersResult(successful=True)
 
-    # ---------- the 10 Hz loop ----------
+    # ---------- the loop (10 Hz, 20 Hz on a Pi 5) ----------
     def _tick(self):
         mine = nav_mode(self.mode)
         if mine is None:
@@ -279,7 +294,7 @@ class NavigatorNode(Node):
             return
         now = self._now()
         self._take_odom()
-        dt = 0.1 if self.last is None else max(0.01, min(0.5, now - self.last))
+        dt = self.period if self.last is None else max(0.01, min(0.5, now - self.last))
         self.last = now
         lidar_name = next((n for n, s in self.sensors.items() if is_lidar(s)), None)
         snap = self.inputs.snapshot(now, lidar_name)
@@ -322,9 +337,11 @@ class NavigatorNode(Node):
         for n, s in self.sensors.items():
             if s.get("enabled", True):
                 sources[n] = snap.ages.get(n)
-        self.pub_state.publish(String(data=state_json(d, self.nav.goal, heading, filtered, raw, ignored,
-                                                      mode=mine, sources=sources, stamp=time.time(),
-                                                      odom_quality=self.nav.odom_quality)))
+        if d.events or now - self.last_state >= STATE_EVERY - 1e-3:   # the page needs no more than 10 a second
+            self.last_state = now
+            self.pub_state.publish(String(data=state_json(d, self.nav.goal, heading, filtered, raw, ignored,
+                                                          mode=mine, sources=sources, stamp=time.time(),
+                                                          odom_quality=self.nav.odom_quality)))
 
 
 def main():

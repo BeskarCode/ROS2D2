@@ -85,6 +85,7 @@ from r2_nav.sound import SOUND  # noqa: E402  (here too: the navigator and older
 
 from r2_nav.bridge_units import BridgeUnits  # noqa: E402
 from r2_nav.obstacle_memory import ObstacleMemory  # noqa: E402
+from r2_nav.profile import PI4_SETTINGS  # noqa: E402
 from r2_nav.recovery import RecoveryLadder  # noqa: E402
 TURN_ROOM = 0.4          # m: something closer than this to the centre and it does not even turn on the spot
 SONAR_SLOT_S = 0.040     # s each HC-SR04 gets in turn (the Pico fires them one at a time, SonarRing.h)
@@ -544,11 +545,13 @@ def turn_room(pts, room=TURN_ROOM):
 
 
 class Navigator:
-    def __init__(self, cfg, sensors):
+    def __init__(self, cfg, sensors, hw=None):
+        """hw: profile.nav_settings() of this hardware (None: the Pi 4's)."""
         self.cfg, self.sensors = cfg, sensors
+        hw = hw or PI4_SETTINGS
         # what only the sonars / ToF saw (item 8), and the bridge's calibration (the node keeps it up
         # to date): both last for the navigator's life, not one try
-        self.memory = ObstacleMemory(decay_s=cfg["memory_s"])
+        self.memory = ObstacleMemory(hw["memory_size_m"], hw["memory_cell_m"], cfg["memory_s"])
         self.units = BridgeUnits()
         self.goal = None
         self.gave_up = None            # the reason, while stopped after giving up
