@@ -6,6 +6,8 @@
 3. a goal it cannot reach (behind a wall) -> it gives up, plays its sound and stays still
 4. a sensor unplugged on the way -> "sensor lost", it stops at once; plugged back -> it carries on
 5. follow a colour in the event room -> the follow node sees the shirt and stays alive
+6. Go forward, Patrol and Free roam move and never touch; the lidar lost mid-run stops R2; the
+   controller takes over; a mode switch while moving
 Prints PASS/FAIL per step and ALL PASS at the end (exit 1 on the first failure).
 """
 import json
@@ -28,7 +30,14 @@ n.create_subscription(Bool, "/r2/auto_mode", lambda m: seen.update(auto=m.data),
 n.create_subscription(Bool, "/mega/connected", lambda m: seen.update(connected=m.data), latched)
 n.create_subscription(String, "/nav/state", lambda m: seen.update(state=json.loads(m.data)), 10)
 n.create_subscription(Odometry, "/odom", lambda m: seen.update(pose=(m.pose.pose.position.x, m.pose.pose.position.y)), 10)
-n.create_subscription(String, "/sim/world", lambda m: seen.update(world=m.data), latched)
+def _on_world(m):
+    seen["world"] = m.data
+    if json.loads(m.data).get("bump"):
+        seen["bumps"] += 1
+
+
+seen["bumps"] = 0
+n.create_subscription(String, "/sim/world", _on_world, latched)
 n.create_subscription(String, "/follow/state", lambda m: seen.update(follow=json.loads(m.data)), 10)
 cmd = n.create_publisher(String, "/sim/world_cmd", 10)
 goal = n.create_publisher(PoseStamped, "/nav/goal", 10)
@@ -117,5 +126,54 @@ step("follow: it sees the marker (distance in /follow/state)",
 seen["follow"] = None
 step("follow: the node is still alive 3 s later", wait(lambda: False, 3) or seen.get("follow") is not None)
 cmd.publish(String(data=json.dumps({"op": "press", "what": "stick"})))
+wait(lambda: False, 1)
+
+
+# ---------- 6. the wandering modes, lidar loss, take-over and mode switch (item 10) ----------
+def press(what):
+    cmd.publish(String(data=json.dumps({"op": "press", "what": what})))
+
+
+def moved_from(p0):
+    p = seen["pose"]
+    return p is not None and ((p[0] - p0[0]) ** 2 + (p[1] - p0[1]) ** 2) ** 0.5
+
+
+cmd.publish(String(data=json.dumps({"op": "room", "name": "living"})))
+wait(lambda: False, 1.0)
+p0 = seen["pose"]
+press("mode:forward")                     # a mode button: switches the mode on by itself
+step("forward: it moves", wait(lambda: moved_from(p0) > 0.5
+                                and seen["state"].get("state") in ("forward", "searching"), 20))
+
+for mode in ("patrol", "free"):
+    cmd.publish(String(data=json.dumps({"op": "room", "name": "living"})))
+    wait(lambda: False, 1.0)
+    bumps0, p0 = seen["bumps"], seen["pose"]
+    press(f"mode:{mode}")
+    wait(lambda: False, 30)
+    name = "patrol" if mode == "patrol" else "free roam"
+    step(f"{name}: it moves and never touches", moved_from(p0) > 0.5 and seen["bumps"] == bumps0)
+
+cmd.publish(String(data=json.dumps({"op": "sensor", "name": "lidar", "on": False})))
+step("lidar lost mid-run: it stops", wait(lambda: seen["state"].get("state") == "sensor lost"
+                                           and "lidar" in seen["state"].get("lost", [])
+                                           and seen["state"].get("v", 1) == 0, 2))
+cmd.publish(String(data=json.dumps({"op": "sensor", "name": "lidar", "on": True})))
+wait(lambda: seen["state"].get("state") != "sensor lost", 5)
+
+press("stick")
+step("the controller takes over", wait(lambda: seen["auto"] is False and seen["state"].get("state") == "manual", 1))
+wait(lambda: False, 1.5)                  # the feet ramp down after the stop
+p0 = seen["pose"]
+wait(lambda: False, 3)
+step("then R2 stays still", moved_from(p0) < 0.03)
+
+press("mode:patrol")
+wait(lambda: seen["state"].get("v", 0) > 0, 15)
+bumps0 = seen["bumps"]
+press("mode:forward")
+step("mode switch while moving", wait(lambda: seen["state"].get("mode") == "forward", 2) and seen["bumps"] == bumps0)
+press("stick")
 wait(lambda: False, 1)
 print("ALL PASS", flush=True)
