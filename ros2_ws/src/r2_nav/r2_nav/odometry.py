@@ -18,6 +18,11 @@ FOOT = re.compile(r"^ROS:FOOT:(-?\d+),(-?\d+)$")
 FOOT_LASTS = 0.3          # s: the Mega stops the feet after this without a new command
 IMU_STALE = 0.5           # s: an older IMU heading is not used
 LASER_STALE = 0.3         # s: an older laser odometry is not used (rf2o runs at the lidar's 10 Hz)
+# A laser odometry step is not believed when it jumps further than R2 can go (a reflection, someone
+# walking past the lidar) or turns the other way to the IMU; then the commands are used for that step
+LASER_JUMP_K = 2.0        # at most this many times the commanded speed...
+LASER_MAX_IDLE_MPS = 0.5  # ...or this, with the feet still (driving by hand reaches 0.4 m/s)
+LASER_TURN_MIN = 0.03     # rad: smaller turns are noise, their sign means nothing
 
 
 def parse_foot(line):
@@ -34,6 +39,16 @@ def wrap(a):
     return math.atan2(math.sin(a), math.cos(a))
 
 
+def laser_step_ok(step, cmd_v, dt, imu_turn):
+    """False for a laser odometry step (ahead, left, turned) that jumps or turns against the IMU."""
+    if math.hypot(step[0], step[1]) > max(LASER_JUMP_K * abs(cmd_v), LASER_MAX_IDLE_MPS) * dt + 0.005:
+        return False
+    if (imu_turn is not None and abs(step[2]) > LASER_TURN_MIN and abs(imu_turn) > LASER_TURN_MIN
+            and (step[2] > 0) != (imu_turn > 0)):
+        return False
+    return True
+
+
 class DeadReckoning:
     def __init__(self, drive_per_mps=50.0, turn_per_radps=30.0):
         self.drive_per_mps, self.turn_per_radps = drive_per_mps, turn_per_radps
@@ -45,6 +60,8 @@ class DeadReckoning:
         self.laser = None         # (time, x, y, th) of the laser odometry, in its own frame
         self.laser_prev = None    # its (x, y, th) at our previous step
         self.last = None
+        self.laser_used = False   # the last step's movement came from the laser odometry
+        self.laser_rejected = 0   # laser steps not believed so far (laser_step_ok)
 
     def on_foot(self, now, drive, turn):
         self.foot = (now, drive, turn)
@@ -77,9 +94,15 @@ class DeadReckoning:
             self.laser_prev = (lx, ly, lth)
         else:
             self.laser_prev = None                    # back later: start from there, no jump
-        if self.imu and now - self.imu[0] < IMU_STALE:
-            if self.imu_offset is None:
-                self.imu_offset = wrap(self.th - self.imu[1])
+        imu_fresh = self.imu and now - self.imu[0] < IMU_STALE
+        if imu_fresh and self.imu_offset is None:
+            self.imu_offset = wrap(self.th - self.imu[1])
+        imu_turn = wrap(self.imu[1] + self.imu_offset - th0) if imu_fresh else None
+        if laser_step is not None and not laser_step_ok(laser_step, v, dt, imu_turn):
+            laser_step = None                         # the commands drive this step (laser_prev moved on)
+            self.laser_rejected += 1
+        self.laser_used = laser_step is not None
+        if imu_fresh:
             th1 = wrap(self.imu[1] + self.imu_offset)
             if dt > 0:
                 w = wrap(th1 - th0) / dt              # what it really turned

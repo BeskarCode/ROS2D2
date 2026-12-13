@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from r2_nav.odometry import DeadReckoning, parse_foot, yaw_of
+from r2_nav.odometry import DeadReckoning, laser_step_ok, parse_foot, yaw_of
 
 
 def run(dr, seconds, dt=0.1, t0=0.0, foot=None, imu=None, laser=None):
@@ -97,3 +97,20 @@ def test_a_stale_laser_falls_back_to_the_commands():
     run(dr, 1.0, foot=(10, 0))
     # while it is fresh (0.3 s) the lidar says "not moving"; then the commands, 0.02 m a tick
     assert dr.x == pytest.approx(0.2 - 2 * 0.02, abs=0.021)
+
+
+# ---------- item 7: laser odometry steps are checked ----------
+def test_a_laser_jump_is_rejected():
+    dr = DeadReckoning(drive_per_mps=50)
+    xs = iter([0.0, 0.01, 1.01, 1.02])              # a 1 m jump in one step
+    run(dr, 0.4, foot=(10, 0), laser=lambda t: (next(xs, 1.03), 0.0, 0.0))
+    assert dr.x < 0.2 and dr.laser_rejected == 1
+
+
+def test_a_laser_turn_against_the_imu_is_rejected():
+    assert not laser_step_ok((0.0, 0.0, 0.1), 0.0, 0.05, imu_turn=-0.1)
+    assert laser_step_ok((0.0, 0.0, 0.1), 0.0, 0.05, imu_turn=0.09)
+
+
+def test_manual_driving_with_the_feet_still_is_accepted():
+    assert laser_step_ok((0.02, 0.0, 0.0), 0.0, 0.05, None)      # 0.4 m/s with no command
