@@ -14,7 +14,7 @@ export function createModePick(el, { onPress, log = () => {} } = {}) {
     <span class="seg mp-modes">${MODES.map((m) =>
       `<button data-mode="${m}" title="PS + L2 on the foot Nav will start ${MODE_LABELS[m]}${m === 'goto' ? ". Simulator only: to try the sensors\' layout before building it" : ''}"><i class="fa-solid ${ICONS[m]}"></i>${MODE_LABELS[m]}</button>`).join('')}</span>
     ${onPress ? '<button class="mp-press primary" title="Simulated PS + L2 on the foot controller: on when off, off when on"><i class="fa-solid fa-play"></i>PS + L2</button>' : ''}
-    <button class="mp-stop" disabled title="Switch the automatic mode off (the controller can switch it on again)"><i class="fa-solid fa-stop"></i>Stop</button>
+    <button class="mp-stop danger" disabled title="Switch the automatic mode off (the controller can switch it on again)"><i class="fa-solid fa-stop"></i>Stop</button>
     <span class="mp-state"></span>`;
   let start = null, auto = false, mode = '', busy = false;
 
@@ -51,7 +51,10 @@ export function createModePick(el, { onPress, log = () => {} } = {}) {
       busy = false; show();
     };
   });
-  el.querySelector('.mp-stop').onclick = () => call('/r2/auto_mode/disable', 'std_srvs/srv/Trigger', {});
+  el.querySelector('.mp-stop').onclick = async () => {
+    const r = await call('/r2/auto_mode/disable', 'std_srvs/srv/Trigger', {});
+    if (!r || r.success === false) log('· Stop: ' + (r ? r.message : 'no answer'));
+  };
   if (onPress) el.querySelector('.mp-press').onclick = onPress;
   subscribe('/r2/auto_mode', 'std_msgs/msg/Bool', (m) => { auto = m.data; show(); });
   subscribe('/r2/mode', 'std_msgs/msg/String', (m) => { mode = m.data; show(); });

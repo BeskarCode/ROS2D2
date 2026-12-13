@@ -23,6 +23,10 @@ tiene su propia dirección (`setup.html#system`…). Si
 R2 deja de contestar, una ventana lo avisa y se quita sola cuando vuelve. **Ctrl+S** guarda la página
 en la que estás, desde cualquier parte de ella.
 
+El **STOP** rojo tras las píldoras está en todas las páginas de escritorio y nunca pregunta: suelta los
+Navs de la ventana Remote, cancela el objetivo del go-to y apaga el modo automático y el seguimiento
+de caras. Si algo no responde dice qué, en rojo, y pide usar el mando.
+
 - [Console](#console)
 - [Navigation](#navigation)
 - [Mando a distancia](#mando-a-distancia): [Mandos](#mandos) · [Atajos](#atajos)
@@ -79,7 +83,7 @@ sensores antes de montarlos (en el droide, sin encoders en las ruedas, su posici
 **PS + L2 starts** (también en la Console, en la tarjeta del Mega): eliges qué modo arranca PS + L2
 en el mando del foot (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures); el texto en verde dice cuál
 está en marcha. Encender un modo solo se puede desde el mando: así siempre hay alguien con el mando
-en la mano cuando R2 empieza a moverse solo. **Stop** lo apaga desde la página. Elegir un modo aquí
+en la mano cuando R2 empieza a moverse solo. **Stop** lo apaga desde la página; si el Mega no responde, el registro lo dice. Elegir un modo aquí
 es lo mismo que darle PS + L2 en [Modes](#setup--modes): el modo que tenía PS + L2 se queda con la
 combinación que tenía el elegido, así que no se pierde ninguna.
 

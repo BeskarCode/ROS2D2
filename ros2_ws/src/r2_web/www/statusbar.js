@@ -1,7 +1,10 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // The header's status pills, the same on every page (statuspills.js decides what they say). Each page
 // imports this: it puts them right after the section links and keeps them up to date from ROS.
-import { connect, subscribe } from './rosbridge.js';
+import { advertise, call, connect, publish, subscribe } from './rosbridge.js';
+import { STOP_CANCEL, stopAll } from './stopall.js';
+import { createStopButton } from './stopbutton.js';
+import { toast } from './savekey.js';
 import { scanAgeOf, statusPills } from './statuspills.js';
 
 const st = { run: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null };
@@ -30,8 +33,9 @@ function start() {
   box = document.createElement('span');
   box.className = 'pills';
   nav.after(box);
+  box.after(createStopButton(document, { stop: () => stopAll({ call, publish }), notify: toast }));
   render();
-  connect(() => { if (!heartAt) heartAt = Date.now(); render(); });   // the shared socket; the heartbeat keeps it honest
+  connect(() => { advertise(STOP_CANCEL.topic, STOP_CANCEL.type); if (!heartAt) heartAt = Date.now(); render(); });   // the shared socket; the heartbeat keeps it honest
   // the heartbeat also says how long ago the last /scan came (r2_web/heartbeat.py): the lidar pill
   // without subscribing to /scan, whose every scan rosbridge would deserialize
   subscribe('/web/heartbeat', 'std_msgs/msg/String', (m) => {

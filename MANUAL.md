@@ -22,6 +22,10 @@ Camera or Mode pill opens its Setup tab; each Setup tab has its own address (`se
 window says so and goes away by itself when it is back. **Ctrl+S** saves the page you are on, from
 anywhere on it.
 
+The red **STOP** after the pills is on every desktop page and never asks: it lets the Remote
+window's Navs go, cancels the go-to goal and switches the automatic mode and face tracking off. If
+something does not answer it says what, in red, and tells you to use the controller.
+
 - [Console](#console)
 - [Navigation](#navigation)
 - [Remote control](#remote-control): [Controllers](#controllers) · [Shortcuts](#shortcuts)
@@ -77,7 +81,7 @@ encoders, its position drifts).
 **PS + L2 starts** (also on the Console, in the Mega card): pick which mode PS + L2 on the foot
 controller starts (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures); the green text says which one
 is on. Only the controller switches a mode on: that keeps someone with the controller in hand
-whenever R2 starts moving by itself. **Stop** switches it off from the page. Picking a mode here is
+whenever R2 starts moving by itself. **Stop** switches it off from the page; if the Mega does not answer, the log says so. Picking a mode here is
 the same as giving it PS + L2 in [Modes](#setup--modes): the mode that had PS + L2 gets the picked
 mode's old combination, so none is lost.
 

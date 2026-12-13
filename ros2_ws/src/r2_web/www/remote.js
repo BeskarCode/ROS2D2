@@ -13,11 +13,13 @@ import { createPadLink } from './padlink.js';
 import { closeWarning } from './padlogic.js';
 import { confirmDialog } from './dialog.js';
 import { subscribe } from './rosbridge.js';
+import { onStop } from './stopall.js';
 
 const NAMES = { F: 'Foot Nav', D: 'Dome Nav' };
 
 let win = null, btn = null;
 const link = createPadLink({ onTick: markHolds });
+onStop(() => { link.releaseAll(); link.kick(); });   // the header STOP lets this window's Navs go
 const pad = link.pad;
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('r2-remote') : null;
 const me = Math.random().toString(36).slice(2);
