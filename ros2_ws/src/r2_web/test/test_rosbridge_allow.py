@@ -19,7 +19,7 @@ NOT_ROSBRIDGE = {
     "/sim_world": "node name compared with /rosapi/nodes",
 }
 # names built from two templates: what they stand for
-DYNAMIC = {("app.js", "/cameras/*/*"): ["/cameras/*/faces", "/cameras/*/camera_info"]}
+DYNAMIC = {}           # e.g. {("x.js", "/cameras/*/*"): ["/cameras/*/faces", "/cameras/*/camera_info"]}
 
 LITERAL = re.compile(r"'([^'\n]*)'|`([^`]*)`")
 ROS_NAME = re.compile(r"^/[A-Za-z_][\w${}.]*(?:/[\w${}.]+)*$")

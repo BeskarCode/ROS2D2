@@ -1,22 +1,18 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-// ROS2D2 web console: talks to ROS through rosbridge's JSON protocol over a WebSocket.
+// ROS2D2 web console: talks to ROS through the page's shared rosbridge socket (rosbridge.js).
 import './statusbar.js';
 import './remote.js';
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { onSaveKey } from './savekey.js';
-import { reportRos } from './offline.js';
 import { RoomEnvironment } from './vendor/environments/RoomEnvironment.js';
 import { MODELS, loadModel } from './models.js';
-import { picoPill } from './picostate.js';
-import { MODE_LABELS } from './modesform.js';
 import { createModePick } from './modepick.js';
-import { connect as connectBridge, wsUrl } from './rosbridge.js';
+import { advertise, call, connect, publish, setParam, subscribe, unsubscribe } from './rosbridge.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
 import { INFO_THROTTLE_MS, tileOffline, fpsText, tileTopic } from './camtile.js';
 
 const params = new URLSearchParams(location.search);
-const WS_URL = params.get('ws') || wsUrl();
 // Pictures come from web_video_server as MJPEG (a plain <img>); rosbridge only carries data
 const VIDEO = (topic) => streamUrl(topic, { host: location.hostname || 'localhost', port: params.get('video') || 8081 });
 const MAX_SPEED = 80;          // ShadowMDLite clamps |DM:| to DOME_TRACKER_MAX_SPEED
@@ -25,27 +21,29 @@ const TRACKER = '/dome_tracker';
 const $ = (id) => document.getElementById(id);
 
 // ---------- node parameters, changed live through rosbridge ----------
-// rcl_interfaces/msg/ParameterValue types: 1 bool, 3 double
-const PTYPE = { bool: [1, 'bool_value'], double: [3, 'double_value'] };
 // The cameras the tracker follows, left to right: { name, yaw, hfov, width, frames, latest, tile }
 let cams = [];
 const detector = (c) => `/cameras/${c.name}/face_detector`;
 
-function setParam(node, name, kind, value) {
-  const [type, field] = PTYPE[kind];
-  callService(`${node}/set_parameters`, 'rcl_interfaces/srv/SetParameters',
-    { parameters: [{ name, value: { type, [field]: value } }] },
-    (r) => { const res = r.results && r.results[0]; if (res && !res.successful) console.warn(name, res.reason); });
+// kind 'bool' | 'double': the ROS type, so a whole number typed in the rate box stays a double
+function applyParam(node, name, kind, value) {
+  setParam(node, name, value, kind).then((r) => {
+    if (!r) { console.warn('service failed', `${node}/set_parameters`, name); return; }
+    const res = r.results && r.results[0];
+    if (res && !res.successful) console.warn(name, res.reason);
+  });
 }
 
 function getParams(node, names, fn) {
-  callService(`${node}/get_parameters`, 'rcl_interfaces/srv/GetParameters', { names },
-    (r) => fn(Object.fromEntries(names.map((n, i) => {
+  call(`${node}/get_parameters`, 'rcl_interfaces/srv/GetParameters', { names }).then((r) => {
+    if (!r) { console.warn('service failed', `${node}/get_parameters`); return; }
+    fn(Object.fromEntries(names.map((n, i) => {
       const v = r.values[i];
       const value = { 1: v.bool_value, 2: v.integer_value, 3: v.double_value, 4: v.string_value,
                       9: v.string_array_value }[v.type];
       return [n, value];
-    }))));
+    })));
+  });
 }
 
 function readParams() {
@@ -61,42 +59,27 @@ function readParams() {
 }
 
 let simOn = false;
-function showSim(on) { simOn = on; $('simpill').hidden = !on; showPico(); }
+function showSim(on) { simOn = on; $('simpill').hidden = !on; }
 
-// The Pico that reads the distance sensors (/pico/state from r2_pico_bridge)
-let pico = null, picoAt = 0;
-function showPico() {
-  const p = picoPill(pico, Date.now() - picoAt);
-  const el = $('picopill');
-  el.hidden = true;                 // the shared status bar (statusbar.js) shows the Pico now
-  el.className = 'pill ' + p.cls;
-  el.innerHTML = '<i class="fa-solid fa-microchip"></i>';
-  el.append(p.text);
-}
-setInterval(showPico, 1000);
-
-// The mode the controller switched on (/r2/mode from the Mega bridge, latched; "" = none)
+// The mode the controller switched on (/r2/mode from the Mega bridge, latched; "" = none): it picks
+// each tile's picture (the mode pill itself is in the shared status bar, statusbar.js)
 let modeNow = '';
 function showMode(mode) {
   modeNow = mode || '';
   refreshStreams();
-  const el = $('modepill');
-  el.className = 'pill ' + (mode ? 'ok' : '');
-  el.innerHTML = '<i class="fa-solid fa-gamepad"></i>';
-  el.append(mode ? `mode: ${MODE_LABELS[mode] || mode}` : 'mode: off');
 }
 
 $('rate').addEventListener('change', () => {
   const v = Number($('rate').value);
-  if (v > 0) setParam(TRACKER, 'deg_per_s_at_80', 'double', v);
+  if (v > 0) applyParam(TRACKER, 'deg_per_s_at_80', 'double', v);
 });
 $('simulate').addEventListener('change', () => {
-  setParam(TRACKER, 'simulate', 'bool', $('simulate').checked);
+  applyParam(TRACKER, 'simulate', 'bool', $('simulate').checked);
   showSim($('simulate').checked);
 });
 $('pixelate').addEventListener('change', () => {
   savePref('pixelate', String($('pixelate').checked));
-  for (const c of cams) setParam(detector(c), 'pixelate', 'bool', $('pixelate').checked);
+  for (const c of cams) applyParam(detector(c), 'pixelate', 'bool', $('pixelate').checked);
   refreshStreams();
 });
 // Show faces: the detector's picture with the boxes even with nothing using the faces
@@ -111,96 +94,30 @@ $('identify').addEventListener('click', () => {
   setTimeout(() => { for (const c of cams) c.tile.classList.remove('identify'); }, 3000);
 });
 
-// ---------- rosbridge ----------
-let ws = null;
-const handlers = {};
-const pending = {};
-let callId = 0;
+// ---------- rosbridge (the page's shared socket, rosbridge.js) ----------
+// Subscribed while the module loads, before the socket opens: a latched topic (/r2/track_mode,
+// /r2/mode, /mega/connected) reaches every callback the page has by then, the status bar's too.
+// rosbridge.js asks for them again after a reconnect and lets them go while the page is hidden.
 let trackOn = null;
 
-function connect() {
-  ws = new WebSocket(WS_URL);
-  setPill('conn', 'connecting…', '');
-  ws.onopen = () => {
-    reportRos(true);
-    setPill('conn', 'rosbridge ok', 'ok');
-    subscribe('/dome/speed_cmd', 'std_msgs/msg/Int16', onSpeed);
-    subscribe('/dome_tracker/status', 'std_msgs/msg/String', onStatus);
-    subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => setTrack(m.data));
-    // latch: the tracker's subscription is transient-local, a volatile publisher would not match
-    send({ op: 'advertise', topic: '/r2/track_mode', type: 'std_msgs/msg/Bool', latch: true });
-    subscribe('/mega/tx', 'std_msgs/msg/String', onTx);
-    subscribe('/mega/log', 'std_msgs/msg/String', (m) => { if ($('megarx').checked) addLine(m.data, 'rx'); });
-    subscribe('/mega/connected', 'std_msgs/msg/Bool', onConnected);
-    subscribe('/pico/state', 'std_msgs/msg/String', (m) => {
-      try { pico = JSON.parse(m.data); picoAt = Date.now(); } catch { return; }
-      showPico();
-    });
-    subscribe('/dome/angle_estimate', 'std_msgs/msg/Float32', (m) => { angleDeg = m.data; });
-    subscribe('/r2/mode', 'std_msgs/msg/String', (m) => showMode(m.data));
-    send({ op: 'advertise', topic: '/dome/angle_reset', type: 'std_msgs/msg/Empty' });
-    readParams();
-  };
-  ws.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.op === 'publish' && handlers[msg.topic]) handlers[msg.topic](msg.msg);
-    if (msg.op === 'service_response' && pending[msg.id]) {
-      if (msg.result) pending[msg.id](msg.values);
-      else console.warn('service failed', msg.id, msg.values);
-      delete pending[msg.id];
-    }
-  };
-  ws.onclose = () => { reportRos(false); setPill('conn', 'no rosbridge — retrying', 'bad'); setTimeout(connect, 2000); };
-  ws.onerror = () => ws.close();
+subscribe('/dome/speed_cmd', 'std_msgs/msg/Int16', onSpeed);
+subscribe('/dome_tracker/status', 'std_msgs/msg/String', onStatus);
+subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => setTrack(m.data));
+subscribe('/mega/tx', 'std_msgs/msg/String', onTx);
+subscribe('/mega/log', 'std_msgs/msg/String', (m) => { if ($('megarx').checked) addLine(m.data, 'rx'); });
+subscribe('/mega/connected', 'std_msgs/msg/Bool', onConnected);
+subscribe('/dome/angle_estimate', 'std_msgs/msg/Float32', (m) => { angleDeg = m.data; });
+subscribe('/r2/mode', 'std_msgs/msg/String', (m) => showMode(m.data));
+
+// On every (re)connection: advertise what this page publishes, and read the tracker's settings
+function onRosOpen() {
+  // latch: the tracker's subscription is transient-local, a volatile publisher would not match
+  advertise('/r2/track_mode', 'std_msgs/msg/Bool', { latch: true });
+  advertise('/dome/angle_reset', 'std_msgs/msg/Empty');
+  readParams();
 }
 
-function send(obj) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); }
-
-function callService(service, type, args, fn) {
-  const id = 'call' + (++callId);
-  pending[id] = fn;
-  send({ op: 'call_service', id, service, type, args });
-}
-
-const subMsgs = {};   // topic -> its subscribe message, to let go of and ask again (below)
-function subscribe(topic, type, fn, throttle = 0) {
-  handlers[topic] = fn;
-  subMsgs[topic] = { op: 'subscribe', topic, type, throttle_rate: throttle, queue_length: 1 };
-  if (!rbPaused) send(subMsgs[topic]);
-}
-
-// As rosbridge.js does for the other pages: hidden for 5 s (another browser tab in front, a locked
-// phone), this page lets its topics go; rosbridge deserializes every message of each topic it is
-// subscribed to, looked at or not. They come back (latched ones too) as soon as the page shows.
-const RB_HIDDEN_MS = 5000;
-let rbPaused = false, rbHideTimer = null;   // not `paused`: that one is the Mega log's Pause button
-document.addEventListener('visibilitychange', () => {
-  clearTimeout(rbHideTimer);
-  if (document.hidden) {
-    rbHideTimer = setTimeout(() => {
-      rbPaused = true;
-      for (const topic of Object.keys(subMsgs)) send({ op: 'unsubscribe', topic });
-    }, RB_HIDDEN_MS);
-  } else if (rbPaused) {
-    rbPaused = false;
-    Object.values(subMsgs).forEach(send);
-  }
-});
-// Leaving the page: every topic goes at once (see rosbridge.js: a page frozen in Chrome's
-// back-forward cache reads nothing, and rosbridge kept queueing for it); back from that cache, asked again.
-window.addEventListener('pagehide', () => {
-  clearTimeout(rbHideTimer);
-  if (rbPaused) return;
-  rbPaused = true;
-  for (const topic of Object.keys(subMsgs)) send({ op: 'unsubscribe', topic });
-});
-window.addEventListener('pageshow', (e) => {
-  if (!e.persisted || !rbPaused) return;
-  rbPaused = false;
-  Object.values(subMsgs).forEach(send);
-});
-
-const PILL_ICONS = { conn: 'fa-plug', status: 'fa-crosshairs' };
+const PILL_ICONS = { status: 'fa-crosshairs' };
 function setPill(id, text, cls) {
   const el = $(id);
   el.innerHTML = PILL_ICONS[id] ? `<i class="fa-solid ${PILL_ICONS[id]}"></i>` : '';
@@ -212,11 +129,8 @@ function setPill(id, text, cls) {
 // One tile per camera, left to right by where it points, numbered like monitors
 function setCameras(list) {
   for (const c of cams) {
-    for (const t of ['faces', 'camera_info']) {
-      const topic = `/cameras/${c.name}/${t}`;
-      delete subMsgs[topic];
-      send({ op: 'unsubscribe', topic });
-    }
+    unsubscribe(`/cameras/${c.name}/faces`, c.onFaces);
+    unsubscribe(`/cameras/${c.name}/camera_info`, c.onInfo);
     stopStream(c.tile.querySelector('img'));
   }
   cams = list.sort((a, b) => a.yaw - b.yaw).map((c) => ({ ...c, width: null, frames: 0, latest: null }));
@@ -232,22 +146,24 @@ function setCameras(list) {
     box.append(c.tile);
     // One faces message per picture the detector handled: it only counts the detector's fps
     // (whether the camera is alive comes from camera_info, below)
-    subscribe(`/cameras/${c.name}/faces`, 'vision_msgs/msg/Detection2DArray', (m) => {
+    c.onFaces = (m) => {
       c.frames++;
       c.lastFrame = performance.now();
       onFaces(c, m);
-    });
-    subscribe(`/cameras/${c.name}/camera_info`, 'sensor_msgs/msg/CameraInfo', (m) => {
+    };
+    c.onInfo = (m) => {
       c.width = m.width;
       c.lastInfo = performance.now();
-    }, INFO_THROTTLE_MS);
+    };
+    subscribe(`/cameras/${c.name}/faces`, 'vision_msgs/msg/Detection2DArray', c.onFaces);
+    subscribe(`/cameras/${c.name}/camera_info`, 'sensor_msgs/msg/CameraInfo', c.onInfo, INFO_THROTTLE_MS);
   });
   // Pixelate is remembered in this browser and put back after ROS2D2 restarts
   if (cams.length) getParams(detector(cams[0]), ['pixelate'], (v) => {
     const pref = loadPref('pixelate', null);
     const want = pref === null ? v.pixelate : pref === 'true';
     $('pixelate').checked = want;
-    if (want !== v.pixelate) for (const c of cams) setParam(detector(c), 'pixelate', 'bool', want);
+    if (want !== v.pixelate) for (const c of cams) applyParam(detector(c), 'pixelate', 'bool', want);
     refreshStreams();
   });
   refreshStreams();
@@ -338,11 +254,11 @@ function setTrack(on) {
 $('track').addEventListener('click', () => {
   if (megaConnected) {
     // With a Mega only the controller turns tracking on (PS + L2 on the dome Nav); we can only stop it
-    if (trackOn) callService('/r2/track_mode/disable', 'std_srvs/srv/Trigger', {}, () => {});
+    if (trackOn) call('/r2/track_mode/disable', 'std_srvs/srv/Trigger', {});
     return;
   }
   const next = !trackOn;
-  send({ op: 'publish', topic: '/r2/track_mode', msg: { data: next } });
+  publish('/r2/track_mode', 'std_msgs/msg/Bool', { data: next }, { latch: true });
   setTrack(next);
 });
 
@@ -416,7 +332,7 @@ function onSpeed(m) {
   fill.style.width = Math.abs(pct) + '%';
   $('speed').textContent = 'speed ' + speed;
 }
-$('zero').addEventListener('click', () => send({ op: 'publish', topic: '/dome/angle_reset', msg: {} }));
+$('zero').addEventListener('click', () => publish('/dome/angle_reset', 'std_msgs/msg/Empty', {}));
 
 // ---------- 3D view ----------
 const canvas = $('view3d');
@@ -636,11 +552,10 @@ function frame() {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-connect();
+connect(onRosOpen);
 
-// ---------- the mode PS + L2 starts, and Stop (its own rosbridge socket: modepick.js is shared with Navigation) ----------
-connectBridge(() => {});
-createModePick($('modepick'));
+// ---------- the mode PS + L2 starts, and Stop (modepick.js is shared with Navigation; same socket) ----------
+createModePick($('modepick'), { log: (t) => addLine(t, 'info') });
 
 // Ctrl+S: this page keeps nothing to save (its settings apply at once); say so instead of the browser's dialog
 onSaveKey(async () => ({ ok: null, text: 'Nothing to save on this page: its settings apply at once' }));
