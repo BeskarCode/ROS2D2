@@ -263,6 +263,7 @@ class Comer:
         self._go("turning", now)
         self.turn_limit = self._turn_limit()
         self.follower = Follower(self._follow_cfg(), self.nav_cfg, self.sensors)   # fresh ramps
+        self.follower.units = self._units                                        # same calibration
         return self._turning(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
 
     def _drive(self, now, face, scan_xy, ranges, lost):
@@ -357,6 +358,15 @@ class StarePreview:
     def __init__(self, come_cfg, nav_cfg, sensors, hfov_deg):
         self.comer = Comer(come_cfg, nav_cfg, sensors, hfov_deg)
         self.called_at = None
+
+    @property
+    def units(self):
+        """The bridge's calibration (its Comer's, and so its Follower's)."""
+        return self.comer.units
+
+    @units.setter
+    def units(self, u):
+        self.comer.units = u
 
     def reconfigure(self, come_cfg=None, nav_cfg=None, hfov_deg=None):
         self.comer.reconfigure(come_cfg=come_cfg, nav_cfg=nav_cfg)

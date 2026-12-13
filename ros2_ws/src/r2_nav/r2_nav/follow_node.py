@@ -106,6 +106,7 @@ class FollowNode(Node):
         self.follower.units = self.comer.units = self.units
         watch_bridge_units(self, self.units)
         self.preview = StarePreview(self.come_cfg, self.nav_cfg, in_use(self.sensors), self._come_cam()[1])
+        self.preview.units = self.units
         self.preview_at = 0.0
         self.watch = GestureWatch(self.gestures_cfg)
         self.pads = None              # /mega/pads

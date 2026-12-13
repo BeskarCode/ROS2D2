@@ -465,3 +465,23 @@ def test_comer_uses_the_bridge_units_and_hands_them_to_its_follower():
     c.units = BridgeUnits(turn_per_radps=60.0)          # 30 / 60 = 0.5 rad/s = 28.6 deg/s, under 34
     assert c._turn_limit() > before
     assert c.follower.units is c.units
+
+
+def test_come_here_drives_with_the_bridge_units():
+    # the Follower made when called (fresh ramps) drives the approach: it must use the calibration too
+    from r2_nav.bridge_units import BridgeUnits
+    c, w = comer(), World(3.0, 0)
+    c.units = BridgeUnits(drive_per_mps=400.0)          # 40 units at 400 per m/s: at most 0.1 m/s
+    out = approach(c, w)
+    assert c.follower.units is c.units
+    moving = [d.v for _, d in out if d.state == "approaching" and d.v > 0]
+    assert moving and max(moving) <= parse_nav("")["max_drive_power"] / 400.0 + 1e-9
+
+
+def test_the_stare_preview_shares_the_units():
+    from r2_nav.bridge_units import BridgeUnits
+    from r2_nav.come_core import StarePreview
+    p = StarePreview(come_cfg(), parse_nav(""), SENSORS, HFOV)
+    u = BridgeUnits(turn_per_radps=60.0)
+    p.units = u
+    assert p.comer.units is u and p.comer.follower.units is u
