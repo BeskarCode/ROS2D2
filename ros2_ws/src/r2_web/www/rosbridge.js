@@ -90,8 +90,14 @@ export function call(service, type, args) {
   });
 }
 
-export function setParam(node, name, value) {
-  const v = typeof value === 'boolean' ? { type: 1, bool_value: value }
+/** kind 'bool' | 'int' | 'double' | 'string' names the ROS parameter type (a whole 90 can be a
+ *  double); null picks by the JS type. */
+export function setParam(node, name, value, kind = null) {
+  const v = kind === 'bool' ? { type: 1, bool_value: value }
+    : kind === 'int' ? { type: 2, integer_value: value }
+    : kind === 'double' ? { type: 3, double_value: value }
+    : kind === 'string' ? { type: 4, string_value: value }
+    : typeof value === 'boolean' ? { type: 1, bool_value: value }
     : typeof value === 'string' ? { type: 4, string_value: value }
     : Number.isInteger(value) ? { type: 2, integer_value: value } : { type: 3, double_value: value };
   return call(`${node}/set_parameters`, 'rcl_interfaces/srv/SetParameters', { parameters: [{ name, value: v }] });
@@ -118,18 +124,24 @@ export function unsubscribe(topic, cb) {
   if (!paused) send(subs[topic]);
 }
 
-const advertised = new Set();
+const advertised = new Set();      // emptied on every (re)connection
+const latched = new Map();         // topic -> true; survives reconnects, so the latch is asked again
 /** Advertise a topic ahead of its first message: ROS needs a moment to match publisher and
- *  subscriber, and a message published along with the advertise can be lost. */
-export function advertise(topic, type) {
-  if (!advertised.has(topic) && send({ op: 'advertise', topic, type })) advertised.add(topic);
+ *  subscriber, and a message published along with the advertise can be lost. With latch, a
+ *  subscriber that arrives later still gets the last message. */
+export function advertise(topic, type, { latch = false } = {}) {
+  if (latch) latched.set(topic, true);
+  if (advertised.has(topic)) return;
+  const msg = { op: 'advertise', topic, type };
+  if (latched.get(topic)) msg.latch = true;
+  if (send(msg)) advertised.add(topic);
 }
 /** Open the socket if this page has not (the console page talks to rosbridge on its own). */
 export function ensureConnected() {
   if (!ws) connect(() => {});
 }
 
-export function publish(topic, type, msg) {
-  advertise(topic, type);
+export function publish(topic, type, msg, { latch } = {}) {
+  advertise(topic, type, { latch });
   send({ op: 'publish', topic, msg });
 }

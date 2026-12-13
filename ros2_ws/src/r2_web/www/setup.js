@@ -146,7 +146,7 @@ function render() {
       if (r.running) {
         const [w, h, fps] = r.mode.split(/[x@]/).map(Number);
         const node = `/cameras/${r.name}/camera`;
-        setParam(node, 'width', w).then(() => setParam(node, 'height', h)).then(() => setParam(node, 'fps', Math.round(fps)));
+        setParam(node, 'width', w, 'int').then(() => setParam(node, 'height', h, 'int')).then(() => setParam(node, 'fps', Math.round(fps), 'int'));
       }
     });
     el.querySelector('.rotate').textContent = `${r.rotate}°`;
@@ -181,7 +181,7 @@ function slide(r, what, value) {
   if (!r.running) return;
   const key = r.name + what;
   clearTimeout(sendTimers[key]);
-  sendTimers[key] = setTimeout(() => setParam(TRACKER, `${r.name}.${what === 'yaw' ? 'yaw_deg' : 'hfov_deg'}`, r[what] + 0.0), 100);
+  sendTimers[key] = setTimeout(() => setParam(TRACKER, `${r.name}.${what === 'yaw' ? 'yaw_deg' : 'hfov_deg'}`, r[what], 'double'), 100);
 }
 
 // Top-down map: the dome, its front, and one fan per camera in use
@@ -226,8 +226,8 @@ function act(r, a) {
   dirty();
   // Live: the tracker uses the new direction straight away
   if (r.running) {
-    if (a.startsWith('yaw')) setParam(TRACKER, `${r.name}.yaw_deg`, r.yaw + 0.0);
-    else setParam(TRACKER, `${r.name}.hfov_deg`, r.hfov + 0.0);
+    if (a.startsWith('yaw')) setParam(TRACKER, `${r.name}.yaw_deg`, r.yaw, 'double');
+    else setParam(TRACKER, `${r.name}.hfov_deg`, r.hfov, 'double');
   }
 }
 

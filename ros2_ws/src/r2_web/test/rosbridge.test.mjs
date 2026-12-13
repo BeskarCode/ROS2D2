@@ -99,3 +99,33 @@ test('the socket goes to the web server, same origin, not to :9090', () => {
   assert.equal(sockets[0].url, 'ws://localhost:8080/rosbridge');      // the fake location has no host: the default
   assert.ok(sockets.every((s) => s.url === sockets[0].url));          // every reconnect goes to the same place
 });
+
+const current = () => { const w = sockets.at(-1); if (w.readyState !== FakeWS.OPEN) w.open(); return w; };
+const lastOp = (w, op, topic) => w.sent.filter((m) => m.op === op && m.topic === topic).at(-1);
+const lastCall = (w) => w.sent.filter((m) => m.op === 'call_service').at(-1);
+
+test('advertise with latch says so, and says it again after a reconnect', () => {
+  const w = current();
+  rb.advertise('/r2/track_mode', 'std_msgs/msg/Bool', { latch: true });
+  assert.deepEqual(lastOp(w, 'advertise', '/r2/track_mode'), { op: 'advertise', topic: '/r2/track_mode', type: 'std_msgs/msg/Bool', latch: true });
+  w.drop();
+  rb.connect();                                  // the page's 2 s retry, done by hand
+  const ws2 = sockets.at(-1);
+  assert.notEqual(ws2, w);
+  ws2.open();                                    // onopen empties `advertised`, not the latch Map
+  rb.publish('/r2/track_mode', 'std_msgs/msg/Bool', { data: true });
+  assert.equal(lastOp(ws2, 'advertise', '/r2/track_mode').latch, true);
+});
+test('advertise without options sends no latch key', () => {
+  const w = current();
+  rb.advertise('/dome/angle_reset', 'std_msgs/msg/Empty');
+  assert.equal('latch' in lastOp(w, 'advertise', '/dome/angle_reset'), false);
+});
+test('setParam with a kind: a whole double still goes as a double', () => {
+  const w = current();
+  rb.setParam('/dome_tracker', 'deg_per_s_at_80', 90, 'double');
+  assert.equal(lastCall(w).service, '/dome_tracker/set_parameters');
+  assert.deepEqual(lastCall(w).args.parameters[0].value, { type: 3, double_value: 90 });
+  rb.setParam('/dome_tracker', 'deg_per_s_at_80', 90);                       // no kind: as today
+  assert.deepEqual(lastCall(w).args.parameters[0].value, { type: 2, integer_value: 90 });
+});
