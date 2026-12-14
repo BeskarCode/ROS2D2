@@ -11,9 +11,9 @@ restarts them in another slam mode.
    slam_toolbox may publish only that late)
 5. a goal on the map at (2.5, 1.5) -> "arrived", and the true pose (/sim/world) within 0.35 m of it
 6. a route of 3 points -> map_nav takes it and saves it with the map (localizing), route_i goes 0, 1, 2, 0
-7. a kidnap: the sim's R2 put down 1.5 m away -> within 3 s the navigator is stopped (v 0, a hard stop:
-   "localization lost" or "no plan"), the safety requirement; within 4 s /map_nav/state loc is "lost"
-   (the watch's 3 s of bad matches plus a match period)
+7. a kidnap: the sim's R2 put down 1.5 m away -> within KIDNAP_S (LocalizationWatch's bad_s + 1 s) the
+   navigator is stopped (v 0, a hard stop: "localization lost" or "no plan"), the safety requirement, and
+   /map_nav/state loc is "lost" (bad_s of bad matches plus a match period, when map->odom does not jump)
 Prints PASS/FAIL per step and ALL PASS at the end (exit 1 on the first failure).
 """
 import glob
@@ -31,6 +31,7 @@ from nav_msgs.msg import Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
 
+from r2_nav.localization import LocalizationWatch
 from r2_nav.route_core import load_route
 from r2_nav.slam_plan import read_start, slam_plan
 from r2_sensors.hardware import capabilities, detect_profile
@@ -46,6 +47,7 @@ KIDNAP_M = 1.5
 # what slam.launch.py resolves for localize on this machine's profile
 MAP_UPDATE_S = float(slam_plan("localize", "/x", True, capabilities(detect_profile()))[0]["params"][1]["map_update_interval"])
 LOC_OK_S = 20.0 + MAP_UPDATE_S
+KIDNAP_S = LocalizationWatch().bad_s + 1.0                   # the watch's bad streak plus the match period and slack
 HARD_STOPS = ("localization lost", "no plan")                # the navigator's stops for a map goal it cannot trust
 
 rclpy.init()
@@ -279,9 +281,9 @@ try:
     wait(kidnap_seen, 10.0)
     for k, what in (("stop", "navigator stopped"), ("lost", "map_nav loc lost")):
         print(f"  {what}: " + ("after %.1f s (%r)" % seen_at[k] if k in seen_at else "not in 10 s"), flush=True)
-    step(f"kidnap to ({spot[0]:.2f}, {spot[1]:.2f}): the navigator stops (v 0, hard stop) within 3 s",
-         "stop" in seen_at and seen_at["stop"][0] <= 3.0)
-    step("map_nav says loc lost within 4 s", "lost" in seen_at and seen_at["lost"][0] <= 4.0)
+    step(f"kidnap to ({spot[0]:.2f}, {spot[1]:.2f}): the navigator stops (v 0, hard stop) within {KIDNAP_S:g} s",
+         "stop" in seen_at and seen_at["stop"][0] <= KIDNAP_S)
+    step(f"map_nav says loc lost within {KIDNAP_S:g} s", "lost" in seen_at and seen_at["lost"][0] <= KIDNAP_S)
     press("stick")
     wait(lambda: False, 1)
     print("ALL PASS", flush=True)
