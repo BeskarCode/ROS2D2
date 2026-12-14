@@ -49,7 +49,8 @@ def _angle_diff(a, b):
 
 class LocalizationWatch:
     def __init__(self, tf_stale_s=1.0, jump_m=0.30, jump_rad=0.26,
-                 min_match=0.5, ok_match=0.6, bad_s=3.0, good_s=2.0):
+                 min_match=0.5, ok_match=0.6, bad_s=3.0, good_s=2.0,
+                 match_stale_s=5.0):
         self.tf_stale_s = tf_stale_s
         self.jump_m = jump_m
         self.jump_rad = jump_rad
@@ -57,9 +58,12 @@ class LocalizationWatch:
         self.ok_match = ok_match
         self.bad_s = bad_s
         self.good_s = good_s
+        self.match_stale_s = match_stale_s
         self._pose = None
         self._last_tf = None
+        self._last_match = None     # time of the last non-None match
         self._lost = False          # latched until good_s of good matches
+        self._ok = False            # kept through a short bad streak
         self._why = ""
         self._good_since = None
         self._bad_since = None
@@ -70,6 +74,7 @@ class LocalizationWatch:
 
     def _lose(self, why):
         self._lost = True
+        self._ok = False
         self._why = why
         self._good_since = None
 
@@ -93,6 +98,7 @@ class LocalizationWatch:
             return
         if not math.isfinite(ratio):
             ratio = 0.0
+        self._last_match = now
         if ratio >= self.ok_match:
             self._bad_since = None
             if self._good_since is None:
@@ -106,6 +112,10 @@ class LocalizationWatch:
                 self._bad_since = None
         self._update(now)
 
+    def _match_fresh(self, now):
+        return (self._last_match is not None
+                and now - self._last_match <= self.match_stale_s)
+
     def _update(self, now):
         if self._last_tf is None:
             return
@@ -113,11 +123,16 @@ class LocalizationWatch:
             self._lose("map->odom is stale")
         if self._bad_since is not None and now - self._bad_since >= self.bad_s:
             self._lose("scan does not match the map")
-        if (self._lost and self._good_since is not None
+        if (self._good_since is not None
                 and now - self._good_since >= self.good_s
-                and now - self._last_tf <= self.tf_stale_s):
+                and now - self._last_tf <= self.tf_stale_s
+                and self._match_fresh(now)):
             self._lost = False
+            self._ok = True
             self._why = ""
+        elif self._ok and not self._match_fresh(now):
+            self._ok = False
+            self._good_since = None
 
     def state(self, now):
         if self._last_tf is None:
@@ -125,7 +140,8 @@ class LocalizationWatch:
         self._update(now)
         if self._lost:
             return "lost"
-        if (self._good_since is not None
-                and now - self._good_since >= self.good_s):
+        if self._ok:
             return "ok"
+        if not self._match_fresh(now):
+            self._why = "no scan match"
         return "unknown"
