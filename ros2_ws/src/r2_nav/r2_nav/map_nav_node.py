@@ -17,6 +17,7 @@ never velocities; the logic is map_nav_core (pure), this node only subscribes an
   out  /map_nav/localized std_msgs/Bool              latched, every tick: R2 is localized on the map
   out  /map_nav/state     std_msgs/String            JSON for the console, every tick
   out  /nav/plan          nav_msgs/Path              the plan (map), for RViz / foxglove
+  out  /nav/route         std_msgs/String            a route from /map_nav/cmd, latched, as the console sends one
 
 Parameters: config (nav.yaml, its map block), slam (off/mapping/localize) and map (its name), as launched.
 
@@ -87,9 +88,10 @@ def hardware_caps():
         return {}
 
 
-def map_cfg(block, caps):
-    """nav.yaml's map block with replan_s and downsample from the hardware where it says null."""
-    cfg = dict(block)
+def map_cfg(block, caps, goal_tolerance=DEFAULTS["goal_tolerance"]):
+    """nav.yaml's map block with replan_s and downsample from the hardware where it says null, and the
+    navigator's goal_tolerance (how near an "arrived" can be)."""
+    cfg = dict(block, goal_tolerance=goal_tolerance)
     settings = nav_settings(caps)
     for k in ("replan_s", "downsample"):
         if cfg[k] is None:
@@ -105,12 +107,12 @@ class MapNavNode(Node):
         self.slam = self.declare_parameter("slam", "off").value
         self.map_name = self.declare_parameter("map", "").value
         try:
-            block = load_nav(path)["map"]
+            nav = load_nav(path)
         except (OSError, NavConfigError) as e:
             self.get_logger().error(f"nav.yaml: {e} (using the defaults)")
-            block = DEFAULTS["map"]
+            nav = DEFAULTS
         self.caps = hardware_caps()
-        self.mn = MapNav(map_cfg(block, self.caps), backend="light")
+        self.mn = MapNav(map_cfg(nav["map"], self.caps, nav["goal_tolerance"]), backend="light")
         self.watch = LocalizationWatch()
         self.refusal = mode_refusal("patrol", self.caps, with_route=True)
 
@@ -149,6 +151,7 @@ class MapNavNode(Node):
         self.pub_loc = self.create_publisher(Bool, "/map_nav/localized", latched)
         self.pub_state = self.create_publisher(String, "/map_nav/state", 10)
         self.pub_plan = self.create_publisher(Path, "/nav/plan", latched)
+        self.pub_route = self.create_publisher(String, "/nav/route", latched)
         self.create_subscription(OccupancyGrid, "/map", self._on_map, map_qos)
         self.create_subscription(TFMessage, "/tf", self._on_tf, 100, raw=True)
         self.odom_in = Latest(Odometry, lambda data, _t: read_pose(data))
@@ -182,6 +185,8 @@ class MapNavNode(Node):
         if abs(yaw) > 1e-3:
             self.map_error = f"map not used: its origin is turned {math.degrees(yaw):.1f} deg (only 0 is supported)"
             self.get_logger().error(self.map_error)
+            self.grid = None                            # not the old map either: no plan, no match
+            self.mn.clear_map()
             return
         self.map_error = ""
         self.grid = GridMap.from_fields(m.info.width, m.info.height, m.info.resolution,
@@ -258,7 +263,9 @@ class MapNavNode(Node):
             if points is None:
                 self._note("route not used: it must be a list of up to 50 [x, y]")
             else:
-                self._set_route(points)
+                # on /nav/route like the console's, so the navigator lets the plan's goals in again;
+                # _on_route (this node's own subscription) takes it from there
+                self.pub_route.publish(String(data=json.dumps([[x, y] for x, y in points])))
         else:
             self._note('command not understood: {"op": "save", "name": ...} or {"op": "route", "points": [...]}')
 
@@ -345,7 +352,7 @@ class MapNavNode(Node):
             "remaining": r(out.remaining), "path": [[r(x), r(y)] for x, y in out.path],
             "route": [[x, y] for x, y in self.route], "route_i": out.route_i,
             "maps": self.maps, "map": self.map_name, "slam": self.slam, "tier": self.mn.backend,
-            "refusal": self.refusal,
+            "refusal": self.refusal, "stamp": r(time.time()),   # Pi clock: the console shows only current data
         })))
 
     def _publish_plan(self, points):

@@ -17,7 +17,11 @@ from r2_nav.route_core import Patrol
 STATES = ("off", "idle", "following", "no path", "lost", "fallback", "route done")
 START_SNAP_M = 0.5        # plan_path's snaps (its defaults), used again to say why there is no path
 GOAL_SNAP_M = 0.25
-ARRIVED_NEAR_M = 0.6      # an "arrived" counts only this close to the end of the plan (a late one is another goal's)
+ARRIVED_NEAR_M = 0.6      # an "arrived" counts only this close to the end of the plan (a late one is another goal's),
+ARRIVED_MARGIN_M = 0.2    # ...or goal_tolerance + this, when the navigator's tolerance is wider
+OUTSIDE_MAP = "R2 is outside the map"
+AGAINST_WALL = "R2 is against a wall: nowhere free to start from"
+START_BLOCKED = "R2 is too close to a wall (or off the map): moving away first"
 
 
 @dataclass
@@ -92,16 +96,18 @@ def no_path_reason(grid, blocked, start_xy, goal_xy):
         return "goal blocked (against a wall)"
     s = grid.to_cell(*start_xy)
     if s is None:
-        return "R2 is outside the map"
+        return OUTSIDE_MAP
     if nearest_free(blocked, s, int(math.ceil(START_SNAP_M / grid.resolution - 1e-9))) is None:
-        return "R2 is against a wall: nowhere free to start from"
+        return AGAINST_WALL
     return "no route through"
 
 
 class MapNav:
     def __init__(self, cfg, backend="light"):
-        """cfg: nav.yaml's map block with replan_s and downsample already numbers (nav_settings)."""
+        """cfg: nav.yaml's map block with replan_s and downsample already numbers (nav_settings), and
+        the navigator's goal_tolerance (0.25 when missing)."""
         self.cfg = cfg
+        self.arrived_near = max(ARRIVED_NEAR_M, cfg.get("goal_tolerance", 0.25) + ARRIVED_MARGIN_M)
         self.backend = backend
         self.grid = None          # the map, downsampled
         self.blocked = None
@@ -117,6 +123,7 @@ class MapNav:
         self.s = 0.0              # progress along the path (m)
         self.plans = 0            # A* runs (the tests count them)
         self.lost_since = None
+        self.start_blocked_since = None   # R2 itself too close to a wall to plan from, since
         self.nav_prev = None      # the navigator's last state, to see "arrived" / "gave up" once each
         self.pending = None       # an "arrived" / "gave up" on the plan's goal not handled yet
         self.last_out = None
@@ -127,6 +134,11 @@ class MapNav:
         self.grid = grid.downsample(ds) if ds > 1 else grid
         self.blocked = blocked_mask(self.grid, self.cfg["plan_radius"])
         self.plan_t = None        # plan again on the new map
+
+    def clear_map(self):
+        """The map cannot be used (the node refused it): no plan until a good one comes."""
+        self.grid, self.blocked = None, None
+        self._forget_plan()
 
     def on_goal(self, now, x, y):
         self.goal = (float(x), float(y))
@@ -150,6 +162,7 @@ class MapNav:
         if (mode, bool(auto)) != (self.mode, self.auto):
             self.pending = None
             self.lost_since = None
+            self.patrol.fails = 0     # a route that ended ("route done") is tried again
             self._forget_plan()
         self.mode, self.auto = mode, bool(auto)
 
@@ -163,6 +176,7 @@ class MapNav:
     def _forget_plan(self):
         self.path, self.plan_target, self.plan_t, self.no_path = None, None, None, None
         self.plan_note, self.s = "", 0.0
+        self.start_blocked_since = None
 
     # ---------- the tick ----------
     def step(self, now, pose_map, loc, loc_why=""):
@@ -200,7 +214,7 @@ class MapNav:
         if event == "arrived":
             end = self.path[-1] if self.path else None
             if end is None or pose_map is None or \
-                    math.hypot(pose_map[0] - end[0], pose_map[1] - end[1]) > ARRIVED_NEAR_M:
+                    math.hypot(pose_map[0] - end[0], pose_map[1] - end[1]) > self.arrived_near:
                 return                           # a late word about another goal
         if self.mode == "goto":
             self.goal, self.dropped = None, ("arrived" if event == "arrived" else "gave up")
@@ -212,7 +226,10 @@ class MapNav:
         if self.lost_since is None:
             self.lost_since = now
         lost_for = now - self.lost_since
-        why = loc_why or ("lost on the map" if loc == "lost" else "not localized on the map yet")
+        if loc == "lost":
+            why = loc_why or "lost on the map"
+        else:                                    # "unknown" (or no pose yet): the same hold, said as it is
+            why = "not localized yet" + (f" ({loc_why})" if loc_why else "")
         if lost_for >= self.cfg["fallback_s"]:
             if self.mode == "goto":
                 self.goal, self.dropped = None, "gave up: lost on the map"
@@ -236,6 +253,8 @@ class MapNav:
                 self._plan(now, target, pose)
             if self.path is not None:
                 break
+            if self.no_path[1] in (OUTSIDE_MAP, AGAINST_WALL):
+                return self._start_blocked(now)  # R2's fault, not the point's: no skipping
             if self.mode == "goto":
                 return self._out("no path", self.no_path[1])
             self.patrol.after("gave up")
@@ -248,6 +267,8 @@ class MapNav:
         if off > cfg["off_path_m"]:
             self._plan(now, target, pose)        # off the path: a new one from here
             if self.path is None:
+                if self.no_path[1] in (OUTSIDE_MAP, AGAINST_WALL):
+                    return self._start_blocked(now)
                 if self.mode == "goto":
                     return self._out("no path", self.no_path[1])
                 self.patrol.after("gave up")     # Patrol: on to the next point
@@ -255,15 +276,29 @@ class MapNav:
                 return self._follow(now, pose)
             tgt, remaining, final, s, off = follow_carrot(self.path, 0.0, pose[:2], cfg["lookahead"], window)
         self.s = s
+        self.start_blocked_since = None
         why = f"following the plan, {remaining:.2f} m to go"
         if self.plan_note:
             why += f" ({self.plan_note})"
         return self._out("following", why, tgt, remaining, final)
 
+    def _start_blocked(self, now):
+        """R2 itself cannot plan from where it is: no target (in Patrol the navigator wanders and moves
+        it away); Go to a point keeps the goal and gives up after fallback_s, like lost."""
+        if self.start_blocked_since is None:
+            self.start_blocked_since = now
+        if self.mode == "goto" and now - self.start_blocked_since >= self.cfg["fallback_s"]:
+            self.goal, self.dropped = None, "gave up: R2 is too close to a wall (or off the map)"
+            self._forget_plan()
+            return self._out("idle", self.dropped)
+        return self._out("no path", START_BLOCKED)
+
     def _needs_plan(self, now, target, pose):
         if target != self.plan_target:
             return True
         if self.no_path is not None and self.no_path[0] == target:
+            if self.no_path[1] in (OUTSIDE_MAP, AGAINST_WALL):
+                return True                      # cheap (A* does not start): try every tick, R2 may be free
             return self.plan_t is None or now - self.plan_t >= self.cfg["replan_s"]   # try again now and then
         return self.path is None or self.plan_t is None or now - self.plan_t >= self.cfg["replan_s"]
 

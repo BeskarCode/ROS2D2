@@ -296,3 +296,92 @@ def test_null_settings_come_from_the_hardware():
     assert map_cfg(block, {})["replan_s"] == 5.0                       # unknown hardware: the Pi 4's
     fixed = map_cfg(parse_nav("map: {downsample: 3}")["map"], {"planner_downsample": 1})
     assert fixed["downsample"] == 3                                      # nav.yaml wins when it says
+
+
+# ---------- review fixes ----------
+def _patrol(route, grid=None, cfg=CFG):
+    mn = MapNav(cfg)
+    mn.on_map(grid or room_grid())
+    mn.on_mode("patrol", True)
+    mn.on_route(route)
+    return mn
+
+
+def thick_wall_grid():  # the left metre is solid: nowhere free within the 0.5 m start snap of x = -2.9
+    occ = _walls()
+    occ[:, :20] = True
+    return _grid(occ)
+
+
+@pytest.mark.parametrize("grid, stuck", [(thick_wall_grid, (-2.9, 0.0, 0.0)),     # against a wall
+                                         (room_grid, (-3.5, 0.0, 0.0))])          # off the map
+def test_patrol_with_r2_against_a_wall_skips_no_point_and_goes_on_once_free(grid, stuck):
+    mn = _patrol([(-1.0, 1.0), (2.0, -1.0)], grid())
+    out = mn.step(0.0, stuck, "ok")
+    assert out.state == "no path" and out.target is None and out.route_i == 0
+    assert "too close to a wall" in out.why
+    out = mn.step(5.0, stuck, "ok")
+    assert out.route_i == 0 and out.state == "no path"      # still not the point's fault
+    out = mn.step(5.2, (-1.0, -1.0, 0.0), "ok")             # the wander moved it away
+    assert out.state == "following" and out.route_i == 0 and out.target is not None
+
+
+def test_goto_with_r2_against_a_wall_holds_then_gives_up_after_fallback_s():
+    mn = _goto(thick_wall_grid())
+    out = mn.step(0.0, (-2.9, 0.0, 0.0), "ok")
+    assert out.state == "no path" and out.target is None and mn.goal is not None
+    out = mn.step(15.1, (-2.9, 0.0, 0.0), "ok")
+    assert out.target is None and mn.goal is None and "too close to a wall" in out.why
+
+
+def test_goto_with_r2_against_a_wall_carries_on_once_free():
+    mn = _goto(thick_wall_grid())
+    mn.step(0.0, (-2.9, 0.0, 0.0), "ok")
+    assert mn.step(10.0, (-1.0, -1.0, 0.0), "ok").state == "following"
+    out = mn.step(20.0, (-2.9, 0.0, 0.0), "ok")            # stuck again: the timer starts again
+    assert out.state == "no path" and mn.goal is not None
+
+
+def test_route_done_is_tried_again_after_a_mode_change():
+    mn = _patrol([(50.0, 50.0), (-2.0, 1.0)])
+    mn.patrol.fails = 2                                      # as if both had failed
+    assert mn.step(0.0, (-2.0, -1.0, 0.0), "ok").state == "route done"
+    mn.on_mode("patrol", False)
+    mn.on_mode("patrol", True)
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert out.state == "following" and out.route_i == 1
+
+
+def test_arrived_counts_within_a_wide_goal_tolerance():
+    mn = _patrol([(-2.0, 1.0), (2.0, -1.0)], cfg=dict(CFG, goal_tolerance=1.0))
+    mn.step(0.0, (-2.0, -1.0, 0.0), "ok")
+    mn.on_nav_state("arrived")                               # 1.1 m from the point: inside 1.0 + 0.2
+    assert mn.step(0.2, (-2.0, -0.1, 0.0), "ok").route_i == 1
+
+
+def test_arrived_far_from_the_point_does_not_count_with_the_default_tolerance():
+    mn = _patrol([(-2.0, 1.0), (2.0, -1.0)])
+    mn.step(0.0, (-2.0, -1.0, 0.0), "ok")
+    mn.on_nav_state("arrived")
+    assert mn.step(0.2, (-2.0, -0.1, 0.0), "ok").route_i == 0
+
+
+def test_unknown_is_lost_said_as_not_localized_yet():
+    out = _goto().step(0.0, (-2.0, -1.0, 0.0), "unknown")
+    assert out.state == "lost" and out.why.startswith("not localized yet") and out.target is None
+
+
+def test_a_cleared_map_plans_nothing():
+    mn = _goto()
+    assert mn.step(0.0, (-2.0, -1.0, 0.0), "ok").target is not None
+    mn.clear_map()
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert out.target is None and out.path == []
+
+
+def test_map_cfg_carries_the_goal_tolerance():
+    from r2_nav.map_nav_node import map_cfg
+    from r2_nav.nav_core import parse_nav
+    nav = parse_nav("goal_tolerance: 1.0")
+    assert MapNav(map_cfg(nav["map"], {}, nav["goal_tolerance"])).arrived_near == pytest.approx(1.2)
+    assert MapNav(map_cfg(nav["map"], {})).arrived_near == pytest.approx(0.6)
