@@ -3,7 +3,8 @@
 # How much slam_toolbox costs on a Pi, with the real stack still running (plan 03, B2, step 2).
 # It plays a recorded bag (/scan /tf /tf_static /odom) in another ROS domain with --clock and runs our
 # slam.launch.py there with use_sim_time, first mapping, then localizing on the map that run saved (the
-# bag plays again from the start, so map_start_at_dock holds). For each phase it measures:
+# bag plays again from the start; it saves with serialize_map, so no <name>.start.json and localization starts R2 at
+# the map origin: right for a bag that starts at odom (0, 0, 0), as on the droid). For each phase it measures:
 #   - slam_toolbox's CPU and memory: pidstat -u -r -h every 5 s, 24 samples (mean and p95 %CPU, max RSS)
 #   - the live stack (domain 2, as r2d2.service): ros2 topic hz /scan, /nav/state and /odom, and how
 #     many /nav/state messages say "sensor lost" or "no odom"

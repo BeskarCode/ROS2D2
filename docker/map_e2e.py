@@ -10,7 +10,9 @@ restarts them in another slam mode.
    loc "ok" within 20 s
 5. a goal on the map at (2.5, 1.5) -> "arrived", and the true pose (/sim/world) within 0.35 m of it
 6. a route of 3 points -> route_i goes 0, 1, 2, 0
-7. a kidnap: the sim's R2 put down 1.5 m away -> within 3 s /nav/state says "localization lost" with v 0
+7. a kidnap: the sim's R2 put down 1.5 m away -> within 3 s the navigator is stopped (v 0, a hard stop:
+   "localization lost" or "no plan"), the safety requirement; within 4 s /map_nav/state loc is "lost"
+   (the watch's 3 s of bad matches plus a match period)
 Prints PASS/FAIL per step and ALL PASS at the end (exit 1 on the first failure).
 """
 import glob
@@ -37,6 +39,7 @@ TOUR = [(-1.0, 1.2), (1.5, 1.2), (3.0, 2.0), (1.2, 2.2)]     # odom; left room, 
 GOAL = (2.5, 1.5)                                            # map
 ROUTE = [(1.0, 1.0), (3.0, 2.2), (-1.5, 1.0)]                # map; the last one back through the door
 KIDNAP_M = 1.5
+HARD_STOPS = ("localization lost", "no plan")                # the navigator's stops for a map goal it cannot trust
 
 rclpy.init()
 n = rclpy.create_node("map_e2e")
@@ -255,14 +258,21 @@ try:
     step("a free spot 1.5 m away", spot is not None)
     world_cmd(op="place", x=spot[0], y=spot[1], th=true_pose()[2])
     t0 = time.time()
-    ok = wait(lambda: state() == "localization lost" and seen["state"].get("v", 1) == 0, 3.0)
-    if not ok:
-        late = wait(lambda: state() == "localization lost" and seen["state"].get("v", 1) == 0, 10.0)
-        print(f"  measured: {'lost after %.1f s' % (time.time() - t0) if late else 'not lost in 13 s'}; "
-              f"map_nav loc {seen['mn'].get('loc')!r} ({seen['mn'].get('why')!r})", flush=True)
-    else:
-        print(f"  lost after {time.time() - t0:.1f} s ({seen['mn'].get('why')!r})", flush=True)
-    step(f"kidnap to ({spot[0]:.2f}, {spot[1]:.2f}): localization lost and v 0 within 3 s", ok)
+    seen_at = {}
+
+    def kidnap_seen():
+        if "stop" not in seen_at and state() in HARD_STOPS and seen["state"].get("v", 1) == 0:
+            seen_at["stop"] = (time.time() - t0, state())
+        if "lost" not in seen_at and seen["mn"].get("loc") == "lost":
+            seen_at["lost"] = (time.time() - t0, seen["mn"].get("why"))
+        return len(seen_at) == 2
+
+    wait(kidnap_seen, 10.0)
+    for k, what in (("stop", "navigator stopped"), ("lost", "map_nav loc lost")):
+        print(f"  {what}: " + ("after %.1f s (%r)" % seen_at[k] if k in seen_at else "not in 10 s"), flush=True)
+    step(f"kidnap to ({spot[0]:.2f}, {spot[1]:.2f}): the navigator stops (v 0, hard stop) within 3 s",
+         "stop" in seen_at and seen_at["stop"][0] <= 3.0)
+    step("map_nav says loc lost within 4 s", "lost" in seen_at and seen_at["lost"][0] <= 4.0)
     press("stick")
     wait(lambda: False, 1)
     print("ALL PASS", flush=True)

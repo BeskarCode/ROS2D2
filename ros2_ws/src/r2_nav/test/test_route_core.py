@@ -1,8 +1,10 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 import json
+import math
 
-from r2_nav.route_core import (Patrol, SERIALIZE_OK, SERIALIZE_SERVICE, SERIALIZE_TYPE, list_maps, load_route,
+from r2_nav.route_core import (MapStart, Patrol, SERIALIZE_OK, SERIALIZE_SERVICE, SERIALIZE_TYPE, list_maps, load_route,
                                map_base, map_name_ok, parse_route, save_route)
+from r2_nav.slam_plan import read_start, write_start
 
 A, B, C = (0.0, 0.0), (1.0, 0.0), (1.0, 1.0)
 
@@ -81,3 +83,27 @@ def test_list_maps_needs_both_files_and_routes_round_trip(tmp_path):
     save_route("a", [(1.0, 2.0)], str(tmp_path))
     assert load_route("a", str(tmp_path)) == [(1.0, 2.0)]
     assert load_route("zz", str(tmp_path)) == []
+
+
+def test_the_start_of_mapping_is_recorded_once_and_saved_next_to_the_map(tmp_path):
+    s = MapStart("mapping")
+    for pose in (None, (math.nan, 0.0, 0.0), (-3.0, 0.0, 0.1), (5.0, 5.0, 0.0)):
+        s.see(pose)
+    assert s.pose == (-3.0, 0.0, 0.1)                      # the first valid one: where the map started
+    s.save("casa", str(tmp_path))
+    assert read_start(map_base("casa", str(tmp_path))) == (-3.0, 0.0, 0.1)
+
+
+def test_a_mapping_with_no_start_leaves_no_old_start(tmp_path):
+    write_start(map_base("casa", str(tmp_path)), (1.0, 1.0, 0.0))
+    MapStart("mapping").save("casa", str(tmp_path))
+    assert read_start(map_base("casa", str(tmp_path))) is None
+
+
+def test_localizing_records_no_start_and_keeps_the_maps(tmp_path):
+    write_start(map_base("casa", str(tmp_path)), (1.0, 1.0, 0.0))
+    s = MapStart("localize")
+    s.see((2.0, 2.0, 0.0))
+    assert s.pose is None
+    s.save("casa", str(tmp_path))
+    assert read_start(map_base("casa", str(tmp_path))) == (1.0, 1.0, 0.0)

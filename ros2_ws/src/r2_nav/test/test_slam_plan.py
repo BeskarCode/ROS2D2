@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from r2_nav.slam_plan import map_base, map_name_ok, slam_plan
+from r2_nav.slam_plan import map_base, map_name_ok, read_start, slam_plan, write_start
 from r2_sensors.hardware import capabilities
 
 CONFIG = Path(__file__).parents[1] / "config"
@@ -77,12 +77,19 @@ def resolved(mode, caps):
 
 # what the pi4 and sim profiles resolved at 1aad186, before the B2 fallback moved into the pi4 row
 BEFORE = json.loads((Path(__file__).parent / "data" / "slam_resolved_before_pi5_split.json").read_text(encoding="utf-8"))
+# the one change since (B10): localizing starts at map_start_pose (where the map started; the origin with no
+# <map>.start.json, as for /m/x here), never at the dock
+START = {"map_start_at_dock": False, "map_start_pose": [0.0, 0.0, 0.0]}
+
+
+def before(key):
+    return {**BEFORE[key], **START} if key.endswith("/localize") else BEFORE[key]
 
 
 @pytest.mark.parametrize("key", sorted(BEFORE))
 def test_pi4_and_sim_resolve_exactly_what_they_did(key):
     profile, mode = key.split("/")
-    assert resolved(mode, capabilities(profile)) == BEFORE[key]
+    assert resolved(mode, capabilities(profile)) == before(key)
 
 
 @pytest.mark.parametrize("mode", ["mapping", "localize"])
@@ -92,7 +99,7 @@ def test_pi5_gets_the_finer_b1_slam(mode):
     assert p["scan_buffer_size"] == (10 if mode == "mapping" else 3)      # localization keeps the shipped 3
     rest = lambda d: {k: v for k, v in d.items() if k not in
                       ("max_laser_range", "map_update_interval", "scan_buffer_size", "resolution", "minimum_time_interval")}
-    assert rest(p) == rest(BEFORE[f"pi4/{mode}"])                         # nothing else differs from the Pi 4
+    assert rest(p) == rest(before(f"pi4/{mode}"))                         # nothing else differs from the Pi 4
 
 
 @pytest.mark.parametrize("name", ["slam_mapping.yaml", "slam_localization.yaml"])
@@ -109,4 +116,31 @@ def test_shipped_config_has_our_frames(name):
 def test_localization_config_can_load_a_map():                         # without these keys the map is not loaded
     with open(CONFIG / "slam_localization.yaml", encoding="utf-8") as f:
         p = yaml.safe_load(f)["slam_toolbox"]["ros__parameters"]
-    assert "map_file_name" in p and p["map_start_at_dock"] is True and p["mode"] == "localization"
+    # slam_toolbox loads no map without a start pose: the YAML has one (R2 where the map started), never the dock
+    # (that carries the last mapping scan's odometry correction over to an odometry that restarted at 0)
+    assert "map_file_name" in p and p["mode"] == "localization"
+    assert p["map_start_at_dock"] is False and p["map_start_pose"] == [0.0, 0.0, 0.0]
+
+
+def test_localize_starts_where_the_map_started(tmp_path):
+    base = str(tmp_path / "casa")
+    write_start(base, (-3.0, 0.5, 0.25))
+    assert read_start(base) == (-3.0, 0.5, 0.25)
+    p = slam_plan("localize", base, True)[0]["params"][1]
+    assert p["map_start_pose"] == [-3.0, 0.5, 0.25] and p["map_start_at_dock"] is False
+
+
+@pytest.mark.parametrize("text", [None, "", "nope", "[1, 2, 3]", '{"x": 1, "y": 2}', '{"x": 1, "y": 2, "th": NaN}',
+                                  '{"x": true, "y": 2, "th": 0}', '{"x": "1", "y": 2, "th": 0}',
+                                  '{"x": 1e9, "y": 2, "th": 0}'])
+def test_a_missing_or_bad_start_file_starts_at_the_origin(tmp_path, text):
+    base = str(tmp_path / "casa")
+    if text is not None:
+        (tmp_path / "casa.start.json").write_text(text, encoding="utf-8")
+    assert read_start(base) is None
+    p = slam_plan("localize", base, True)[0]["params"][1]
+    assert p["map_start_pose"] == [0.0, 0.0, 0.0] and p["map_start_at_dock"] is False
+
+
+def test_mapping_has_no_start_pose():
+    assert "map_start_pose" not in slam_plan("mapping", "", True)[0]["params"][1]

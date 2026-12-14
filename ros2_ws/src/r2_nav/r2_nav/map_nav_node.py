@@ -45,7 +45,7 @@ from r2_nav.modes import nav_mode
 from r2_nav.nav_core import DEFAULTS, NavConfigError, config_path, is_lidar, load_nav
 from r2_nav.navigator_node import read_pose
 from r2_nav.profile import mode_refusal, nav_settings
-from r2_nav.route_core import (SERIALIZE_OK, SERIALIZE_SERVICE, list_maps, load_route, map_base, map_name_ok,
+from r2_nav.route_core import (SERIALIZE_OK, MapStart, SERIALIZE_SERVICE, list_maps, load_route, map_base, map_name_ok,
                                parse_route, save_route)
 from r2_nav.shaping import lidar_pose, scan_points
 from r2_nav.spin import run
@@ -114,6 +114,7 @@ class MapNavNode(Node):
         self.caps = hardware_caps()
         self.mn = MapNav(map_cfg(nav["map"], self.caps, nav["goal_tolerance"]), backend="light")
         self.watch = LocalizationWatch()
+        self.start = MapStart(self.slam)   # where the map started, saved with it: localizing starts R2 there
         self.refusal = mode_refusal("patrol", self.caps, with_route=True)
 
         self.grid = None             # the full map (the match uses it; the plan a downsampled copy)
@@ -303,8 +304,9 @@ class MapNavNode(Node):
                 return
             try:
                 save_route(name, self.route)
+                self.start.save(name)
             except OSError as e:
-                self._note(f"map saved as {name}, its route not: {e.strerror}")
+                self._note(f"map saved as {name}, its route or start not: {e.strerror}")
                 return
             self.maps_t = -math.inf
             self._note(f"map saved as {name}")
@@ -336,6 +338,7 @@ class MapNavNode(Node):
         if self.saving is not None:
             self._check_save(now)
         pose = self._pose_map(now)
+        self.start.see(pose)
         loc = self.watch.state(now)
         out = self.mn.step(now, pose, loc, loc_why="" if loc == "ok" else self.watch.why)
         if out.target is not None and self.map_odom is not None:

@@ -12,6 +12,7 @@ import os
 import tempfile
 
 from r2_nav.slam_plan import MAPS_DIR, map_base, map_name_ok  # noqa: F401  (re-exported, one rule)
+from r2_nav.slam_plan import remove_start, write_start
 
 MAX_ROUTE = 50
 
@@ -71,6 +72,32 @@ class Patrol:
             return self.current()
         self._i = (self._i + 1) % len(self.points)
         return self.current()
+
+
+class MapStart:
+    """Where R2 was on the map when mapping began: the first valid map pose seen while slam maps (on the
+    droid about (0, 0, 0), the odometry starts at 0; in the simulator the room's start). Saved next to
+    the map, so localizing on it starts R2 there (slam_plan's map_start_pose)."""
+
+    def __init__(self, slam):
+        self.slam = slam
+        self.pose = None
+
+    def see(self, pose):
+        if self.slam == "mapping" and self.pose is None and pose is not None \
+                and all(math.isfinite(v) for v in pose):
+            self.pose = tuple(float(v) for v in pose)
+
+    def save(self, name, maps_dir=MAPS_DIR):
+        """With the map saved as name. Localizing: the map's own start stays. Mapping with no pose yet:
+        no start (an old one would be another map's)."""
+        if self.slam != "mapping":
+            return
+        base = map_base(name, maps_dir)
+        if self.pose is None:
+            remove_start(base)
+        else:
+            write_start(base, self.pose)
 
 
 def list_maps(maps_dir=MAPS_DIR):
