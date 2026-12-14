@@ -68,7 +68,7 @@ subscribe('/odom', 'nav_msgs/msg/Odometry', (m) => {
   P.poseAt = performance.now();
   const t = P.trail[P.trail.length - 1];
   if (!t || Math.hypot(t[0] - P.pose.x, t[1] - P.pose.y) > 0.05) { P.trail.push([P.pose.x, P.pose.y]); if (P.trail.length > 400) P.trail.shift(); }
-  $('pose').textContent = `x ${P.pose.x.toFixed(2)} · y ${P.pose.y.toFixed(2)} · ${Math.round(P.pose.th * 180 / Math.PI)}°`;
+  $('pose').textContent = `x ${formatCm(P.pose.x)} · y ${formatCm(P.pose.y)} · ${Math.round(P.pose.th * 180 / Math.PI)}°`;
 }, 100);
 subscribe('/scan', 'sensor_msgs/msg/LaserScan', (m) => {
   const lidar = Object.values(P.sensors).find((s) => s.type === 'rplidar_c1');
