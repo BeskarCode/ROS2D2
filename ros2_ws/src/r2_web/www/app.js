@@ -214,6 +214,7 @@ function addFans() {
     g.add(fan);
   });
   current.dome.add(g);
+  needsRender = true;
 }
 $('showfov').addEventListener('change', () => {
   const f = current && current.dome.getObjectByName('fans');
