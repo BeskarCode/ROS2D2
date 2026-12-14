@@ -10,7 +10,8 @@
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;    /* spacing */
   --r-s: 4px; --r: 6px; --r-l: 10px;                         /* corner radius */
   --tap: 44px;                                               /* smallest touch target */
-  --z-overlay: 50; --z-modal: 100; --z-remote: 8000; --z-offline: 9000; --z-toast: 10000;   /* layers */
+  --z-overlay: 50; --z-remote: 8000; --z-modal: 8500; --z-header: 8800; --z-offline: 9000; --z-toast: 10000;   /* layers */
+  /* the header (and its STOP) is above every window: panel.js opens them, and the Remote, under it */
   --z-raised: 2; --z-tip: 3;     /* inside their own box: a panel over a canvas, a tooltip over a board */
   --toast-bg: #1f2630; --toast-line: #3d4652; --log-time: #5c6573;
   /* the virtual controller (Remote window and phone view) */
@@ -29,7 +30,9 @@
 body { margin: 0; background: var(--bg); color: var(--text); font: var(--fs)/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
 
 /* ---- header: the two logos, the sections, the status pills (the same on every page) ---- */
-header { display: flex; align-items: center; gap: 12px; padding: 6px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; flex: none; }
+/* sticky and above every window: the STOP is always on screen and clickable, also on a long page */
+header { display: flex; align-items: center; gap: 12px; padding: 6px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; flex: none;
+         position: sticky; top: 0; background: var(--bg); z-index: var(--z-header); }
 header .brand { height: 48px; width: auto; }
 header .logo { margin-left: auto; height: 40px; width: auto; }
 @media (max-width: 600px) { header .brand { height: 34px; } header .logo { height: 30px; } }
@@ -96,11 +99,15 @@ details.howto .help, details.howto > div { margin: 6px 0 0; }
 .sectitle { font-size: var(--fs-s); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .sectitle .sub { text-transform: none; letter-spacing: 0; font-weight: 400; }
 
-/* ---- a modal with details or settings (System): the console's own, like the confirmation window ---- */
+/* ---- a window opened by panel.js: under the header (top and max-height set from it), never over it,
+        so the header's STOP stays clickable; its backdrop covers the page below the header only ---- */
+dialog.r2panel { position: fixed; z-index: var(--z-modal); left: 0; right: 0; bottom: auto; margin: 0 auto; overflow: auto; }
+.r2panel-bg { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-modal); background: rgba(1,4,9,.65); }
+
+/* ---- a window with details or settings (System, Navigation): the console's own, like the confirmation window ---- */
 dialog.r2modal { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; border-radius: 12px;
   border: 1px solid var(--line2); background: var(--panel); color: var(--text); box-shadow: 0 16px 48px rgba(0,0,0,.6); }
 dialog.r2modal[open] { display: flex; flex-direction: column; }
-dialog.r2modal::backdrop { background: rgba(1,4,9,.65); }
 dialog.r2modal > h3 { margin: 0; padding: 12px 18px; font-size: 15px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); }
 dialog.r2modal .r2modal-x { margin-left: auto; background: none; border: none; color: var(--muted); font-size: 16px; padding: 2px 6px; }
 dialog.r2modal .r2modal-x:hover { color: var(--text); }
@@ -168,7 +175,6 @@ dialog.r2modal > .body { padding: 14px 18px 18px; overflow: auto; }
 dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-radius: 12px; border: 1px solid var(--line2);
   background: var(--panel); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   box-shadow: 0 16px 48px rgba(0,0,0,.6); }
-dialog.r2dlg::backdrop { background: rgba(1,4,9,.65); }
 .r2dlg h3 { margin: 0; padding: 14px 18px; font-size: 15px; display: flex; gap: 10px; align-items: center;
   border-bottom: 1px solid var(--line); }
 .r2dlg .body { padding: 14px 18px; }
@@ -215,7 +221,7 @@ dialog.r2dlg::backdrop { background: rgba(1,4,9,.65); }
 
 /* ---- the Remote window (remote.js) ---- */
 .r2rbtn.open { color: #fff !important; background: var(--blue) !important; border-color: var(--blue) !important; }
-.r2remote { position: fixed; left: 50%; top: 110px; transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); z-index: var(--z-remote);
+.r2remote { position: fixed; left: 50%; top: calc(var(--header-bottom, 110px) + 8px); transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); z-index: var(--z-remote);
   background: var(--panel); color: var(--text); border: 1px solid var(--line2); border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,.6);
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .r2remote[hidden] { display: none; }

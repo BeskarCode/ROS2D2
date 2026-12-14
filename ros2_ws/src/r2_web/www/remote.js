@@ -14,6 +14,7 @@ import { shortcutList } from './shortcuts.js';
 import { createPadLink } from './padlink.js';
 import { closeWarning } from './padlogic.js';
 import { confirmDialog } from './dialog.js';
+import { headerBottom } from './panel.js';
 import { subscribe } from './rosbridge.js';
 import { onStop } from './stopall.js';
 
@@ -289,7 +290,7 @@ function dragByBar() {
   bar.addEventListener('pointermove', (e) => {
     if (!on) return;
     win.style.left = `${ox + e.clientX - sx}px`;
-    win.style.top = `${Math.max(0, oy + e.clientY - sy)}px`;
+    win.style.top = `${Math.max(headerBottom(), oy + e.clientY - sy)}px`;   // never over the header and its STOP
   });
   bar.addEventListener('pointerup', () => { on = false; });
 }

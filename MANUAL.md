@@ -36,7 +36,9 @@ anywhere on it.
 
 The red **STOP** after the pills is on every desktop page and never asks: it lets the Remote
 window's Navs go, cancels the go-to goal and switches the automatic mode and face tracking off. If
-something does not answer it says what, in red, and tells you to use the controller.
+something does not answer it says what, in red, and tells you to use the controller. The header
+stays at the top of the screen as you scroll, and every window (a confirmation, Settings, Details, the
+Remote) opens below it, so the STOP stays on screen and usable while any window is open.
 
 - [Console](#console)
 - [Navigation](#navigation)

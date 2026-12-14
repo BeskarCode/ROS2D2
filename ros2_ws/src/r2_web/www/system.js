@@ -11,6 +11,7 @@ import { CONNECTORS, OPTIONS, toYaml } from './boardform.js';
 import { createBoardView } from './boardview.js';
 import { publish, subscribe } from './rosbridge.js';
 import { confirmDialog } from './dialog.js';
+import { openPanel } from './panel.js';
 import { expectDown } from './offline.js';
 import {
   CAM_TEMP_ZONES, RSSI_ZONES, TELEMETRY_PERIODS, camLines, flashProgress, otaProgress, wifiRows, tuneRows, tuneText, CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, bytes, ringBands, ringFill, displayButtons, firmwareText, minMax, pct, throttleText,
@@ -147,15 +148,14 @@ export function createSystemTab() {
     camShown = b.dataset.cam;
     showCamInfo(camShown);
     showOta();
-    $('dlg-cam').showModal();
+    openPanel($('dlg-cam'), { closeOnBackdrop: true });
     loadOta();
   });
   $('dlg-cam').addEventListener('close', () => { camShown = null; });
-  // every modal: its button opens it, the × or a click outside closes it (Esc too, by itself)
-  document.querySelectorAll('#system .sysmore[data-dlg]').forEach((b) => b.addEventListener('click', () => $(b.dataset.dlg).showModal()));
+  // every window: its button opens it under the header (its STOP stays clickable), the ×, a click outside or Esc closes it
+  document.querySelectorAll('#system .sysmore[data-dlg]').forEach((b) => b.addEventListener('click', () => openPanel($(b.dataset.dlg), { closeOnBackdrop: true })));
   document.querySelectorAll('#system dialog.r2modal').forEach((d) => {
     d.querySelector('.r2modal-x').addEventListener('click', () => d.close());
-    d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   });
 
   // ---------- a dome camera's firmware over R2's WiFi (POST/GET api/domecam/ota) ----------
@@ -469,7 +469,7 @@ export function createSystemTab() {
     const showBar = busy || fw.state === 'done' || fw.state === 'failed';
     $('fw-bar').hidden = !showBar;
     $('fw-warn').hidden = !busy;
-    if (busy && !$('dlg-pico').open) $('dlg-pico').showModal();   // never flash with the progress out of sight
+    if (busy && !$('dlg-pico').open) openPanel($('dlg-pico'), { closeOnBackdrop: true });   // never flash with the progress out of sight
     if (showBar) {
       const p = fw.state === 'failed' ? 100 : flashProgress(fw.state, (Date.now() - fwStepAt) / 1000);
       $('fw-barfill').style.width = `${p}%`;

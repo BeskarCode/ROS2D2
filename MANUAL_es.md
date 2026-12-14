@@ -37,7 +37,9 @@ en la que estás, desde cualquier parte de ella.
 
 El **STOP** rojo tras las píldoras está en todas las páginas de escritorio y nunca pregunta: suelta los
 Navs de la ventana Remote, cancela el objetivo del go-to y apaga el modo automático y el seguimiento
-de caras. Si algo no responde dice qué, en rojo, y pide usar el mando.
+de caras. Si algo no responde dice qué, en rojo, y pide usar el mando. La cabecera se queda arriba
+aunque bajes por la página, y todas las ventanas (una confirmación, Settings, Details, el Remote) se
+abren debajo de ella, así que el STOP sigue a la vista y se puede pulsar con cualquier ventana abierta.
 
 - [Console](#console)
 - [Navigation](#navigation)

@@ -1,8 +1,10 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // The console's own confirmation window, instead of the browser's confirm(): same colours and
 // buttons as the rest of the console. Esc or Cancel = no; Enter or the main button = yes.
-// Its look is in console.css (.r2dlg).
+// Its look is in console.css (.r2dlg). It opens under the header (panel.js), so the header's STOP still works.
 //   if (await confirmDialog({ title, lines: ['…', '…'], ok: 'Flash', icon: 'fa-microchip', warn: '…' })) …
+
+import { openPanel } from './panel.js';
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -11,6 +13,21 @@ const el = (tag, cls, text) => {
   return e;
 };
 const icon = (name) => el('i', `fa-solid ${name}`);
+
+// open `d` under the header; `done(v)` answers once and closes it (Esc or a close from elsewhere = `no`)
+function openAnswer(d, resolve, no) {
+  let answered = false;
+  let close = null;
+  const done = (v) => {
+    if (answered) return;
+    answered = true;
+    if (close) close();
+    d.remove();
+    resolve(v);
+  };
+  close = openPanel(d, { onClose: () => done(no) });      // it adds d to the page
+  return done;
+}
 
 export function confirmDialog({ title, lines = [], warn = '', ok = 'OK', cancel = 'Cancel', icon: ic = 'fa-circle-question' }) {
   return new Promise((resolve) => {
@@ -30,12 +47,9 @@ export function confirmDialog({ title, lines = [], warn = '', ok = 'OK', cancel 
     no.type = yes.type = 'button';
     acts.append(no, yes);
     d.append(h, body, acts);
-    const done = (v) => { d.close(); d.remove(); resolve(v); };
+    const done = openAnswer(d, resolve, false);      // Esc = no
     no.addEventListener('click', () => done(false));
     yes.addEventListener('click', () => done(true));
-    d.addEventListener('cancel', (e) => { e.preventDefault(); done(false); });   // Esc
-    document.body.append(d);
-    d.showModal();
     yes.focus();
   });
 }
@@ -60,13 +74,10 @@ export function promptDialog({ title, lines = [], value = '', max = 40, ok = 'OK
     no.type = yes.type = 'button';
     acts.append(no, yes);
     d.append(h, body, acts);
-    const done = (v) => { d.close(); d.remove(); resolve(v); };
+    const done = openAnswer(d, resolve, null);       // Esc = no
     no.addEventListener('click', () => done(null));
     yes.addEventListener('click', () => done(input.value.trim() || null));
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); yes.click(); } });
-    d.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
-    document.body.append(d);
-    d.showModal();
     input.focus();
     input.select();
   });

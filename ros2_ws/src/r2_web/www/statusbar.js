@@ -10,6 +10,7 @@ import { createStopButton } from './stopbutton.js';
 import { toast } from './savekey.js';
 import { HARDWARE_URL, parseHardware, setHardware } from './hardware.js';
 import { headerParts, scanAgeOf, statusPills } from './statuspills.js';
+import { trackHeader } from './panel.js';
 
 const st = { run: null, hw: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false };
 let box = null, heartAt = 0, started = false;
@@ -91,6 +92,7 @@ function start() {
   started = true;
   buildHeader(header);
   render();
+  trackHeader();                   // --header-bottom: the Remote and the maximized views start under the header
   connect(() => { advertise(STOP_CANCEL.topic, STOP_CANCEL.type); if (!heartAt) heartAt = Date.now(); render(); });   // the shared socket; the heartbeat keeps it honest
   // the heartbeat also says how long ago the last /scan came (r2_web/heartbeat.py): the lidar pill
   // without subscribing to /scan, whose every scan rosbridge would deserialize
