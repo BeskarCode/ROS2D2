@@ -9,7 +9,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ROS2D2">
-<meta name="theme-color" content="#0d1117">
 <link rel="apple-touch-icon" href="phone-icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -27,7 +26,7 @@
   .ph-top img { height: 22px; } .ph-top img.ph-as { height: 28px; margin-right: -4px; }
   .ph-pills { flex: 1; min-width: 0; }
   .ph-stop { background: var(--red); border: none; border-radius: 10px; padding: 10px 18px; min-height: 48px; font-weight: 800;
-             letter-spacing: .08em; color: #fff; display: inline-flex; gap: 8px; align-items: center; touch-action: none; }
+             letter-spacing: .08em; color: var(--white); display: inline-flex; gap: 8px; align-items: center; touch-action: none; }
   .ph-stop:active { filter: brightness(1.25); }
   .ph-note { flex: none; margin: 8px 12px 0; padding: 8px 10px; border-radius: 8px; font-size: var(--fs-s); border: 1px solid var(--amber); color: var(--amber); }
   .ph-note[hidden] { display: none; }
@@ -43,6 +42,7 @@
   .ph-h { font-size: var(--fs-s); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 12px 0 6px; }
   .ph-h:first-child { margin-top: 0; }
   .ph-muted { color: var(--muted); font-size: var(--fs-s); }
+  .ph-muted.plain { text-transform: none; letter-spacing: 0; font-weight: 400; }
 
   /* Drive: two sticks, each with its Nav's buttons */
   .ph-drive { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 100%; align-content: center; }
@@ -111,7 +111,7 @@
       <input class="ph-find" id="ph-find" type="search" placeholder="Find: holo, song, panel…" aria-label="Find an action">
       <div class="ph-h" id="ph-favh" hidden>Favourites</div>
       <div class="ph-grid" id="ph-favs"></div>
-      <div class="ph-h">All actions <span class="ph-muted" style="text-transform:none;letter-spacing:0;font-weight:400">· hold one to make it a favourite</span></div>
+      <div class="ph-h">All actions <span class="ph-muted plain">· hold one to make it a favourite</span></div>
       <div class="ph-grid" id="ph-acts"></div>
       <p class="ph-stat ph-muted" id="ph-astat"></p>
     </section>

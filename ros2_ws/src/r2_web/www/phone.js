@@ -10,6 +10,10 @@ import { $ } from './dom.js';
 import { getJson, postJson } from './api.js';
 import { HARDWARE_URL, parseHardware } from './hardware.js';
 import { createPadLink } from './padlink.js';
+import { THEME_COLOUR } from './palette.js';
+
+// the browser bar takes its colour from the palette (a <meta> cannot use a CSS variable)
+document.head.insertAdjacentHTML('beforeend', `<meta name="theme-color" content="${THEME_COLOUR}">`);
 import { maskOf } from './padlogic.js';
 import { actionGrid, modeButtons, phonePills, stickValue } from './phonelogic.js';
 import { advertise, call, connect, publish, subscribe } from './rosbridge.js';
