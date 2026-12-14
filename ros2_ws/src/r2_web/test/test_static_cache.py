@@ -142,3 +142,14 @@ def test_index_page_served_gzipped(server):
     r, body = get(srv, "/", {"Accept-Encoding": "gzip"})
     assert r.getheader("Content-Encoding") == "gzip" and r.getheader("ETag").endswith('-gz"')
     assert gzip.decompress(body) == b"<html></html>"
+
+
+def test_gzip_failure_falls_back_to_plain_with_the_plain_etag(server, monkeypatch):
+    srv, _ = server
+
+    def boom(self, fs, st):
+        raise OSError("gone")
+    monkeypatch.setattr(Handler.gzip_cache.__class__, "get", boom)
+    r, body = get(srv, "/app.js", {"Accept-Encoding": "gzip"})
+    assert r.status == 200 and body == b"one"
+    assert r.getheader("Content-Encoding") is None and not r.getheader("ETag").endswith('-gz"')

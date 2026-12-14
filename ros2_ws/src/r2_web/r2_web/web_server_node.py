@@ -197,6 +197,7 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 body = self.gzip_cache.get(fs, st)
             except OSError:
+                self._etag = etag(st)       # served plain: the plain tag
                 return super().do_GET()
             self.send_response(200)
             self.send_header("Content-Type", self.guess_type(fs))
