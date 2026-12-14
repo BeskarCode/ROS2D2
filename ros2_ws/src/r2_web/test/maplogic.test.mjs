@@ -23,6 +23,9 @@ test('routeCommand: an empty route clears it', () => assert.equal(routeCommand([
 test('cannot save or route while localizing is not ok', () => {
   assert.deepEqual(mapActions({ loc: 'lost' }, { slam: 'localize' }), { canMap: true, canSave: false, canLocalize: true, canRoute: false });
 });
+test('mapping can always save: loc only gates goals and the route', () => {
+  assert.deepEqual(mapActions({ loc: 'lost' }, { slam: 'mapping' }), { canMap: false, canSave: true, canLocalize: true, canRoute: false });
+});
 test('mapActions: mapping and localized; slam off; nothing known yet', () => {
   assert.deepEqual(mapActions({ loc: 'ok' }, { slam: 'mapping' }), { canMap: false, canSave: true, canLocalize: true, canRoute: true });
   assert.deepEqual(mapActions({ loc: 'ok' }, { slam: 'off' }), { canMap: true, canSave: false, canLocalize: true, canRoute: false });

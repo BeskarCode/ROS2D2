@@ -220,7 +220,7 @@ qué está haciendo: *off*, *mapping*, o *localize in* y el nombre del mapa.
   va creciendo bajo la vista del suelo: el suelo libre en claro, las paredes en oscuro y lo que aún no
   ha visto, vacío. Se vuelve a dibujar cada 5 s.
 - **Save as…**: guarda el mapa con un nombre (minúsculas, cifras, `_` y `-`, hasta 32). Con él se
-  guardan la ruta de patrulla y el sitio donde empezó el mapa. Solo con R2 localizado.
+  guardan la ruta de patrulla y el sitio donde empezó el mapa. Solo mientras mapea.
 - **Localize in ▾**: elige un mapa guardado; R2 empieza donde empezó ese mapa y se encuentra en él.
 - **Map off**: sin mapa; R2 navega solo con la odometría, como antes.
 

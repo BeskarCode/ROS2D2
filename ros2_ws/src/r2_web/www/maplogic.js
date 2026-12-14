@@ -63,11 +63,12 @@ export function routeCommand(points) {
 }
 
 /** What the panel's buttons can do now. state: /map_nav/state (null: none current); slam: the
- *  answer of GET api/system/slam (null: not known yet). Saving and the route need R2 localized. */
+ *  answer of GET api/system/slam (null: not known yet). Saving is what mapping is for: always while
+ *  mapping; R2 localized (loc ok) gates only what is in map coordinates, the route. */
 export function mapActions(state, slam) {
   const mode = slam && slam.slam, known = SLAMS.includes(mode);
   const on = mode === 'mapping' || mode === 'localize', ok = !!state && state.loc === 'ok';
-  return { canMap: known && mode !== 'mapping', canSave: on && ok, canLocalize: known, canRoute: on && ok };
+  return { canMap: known && mode !== 'mapping', canSave: mode === 'mapping', canLocalize: known, canRoute: on && ok };
 }
 
 /** map_nav's state in one line: "following · point 2 of 4 · 120 cm to go", "no path: goal inside a wall". */

@@ -214,7 +214,7 @@ it is doing: *off*, *mapping*, or *localize in* and the map's name.
   grows under the floor view: free floor light, walls dark, what it has not seen yet left empty.
   It is drawn again every 5 s.
 - **Save as…**: keep the map under a name (lower-case letters, digits, `_` and `-`, up to 32). The
-  patrol route and where the map started are saved with it. Only while R2 is localized.
+  patrol route and where the map started are saved with it. Only while mapping.
 - **Localize in ▾**: pick a saved map; R2 starts where that map started and finds itself on it.
 - **Map off**: no map; R2 navigates in odometry only, as before.
 
