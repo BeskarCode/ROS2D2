@@ -13,6 +13,7 @@
 #
 #   bash docker/slam_perf.sh ~/bags/slam_cpu                  map name slam-perf, report in ~/r2-perf/
 #   bash docker/slam_perf.sh ~/bags/slam_cpu casa-perf
+#   SAMPLES=2 WARMUP=5 bash docker/slam_perf.sh ~/bags/slam_cpu     a quick check of the script itself
 #
 # Run it on the Pi with r2_ws built (r2_nav + slam_toolbox installed) and the r2d2 service running.
 # Needs pidstat (sudo apt-get install -y sysstat). The bag must last at least 150 s (3 min recommended).
@@ -20,8 +21,8 @@
 set -u
 BAG=${1:?usage: slam_perf.sh <bag> [map name]}
 NAME=${2:-slam-perf}
-SAMPLES=24                   # pidstat: 24 x 5 s = 2 min
-WARMUP=15                    # s after slam starts, before measuring
+SAMPLES=${SAMPLES:-24}       # pidstat: 24 x 5 s = 2 min
+WARMUP=${WARMUP:-15}         # s after slam starts, before measuring
 SLAM_DOMAIN=78
 LIVE_DOMAIN=2
 OUT=${OUT:-$HOME/r2-perf}
@@ -29,6 +30,21 @@ STAMP=$(date +%Y%m%d-%H%M)
 REPORT=$OUT/$STAMP-slam.md
 TMP=$(mktemp -d)
 mkdir -p "$OUT" "$HOME/.config/ros2d2/maps"
+PLAY="" LAUNCH=""            # the bag player's and the slam launch's sessions (setsid): what we stop
+
+stop_phase() {               # the bag and slam of the running phase, and nothing else
+    [ -n "$LAUNCH$PLAY" ] || return 0
+    kill -INT -- ${LAUNCH:+-$LAUNCH} ${PLAY:+-$PLAY} 2>/dev/null; sleep 4
+    kill -KILL -- ${LAUNCH:+-$LAUNCH} ${PLAY:+-$PLAY} 2>/dev/null
+    PLAY="" LAUNCH=""
+}
+cleanup() {
+    stop_phase
+    local j; j=$(jobs -p); [ -n "$j" ] && kill $j 2>/dev/null   # pidstat, topic hz/echo, tf_rate
+    rm -rf "$TMP"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM     # the EXIT trap cleans up
 
 command -v pidstat >/dev/null || { echo "pidstat is missing: sudo apt-get install -y sysstat"; exit 1; }
 DISTRO=${ROS_DISTRO:-$(ls /opt/ros | head -1)}
@@ -82,14 +98,17 @@ phase() {   # $1 = mapping | localize
     mkdir -p "$d"
     echo "== $mode: bag + slam in domain $SLAM_DOMAIN"
     ROS_DOMAIN_ID=$SLAM_DOMAIN setsid ros2 bag play "$BAG" --clock > "$d/play.log" 2>&1 &
-    local play=$!
+    PLAY=$!
     local args=(slam:=$mode use_sim_time:=true)
     [ "$mode" = localize ] && args+=(map:=$NAME)
     ROS_DOMAIN_ID=$SLAM_DOMAIN setsid ros2 launch r2_nav slam.launch.py "${args[@]}" > "$d/slam.log" 2>&1 &
-    local launch=$!
+    LAUNCH=$!
     local pid=""
-    for _ in $(seq 30); do pid=$(pgrep -d, -f "^[^ ]*/lib/slam_toolbox/") && break; sleep 1; done
-    if [ -z "$pid" ]; then echo "slam_toolbox did not start: $d/slam.log"; tail -5 "$d/slam.log"; return 1; fi
+    # only the slam_toolbox of our launch's session, never one of the live stack
+    for _ in $(seq 30); do pid=$(pgrep -d, -s "$LAUNCH" -f "^[^ ]*/lib/slam_toolbox/") && break; sleep 1; done
+    if [ -z "$pid" ]; then
+        echo "slam_toolbox did not start: $d/slam.log"; tail -5 "$d/slam.log"; stop_phase; return 1
+    fi
     sleep $WARMUP
     LC_ALL=C pidstat -u -r -h -p "$pid" 5 $SAMPLES > "$d/pidstat.txt" &
     local ps=$!
@@ -97,20 +116,20 @@ phase() {   # $1 = mapping | localize
         ROS_DOMAIN_ID=$LIVE_DOMAIN timeout $secs ros2 topic hz "$t" > "$d/hz$(echo $t | tr / _).txt" 2>&1 &
     done
     ROS_DOMAIN_ID=$LIVE_DOMAIN timeout $secs ros2 topic echo /nav/state --field data > "$d/navstate.txt" 2>&1 &
-    tf_rate 60 > "$d/tf.txt" &
+    tf_rate $(( secs < 60 ? secs : 60 )) > "$d/tf.txt" &
     : > "$d/mem.txt"
-    for _ in $(seq $(( secs / 30 + 1 ))); do
+    for _ in $(seq $(( (secs + 29) / 30 ))); do
         awk '/MemAvailable/ {a = $2} /SwapTotal/ {t = $2} /SwapFree/ {f = $2}
              END {printf "%s MemAvailable %d MB, swap used %d MB\n", strftime("%T"), a / 1024, (t - f) / 1024}' \
             /proc/meminfo >> "$d/mem.txt"
-        sleep 30
+        sleep $(( secs < 30 ? secs : 30 ))
     done
     wait $ps
     if [ "$mode" = mapping ]; then
         ROS_DOMAIN_ID=$SLAM_DOMAIN timeout 30 ros2 service call /slam_toolbox/serialize_map \
             slam_toolbox/srv/SerializePoseGraph "{filename: '$HOME/.config/ros2d2/maps/$NAME'}" > "$d/serialize.txt" 2>&1
     fi
-    kill -INT -- -$launch -$play 2>/dev/null; sleep 4; kill -KILL -- -$launch -$play 2>/dev/null
+    stop_phase
     wait 2>/dev/null
     {
         echo "### $mode"
@@ -135,13 +154,17 @@ phase() {   # $1 = mapping | localize
          "r2_ws $(grep commit "$HOME/r2_ws/VERSION" 2>/dev/null), bag $BAG, map $NAME"
     echo
 } > "$REPORT"
-phase mapping
-phase localize
+# never localize on a map left by an earlier run: mapping writes it again, or we stop
+rm -f "$HOME/.config/ros2d2/maps/$NAME".posegraph "$HOME/.config/ros2d2/maps/$NAME".data
+phase mapping || exit 1
+if [ ! -s "$HOME/.config/ros2d2/maps/$NAME.posegraph" ]; then
+    echo "mapping saved no map ($HOME/.config/ros2d2/maps/$NAME): no localize phase"; cat "$REPORT"; exit 1
+fi
+phase localize || exit 1
 {
     echo "### at the end"
     echo '```'; free -m; echo '```'
     echo "- get_throttled: $(vc get_throttled), $(vc measure_temp)"
 } >> "$REPORT"
 for m in mapping localize; do cp "$TMP/$m/pidstat.txt" "$OUT/$STAMP-slam-$m-pidstat.txt" 2>/dev/null; done
-rm -rf "$TMP"
 cat "$REPORT"
