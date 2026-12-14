@@ -12,6 +12,13 @@ export function formatCm(m, { none = NONE } = {}) {
   return Math.abs(cm) < 10 ? `${Math.round(cm * 10) / 10} cm` : `${Math.round(cm)} cm`;
 }
 
+/** Like formatCm, but a value that is not a whole cm keeps one decimal ('12.5 cm', '13 cm'): for 0.5 cm steps. */
+export function formatCmHalf(m, { none = NONE } = {}) {
+  if (bad(m)) return none;
+  const cm = Math.round(m * 1000) / 10;
+  return Number.isInteger(cm) ? formatCm(m) : `${cm} cm`;
+}
+
 /** A speed given in m/s, as text in cm/s ('15 cm/s'). */
 export function formatCmPerS(mps) {
   return bad(mps) ? NONE : `${Math.round(mps * 100)} cm/s`;

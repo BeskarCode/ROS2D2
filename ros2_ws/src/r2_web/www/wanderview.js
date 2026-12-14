@@ -1,11 +1,11 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // Navigation page: what Patrol and Free roam's head (the wander node, /wander/state) shows. Pure: node --test.
+import { formatCm } from './units.js';
 
 const HEAD = { walk: 'walking', look: 'looking around', greet: 'saying hello', turn_away: 'turning away' };
 
 /** Patrol's circle round where it started, in pixels: {cx, cy, r}, or null (Free roam, no start yet).
  *  toPx(x, y) -> [px, py] and toLen(metres) -> px are the map's. */
-import { formatCm } from './units.js';
 export function radiusCircle(st, toPx, toLen) {
   if (!st || st.mode !== 'patrol' || !Array.isArray(st.start) || !st.radius) return null;
   const [cx, cy] = toPx(st.start[0], st.start[1]);

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { formatCm, formatCmPerS, uiScale, toUi, fromUi } from '../www/units.js';
+import { formatCm, formatCmHalf, formatCmPerS, uiScale, toUi, fromUi } from '../www/units.js';
 import { FIELDS, toNavYaml } from '../www/navsettings.js';
 
 const WWW = new URL('../www/', import.meta.url);
@@ -31,6 +31,10 @@ test('formatCm', () => {
   assert.equal(formatCm(0), '0 cm'); assert.equal(formatCm(0.05), '5 cm');
   assert.equal(formatCm(null), '—'); assert.equal(formatCm(undefined), '—'); assert.equal(formatCm(NaN), '—');
   assert.equal(formatCm(Infinity, { none: 'nothing in range' }), 'nothing in range');
+});
+test('formatCmHalf keeps a half cm', () => {
+  assert.equal(formatCmHalf(0.125), '12.5 cm'); assert.equal(formatCmHalf(0.13), '13 cm'); assert.equal(formatCmHalf(0.035), '3.5 cm');
+  assert.equal(formatCmHalf(0.5), '50 cm'); assert.equal(formatCmHalf(null), '—');
 });
 test('every nav slider round-trips through cm', () => {
   for (const f of FIELDS.filter((x) => uiScale(x.unit).factor !== 1))

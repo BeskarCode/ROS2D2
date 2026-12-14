@@ -7,7 +7,7 @@ import { getJson, postJson, poll } from './api.js';
 import { toast } from './savekey.js';
 import { MODELS } from './models.js';
 import { call, publish, subscribe, unsubscribe } from './rosbridge.js';
-import { formatCm } from './units.js';
+import { formatCm, formatCmHalf } from './units.js';
 import { createSensorMap } from './sensormap.js';
 import { piClock, rangesOf, stampOf } from './piclock.js';   // piClock.late: how long a message took to get here
 import { createSensorView3d } from './sensorview3d.js';
@@ -363,8 +363,8 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
     yaw_deg: (v) => sideText(v),
     pitch_deg: (v) => (v ? `${Math.round(v)}° down` : 'level'),
     fov_deg: (v) => `${Math.round(v)}°`,
-    range_max: (v) => formatCm(v),
-    z: (v) => formatCm(v),
+    range_max: formatCm,
+    z: formatCmHalf,
     stop_distance: (v) => (v ? formatCm(v) : 'never'),
   };
   function pinSelect(s, pin, used) {
@@ -385,8 +385,8 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       `<div class="pins">${PINS[s.type].map((p) => pinSelect(s, p, used)).join('')}</div></div>`;
   }
 
-  const posText = (s) => `${formatCm(Math.abs(s.x))} ${s.x >= 0 ? 'ahead' : 'behind'}, ` +
-    `${formatCm(Math.abs(s.y))} ${s.y >= 0 ? 'left' : 'right'} — drag it on the map`;
+  const posText = (s) => `${formatCmHalf(Math.abs(s.x))} ${s.x >= 0 ? 'ahead' : 'behind'}, ` +
+    `${formatCmHalf(Math.abs(s.y))} ${s.y >= 0 ? 'left' : 'right'} — drag it on the map`;
 
   function renderList() {
     const box = $('slist');
