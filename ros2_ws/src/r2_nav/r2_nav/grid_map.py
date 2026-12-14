@@ -1,0 +1,81 @@
+"""Occupancy grid core: cell/world conversion, downsampling and inflation.
+
+Pure module (numpy only, no rclpy). Cells follow OccupancyGrid.data:
+row-major, row 0 at the map origin, values -1 unknown, 0..100 occupancy.
+"""
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+OCCUPIED_AT = 65
+FREE_BELOW = 25
+UNKNOWN = -1
+
+
+@dataclass(frozen=True, eq=False)
+class GridMap:
+    width: int
+    height: int
+    resolution: float
+    origin_x: float
+    origin_y: float
+    cells: np.ndarray  # int8, shape (height, width)
+
+    @classmethod
+    def from_fields(cls, width, height, resolution, origin_x, origin_y, data):
+        cells = np.asarray(data, dtype=np.int8).reshape(height, width)
+        return cls(int(width), int(height), float(resolution),
+                   float(origin_x), float(origin_y), cells)
+
+    def to_cell(self, x, y):
+        """World (x, y) -> (row, col), or None when outside the map."""
+        col = math.floor((x - self.origin_x) / self.resolution)
+        row = math.floor((y - self.origin_y) / self.resolution)
+        if 0 <= row < self.height and 0 <= col < self.width:
+            return row, col
+        return None
+
+    def to_world(self, row, col):
+        """Centre of the cell (row, col) in world coordinates."""
+        return (self.origin_x + (col + 0.5) * self.resolution,
+                self.origin_y + (row + 0.5) * self.resolution)
+
+    def downsample(self, factor):
+        """Coarser grid: a block is occupied if any cell is, else unknown if
+        any cell is, else free. Edge cells that do not fill a block are dropped."""
+        if factor < 1:
+            raise ValueError("factor must be >= 1")
+        h, w = self.height // factor, self.width // factor
+        c = self.cells[:h * factor, :w * factor]
+        blocks = c.reshape(h, factor, w, factor)
+        occupied = (blocks >= OCCUPIED_AT).any(axis=(1, 3))
+        unknown = (blocks == UNKNOWN).any(axis=(1, 3))
+        out = np.zeros((h, w), dtype=np.int8)
+        out[unknown] = UNKNOWN
+        out[occupied] = 100
+        return GridMap(w, h, self.resolution * factor,
+                       self.origin_x, self.origin_y, out)
+
+
+def blocked_mask(grid, radius_m, unknown_blocked=True):
+    """Bool (H, W) mask, True = the robot centre cannot be there.
+
+    Occupied cells are dilated with a disc of ceil(radius_m / resolution) cells;
+    unknown cells are blocked too when unknown_blocked (not dilated).
+    """
+    cells = grid.cells
+    occupied = cells >= OCCUPIED_AT
+    r = int(math.ceil(radius_m / grid.resolution - 1e-9)) if radius_m > 0 else 0
+    out = occupied.copy()
+    if r > 0:
+        h, w = occupied.shape
+        pad = np.zeros((h + 2 * r, w + 2 * r), dtype=bool)
+        pad[r:r + h, r:r + w] = occupied
+        for dy in range(-r, r + 1):
+            span = int(math.floor(math.sqrt(r * r - dy * dy)))
+            for dx in range(-span, span + 1):
+                out |= pad[r + dy:r + dy + h, r + dx:r + dx + w]
+    if unknown_blocked:
+        out |= cells == UNKNOWN
+    return out
