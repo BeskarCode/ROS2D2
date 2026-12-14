@@ -3,6 +3,8 @@
 // Draws the room (in simulation), the droid at its pose, the safety circle, each distance
 // sensor's beam as long as its reading, the lidar's points, the goal, the chosen heading and
 // the trail. Click the floor = goal; drag an obstacle = move it; right-click = remove it.
+// Draws only when something it shows changed (drawkeys.js), or after redraw().
+import { sameFrame } from './drawkeys.js';
 import { R2, freeText, lidarPointColours, splitScan } from './sensormath.js';
 import { radiusCircle } from './wanderview.js';
 import { SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
@@ -13,7 +15,8 @@ const rad = (d) => d * Math.PI / 180;
 export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
   const g = cv.getContext('2d');
   let view = { x0: -3.2, x1: 3.2, y0: -2.13, y1: 2.13 };
-  let last = null;
+  let last = null;                       // the frame on screen
+  let stale = true, drawnW = 0, drawnH = 0; // stale: draw the next frame even if it is the same
   const S = () => cv.width / (view.x1 - view.x0);
   const P = (x, y) => [(x - view.x0) * S(), (view.y1 - y) * S()];
   const W = (px, py) => [view.x0 + px / S(), view.y1 - py / S()];
@@ -29,6 +32,8 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
                                   pose.y + f * Math.sin(pose.th) + l * Math.cos(pose.th)];
 
   function draw(st) {
+    if (!stale && cv.width === drawnW && cv.height === drawnH && sameFrame(last, st)) return;
+    stale = false; drawnW = cv.width; drawnH = cv.height;
     last = st;
     fit(st.world);
     g.clearRect(0, 0, cv.width, cv.height);
@@ -144,6 +149,7 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     if (!drag) return;
     const [x, y] = evW(e);
     drag.x = x; drag.y = y; moved = true;
+    stale = true;                        // moved here, in the world on screen: show it now
     onMove(drag.id, x, y, false);
   });
   cv.addEventListener('pointerup', (e) => {
@@ -151,5 +157,5 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     else if (!drag && e.button === 0) onGoal(...evW(e));
     drag = null;
   });
-  return { draw };
+  return { draw, redraw: () => { stale = true; } };
 }

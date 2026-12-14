@@ -2,19 +2,23 @@
 // 3D view of the Navigation page: the droid (either model) moving in the odom frame, the room
 // and its obstacles (in simulation), the lidar's point cloud at its height, each distance
 // sensor as a cone as long as what it reads (red inside its stop distance), the safety ring,
-// the goal and the heading the navigator chose. Draws only when something changed.
+// the goal and the heading the navigator chose. Draws only when something changed; the point cloud
+// and the cones are made once and updated in place (no new geometry for each scan or reading).
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { loadModelMetres } from './models.js';
 import { textSprite } from './label3d.js';
 import { freeText, lidarPointColours, splitScan } from './sensormath.js';
-import { applyPixelRatio, renderSettings } from './hardware.js';
+import { applyPixelRatio, onHardware, renderSettings } from './hardware.js';
+import { sameRef } from './drawkeys.js';
 import { CANVAS, SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
 
 const COL = SENSOR_COLOURS;
 const rad = (d) => d * Math.PI / 180;
 // odom/base_link (x forward, y left, z up) -> three.js (X left, Y up, Z forward)
 const V = (x, y, z) => new THREE.Vector3(y, z, x);
+// room for this many lidar points per colour; doubled when a scan does not fit
+export const MAX_POINTS = 2048;
 
 export function createNavView3d(container) {
   container.textContent = '';
@@ -38,12 +42,14 @@ export function createNavView3d(container) {
 
   const room = new THREE.Group(); scene.add(room);
   const droid = new THREE.Group(); scene.add(droid);       // at the pose; children in base_link
-  const mounted = new THREE.Group(); droid.add(mounted);   // sensor cones, rebuilt with the readings
+  const mounted = new THREE.Group(); droid.add(mounted);   // sensor cones, made again only with a new sensors list
   const world = new THREE.Group(); scene.add(world);       // point cloud, goal, arrow (odom)
   let model = null, dirty = true;
-  let keys = { world: '', readings: null, scan: null, goal: '', model: '', radius: -1, free: null, arrow: null };
+  let keys = { worldRef: undefined, world: '', sensors: null, readings: null, stops: null, scan: null, cloudSensors: null,
+    cloudRadius: null, goal: '', model: '', radius: -1, free: null, arrow: null };
   const opts = { follow: true, room: true };
   orbit.addEventListener('change', () => { dirty = true; });
+  onHardware(() => { dirty = true; });   // a new pixel ratio (applyPixelRatio) clears the canvas: draw it again
 
   function dispose(g) { g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose?.(); }); g.clear(); }
 
@@ -68,51 +74,96 @@ export function createNavView3d(container) {
     }
   }
 
-  function buildCones(sensors, readings, stops) {
-    dispose(mounted);
+  // one cone per distance sensor (name -> mesh), 1 m long: a reading only scales and colours it
+  const cones = new Map();
+  function buildCones(sensors) {
+    for (const m of cones.values()) { mounted.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    cones.clear();
     for (const [name, s] of Object.entries(sensors)) {
       if (s.type === 'rplidar_c1') continue;
-      const d = readings[name], stop = stops[name] || 0;
-      const L = d ?? Math.min(s.range_max, 1.5), r = Math.tan(rad(s.fov_deg / 2)) * L;
-      const geo = new THREE.ConeGeometry(r, L, 24, 1, true);
-      geo.translate(0, -L / 2, 0);
-      const hot = d != null && stop && d < stop;
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: hot ? STATE_COLOURS.bad : COL[s.type], transparent: true,
-        opacity: d != null ? 0.3 : 0.08, side: THREE.DoubleSide, depthWrite: false, clippingPlanes: [floor] }));
+      const geo = new THREE.ConeGeometry(Math.tan(rad(s.fov_deg / 2)), 1, 24, 1, true);
+      geo.translate(0, -0.5, 0);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, clippingPlanes: [floor] }));
       const p = rad(s.pitch_deg), y = rad(s.yaw_deg);
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), V(Math.cos(p) * Math.cos(y), Math.cos(p) * Math.sin(y), -Math.sin(p)).normalize());
       m.position.copy(V(s.x, s.y, s.z));
       mounted.add(m);
+      cones.set(name, m);
+    }
+  }
+  // each cone as long as what it reads (red inside its stop distance), faint while it reads nothing
+  function updateCones(sensors, readings, stops) {
+    for (const [name, m] of cones) {
+      const s = sensors[name], d = readings[name], stop = stops[name] || 0;
+      m.scale.setScalar(Math.max(d ?? Math.min(s.range_max, 1.5), 1e-4));   // the radius grows with the length
+      m.material.color.set(d != null && stop && d < stop ? STATE_COLOURS.bad : COL[s.type]);
+      m.material.opacity = d != null ? 0.3 : 0.08;
     }
   }
 
-  function buildWorld(st, lidarZ) {
-    dispose(world);
-    // the lidar's points: its card's colours, outside / inside the safety circle
-    const pts = splitScan(st.scan, st.pose, st.radius), pc = lidarPointColours(st.sensors);
-    for (const [list, colour] of [[pts.outside, pc.far], [pts.inside, pc.near]]) {
-      if (!list.length) continue;
-      const pos = new Float32Array(list.flatMap(([x, y]) => [y, lidarZ, x]));
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      world.add(new THREE.Points(g, new THREE.PointsMaterial({ color: colour, size: 0.05 })));
-    }
-    if (st.goal) {
-      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 8), new THREE.MeshBasicMaterial({ color: STATE_COLOURS.ok }));
-      f.position.copy(V(st.goal[0], st.goal[1], 0.3));
-      world.add(f);
-    }
+  // the lidar's points: two clouds (outside / inside the safety circle) made once, refilled with each scan
+  function cloudGeometry(cap) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setDrawRange(0, 0);
+    return g;
   }
+  const clouds = [0, 1].map(() => {
+    const c = new THREE.Points(cloudGeometry(MAX_POINTS), new THREE.PointsMaterial({ size: 0.05 }));
+    c.frustumCulled = false;             // its bounds change with every scan
+    c.userData.cap = MAX_POINTS;
+    world.add(c);
+    return c;
+  });
+  function fillCloud(c, list, colour, lidarZ) {
+    if (list.length > c.userData.cap) {
+      let cap = c.userData.cap;
+      while (cap < list.length) cap *= 2;
+      c.geometry.dispose();
+      c.geometry = cloudGeometry(cap);
+      c.userData.cap = cap;
+    }
+    const pos = c.geometry.attributes.position, a = pos.array;
+    for (let i = 0; i < list.length; i++) { a[3 * i] = list[i][1]; a[3 * i + 1] = lidarZ; a[3 * i + 2] = list[i][0]; }
+    pos.needsUpdate = true;
+    c.geometry.setDrawRange(0, list.length);
+    c.material.color.set(colour);
+  }
+  function updateCloud(st, lidarZ) {
+    const pts = splitScan(st.scan, st.pose, st.radius), pc = lidarPointColours(st.sensors);
+    fillCloud(clouds[0], pts.outside, pc.far, lidarZ);
+    fillCloud(clouds[1], pts.inside, pc.near, lidarZ);
+  }
+  // the goal's flag, moved or hidden
+  const goalFlag = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 8), new THREE.MeshBasicMaterial({ color: STATE_COLOURS.ok }));
+  goalFlag.visible = false;
+  world.add(goalFlag);
 
   let arrow = null, ring = null, freeRing = null;
   function draw(st) {
     if (!st.pose) return;
     const lidar = Object.values(st.sensors).find((s) => s.type === 'rplidar_c1');
-    const wk = st.world ? JSON.stringify([st.world.room, st.world.obstacles]) : '';
-    if (wk !== keys.world || opts.room !== keys.room) { keys.world = wk; keys.room = opts.room; buildRoom(opts.room ? st.world : null); dirty = true; }
-    if (st.readings !== keys.readings) { keys.readings = st.readings; buildCones(st.sensors, st.readings, st.stops); dirty = true; }
+    // the room: each /sim/world is a new object (once a second, and after each change); built again only if it differs
+    if (st.world !== keys.worldRef || opts.room !== keys.room) {
+      keys.worldRef = st.world;
+      const wk = st.world ? JSON.stringify([st.world.room, st.world.obstacles]) : '';
+      if (wk !== keys.world || opts.room !== keys.room) { keys.world = wk; keys.room = opts.room; buildRoom(opts.room ? st.world : null); dirty = true; }
+    }
+    if (st.sensors !== keys.sensors) { keys.sensors = st.sensors; keys.readings = null; buildCones(st.sensors); }
+    if (!sameRef(st.readings, keys.readings) || !sameRef(st.stops, keys.stops)) {
+      keys.readings = st.readings; keys.stops = st.stops; updateCones(st.sensors, st.readings, st.stops); dirty = true;
+    }
+    if (!sameRef(st.scan, keys.scan) || st.sensors !== keys.cloudSensors || st.radius !== keys.cloudRadius) {
+      keys.scan = st.scan; keys.cloudSensors = st.sensors; keys.cloudRadius = st.radius;
+      updateCloud(st, lidar ? lidar.z : 0.1); dirty = true;
+    }
     const gk = JSON.stringify(st.goal);
-    if (st.scan !== keys.scan || gk !== keys.goal) { keys.scan = st.scan; keys.goal = gk; buildWorld(st, lidar ? lidar.z : 0.1); dirty = true; }
+    if (gk !== keys.goal) {
+      keys.goal = gk;
+      goalFlag.visible = !!st.goal;
+      if (st.goal) goalFlag.position.copy(V(st.goal[0], st.goal[1], 0.3));
+      dirty = true;
+    }
     // the droid at its (interpolated) pose
     const { x, y, th } = st.pose;
     if (droid.position.x !== y || droid.position.z !== x || droid.rotation.y !== th) {

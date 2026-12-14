@@ -206,6 +206,8 @@ const map = createNavMap($('map'), {
     if (done || now - moveTimer > 100) { moveTimer = now; worldCmd({ op: 'move', id, x, y }); }
   },
 });
+// the map draws only when its frame changed (navmap.js); the beams and the trail switches redraw it at once
+for (const id of ['rays', 'trail']) $(id).addEventListener('change', () => map.redraw());
 $('cancel').onclick = () => { publish('/nav/cancel', 'std_msgs/msg/Empty', {}); addLine('· goal cancelled', 'info'); };
 $('reset').onclick = async () => {
   if (!(await confirmDialog(CONFIRM.resetRoom))) return;
@@ -310,6 +312,7 @@ function addLine(text, cls) {
 }
 
 // ---------- drawing: at the screen's rate, R2 sliding between the 10 Hz poses ----------
+// (each view draws again only when its frame changed: drawkeys.js)
 // the free circle only while the lidar is talking
 // Telemetry is only valid while it is current. Each message is checked as it arrives: how long it
 // took to get here, by its stamp against the Pi's clock (piclock.js). One that took over 0.5 s
