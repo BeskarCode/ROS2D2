@@ -49,3 +49,19 @@ Budget (Pi 4): mapping ≤ 40 % mean, p95 ≤ 80 %; localizing ≤ 25 %; MemAvai
 RSS is ~80 MB. `get_throttled` 0x0, 46-48 °C. The pi4 row now has `planner_downsample: 1`, so the planning
 grid stays at 0.10 m. Still to do on the droid: 5 + 5 min live with the real lidar (its scans are denser
 than the simulator's 360 rays, so the CPU can be higher).
+
+## slam_toolbox on the Pi 5 (plan 03 B2, 2026-12-14)
+
+Same method and the same simulator bag as the Pi 4, on the Pi 5 (Jazzy, slam_toolbox 2.8.5, 7.9 GB, profile
+`pi5_8gb`, r2_ws at 5533d55). The live stack was in state A (no lidar, Mega or Pico, autonomous mode off).
+Nav2 is not measured yet (plan 03 B12).
+
+| settings (pi5_8gb row) | mapping mean / p95 | localizing mean / p95 | MemAvailable min | swap | map->odom | /nav/state, /odom |
+|---|---|---|---|---|---|---|
+| 0.05 m, 0.2 s, buffer 10, max range 8, update 5 s (B1) | 2.4 / 4.4 | 7.7 / 14.0 | 6742 MB | 0 | 20 Hz | 10 / 20 Hz |
+
+Budget (Pi 5): mapping ≤ 40 %, localizing ≤ 25 %, MemAvailable ≥ 2 GB: well inside, no fallback needed.
+slam_toolbox's RSS is ~42 MB, 47.7 °C. `get_throttled` was 0x50000 (under-voltage and throttling *have
+occurred* since boot): the Pi 5's known power supply, not slam. The slam settings are now per profile:
+the Pi 4's fallback (max range 6, map update 20 s, mapping buffer 5) lives in its `hardware.py` row, and the
+shared `slam_*.yaml` are back to B1's values, which the Pi 5 uses.
