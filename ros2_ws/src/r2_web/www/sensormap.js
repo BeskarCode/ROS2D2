@@ -2,6 +2,7 @@
 // Top-down map of the droid and its sensors, in metres, front up (SVG). Sensors and the
 // test object are dragged with the mouse; they never leave the view (one outside after
 // zooming in is drawn on the edge, where it can be picked up again).
+import { formatCm } from './units.js';
 import { R2, TYPES, blindSectorsBase, freeText, isLidar, lidarPointColours, reach, toMap, fromMap } from './sensormath.js';
 
 const rad = (d) => d * Math.PI / 180;
@@ -37,7 +38,7 @@ export function createSensorMap(svg, { onMove, onSelect, onObject, onHover = () 
     let o = '';
     for (let m = 0.5; m <= Math.min(v * 1.5, 12); m += 0.5) {
       o += `<circle r="${m}" fill="none" stroke="#1f2630" stroke-width="${sw}"/>`;
-      if (Math.abs(m % 1) < 1e-9) o += `<text x="${m * 0.71 + sw * 3}" y="${-m * 0.71}" fill="#4a5361" font-size="${v / 28}">${m} m</text>`;
+      if (Math.abs(m % 1) < 1e-9) o += `<text x="${m * 0.71 + sw * 3}" y="${-m * 0.71}" fill="#4a5361" font-size="${v / 28}">${formatCm(m)}</text>`;
     }
     const shown = (s) => !(state.hidden && state.hidden.has(s.name));
     for (const s of state.sensors.filter(shown)) {

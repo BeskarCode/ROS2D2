@@ -16,7 +16,7 @@ test('the Pico pill', () => {
 
 test('a sensor card in the simulation', () => {
   assert.deepEqual(sensorBadge('tof_front', null, null, 0, true), { cls: 'sim', text: 'simulated' });
-  assert.deepEqual(sensorBadge('tof_front', null, { range: 0.42, ageMs: 100 }, 0, true), { cls: 'sim', text: 'simulated · 0.42 m' });
+  assert.deepEqual(sensorBadge('tof_front', null, { range: 0.42, ageMs: 100 }, 0, true), { cls: 'sim', text: 'simulated · 42 cm' });
 });
 
 test('a sensor card with no bridge or no Pico', () => {
@@ -30,7 +30,7 @@ test('a sensor card from the Pico', () => {
   const st = up({ a: 'not_responding', b: 'waiting', c: 'ok' });
   assert.deepEqual(sensorBadge('a', st, null, 100, false), { cls: 'off', text: 'not responding' });
   assert.deepEqual(sensorBadge('b', st, null, 100, false), { cls: 'wait', text: 'starting…' });
-  assert.deepEqual(sensorBadge('c', st, { range: 0.42, ageMs: 100 }, 100, false), { cls: 'ok', text: '0.42 m' });
+  assert.deepEqual(sensorBadge('c', st, { range: 0.42, ageMs: 100 }, 100, false), { cls: 'ok', text: '42 cm' });
   assert.deepEqual(sensorBadge('c', st, { range: Infinity, ageMs: 100 }, 100, false), { cls: 'ok', text: 'nothing in range' });
   assert.deepEqual(sensorBadge('c', st, { range: 0.42, ageMs: 900 }, 100, false), { cls: 'wait', text: 'no reading' });
   assert.deepEqual(sensorBadge('c', st, null, 100, false), { cls: 'wait', text: 'no reading' });

@@ -9,9 +9,10 @@ import { CONNECTOR_NAMES, LONG_PRESS_MS, fbPixels, isLive, ledsOf, pixelColor, p
 import { rangesOf } from './piclock.js';
 import { advertise, publish, subscribe, unsubscribe } from './rosbridge.js';
 import { sensorColour } from './sensormath.js';
+import { formatCm } from './units.js';
 
 const ASK_MS = 2000;
-const metres = (m) => (m === undefined ? '—' : m === Infinity ? 'nothing' : `${m.toFixed(2)} m`);
+const metres = (m) => (m === undefined ? '—' : formatCm(m, { none: 'nothing' }));
 
 // The board drawn to scale from the PCB (80 x 90 mm, origin top left, KiCad coordinates in mm):
 // each part sits where it is on the real board, the display at its real size.

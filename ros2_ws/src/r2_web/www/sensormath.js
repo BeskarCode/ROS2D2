@@ -4,6 +4,7 @@
 // x forward, y left, z up; yaw_deg + = left, pitch_deg + = down.
 // Screens never show signs: sideText() says "30° left".
 
+import { formatCm } from './units.js';
 import { LIDAR_POINTS, SENSOR_COLOURS, SENSOR_PALETTE } from './palette.js';
 export const R2 = {
   bodyR: 0.2286,     // 18" body
@@ -84,7 +85,7 @@ export function inRobot(x, y) {
  * null with no points. Points on the droid itself (body, feet: its own reflections) are skipped.
  * points: [[x, y], ...] in base_link.
  */
-export const freeText = (r) => `${Math.round(r * 100)} cm free`;
+export const freeText = (r) => `${formatCm(r)} free`;
 
 export function freeRadius(points) {
   const n = nearestPoint(points);

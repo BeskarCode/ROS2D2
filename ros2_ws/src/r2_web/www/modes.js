@@ -12,6 +12,7 @@ import { toast } from './savekey.js';
 import { publish, subscribe } from './rosbridge.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
 import { comeLabel } from './wanderview.js';
+import { formatCm, formatCmPerS } from './units.js';
 import { COMBOS, COME_LIMITS, GESTURE_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, losesAction, pickToColor, toYaml } from './modesform.js';
 import { ACTION_KINDS, GESTURES, GESTURE_LABELS, actionOf, actionText, gestureComboChoices, gestureView } from './gestureview.js';
 
@@ -19,17 +20,17 @@ const FOLLOW_SLIDERS = [
   // key, label, icon, min, max, step, how it reads
   ['hue_tol', 'hue margin', 'fa-palette', 2, 40, 1, (v) => `±${v}`],
   ['light_tol', 'light margin', 'fa-sun', 10, 120, 1, (v) => `±${v}`],
-  ['distance', 'distance', 'fa-ruler-horizontal', 0.8, 4, 0.1, (v) => `${v.toFixed(1)} m`],
-  ['max_speed', 'max speed', 'fa-gauge-high', 0.05, 0.4, 0.05, (v) => `${v.toFixed(2)} m/s`],
+  ['distance', 'distance', 'fa-ruler-horizontal', 0.8, 4, 0.1, formatCm],
+  ['max_speed', 'max speed', 'fa-gauge-high', 0.05, 0.4, 0.05, formatCmPerS],
   ['search_s', 'search time', 'fa-magnifying-glass', 0, 20, 1, (v) => `${v} s`],
 ];
 const COME_SLIDERS = [
   // key, label, icon, step, how it reads (min and max are COME_LIMITS')
   ['stare_s', 'stare time', 'fa-eye', 0.5, (v) => `${v.toFixed(1)} s`],
   ['cooldown_s', 'wait to be called again', 'fa-hourglass-half', 1, (v) => `${v} s`],
-  ['max_call_m', 'farthest he answers', 'fa-arrows-left-right', 0.5, (v) => `${v.toFixed(1)} m`],
-  ['distance', 'stops in front of you', 'fa-ruler-horizontal', 0.1, (v) => `${v.toFixed(1)} m`],
-  ['max_speed', 'max speed', 'fa-gauge-high', 0.05, (v) => `${v.toFixed(2)} m/s`],
+  ['max_call_m', 'farthest he answers', 'fa-arrows-left-right', 0.5, formatCm],
+  ['distance', 'stops in front of you', 'fa-ruler-horizontal', 0.1, formatCm],
+  ['max_speed', 'max speed', 'fa-gauge-high', 0.05, formatCmPerS],
   ['search_s', 'search time', 'fa-magnifying-glass', 1, (v) => `${v} s`],
   ['still_frac', 'how still the stare must be', 'fa-crosshairs', 0.01, (v) => `${Math.round(v * 100)} % of the picture`],
 ];

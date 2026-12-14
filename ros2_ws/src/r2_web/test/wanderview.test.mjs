@@ -31,6 +31,6 @@ test('comeLabel: Come here\'s state in words', () => {
   assert.equal(comeLabel(null), '');
   assert.equal(comeLabel({ state: 'waiting', why: 'no face', stare: 0 }), 'waiting for someone to stare · no face');
   assert.equal(comeLabel({ state: 'waiting', why: 'stared at', stare: 1.234 }), 'waiting for someone to stare (stare 1.2 s) · stared at');
-  assert.equal(comeLabel({ state: 'approaching', why: '', distance: 2.04 }), 'coming · 2.0 m');
+  assert.equal(comeLabel({ state: 'approaching', why: '', distance: 2.04 }), 'coming · 204 cm');
   assert.equal(comeLabel({ state: 'arrived', why: 'arrived', distance: 1 }), 'arrived');
 });

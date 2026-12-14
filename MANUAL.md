@@ -101,11 +101,11 @@ whenever R2 starts moving by itself. **Stop** switches it off from the page; if 
 the same as giving it PS + L2 in [Modes](#setup--modes): the mode that had PS + L2 gets the picked
 mode's old combination, so none is lost.
 
-**Patrol and Free roam**: R2 strolls slowly on its own (0.15 m/s by default), changing course now and
+**Patrol and Free roam**: R2 strolls slowly on its own (15 cm/s by default), changing course now and
 then, sometimes stopping to look round with the dome, and saying hello (a sound) to a new face that
 comes close; the dome follows the faces all the time, walking too. Something in the way: it stops, and
 if it stays blocked it turns away (120-180°). **Patrol** keeps near where it was switched on: the amber
-dashed circle on the map is its radius (2 m by default; approximate, the odometry drifts), and outside
+dashed circle on the map is its radius (200 cm by default; approximate, the odometry drifts), and outside
 it the new courses point home. **Free roam** is the same without the circle, and with the lidar it picks its new courses (and the way it turns away) among the most open ones, preferring places it has not been in the last two minutes. Under the state, what the
 head is doing (*walking*, *looking around*, *saying hello*, *turning away*) and, in Patrol, how far it
 is from the start.
@@ -135,7 +135,7 @@ The faster R2 goes, the bigger the circle ahead grows, by the distance it needs 
 braking*). When it has to stop for something in the way it cuts its speed at once, without a ramp.
 The front ultrasonic sensors also add the way R2 covers before their reading is believed (they fire
 one after another, so a new obstacle takes about 0.6 s to show with the five of `sensors.yaml`): at
-0.3 m/s they stop about 18 cm earlier. That time is `reaction_s` in `nav.yaml` (File tab); `null`
+30 cm/s they stop about 18 cm earlier. That time is `reaction_s` in `nav.yaml` (File tab); `null`
 works it out from how many ultrasonic sensors are in use; it has no field in Settings.
 Things only a sonar or ToF sees (a low box the lidar passes over) are remembered for *remember what
 only the sensors saw* (Sensors, 6 s) once they are beside R2 and no sensor looks at them, so it does not
@@ -160,7 +160,7 @@ backs up, when a try counts and how long the way must be clear), Go forward's sl
 Free roam** (top speed, Patrol's radius, how often it changes course and by how much, how often and how
 long it stops to look round, how big a face must be for a hello, how long a hello lasts and the wait
 before another, when it turns away, how straight it heads home), and the distance sensors. The hello
-and the sounds while looking round are in `nav.yaml` (`wander: hello`, `idle_sounds`). The safety circle cannot be smaller than 0.40 m (half the body is 0.36).
+and the sounds while looking round are in `nav.yaml` (`wander: hello`, `idle_sounds`). The safety circle cannot be smaller than 40 cm (half the body is 36 cm).
 The safety circle must stay wider than *half the body width* and *room to turn* at least as wide: a change that
 breaks that is refused, and the console's info line says why (for example `turn_room: must be at least half_width`).
 A change applies at once (try it in the simulator); **Save** keeps it in `~/.config/ros2d2/nav.yaml`,
@@ -345,7 +345,7 @@ R2 seen from above, to scale (rings every 50 cm), and R2 in 3D (*Top*, *3D* or *
 - **colour**: each sensor can take one of 9 fixed colours, used on the map, in 3D, on its card and next
   to its connector on the board (System); the ones another sensor uses look faded. The button next to it brings back its type's colour.
 - **Red dots** are places near R2 that no sensor covers; the numbers under the map say how much of
-  the floor is covered up to 50 cm and 1 m, and where R2 is blind. The dashed red ring is the
+  the floor is covered up to 50 cm and 100 cm, and where R2 is blind. The dashed red ring is the
   **navigation's safety circle**, to set the sensors against it.
 - Over the list: **Connected only** hides the sensors that are not measuring; **Hide all** and **Show
   all** hide or show every beam (and the lidar's points) on the map at once, like each card's eyes.
@@ -369,7 +369,7 @@ looking ahead, the console warns you: R2 will not move.
   (a Pi 4 cannot switch one port off). Needs `setup/install_lidar_usb.sh` run once on the Pi.
 - **Motor**: *Always*; *Only with an automatic mode* (R2 standing still is quiet; when a mode starts,
   it waits up to 5 s for the lidar before moving; the motor stops 5 s after the last mode); or *Off*.
-- **Scan mode**: the modes the lidar says it has (a C1: *Standard*, 16 m; *DenseBoost*, 40 m).
+- **Scan mode**: the modes the lidar says it has (a C1: *Standard*, 1600 cm; *DenseBoost*, 4000 cm).
   Changing it restarts only the lidar for a few seconds.
 - **Upside down**: if it is mounted upside down.
 - **Blind sectors**: angles of the lidar's own view to ignore (R2's leg), drawn red on the map.
@@ -459,8 +459,8 @@ the only one that says whether a face looks straight at it; the console draws th
 blue in the camera picture. When someone has stared for *stare time* (2.5 s by default) without moving
 (*how still the stare must be*), R2 turns his body towards them, lines the dome up, checks with the
 lidar that there is somebody where the face says (a miss sends him back to waiting; look away and
-stare again to call him once more) and drives up to stop *stops in front of you* (1 m) from them,
-never faster than *max speed* (0.3 m/s). He ignores anyone farther than *farthest he answers* (4 m)
+stare again to call him once more) and drives up to stop *stops in front of you* (100 cm) from them,
+never faster than *max speed* (30 cm/s). He ignores anyone farther than *farthest he answers* (400 cm)
 and, once he has arrived, waits *wait to be called again* (5 s) before he will answer another stare.
 If he loses you on the way he searches with the dome for *search time* and stops; if something keeps
 him from getting to you for 10 s (blocked, a sensor lost) he gives up the same way, and you have to
@@ -583,4 +583,5 @@ it is read (1 to 30 s; the Pico is still asked every 2 s so it keeps sending).
 
 The settings of the last tab you used, as text (`sensors.yaml`, `modes.yaml`, `cameras.yaml`...).
 You can edit them here or by hand on the Pi (`~/.config/ros2d2/`): both edit the same file. **Save**
-checks the file first and does not save a broken one.
+checks the file first and does not save a broken one. The console shows every distance in cm, cm/s and cm/s²
+(the IMU keeps m/s²), but the files keep metres, as ROS does.

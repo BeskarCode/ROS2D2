@@ -103,11 +103,11 @@ en la mano cuando R2 empieza a moverse solo. **Stop** lo apaga desde la página;
 es lo mismo que darle PS + L2 en [Modes](#setup--modes): el modo que tenía PS + L2 se queda con la
 combinación que tenía el elegido, así que no se pierde ninguna.
 
-**Patrol y Free roam**: R2 pasea despacio a su aire (0,15 m/s por defecto), cambiando de rumbo de vez
+**Patrol y Free roam**: R2 pasea despacio a su aire (15 cm/s por defecto), cambiando de rumbo de vez
 en cuando, parándose a veces a mirar alrededor con el dome, y saludando (un sonido) a una cara nueva
 que se acerca; el dome sigue a las caras todo el rato, también caminando. Si algo le corta el paso se
 para, y si sigue bloqueado se da la vuelta (120-180°). **Patrol** se queda cerca de donde se encendió:
-el círculo discontinuo ámbar del mapa es su radio (2 m por defecto; aproximado, la odometría deriva) y
+el círculo discontinuo ámbar del mapa es su radio (200 cm por defecto; aproximado, la odometría deriva) y
 fuera de él los rumbos nuevos apuntan a casa. **Free roam** es lo mismo sin círculo, y con el lidar elige los rumbos nuevos (y hacia dónde se da la vuelta) entre los más despejados, prefiriendo sitios por los que no ha pasado en los dos últimos minutos. Bajo el estado sale
 lo que está haciendo la cabeza (*walking*, *looking around*, *saying hello*, *turning away*) y, en
 Patrol, a cuánto está del inicio.
@@ -137,7 +137,7 @@ así que tras calibrar los límites coinciden con los pies. Cuanto más rápido 
 lo que necesita para frenar (*real braking*). Cuando tiene que parar por algo en el camino corta la
 velocidad al momento, sin rampa. Los ultrasonidos de delante suman además lo que R2 recorre hasta que
 su lectura se da por buena (disparan uno detrás de otro, así que un obstáculo nuevo tarda unos 0,6 s
-en aparecer con los cinco de `sensors.yaml`): a 0,3 m/s paran unos 18 cm antes. Ese tiempo es
+en aparecer con los cinco de `sensors.yaml`): a 30 cm/s paran unos 18 cm antes. Ese tiempo es
 `reaction_s` en `nav.yaml` (pestaña File); `null` lo calcula según cuántos ultrasonidos hay en uso.
 No tiene campo en Settings.
 Lo que solo ve un ultrasonido o un ToF (una caja baja que el lidar no ve porque pasa por encima) se
@@ -165,7 +165,7 @@ cuánto cambia de rumbo, cada cuánto y cuánto rato se para a mirar, lo grande 
 para saludarla, cuánto dura el saludo y lo que espera para otro, cuándo se da la vuelta y lo recto que
 vuelve a casa) y los sensores de distancia. El sonido del saludo y los de mientras mira están en
 `nav.yaml` (`wander: hello`, `idle_sounds`). El círculo de seguridad no puede
-ser menor de 0,40 m (medio cuerpo son 0,36). El círculo de seguridad tiene que ser más ancho que *half the
+ser menor de 40 cm (medio cuerpo son 36 cm). El círculo de seguridad tiene que ser más ancho que *half the
 body width* y *room to turn* al menos igual: un cambio que lo rompa se rechaza, y la línea de información de la
 consola dice por qué (por ejemplo `turn_room: must be at least half_width`). Un cambio se aplica al momento (pruébalo en el simulador);
 **Save** lo guarda en `~/.config/ros2d2/nav.yaml` y **Defaults** vuelve a los valores del paquete (pregunta antes; manda el ancho del cuerpo el primero o el
@@ -360,7 +360,7 @@ R2 visto desde arriba, a escala (anillos cada 50 cm), y R2 en 3D (*Top*, *3D* o 
 - **colour**: cada sensor puede tomar uno de 9 colores fijos (los que ya usa otro salen apagados), que se usa en el mapa, en el 3D, en su
   tarjeta y junto a su conector en la placa (System). El botón de al lado le devuelve el color de su tipo.
 - Los **puntos rojos** son sitios cerca de R2 que no cubre ningún sensor; los números bajo el mapa
-  dicen cuánto suelo se cubre hasta 50 cm y hasta 1 m, y hacia dónde está ciego R2. El anillo rojo
+  dicen cuánto suelo se cubre hasta 50 cm y hasta 100 cm, y hacia dónde está ciego R2. El anillo rojo
   discontinuo es el **círculo de seguridad de la navegación**, para ajustar los sensores contra él.
 - Encima de la lista: **Connected only** esconde los sensores que no están midiendo; **Hide all** y
   **Show all** esconden o enseñan de golpe todos los haces (y los puntos del lidar) en el mapa, como
@@ -387,7 +387,7 @@ reiniciar. Si no queda ningún sensor en uso mirando hacia delante, la consola a
 - **Motor**: *Always*; *Only with an automatic mode* (con R2 quieto no hace ruido; al empezar un
   modo, espera hasta 5 s al lidar antes de moverse; el motor se para 5 s después del último modo);
   u *Off*.
-- **Scan mode**: los modos que dice tener el lidar (un C1: *Standard*, 16 m; *DenseBoost*, 40 m).
+- **Scan mode**: los modos que dice tener el lidar (un C1: *Standard*, 1600 cm; *DenseBoost*, 4000 cm).
   Cambiarlo reinicia solo el lidar unos segundos.
 - **Upside down**: si va montado boca abajo.
 - **Blind sectors**: ángulos de la vista del propio lidar que se ignoran (la pierna de R2), en rojo
@@ -481,8 +481,8 @@ en azul los recuadros de esas caras en la imagen de la cámara. Cuando alguien l
 *stare time* (2,5 s por defecto) sin moverse (*how still the stare must be*), R2 gira el cuerpo hacia
 esa persona, alinea el dome, comprueba con el lidar que hay alguien donde dice la cara (si falla,
 vuelve a esperar; mira a otro lado y vuelve a mirarlo para llamarlo otra vez) y avanza hasta
-detenerse a *stops in front of you* (1 m) de ti, sin pasar de *max speed* (0,3 m/s). Ignora a quien
-esté más lejos de *farthest he answers* (4 m) y, cuando ha llegado, espera *wait to be called again*
+detenerse a *stops in front of you* (100 cm) de ti, sin pasar de *max speed* (30 cm/s). Ignora a quien
+esté más lejos de *farthest he answers* (400 cm) y, cuando ha llegado, espera *wait to be called again*
 (5 s) antes de atender otra mirada. Si te pierde por el camino, te busca con el dome durante *search
 time* y se para; si algo le impide llegar hasta ti durante 10 s (un obstáculo, un sensor perdido) se
 rinde igual, y tienes que mirar a otro lado antes de volver a llamarlo. Al arrancar R2 ven, la cámara
@@ -613,4 +613,5 @@ al pasar el ratón se ven el rango visto y los límites. **every** elige cada cu
 
 Los ajustes de la última pestaña que usaste, como texto (`sensors.yaml`, `modes.yaml`,
 `cameras.yaml`...). Puedes editarlos aquí o a mano en la Pi (`~/.config/ros2d2/`): las dos cosas
-editan el mismo fichero. **Save** comprueba el fichero antes y no guarda uno roto.
+editan el mismo fichero. **Save** comprueba el fichero antes y no guarda uno roto. La consola muestra toda distancia en cm, cm/s y
+cm/s² (la IMU sigue en m/s²), pero los ficheros guardan metros, como hace ROS.

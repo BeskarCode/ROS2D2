@@ -5,10 +5,10 @@
 
 export const GROUPS = [
   ['Safety circle', 'fa-circle-exclamation', [
-    { key: 'safety_radius', label: 'safety circle', min: 0.4, max: 1.5, step: 0.01, unit: 'm', help: 'm from the body centre: R2 keeps things ahead outside it (at least 0.40, and wider than half the body width)' },
+    { key: 'safety_radius', label: 'safety circle', min: 0.4, max: 1.5, step: 0.01, unit: 'm', help: 'cm from the body centre: R2 keeps things ahead outside it (at least 40 cm: half the body is 36 cm)' },
     { key: 'safety_cone_deg', label: 'circle watched ahead', min: 20, max: 90, step: 1, unit: '°', help: 'something inside the circle within this angle of ahead stops it (each side)' },
     { key: 'half_width', label: 'half the body width', min: 0.25, max: 0.5, step: 0.01, unit: 'm', help: 'from the centre to the side of the feet: the corridor it needs' },
-    { key: 'slow_from', label: 'slow down from', min: 0.3, max: 3, step: 0.05, unit: 'm', help: 'm beyond the circle where it starts slowing down' },
+    { key: 'slow_from', label: 'slow down from', min: 0.3, max: 3, step: 0.05, unit: 'm', help: 'cm beyond the circle where it starts slowing down' },
     { key: 'goal_tolerance', label: 'arrived within', min: 0.05, max: 1, step: 0.05, unit: 'm' },
   ]],
   ['Speed', 'fa-gauge', [
@@ -33,9 +33,9 @@ export const GROUPS = [
   ]],
   ['Go forward', 'fa-arrow-up', [
     { key: 'search_turn', label: 'search turn speed', min: 0.2, max: 1, step: 0.05, unit: '× top turn', help: 'boxed in, it turns on the spot this slowly' },
-    { key: 'search_free', label: 'free to leave', min: 0.1, max: 1, step: 0.05, unit: 'm', help: 'm beyond the circle that must be free ahead to leave that way' },
+    { key: 'search_free', label: 'free to leave', min: 0.1, max: 1, step: 0.05, unit: 'm', help: 'cm beyond the circle that must be free ahead to leave that way' },
     { key: 'search_wide_deg', label: 'search when gap beyond', min: 20, max: 90, step: 1, unit: '°', help: 'a way out further off to a side than this is searched for slowly' },
-    { key: 'search_near', label: 'boxed in under', min: 0, max: 0.5, step: 0.01, unit: 'm', help: 'm beyond the circle: closer than this ahead counts as boxed in' },
+    { key: 'search_near', label: 'boxed in under', min: 0, max: 0.5, step: 0.01, unit: 'm', help: 'cm beyond the circle: closer than this ahead counts as boxed in' },
     { key: 'forward_stuck_s', label: 'stuck after', min: 3, max: 30, step: 1, unit: 's', help: 'without moving 15 cm: search for a way out' },
     { key: 'recover_wait_s', label: 'wait before backing up', min: 0, max: 10, step: 0.5, unit: 's', help: 'blocked ahead: it waits this long, then backs up if it can see behind' },
     { key: 'heading_switch_cost', label: 'keep to its side', min: 0, max: 1, step: 0.05, unit: '', help: 'how much it prefers the way out it already took (Go forward and Go to a point)' },

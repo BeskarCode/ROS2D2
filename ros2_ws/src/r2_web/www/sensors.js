@@ -7,6 +7,7 @@ import { getJson, postJson, poll } from './api.js';
 import { toast } from './savekey.js';
 import { MODELS } from './models.js';
 import { call, publish, subscribe, unsubscribe } from './rosbridge.js';
+import { formatCm } from './units.js';
 import { createSensorMap } from './sensormap.js';
 import { piClock, rangesOf, stampOf } from './piclock.js';   // piClock.late: how long a message took to get here
 import { createSensorView3d } from './sensorview3d.js';
@@ -344,7 +345,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
     for (const el of document.querySelectorAll('#slist .sensor')) {
       const d = hits[el.dataset.name];
       el.classList.toggle('hit', d != null);
-      el.querySelector('.reading').textContent = d != null ? `${d.toFixed(2)} m` : '—';
+      el.querySelector('.reading').textContent = d != null ? formatCm(d) : '—';
     }
   }
 
@@ -362,9 +363,9 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
     yaw_deg: (v) => sideText(v),
     pitch_deg: (v) => (v ? `${Math.round(v)}° down` : 'level'),
     fov_deg: (v) => `${Math.round(v)}°`,
-    range_max: (v) => `${v.toFixed(2)} m`,
-    z: (v) => `${Math.round(v * 1000)} mm`,
-    stop_distance: (v) => (v ? `${Math.round(v * 100)} cm` : 'never'),
+    range_max: (v) => formatCm(v),
+    z: (v) => formatCm(v),
+    stop_distance: (v) => (v ? formatCm(v) : 'never'),
   };
   function pinSelect(s, pin, used) {
     const opts = PICO_GPIO.map((g) => `<option value="${g}"${s.pico[pin] === g ? ' selected' : ''}>GP${g}</option>`).join('');
@@ -384,8 +385,8 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       `<div class="pins">${PINS[s.type].map((p) => pinSelect(s, p, used)).join('')}</div></div>`;
   }
 
-  const posText = (s) => `${Math.round(Math.abs(s.x) * 1000)} mm ${s.x >= 0 ? 'ahead' : 'behind'}, ` +
-    `${Math.round(Math.abs(s.y) * 1000)} mm ${s.y >= 0 ? 'left' : 'right'} — drag it on the map`;
+  const posText = (s) => `${formatCm(Math.abs(s.x))} ${s.x >= 0 ? 'ahead' : 'behind'}, ` +
+    `${formatCm(Math.abs(s.y))} ${s.y >= 0 ? 'left' : 'right'} — drag it on the map`;
 
   function renderList() {
     const box = $('slist');
@@ -439,7 +440,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
             : connectorRow(s, used)}
           <div class="row"><span class="lbl"><i class="fa-solid fa-location-dot"></i>position</span>
             <span class="sub pos">${posText(s)}</span></div>
-          <div class="row"><span></span><span><button class="defaults" title="field of view and range back to the ${T.label}'s own (${T.fovDeg}°, ${T.rangeMax} m)"><i class="fa-solid fa-rotate-left"></i>Defaults</button>
+          <div class="row"><span></span><span><button class="defaults" title="field of view and range back to the ${T.label}'s own (${T.fovDeg}°, ${formatCm(T.rangeMax)})"><i class="fa-solid fa-rotate-left"></i>Defaults</button>
             <button class="remove" title="Take this sensor out of sensors.yaml (Save to keep it)"><i class="fa-solid fa-trash"></i>Remove</button></span></div>
         </div>`;
       el.querySelector('.sub').textContent = s.name;

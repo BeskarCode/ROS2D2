@@ -1,6 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // Setup → Cameras: the rehearsal of Come here's call (/come/preview, r2_nav come_core.StarePreview,
 // the very same stare logic, driving nothing): is the stare being seen, and how far along.
+import { formatCm } from './units.js';
 const WHY = {
   'no face': 'no face',
   'not frontal': 'the face is not looking straight at the camera',
@@ -13,7 +14,7 @@ const WHY = {
 /** {text, cls, pct} for the line under the come camera's picture, or null. */
 export function stareView(s) {
   if (!s || !s.state) return null;
-  const at = s.face_m != null ? ` · face at ${s.face_m.toFixed(1)} m` : '';
+  const at = s.face_m != null ? ` · face at ${formatCm(s.face_m)}` : '';
   if (s.state === 'called') return { text: `Come here: CALLED${at}`, cls: 'ok', pct: 100 };
   if (s.state === 'staring') {
     const pct = Math.min(100, Math.round((s.stare / s.need) * 100));

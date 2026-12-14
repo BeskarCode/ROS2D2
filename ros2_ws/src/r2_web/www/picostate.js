@@ -5,11 +5,12 @@
 //   ageMs:   how long ago that state arrived (the bridge sends it every second)
 //   reading: { range (m, Infinity = nothing in range), ageMs } or null
 import { OFF_COLOUR } from './palette.js';
+import { formatCm } from './units.js';
 const STATE_STALE_MS = 3000;     // no state for this long = no bridge running
 const READING_STALE_MS = 500;    // the Pico sends readings every 50 ms
 
 const fresh = (state, ageMs) => state && ageMs <= STATE_STALE_MS;
-const metres = (r) => (Number.isFinite(r) ? `${r.toFixed(2)} m` : 'nothing in range');
+const metres = (r) => formatCm(r, { none: 'nothing in range' });
 
 export function picoPill(state, ageMs) {
   if (!fresh(state, ageMs)) return { cls: 'wait', text: 'Pico: no bridge' };

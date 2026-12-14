@@ -7,6 +7,7 @@ import './statusbar.js';
 import './remote.js';
 import { connect, publish, subscribe } from './rosbridge.js';
 import { MODELS } from './models.js';
+import { formatCm, formatCmPerS, fromUi, toUi, uiScale } from './units.js';
 import { createNavMap } from './navmap.js';
 import { createNavView3d } from './navview3d.js';
 import { createModePick } from './modepick.js';
@@ -250,7 +251,7 @@ function telemetry() {
     const b = el.querySelector('b');
     b.textContent = old ? 'not current' : (ignored ? 'ignored · ' : '') + (gone ? `LOST · ${age == null ? '?' : age.toFixed(1)} s`
       : !reporting ? 'not responding' : s.pitch_deg > 30 ? 'floor ok'
-      : d == null || !Number.isFinite(d) ? 'clear' : `${d.toFixed(2)} m`);
+      : d == null || !Number.isFinite(d) ? 'clear' : formatCm(d));
     b.style.color = gone || old ? 'var(--red)' : '';
     el.classList.toggle('old', old);
     b.title = age == null ? 'never heard' : `last reading ${age.toFixed(2)} s ago`;
@@ -267,7 +268,7 @@ function telemetry() {
   const state = st.state || '?';
   const col = { ok: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)' }[STATE_CLASS[state]] || 'var(--muted)';
   $('navstate').innerHTML = `<div class="big" style="color:${col}"></div><div class="why"></div>
-    <div style="color:var(--muted);margin-top:4px">/foot/cmd_vel: ${(st.v ?? 0).toFixed(2)} m/s, ${Math.round((st.w ?? 0) * 180 / Math.PI)}°/s
+    <div style="color:var(--muted);margin-top:4px">/foot/cmd_vel: ${formatCmPerS(st.v ?? 0)}, ${Math.round((st.w ?? 0) * 180 / Math.PI)}°/s
     · tries ${st.tries ?? 0} · lidar ${P.scan.length} points${freeNow() ? ` · ${freeText(freeNow())}` : ''}
     · <span class="odomage"></span></div>`;
   const oa = sources.odom, odomOk = oa != null && oa < 0.5, oe = $('navstate').querySelector('.odomage');
@@ -277,7 +278,7 @@ function telemetry() {
   const head = wanderNow(), come = comeNow();
   $('navstate').querySelector('.why').textContent = (st.why || '')
     + (come ? ` · Come here: ${comeLabel(come)}` : '')
-    + (head ? ` · ${headLabel(head)}${head.home_dist != null && head.radius ? ` · ${head.home_dist.toFixed(1)} of ${head.radius} m from the start` : ''}` : '');
+    + (head ? ` · ${headLabel(head)}${head.home_dist != null && head.radius ? ` · ${formatCm(head.home_dist)} of ${formatCm(head.radius)} from the start` : ''}` : '');
   $('hz').textContent = `${P.stateTimes.length / 2} Hz`;
 }
 
@@ -392,7 +393,7 @@ function settingsState() {
 function fmt(f, v) {
   if (f.bool) return v ? 'on' : 'off';
   if (f.options) return v;
-  return `${Math.round(v * 100) / 100} ${f.unit || ''}`.trim();
+  return `${Math.round(toUi(f, v) * 100) / 100} ${uiScale(f.unit).unit || ''}`.trim();
 }
 function buildSettings() {
   if (!P.nav || !Object.keys(P.nav).length) return;
@@ -401,7 +402,7 @@ function buildSettings() {
     <div class="groups">${GROUPS.map(([title, icon, fields]) => `<div><h4><i class="fa-solid ${icon}"></i> ${title}</h4>${fields.map((f) => {
       const ctl = f.bool ? `<input type="checkbox" id="nav-${f.key}" data-k="${f.key}">`
         : f.options ? `<select id="nav-${f.key}" data-k="${f.key}">${f.options.map((o) => `<option>${o}</option>`).join('')}</select>`
-        : `<input type="range" id="nav-${f.key}" data-k="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}">`;
+        : `<input type="range" id="nav-${f.key}" data-k="${f.key}" min="${toUi(f, f.min)}" max="${toUi(f, f.max)}" step="${toUi(f, f.step)}">`;
       return `<div class="f" data-k="${f.key}" title="${f.help || ''}"><label for="nav-${f.key}">${f.label}</label>${ctl}<b></b></div>`;
     }).join('')}</div>`).join('')}</div>
     <div class="acts"><button class="primary" id="nav-save" title="Keep these settings in ~/.config/ros2d2/nav.yaml"><i class="fa-solid fa-floppy-disk"></i>Save</button>
@@ -409,11 +410,11 @@ function buildSettings() {
   for (const f of FIELDS) {
     const row = $('settings').querySelector(`.f[data-k="${f.key}"]`), inp = row.querySelector('[data-k]');
     const show = () => { row.querySelector('b').textContent = fmt(f, getK(P.nav, f.key)); };
-    if (f.bool) inp.checked = !!getK(P.nav, f.key); else inp.value = getK(P.nav, f.key);
+    if (f.bool) inp.checked = !!getK(P.nav, f.key); else inp.value = f.options ? getK(P.nav, f.key) : toUi(f, getK(P.nav, f.key));
     show();
     const ev = f.bool || f.options ? 'change' : 'input';
     inp.addEventListener(ev, () => {
-      setK(P.nav, f.key, f.bool ? inp.checked : f.options ? inp.value : Number(inp.value));
+      setK(P.nav, f.key, f.bool ? inp.checked : f.options ? inp.value : fromUi(f, Number(inp.value)));
       unsaved.mark('settings'); show(); settingsState();
     });
     inp.addEventListener('change', () => applyLive(f.key));
