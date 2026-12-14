@@ -19,7 +19,7 @@ import { createDirty, guardUnload } from './dirty.js';
 import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { STALE_S, lateNotice, piClock, stampOf } from './piclock.js';
-import { comeLabel, headLabel, navStateView } from './wanderview.js';
+import { comeLabel, headLabel, navStateView, settingsBox } from './wanderview.js';
 import { SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
 
 const COL = SENSOR_COLOURS;
@@ -407,7 +407,13 @@ function fmt(f, v) {
   return `${Math.round(toUi(f, v) * 100) / 100} ${uiScale(f.unit).unit || ''}`.trim();
 }
 // not modal on purpose: the header's STOP must stay clickable while these settings are open
-$('open-settings').addEventListener('click', () => { if (!$('settings').open) $('settings').show(); });
+function placeSettings() {      // just under the header, whatever lines it wraps to
+  const box = settingsBox(document.querySelector('header').getBoundingClientRect().bottom, window.innerHeight);
+  $('settings').style.top = `${box.top}px`;
+  $('settings').style.maxHeight = `${box.maxHeight}px`;
+}
+$('open-settings').addEventListener('click', () => { if (!$('settings').open) { $('settings').show(); placeSettings(); } });
+window.addEventListener('resize', () => { if ($('settings').open) placeSettings(); });
 $('settings').querySelector('.r2modal-x').addEventListener('click', () => $('settings').close());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').open) $('settings').close(); });   // a non-modal dialog gets no cancel from Esc
 function buildSettings() {

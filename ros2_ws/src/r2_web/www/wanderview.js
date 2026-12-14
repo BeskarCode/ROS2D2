@@ -44,3 +44,10 @@ export function navStateView(st, { scanPoints, free }) {
   if (free != null) parts.push(`${formatCm(free)} free`);
   return { state, cls: STATE_CLASS[state] || '', why: st.why || '', line: parts.join(' · ') };
 }
+
+/** Where the Navigation settings window sits so it never covers the header (and its STOP, which wraps to
+ *  more lines on a narrow screen): px below the header, and the tallest it may be (it scrolls inside). */
+export function settingsBox(headerBottom, innerHeight, { gap = 8, minHeight = 200 } = {}) {
+  const top = Math.round(headerBottom + gap);
+  return { top, maxHeight: Math.max(minHeight, Math.round(innerHeight - top - gap)) };
+}
