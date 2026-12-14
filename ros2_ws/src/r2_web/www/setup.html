@@ -17,7 +17,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: var(--gap); }
   .cam { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .cam.off { opacity: .55; }
-  .cam .pic { position: relative; aspect-ratio: 4 / 3; background: #000; }
+  .cam .pic { position: relative; aspect-ratio: 4 / 3; background: var(--black); }
   .cam .stare { padding: 6px 10px; font-size: var(--fs-s); color: var(--muted); border-bottom: 1px solid var(--line); }
   .cam .stare .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
   .cam .stare .bar span { display: block; height: 100%; width: 0; background: var(--muted); transition: width .2s; }
@@ -188,12 +188,12 @@
   .mrow select { width: 100%; }
   .mwarn, .mwarning { color: var(--amber); font-size: var(--fs-s); }
   .mwarn i, .mwarning i, .mmatch i { margin-right: 6px; }
-  .mpic { position: relative; background: #000; border-radius: 8px; overflow: hidden; min-height: 200px; }
+  .mpic { position: relative; background: var(--black); border-radius: 8px; overflow: hidden; min-height: 200px; }
   .mpic img { width: 100%; height: auto; display: block; cursor: crosshair; min-height: 200px; }
   .mpic .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted);
                font-size: var(--fs-s); text-align: center; padding: 20px; pointer-events: none; }
-  .mpic .cross { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border: 2px solid #f0b429; border-radius: 50%;
-                 box-shadow: 0 0 0 1px #000; pointer-events: none; }
+  .mpic .cross { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; border: 2px solid var(--s-sonar); border-radius: 50%;
+                 box-shadow: 0 0 0 1px var(--black); pointer-events: none; }
   .mpic .cross[hidden] { display: none; }
   .swrow { display: flex; align-items: center; gap: 12px; }
   .swatch { width: 46px; height: 46px; border-radius: 8px; border: 2px solid var(--text); flex: none; }
@@ -239,14 +239,14 @@
   .r2modal .sysh4 { margin-top: 18px; }
   .wifibars { display: grid; gap: 6px; }
   .wifibar { display: grid; grid-template-columns: 82px 1fr 72px; align-items: center; gap: 10px; font-size: var(--fs-s); color: var(--muted, var(--muted)); }
-  .wifibar .track { height: 10px; border-radius: 5px; background: var(--line, #30363d); overflow: hidden; }
+  .wifibar .track { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
   .wifibar .track i { display: block; height: 100%; border-radius: 5px; }
   .wifibar.ok .track i { background: var(--green); } .wifibar.warn .track i { background: var(--amber); } .wifibar.bad .track i { background: var(--red); }
   .wifibar.current b { color: var(--text, var(--text)); }
   .sysh4 { font-size: var(--fs-s); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 4px; display: flex; align-items: center; gap: 8px; }
-  .fwbar { position: relative; height: 18px; border-radius: 9px; background: var(--line, #30363d); overflow: hidden; margin: 6px 0; }
+  .fwbar { position: relative; height: 18px; border-radius: 9px; background: var(--line); overflow: hidden; margin: 6px 0; }
   .fwbar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--green); transition: width .8s linear; }
-  .fwbar span { position: relative; display: block; text-align: center; font-size: var(--fs-s); line-height: 18px; color: #fff; }
+  .fwbar span { position: relative; display: block; text-align: center; font-size: var(--fs-s); line-height: 18px; color: var(--white); }
   .fwbar.bad i { background: var(--red); }
   .sysfold > summary { cursor: pointer; font-size: var(--fs-s); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; list-style: none; }
   .sysfold > summary::-webkit-details-marker { display: none; }
@@ -276,33 +276,33 @@
   .syscols .sysside .sysh:first-of-type { margin-top: 10px; }
   @media (max-width: 1000px) { .syscols { grid-template-columns: minmax(0, 1fr); } .syscols .syslive { position: static; margin-bottom: 18px; } }
   .syslive .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
-  .syslive .piece { border: 2px solid var(--green); background: #12261a; border-radius: 8px; padding: 5px 10px; min-width: 96px; }
-  .syslive .piece.off { border-color: #484f58; background: var(--panel); color: var(--muted); }
-  .syslive .piece.unknown { border-color: #6e7681; border-style: dashed; background: var(--panel); }
+  .syslive .piece { border: 2px solid var(--green); background: var(--pcb-ok-bg); border-radius: 8px; padding: 5px 10px; min-width: 96px; }
+  .syslive .piece.off { border-color: var(--pcb-off); background: var(--panel); color: var(--muted); }
+  .syslive .piece.unknown { border-color: var(--ignored); border-style: dashed; background: var(--panel); }
   .syslive .piece b { display: block; font-size: var(--fs); }
   .syslive .piece small { color: var(--muted); font-size: var(--fs-s); }
   .syslive .piece.ok small { color: var(--green); }
   .syslive .wire { font: 600 10px ui-monospace, monospace; color: var(--green); border-top: 3px solid var(--green); padding: 0 6px; }
-  .syslive .wire.off { color: #484f58; border-color: #484f58; }
+  .syslive .wire.off { color: var(--pcb-off); border-color: var(--pcb-off); }
   /* the Pico board to scale (80 x 90 mm): parts placed in % by boardview.js, text sized in mm (1 mm = 1.25cqw) */
   .syslive .pcb { position: relative; container-type: inline-size; width: 100%; max-width: 500px; aspect-ratio: 80 / 90;
-                  background: #12408f; border: 2px solid #0b2a63; border-radius: 10px; color: #dbe7ff; overflow: hidden; }
+                  background: var(--pcb-blue); border: 2px solid var(--pcb-blue-line); border-radius: 10px; color: var(--pcb-ink); overflow: hidden; }
   .syslive .pcb > * { position: absolute; }
   .syslive .pcb.dead { filter: grayscale(1) brightness(.6); }
-  .syslive .pcb-name { font: 700 2.6cqw/1 system-ui, sans-serif; color: #fff; }
-  .syslive .pcb-txt { font: 600 max(1.75cqw, 9px)/1 system-ui, sans-serif; color: #fff; white-space: nowrap; }
+  .syslive .pcb-name { font: 700 2.6cqw/1 system-ui, sans-serif; color: var(--white); }
+  .syslive .pcb-txt { font: 600 max(1.75cqw, 9px)/1 system-ui, sans-serif; color: var(--white); white-space: nowrap; }
   .syslive .pcb-txt.foot { font-weight: 500; }
-  .syslive .pcb-val { font: max(1.75cqw, 9px)/1 ui-monospace, monospace; color: #cfe0ff; background: rgba(0,0,0,.35); padding: .4cqw .8cqw; border-radius: .6cqw; white-space: nowrap;
+  .syslive .pcb-val { font: max(1.75cqw, 9px)/1 ui-monospace, monospace; color: var(--pcb-val); background: rgba(0,0,0,.35); padding: .4cqw .8cqw; border-radius: .6cqw; white-space: nowrap;
                      border-left: .8cqw solid transparent; }
-  .syslive .pcb-hdr { display: flex; background: #1a1a1a; border: .15cqw solid #444; box-sizing: border-box; }
+  .syslive .pcb-hdr { display: flex; background: var(--pcb-hdr); border: .15cqw solid var(--pcb-grey); box-sizing: border-box; }
   .syslive .pcb-hdr i { flex: 1; display: grid; place-items: center; }
-  .syslive .pcb-hdr i::after { content: ''; width: 1.1cqw; height: 1.1cqw; background: #d4b13a; }
+  .syslive .pcb-hdr i::after { content: ''; width: 1.1cqw; height: 1.1cqw; background: var(--pcb-gold); }
   .syslive .pcb-pins { display: flex; align-items: center; }
-  .syslive .pcb-pins span { flex: 1; text-align: center; font: 600 max(1.45cqw, 7.5px)/1 system-ui, sans-serif; color: #fff; white-space: nowrap; }
-  .syslive .pcb-led { width: 2cqw; height: 2cqw; border-radius: 50%; background: #3a1414; border: 1px solid #000; transform: translate(-50%, -50%); }
-  .syslive .pcb-led.on { background: #ff3b30; box-shadow: 0 0 1.2cqw #ff3b30; }
-  .syslive .pcb-led.pico { background: #0e2a12; }
-  .syslive .pcb-led.pico.on { background: #3fff6a; box-shadow: 0 0 1.2cqw #3fff6a; }
+  .syslive .pcb-pins span { flex: 1; text-align: center; font: 600 max(1.45cqw, 7.5px)/1 system-ui, sans-serif; color: var(--white); white-space: nowrap; }
+  .syslive .pcb-led { width: 2cqw; height: 2cqw; border-radius: 50%; background: var(--led-off); border: 1px solid var(--black); transform: translate(-50%, -50%); }
+  .syslive .pcb-led.on { background: var(--led-on); box-shadow: 0 0 1.2cqw var(--led-on); }
+  .syslive .pcb-led.pico { background: var(--led-pico-off); }
+  .syslive .pcb-led.pico.on { background: var(--led-pico-on); box-shadow: 0 0 1.2cqw var(--led-pico-on); }
   /* the connector the display shows: a frame round it and an arrow pointing at it */
   .syslive .pcb-focus { position: absolute; border: 2px solid transparent; border-radius: 1cqw; pointer-events: none; }
   .syslive .pcb-focus.on { border-color: var(--yellow); background: rgba(255, 214, 10, .12); box-shadow: 0 0 1.4cqw rgba(255, 214, 10, .7); }
@@ -320,40 +320,40 @@
   .syslive .pcb-arrow.right.on { --dx: .6cqw; }
   @keyframes pcb-nudge { 50% { transform: translate(calc(-50% + var(--dx)), -50%); } }
   @media (prefers-reduced-motion: reduce) { .syslive .pcb-arrow.on { animation: none; } }
-  .syslive .pcb-led.pwr.unknown { background: transparent; border: 1px dashed #ff8a80; }
+  .syslive .pcb-led.pwr.unknown { background: transparent; border: 1px dashed var(--led-unknown); }
   .syslive .pcb-hole { width: 4cqw; height: 4cqw; border-radius: 50%; background: var(--bg); transform: translate(-50%, -50%); }
-  .syslive .pcb-pico { background: #2e7d32; border: 2px solid #1b5e20; border-radius: .6cqw; box-sizing: border-box;
+  .syslive .pcb-pico { background: var(--pcb-pico); border: 2px solid var(--pcb-pico-line); border-radius: .6cqw; box-sizing: border-box;
                        display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 2.6cqw 0;
-                       box-shadow: inset 2.8cqw 0 0 #1f2a1f, inset -2.8cqw 0 0 #1f2a1f; }
+                       box-shadow: inset 2.8cqw 0 0 var(--pcb-rail), inset -2.8cqw 0 0 var(--pcb-rail); }
   .syslive .pcb-pico small { font: 600 2cqw/1 system-ui, sans-serif; color: var(--text); }
-  .syslive .pcb-pico span { font: 700 3.6cqw/1 system-ui, sans-serif; color: #fff; writing-mode: vertical-rl; margin-bottom: 18cqw; }
-  .syslive .pcb-term { background: #2e9e57; border: .2cqw solid #1b5e20; box-sizing: border-box; display: grid; grid-template-rows: 1fr 1fr;
+  .syslive .pcb-pico span { font: 700 3.6cqw/1 system-ui, sans-serif; color: var(--white); writing-mode: vertical-rl; margin-bottom: 18cqw; }
+  .syslive .pcb-term { background: var(--pcb-term); border: .2cqw solid var(--pcb-pico-line); box-sizing: border-box; display: grid; grid-template-rows: 1fr 1fr;
                        place-items: center; padding: .6cqw 0; }
-  .syslive .pcb-term i { width: 5cqw; height: 5cqw; border-radius: 50%; background: #eee; border: .3cqw solid #333; box-sizing: border-box; }
-  .syslive .pcb-usbc { background: #9aa4ad; border-radius: 0 .8cqw .8cqw 0; }
-  .syslive .pcb-qwiic { background: #f0f0f0; border-radius: .3cqw; box-shadow: inset 0 0 0 .5cqw #ddd, inset 0 -1.4cqw 0 #444; }
+  .syslive .pcb-term i { width: 5cqw; height: 5cqw; border-radius: 50%; background: var(--pcb-screw); border: .3cqw solid var(--pcb-dark); box-sizing: border-box; }
+  .syslive .pcb-usbc { background: var(--pcb-usbc); border-radius: 0 .8cqw .8cqw 0; }
+  .syslive .pcb-qwiic { background: var(--pcb-qwiic); border-radius: .3cqw; box-shadow: inset 0 0 0 .5cqw var(--pcb-qwiic-line), inset 0 -1.4cqw 0 var(--pcb-grey); }
   .syslive .pcb-logo { filter: brightness(0) invert(1); opacity: .92; }   /* white, like the silkscreen */
-  .syslive .pcb-button { padding: 0; background: #555; border: .4cqw solid #333; border-radius: .6cqw; cursor: pointer; display: grid; place-items: center; box-sizing: border-box; }
-  .syslive .pcb-button i { width: 3.4cqw; height: 3.4cqw; border-radius: 50%; background: #d4b13a; display: block; }
-  .syslive .pcb-button.pressed { transform: scale(.9); box-shadow: inset 0 0 .8cqw #000; }
+  .syslive .pcb-button { padding: 0; background: var(--pcb-button); border: .4cqw solid var(--pcb-dark); border-radius: .6cqw; cursor: pointer; display: grid; place-items: center; box-sizing: border-box; }
+  .syslive .pcb-button i { width: 3.4cqw; height: 3.4cqw; border-radius: 50%; background: var(--pcb-gold); display: block; }
+  .syslive .pcb-button.pressed { transform: scale(.9); box-shadow: inset 0 0 .8cqw var(--black); }
   /* first visit: the DISPLAY button can be pressed */
   .syslive .pcb-tipring { position: absolute; border-radius: 1cqw; border: .5cqw solid var(--yellow); pointer-events: none; animation: pcb-tip 1.4s ease-out infinite; }
   @keyframes pcb-tip { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.5); } }
   .syslive .pcb-tip { position: absolute; transform: translateX(-50%); width: max-content; max-width: min(260px, 70cqw); z-index: var(--z-tip);
-    background: #1f2630; color: var(--text); border: 1px solid var(--yellow); border-radius: 8px; padding: 8px 10px; font-size: var(--fs-s); line-height: 1.35;
+    background: var(--toast-bg); color: var(--text); border: 1px solid var(--yellow); border-radius: 8px; padding: 8px 10px; font-size: var(--fs-s); line-height: 1.35;
     box-shadow: 0 6px 20px rgba(0,0,0,.5); }
   .syslive .pcb-tip::after { content: ''; position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
     border: 7px solid transparent; border-top-color: var(--yellow); }
   .syslive .pcb-tip button { display: block; margin: 6px 0 0 auto; font-size: var(--fs-s); padding: 3px 10px; }
   @media (prefers-reduced-motion: reduce) { .syslive .pcb-tipring { animation: none; opacity: .8; } }
   .syslive .pcb-button:disabled { cursor: not-allowed; opacity: .6; }
-  .syslive .pcb-hold { background: #0b2a63; border-radius: 2px; visibility: hidden; }
+  .syslive .pcb-hold { background: var(--pcb-blue-line); border-radius: 2px; visibility: hidden; }
   .syslive .pcb-hold.show { visibility: visible; }
   .syslive .pcb-hold i { display: block; height: 100%; width: 0; background: var(--yellow); border-radius: 2px; }
-  .syslive .pcb-oledmod { background: #0f3d8a; border: .2cqw solid #fff; box-sizing: border-box; }
-  .syslive .pcb-glass { background: #111; border-radius: .4cqw; }
-  .syslive #bv-oled { image-rendering: pixelated; background: #000; display: block; }
-  .syslive .pcb-cover { inset: 0; display: grid; place-items: center; font-weight: 700; font-size: 16px; color: #fff;
+  .syslive .pcb-oledmod { background: var(--pcb-oled); border: .2cqw solid var(--white); box-sizing: border-box; }
+  .syslive .pcb-glass { background: var(--pcb-glass); border-radius: .4cqw; }
+  .syslive #bv-oled { image-rendering: pixelated; background: var(--black); display: block; }
+  .syslive .pcb-cover { inset: 0; display: grid; place-items: center; font-weight: 700; font-size: 16px; color: var(--white);
                         background: rgba(13,17,23,.55); border-radius: 10px; }
   .syslive .pcb-cover[hidden] { display: none; }
 
@@ -417,6 +417,12 @@
   .imuchecks li.done > i:first-child { color: var(--green); }
   .imuchecks li.inverted > i:first-child { color: var(--amber); }
   .imuchecks button, .card h2 button { padding: 2px 8px; font-size: var(--fs-s); }
+  .legend b.lead { color: var(--text); }
+  .mt8 { margin-top: 8px; }
+  .grid8 { display: grid; gap: 8px; }
+  .grid6 { display: grid; gap: 6px; }
+  .bg-green { background: var(--green); } .bg-red { background: var(--red); } .bg-blue { background: var(--blue); }
+  .c-green { color: var(--green); } .c-red { color: var(--red); } .c-blue { color: var(--blue); }
 </style>
 </head>
 <body>
@@ -440,10 +446,10 @@
     <div class="layout">
     <div class="coverage">
       <svg id="map" viewBox="-110 -110 220 220" aria-label="what the cameras see, from above"></svg>
-      <div class="legend"><b style="color:var(--text)"><i class="fa-solid fa-eye"></i>What R2 sees, from above.</b><br>
+      <div class="legend"><b class="lead"><i class="fa-solid fa-eye"></i>What R2 sees, from above.</b><br>
         The circle is the dome, the arrow its front. Each fan is a camera: where it points and how wide it sees.
         Leave a little overlap between neighbours so a face does not get lost passing from one to the next.
-        <div id="cover" style="margin-top:8px"></div></div>
+        <div id="cover" class="mt8"></div></div>
     </div>
     <div class="grid" id="cams"></div>
     </div>
@@ -519,15 +525,15 @@
           <div class="imusphere" id="imu-sphere"></div>
           <div class="imuright">
             <div class="imudials">
-              <div class="imudial"><div class="imuh"><i class="sw" style="background:var(--green)"></i>Pitch · side</div>
+              <div class="imudial"><div class="imuh"><i class="sw bg-green"></i>Pitch · side</div>
                 <svg viewBox="-55 -55 110 100" aria-label="R2 from the side"><path class="track" d="M-45 0 A45 45 0 0 1 45 0"/><line class="floor" x1="-50" y1="30" x2="50" y2="30"/>
                   <g id="imu-sp" transform="translate(0,20)"><rect class="r2b" x="-11" y="-30" width="22" height="34" rx="3"/><path class="r2d" d="M-11 -30 A11 11 0 0 1 11 -30"/><rect class="r2l" x="10" y="-6" width="6" height="16"/><rect class="r2l" x="-16" y="-6" width="6" height="16"/></g></svg>
                 <b id="imu-pitch">–</b><span class="help">front down +</span></div>
-              <div class="imudial"><div class="imuh"><i class="sw" style="background:var(--red)"></i>Roll · front</div>
+              <div class="imudial"><div class="imuh"><i class="sw bg-red"></i>Roll · front</div>
                 <svg viewBox="-55 -55 110 100" aria-label="R2 from the front"><path class="track" d="M-45 0 A45 45 0 0 1 45 0"/><line class="floor" x1="-50" y1="30" x2="50" y2="30"/>
                   <g id="imu-sr" transform="translate(0,20)"><rect class="r2b" x="-13" y="-30" width="26" height="34" rx="3"/><path class="r2d" d="M-13 -30 A13 13 0 0 1 13 -30"/><rect class="r2l" x="-20" y="-24" width="6" height="30"/><rect class="r2l" x="14" y="-24" width="6" height="30"/></g></svg>
                 <b id="imu-roll">–</b><span class="help">left down −</span></div>
-              <div class="imudial"><div class="imuh"><i class="sw" style="background:var(--blue)"></i>Heading · top</div>
+              <div class="imudial"><div class="imuh"><i class="sw bg-blue"></i>Heading · top</div>
                 <svg viewBox="-55 -55 110 110" aria-label="R2 from above"><circle class="track" r="42"/><text class="mark" y="-28" text-anchor="middle">0°</text>
                   <g id="imu-sy"><circle class="r2b" r="15"/><circle class="r2d" r="9"/><path class="nose" d="M0 -23 L5 -15 L-5 -15 Z"/></g></svg>
                 <b id="imu-yaw">–</b><span class="help" id="imu-turn">turn rate</span></div>
@@ -535,9 +541,9 @@
             <div class="imurow">tilt <b id="imu-tilt">–</b> <span class="help">amber over 10°, red over 20°</span></div>
             <div class="imuh">Acceleration (m/s², gravity left out) · the yellow arrow on the sphere</div>
             <div class="imubars">
-              <span style="color:var(--red)">X</span><div class="imubar"><i></i><b id="imu-ax" style="background:var(--red)"></b></div><span id="imu-axv">–</span>
-              <span style="color:var(--green)">Y</span><div class="imubar"><i></i><b id="imu-ay" style="background:var(--green)"></b></div><span id="imu-ayv">–</span>
-              <span style="color:var(--blue)">Z</span><div class="imubar"><i></i><b id="imu-az" style="background:var(--blue)"></b></div><span id="imu-azv">–</span>
+              <span class="c-red">X</span><div class="imubar"><i></i><b id="imu-ax" class="bg-red"></b></div><span id="imu-axv">–</span>
+              <span class="c-green">Y</span><div class="imubar"><i></i><b id="imu-ay" class="bg-green"></b></div><span id="imu-ayv">–</span>
+              <span class="c-blue">Z</span><div class="imubar"><i></i><b id="imu-az" class="bg-blue"></b></div><span id="imu-azv">–</span>
             </div>
             <div class="imurow" id="imu-bumprow"><i class="fa-solid fa-burst"></i>bump <b id="imu-bump">–</b> m/s² <span class="help">strongest of the last second; alarm over 6</span></div>
             <div class="imuh">Turn rate, last 10 s</div>
@@ -588,7 +594,7 @@
     <div class="mlayout">
       <div class="mcard">
         <h4><i class="fa-solid fa-gamepad"></i>Modes and their combination</h4>
-        <div id="mlist" style="display:grid;gap:8px"></div>
+        <div id="mlist" class="grid8"></div>
       </div>
       <div class="mcard">
         <h4><i class="fa-solid fa-video"></i>Camera <span id="m-camname"></span> · click on the colour to follow</h4>
@@ -602,7 +608,7 @@
         <div class="mmatch" id="m-match" hidden></div>
         <div class="mwarning" id="m-warning" hidden></div>
         <div class="row"><label for="m-camera"><i class="fa-solid fa-video"></i>camera</label><select id="m-camera"></select></div>
-        <div id="m-sliders" style="display:grid;gap:8px"></div>
+        <div id="m-sliders" class="grid8"></div>
       </div>
       <div class="mcard" id="m-come">
         <h4><i class="fa-solid fa-hand"></i>Come here</h4>
@@ -610,7 +616,7 @@
           checks with the lidar and stops in front of them. Only a camera that marks the face as frontal (the ESP32-P4 dome camera) can call him.</p>
         <div class="mmatch" id="m-comestate" hidden></div>
         <div class="row"><label for="m-come-camera"><i class="fa-solid fa-video"></i>camera</label><select id="m-come-camera"></select></div>
-        <div id="m-come-sliders" style="display:grid;gap:8px"></div>
+        <div id="m-come-sliders" class="grid8"></div>
       </div>
       <div class="mcard" id="m-gestures">
         <h4><i class="fa-solid fa-hand-peace"></i>Gestures</h4>
@@ -621,9 +627,9 @@
         <div class="row"><label for="m-g-camera"><i class="fa-solid fa-video"></i>camera</label><select id="m-g-camera"></select></div>
         <div class="row"><label for="m-g-sound"><i class="fa-solid fa-volume-high"></i>recognised sound</label>
           <input type="text" id="m-g-sound" placeholder="S1:$12 (empty: none)" aria-label="sound when a gesture is recognised"></div>
-        <div id="m-g-sliders" style="display:grid;gap:8px"></div>
+        <div id="m-g-sliders" class="grid8"></div>
         <h4><i class="fa-solid fa-table-list"></i>Gesture → action</h4>
-        <div id="m-g-map" style="display:grid;gap:6px"></div>
+        <div id="m-g-map" class="grid6"></div>
       </div>
       <div class="mcard" id="m-remote">
         <h4><i class="fa-solid fa-mobile-screen"></i>Remote and phone</h4>

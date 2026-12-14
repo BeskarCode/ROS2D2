@@ -12,7 +12,7 @@
 
   main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr); gap: var(--gap); padding: var(--gap); }
   @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
-  .cams { display: flex; gap: 4px; background: #000; }
+  .cams { display: flex; gap: 4px; background: var(--black); }
   .camtile { position: relative; flex: 1; min-width: 0; aspect-ratio: 4 / 3; }
   .camtile img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .camtile .num { position: absolute; top: 8px; left: 8px; width: 30px; height: 30px; border-radius: 50%;
@@ -20,9 +20,9 @@
                   font: 700 16px/26px system-ui, sans-serif; text-align: center; transition: all .25s; }
   .camtile.identify .num { width: 120px; height: 120px; font-size: 72px; line-height: 116px;
                            top: calc(50% - 60px); left: calc(50% - 60px); background: rgba(59,130,246,.85); }
-  .camtile .aim { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #f0b429;
-                  box-shadow: 0 0 6px #f0b429; display: none; pointer-events: none; }
-  .camtile .aim span { position: absolute; top: 6px; left: 6px; font-size: var(--fs-s); color: #f0b429; white-space: nowrap; }
+  .camtile .aim { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--s-sonar);
+                  box-shadow: 0 0 6px var(--s-sonar); display: none; pointer-events: none; }
+  .camtile .aim span { position: absolute; top: 6px; left: 6px; font-size: var(--fs-s); color: var(--s-sonar); white-space: nowrap; }
   .camtile .offline { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
                       background: rgba(13,17,23,.8); color: var(--red); font: 700 14px system-ui, sans-serif; letter-spacing: 2px; }
   .camtile.off .offline { display: flex; }
