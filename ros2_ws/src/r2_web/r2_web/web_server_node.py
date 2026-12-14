@@ -184,7 +184,7 @@ class Handler(SimpleHTTPRequestHandler):
             st = os.stat(fs)
         except OSError:
             return super().do_GET()
-        gz = wants_gzip(self.path, self.headers.get("Accept-Encoding", ""))
+        gz = wants_gzip(fs, self.headers.get("Accept-Encoding", ""))
         tag = etag(st, "gzip" if gz else "")
         self._etag = tag
         # the tag decides, not the date: a deploy can leave an older modification time

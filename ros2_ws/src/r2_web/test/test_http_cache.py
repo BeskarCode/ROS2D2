@@ -34,3 +34,25 @@ def test_gzip_only_when_asked_and_for_text(tmp_path):
     f.write_text("one", encoding="utf-8")
     st = os.stat(f)
     assert etag(st, "gzip") != etag(st) and etag(st, "gzip").endswith('-gz"')
+
+
+def test_wants_gzip_parsing():
+    from r2_web.http_cache import wants_gzip
+    assert not wants_gzip("/app.js", "gzip;q=0.0")
+    assert not wants_gzip("/app.js", "gzip; q=0")
+    assert wants_gzip("/app.js", "GZIP")
+    assert wants_gzip("/app.js", "br , gzip ; q=0.5")
+    assert wants_gzip("/m.mjs", "gzip")
+    assert not wants_gzip("/app.js", "")
+
+
+def test_gzip_cache_returns_new_bytes_after_the_file_changes(tmp_path):
+    import gzip
+    from r2_web.http_cache import GzipCache
+    f = tmp_path / "a.js"
+    f.write_text("one", encoding="utf-8")
+    cache = GzipCache()
+    assert gzip.decompress(cache.get(str(f), os.stat(f))) == b"one"
+    f.write_text("two!", encoding="utf-8")
+    os.utime(f, ns=(1, 1))
+    assert gzip.decompress(cache.get(str(f), os.stat(f))) == b"two!"

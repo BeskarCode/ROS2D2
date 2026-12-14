@@ -134,3 +134,11 @@ def test_js_served_gzipped_with_its_own_etag(server):
     plain, body = get(srv, "/app.js")
     assert plain.getheader("Content-Encoding") is None and body == b"one"
     assert plain.getheader("Vary") == "Accept-Encoding"
+
+
+def test_index_page_served_gzipped(server):
+    import gzip
+    srv, _ = server
+    r, body = get(srv, "/", {"Accept-Encoding": "gzip"})
+    assert r.getheader("Content-Encoding") == "gzip" and r.getheader("ETag").endswith('-gz"')
+    assert gzip.decompress(body) == b"<html></html>"

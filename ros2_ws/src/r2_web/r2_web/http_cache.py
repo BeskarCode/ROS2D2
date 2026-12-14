@@ -24,7 +24,7 @@ def etag(st, encoding=""):
     """A tag that changes with the file's size or modification time (to the nanosecond): a deploy
     that leaves an older modification time still changes it (Last-Modified alone would not).
     The gzip answer has its own tag, so a 304 never mixes the two encodings."""
-    suffix = f"-{encoding[:2]}" if encoding else ""
+    suffix = {"": "", "gzip": "-gz"}[encoding]
     return f'"{st.st_size:x}-{st.st_mtime_ns:x}{suffix}"'
 
 
