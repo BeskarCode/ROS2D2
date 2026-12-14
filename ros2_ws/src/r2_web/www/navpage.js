@@ -351,7 +351,7 @@ $('bar3d').innerHTML = `<label class="chk"><input type="checkbox" id="follow" ch
   <label class="chk"><input type="checkbox" id="room3d" checked><i class="fa-solid fa-border-all"></i>show the room</label>
   <label class="chk"><i class="fa-solid fa-robot"></i><select id="model3d" aria-label="3D model">${Object.entries(MODELS)
     .map(([k, m]) => `<option value="${k}">${m.label}</option>`).join('')}</select></label>
-  <span class="hint" style="padding:0">drag to orbit · wheel to zoom</span>`;
+  <span class="hint flush">drag to orbit · wheel to zoom</span>`;
 $('follow').onchange = () => { view3d.opts.follow = $('follow').checked; view3d.redraw(); };
 $('room3d').onchange = () => { view3d.opts.room = $('room3d').checked; view3d.redraw(); };
 let model = 'vladimirov';

@@ -56,6 +56,8 @@
   .rd { grid-template-columns:130px 1fr 64px auto; }
   .rd .sw { padding:1px 6px; font-size: var(--fs-s); }
   .rd .sw.off { color:var(--red); border-color:var(--red); }
+  h2.topline { border-top: 1px solid var(--line); }
+  .hint.flush { padding: 0; }
 </style>
 </head>
 <body>
@@ -100,7 +102,7 @@
     <div class="late" id="late" hidden></div>
     <div class="readings" id="readings"></div>
     <div class="navstate" id="navstate"></div>
-    <h2 style="border-top:1px solid var(--line)"><span><i class="fa-solid fa-microchip"></i>Mega</span><span class="v" id="megahint">–</span></h2>
+    <h2 class="topline"><span><i class="fa-solid fa-microchip"></i>Mega</span><span class="v" id="megahint">–</span></h2>
     <div class="mlog" id="log"></div>
   </section>
 </main>

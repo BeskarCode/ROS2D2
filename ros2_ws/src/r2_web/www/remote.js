@@ -62,7 +62,7 @@ function build() {
       <input class="r2r-sfind" type="search" placeholder="Find: holo, song, panel, Patrol…" aria-label="Find a shortcut">
       <div class="r2r-slist"></div>
       <p class="r2r-sstat"></p>
-      <p class="r2r-help" style="margin:4px 0 0"><i class="fa-solid fa-circle-info"></i> One click presses the whole combination on the two Navs, in the
+      <p class="r2r-help tight"><i class="fa-solid fa-circle-info"></i> One click presses the whole combination on the two Navs, in the
         order the Mega needs. The actions are ShadowMD Lite's default MarcDuino map; a combination given to a mode (Setup → Modes) starts the
         mode instead. Free combinations are not listed.</p>
     </div>`;
