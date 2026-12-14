@@ -50,6 +50,9 @@ serves files and a small HTTP API for what ROS topics cannot do:
   GET/POST /api/system/mode   {"mode": "sim"|"real"}: whether ROS2D2 runs the real droid or the simulation,
                       and switch it (root script r2-mode, setup/install_power.sh: sets sim:=true in
                       R2D2_ARGS and restarts ROS2D2); refused while an automatic mode drives
+  GET/POST /api/system/slam   {"slam": "off"|"mapping"|"localize", "map": name}: the map now (and the saved
+                      maps), and turn it on or off (r2-mode sets slam:= and map:= in R2D2_ARGS and restarts
+                      ROS2D2); refused while an automatic mode drives
   POST /api/system/power   {"action": "poweroff"|"reboot"}: shut the Pi down or restart it (root script
                       r2-power, setup/install_power.sh); refused while an automatic mode drives
   GET  /api/lidar/usb   the lidar's USB: connected, disconnected (here, in software) or absent
@@ -91,7 +94,7 @@ from r2_web.modes_api import modes_payload, save_modes, set_start_mode
 from r2_web.nav_api import nav_payload, save_nav
 from r2_web.lidar_api import lidar_needs_restart
 from r2_web.lidar_usb_api import set_usb, usb_state
-from r2_web.mode_api import ModeJob
+from r2_web.mode_api import ModeJob, SlamJob
 from r2_web.power_api import PowerJob
 from r2_web.restart_api import RestartJob
 from r2_web.cameras_api import ModesCache, save_cameras
@@ -293,6 +296,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, self.firmware.status())
         if self.path.split("?")[0] == "/api/system/mode":
             return self._json(*self.mode.get())
+        if self.path.split("?")[0] == "/api/system/slam":
+            return self._json(*self.slam.get())
         if self.path.split("?")[0] == "/api/ping":
             # every open page, every 4 s: alive, and the Pi's wall clock (each page works out from it
             # how old every stamped message is: telemetry held up on the way must not look current)
@@ -386,6 +391,13 @@ class Handler(SimpleHTTPRequestHandler):
             except (ValueError, KeyError, TypeError) as e:
                 return self._json(400, {"error": f"not done: {e}"})
             return self._json(*self.mode.request(mode))
+        if route == "/api/system/slam":
+            try:
+                body = json.loads(raw)
+                slam, name = body["slam"], body.get("map", "")
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
+                return self._json(400, {"error": f"not done: {e}"})
+            return self._json(*self.slam.request(slam, name))
         if route == "/api/system/power":
             try:
                 action = json.loads(raw)["action"]
@@ -463,6 +475,7 @@ class WebServerNode(Node):
         Handler.stop_lidar_motor = staticmethod(self._stop_lidar_motor)
         Handler.power = PowerJob(autonomous=self._autonomous, stop_motor=self._stop_lidar_motor)
         Handler.mode = ModeJob(autonomous=self._autonomous)
+        Handler.slam = SlamJob(autonomous=self._autonomous)
         Handler.restart = RestartJob(autonomous=self._autonomous)
         # rosbridge watchdog: a heartbeat every second, and every 15 s a check that rosbridge
         # still passes it on (it can stay alive and silent after an rclpy race when a page closes)

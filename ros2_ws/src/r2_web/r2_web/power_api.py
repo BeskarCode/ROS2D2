@@ -13,9 +13,11 @@ DRIVING = "an automatic mode is driving: stop it first"
 NOT_INSTALLED = "not installed: run setup/install_power.sh on the Pi once"
 
 
-def run_helper(arg, timeout=15, helper=HELPER):
+def run_helper(args, timeout=15, helper=HELPER):
+    """sudo -n helper args...: a str is one argument, a tuple several. Returns (exit code, output)."""
+    argv = [args] if isinstance(args, str) else list(args)
     try:
-        p = subprocess.run(["sudo", "-n", helper, arg], capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(["sudo", "-n", helper, *argv], capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as e:
         return 1, str(e)
     return p.returncode, (p.stdout.strip() or p.stderr.strip())

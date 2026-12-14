@@ -1,32 +1,76 @@
 #!/bin/sh
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-# Installed as /usr/local/sbin/r2-mode by setup/install_power.sh; run with sudo by the web console
-# (Setup -> System -> Raspberry Pi: Simulation / Real droid). Sets or clears sim:=true in R2D2_ARGS
-# (/etc/default/r2d2, the r2d2 service's settings), keeps every other argument as it was, and
-# restarts ROS2D2.
-# Arguments: check | sim | real. Exit 0 = done; else one line saying why.
+# Installed as /usr/local/sbin/r2-mode by setup/install_power.sh; run with sudo by the web console.
+# Edits R2D2_ARGS (/etc/default/r2d2, the r2d2 service's settings), keeps every other argument as it
+# was, and restarts ROS2D2:
+#   sim | real          set or clear sim:=true (Setup -> System -> Raspberry Pi: Simulation / Real droid)
+#   slam-off            no map: drop slam:= and map:=
+#   slam-mapping        build a map: slam:=mapping
+#   slam-localize NAME  localize on the saved map NAME: slam:=localize map:=NAME
+#   check, slam-check   exit 0 (the console asks them to see that the sudoers rule is there)
+# Exit 0 = done; else one line saying why. The sudoers rule lets slam-localize take any text: the
+# checks below (exactly two arguments, the name's characters and length) are the real gate.
+#
+# Test seam (setup/test/test_r2_mode.py): with no SUDO_USER and R2_MODE_FILE set it edits that file,
+# as any user, and restarts nothing. Under sudo (SUDO_USER set; env_reset drops R2_MODE_FILE) it is
+# always /etc/default/r2d2, as root.
 set -u
+set -f                  # no globbing of the arguments read from the file
+LC_ALL=C
+export LC_ALL
 
-[ "$(id -u)" = 0 ] || { echo "r2-mode: run it with sudo"; exit 1; }
-F=/etc/default/r2d2
+TEST=""
+if [ -z "${SUDO_USER:-}" ] && [ -n "${R2_MODE_FILE:-}" ]; then
+  TEST=1
+  F=$R2_MODE_FILE
+else
+  [ "$(id -u)" = 0 ] || { echo "r2-mode: run it with sudo"; exit 1; }
+  F=/etc/default/r2d2
+fi
 
 case "${1:-}" in
   check) exit 0 ;;
   sim|real) ;;
-  *) echo "r2-mode: use check, sim or real"; exit 1 ;;
+  slam-check|slam-off|slam-mapping)
+    [ $# -eq 1 ] || { echo "r2-mode: $1 takes no argument"; exit 1; }
+    [ "$1" = slam-check ] && exit 0 ;;
+  slam-localize)
+    [ $# -eq 2 ] || { echo "r2-mode: use slam-localize NAME"; exit 1; }
+    # lower-case letters, digits, '_' and '-', starting with a letter or digit, up to 32
+    # (the same rule as r2_nav.slam_plan.map_name_ok). No grep: it would pass one line of a name
+    # with a newline in it.
+    case "$2" in
+      ''|*[!a-z0-9_-]*|[!a-z0-9]*) echo "r2-mode: bad map name"; exit 1 ;;
+    esac
+    [ ${#2} -le 32 ] || { echo "r2-mode: bad map name"; exit 1; } ;;
+  *) echo "r2-mode: use check, sim, real, slam-check, slam-off, slam-mapping or slam-localize NAME"; exit 1 ;;
 esac
 
-# the arguments now (the last R2D2_ARGS line counts), without any sim:=...
+# the arguments now (the last R2D2_ARGS line counts), without what this verb sets
 OLD=$(sed -n 's/^R2D2_ARGS=//p' "$F" 2>/dev/null | tail -n 1 | tr -d '"')
 NEW=""
 for a in $OLD; do
-  case "$a" in sim:=*) ;; *) NEW="$NEW $a" ;; esac
+  case "$1:$a" in
+    sim:sim:=*|real:sim:=*) ;;
+    slam-*:slam:=*|slam-*:map:=*) ;;
+    *) NEW="$NEW $a" ;;
+  esac
 done
-[ "$1" = sim ] && NEW="$NEW sim:=true"
+case "$1" in
+  sim) NEW="$NEW sim:=true" ;;
+  slam-mapping) NEW="$NEW slam:=mapping" ;;
+  slam-localize) NEW="$NEW slam:=localize map:=$2" ;;
+esac
 NEW=$(echo $NEW)
 
 TMP=$(mktemp) || exit 1
 { grep -v '^R2D2_ARGS=' "$F" 2>/dev/null; echo "R2D2_ARGS=\"$NEW\""; } > "$TMP"
+if [ -n "$TEST" ]; then
+  cat "$TMP" > "$F" || { rm -f "$TMP"; echo "r2-mode: cannot write $F"; exit 1; }
+  rm -f "$TMP"
+  echo "restart skipped (test)"
+  exit 0
+fi
 install -o root -g root -m 0644 "$TMP" "$F" || { rm -f "$TMP"; echo "r2-mode: cannot write $F"; exit 1; }
 rm -f "$TMP"
 exec systemctl restart --no-block r2d2

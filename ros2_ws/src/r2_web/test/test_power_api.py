@@ -72,3 +72,17 @@ def test_runs_after_answer():
     assert "poweroff" not in b.calls
     b.later_calls[0][1]()
     assert "poweroff" in b.calls
+
+
+def test_run_helper_takes_one_argument_or_several(monkeypatch):
+    import subprocess
+    from r2_web import power_api
+    seen = []
+
+    def fake_run(argv, **kw):
+        seen.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout="ok\n", stderr="")
+    monkeypatch.setattr(power_api.subprocess, "run", fake_run)
+    assert power_api.run_helper("check", helper="/h") == (0, "ok")
+    assert power_api.run_helper(("slam-localize", "casa"), helper="/h") == (0, "ok")
+    assert seen == [["sudo", "-n", "/h", "check"], ["sudo", "-n", "/h", "slam-localize", "casa"]]

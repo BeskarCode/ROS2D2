@@ -9,6 +9,9 @@ plus the sensors (their poses from sensors.yaml, and the lidar).
     ros2 launch r2_bringup dome_tracker.launch.py pico:=false   # no Pico for the distance sensors
     ros2 launch r2_bringup dome_tracker.launch.py sim:=true     # the whole droid simulated: a room,
                     # pretend sensors and a fake Mega with the real bridge (test navigation safely)
+    ros2 launch r2_bringup dome_tracker.launch.py slam:=mapping            # build a map (slam_toolbox)
+    ros2 launch r2_bringup dome_tracker.launch.py slam:=localize map:=casa  # localize on the saved map
+                    # (both also start the map planner, map_nav; the console sets them: Setup -> System)
 
 The navigator always runs; it only moves the feet while the autonomous mode is on (PS + L2).
 
@@ -47,6 +50,10 @@ def generate_launch_description():
                               description="Start the bridge to the Pico that reads the distance sensors"),
         DeclareLaunchArgument("sim", default_value="false",
                               description="true: simulated room, sensors and Mega (no real Mega bridge)"),
+        DeclareLaunchArgument("slam", default_value="off", choices=["off", "mapping", "localize"],
+                              description="off: no map; mapping: build one; localize: on the saved map 'map'"),
+        DeclareLaunchArgument("map", default_value="",
+                              description="saved map name (~/.config/ros2d2/maps/<name>), for slam:=localize"),
 
         IncludeLaunchDescription(PythonLaunchDescriptionSource(
             share("r2_camera", "launch", "cameras.launch.py"))),
@@ -71,7 +78,16 @@ def generate_launch_description():
         IncludeLaunchDescription(PythonLaunchDescriptionSource(share("r2_nav", "launch", "nav.launch.py")),
                                  # the simulated room publishes /odom itself; the droid needs the dead reckoning
                                  launch_arguments={"dead_reckoning": PythonExpression(
-                                     ["'false' if '", LaunchConfiguration("sim"), "'.lower() == 'true' else 'true'"])}.items()),
+                                     ["'false' if '", LaunchConfiguration("sim"), "'.lower() == 'true' else 'true'"]),
+                                     # the map planner runs whenever slam does
+                                     "map_nav": PythonExpression(["'", LaunchConfiguration("slam"), "' != 'off'"]),
+                                     "slam": LaunchConfiguration("slam"),
+                                     "map": LaunchConfiguration("map")}.items()),
+        # slam_toolbox (map -> odom): nothing new with slam:=off
+        IncludeLaunchDescription(PythonLaunchDescriptionSource(share("r2_nav", "launch", "slam.launch.py")),
+                                 launch_arguments={"slam": LaunchConfiguration("slam"),
+                                                   "map": LaunchConfiguration("map")}.items(),
+                                 condition=IfCondition(PythonExpression(["'", LaunchConfiguration("slam"), "' != 'off'"]))),
         IncludeLaunchDescription(PythonLaunchDescriptionSource(share("r2_sim", "launch", "sim.launch.py")),
                                  condition=IfCondition(LaunchConfiguration("sim"))),
         Node(

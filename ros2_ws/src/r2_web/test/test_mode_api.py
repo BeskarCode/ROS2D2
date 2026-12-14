@@ -1,5 +1,5 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-from r2_web.mode_api import DRIVING, NOT_INSTALLED, ModeJob, args_of, mode_of
+from r2_web.mode_api import DELAY_S, DRIVING, NOT_INSTALLED, ModeJob, args_of, mode_of
 
 
 def test_the_mode_from_the_service_settings():
@@ -78,3 +78,97 @@ def test_hardware_and_mode_api_agree_on_sim():
     from r2_sensors import hardware
     for t in ('R2D2_ARGS="sim:=true"', 'R2D2_ARGS="sim:=false"', "", 'R2D2_ARGS="a" \nR2D2_ARGS="sim:=true"'):
         assert hardware.sim_mode_of(t) == (mode_of(t) == "sim"), t
+
+
+# --- the map switch (slam:= and map:= in R2D2_ARGS) ---
+from r2_web.mode_api import NO_RF2O, OLD_SUDOERS, SlamJob, slam_of  # noqa: E402
+
+
+class SlamBench:
+    def __init__(self, text='R2D2_ARGS="sim:=true"\n', driving=False, check=(0, ""), slam_check=(0, ""),
+                 has_rf2o=True, maps=("casa",)):
+        self.calls, self.later_calls = [], []
+        self.check, self.slam_check = check, slam_check
+        self.job = SlamJob(run=self.run, read=lambda: text, autonomous=lambda: driving, later=self.later,
+                           has_rf2o=has_rf2o, maps=lambda: list(maps))
+
+    def run(self, args):
+        self.calls.append(args)
+        if args == ("check",):
+            return self.check
+        return self.slam_check if args == ("slam-check",) else (0, "")
+
+    def later(self, delay, fn):
+        self.later_calls.append((delay, fn))
+
+
+def test_slam_of_reads_the_args():
+    assert slam_of('R2D2_ARGS="sim:=true slam:=localize map:=casa"') == {"slam": "localize", "map": "casa"}
+    assert slam_of('R2D2_ARGS="slam:=mapping"') == {"slam": "mapping", "map": ""}
+    assert slam_of('R2D2_ARGS="slam:=mapping map:=casa"') == {"slam": "mapping", "map": ""}
+    assert slam_of('R2D2_ARGS="slam:=bogus"') == {"slam": "off", "map": ""}
+    assert slam_of("") == {"slam": "off", "map": ""}
+
+
+def test_get_slam_says_the_mode_and_the_saved_maps():
+    b = SlamBench('R2D2_ARGS="slam:=localize map:=casa"\n', maps=("casa", "garaje"))
+    assert b.job.get() == (200, {"slam": "localize", "map": "casa", "maps": ["casa", "garaje"]})
+
+
+def test_set_slam_refuses_while_driving():
+    b = SlamBench(driving=True)
+    assert b.job.request("mapping", "") == (409, {"error": DRIVING})
+    assert b.calls == [] and b.later_calls == []
+
+
+def test_set_slam_refuses_a_bad_mode_or_name():
+    for slam in ("on", None, "", ["mapping"]):
+        assert SlamBench().job.request(slam, "")[0] == 400
+    for name in ("../etc", "", "Casa", "-x", "a b", "x" * 33, None, 3):
+        b = SlamBench()
+        assert b.job.request("localize", name)[0] == 400, name
+        assert b.calls == []
+
+
+def test_localize_runs_the_helper_with_the_name_after_answering():
+    b = SlamBench()
+    assert b.job.request("localize", "casa") == (200, {"ok": True, "slam": "localize", "map": "casa"})
+    assert b.later_calls[0][0] == DELAY_S
+    b.later_calls[0][1]()
+    assert b.calls == [("check",), ("slam-check",), ("slam-localize", "casa")]
+
+
+def test_mapping_and_off_run_their_verb():
+    b = SlamBench()
+    assert b.job.request("mapping", "")[0] == 200
+    b.later_calls[0][1]()
+    assert b.calls[-1] == ("slam-mapping",)
+    b = SlamBench('R2D2_ARGS="slam:=mapping"\n')
+    assert b.job.request("off", "")[0] == 200
+    b.later_calls[0][1]()
+    assert b.calls[-1] == ("slam-off",)
+
+
+def test_already_so_nothing_restarts():
+    b = SlamBench('R2D2_ARGS="slam:=localize map:=casa"\n')
+    assert b.job.request("localize", "casa") == (200, {"ok": True, "slam": "localize", "map": "casa", "unchanged": True})
+    assert b.calls == [] and b.later_calls == []
+    assert SlamBench().job.request("off", "")[1].get("unchanged") is True
+
+
+def test_set_slam_not_installed():
+    b = SlamBench(check=(1, "sudo: a password is required"))
+    assert b.job.request("mapping", "") == (409, {"error": NOT_INSTALLED})
+    assert b.later_calls == []
+
+
+def test_an_old_sudoers_rule_says_install_again():
+    b = SlamBench(slam_check=(1, "sudo: a password is required"))
+    assert b.job.request("mapping", "") == (409, {"error": OLD_SUDOERS})
+    assert b.later_calls == []
+
+
+def test_mapping_without_rf2o_warns():
+    code, out = SlamBench(has_rf2o=False).job.request("mapping", "")
+    assert code == 200 and out["warning"] == NO_RF2O
+    assert "warning" not in SlamBench().job.request("mapping", "")[1]
