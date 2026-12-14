@@ -45,3 +45,16 @@ def test_downsample_geometry():
     d = grid(["." * 6] * 4).downsample(2)
     assert (d.width, d.height, d.resolution) == (3, 2, pytest.approx(0.1))
     assert (d.origin_x, d.origin_y) == (-1.0, -1.0)
+
+
+def test_downsample_keeps_a_wall_on_the_partial_edge_block():
+    rows = ["." * 5] * 4 + ["....#"]
+    d = grid(rows).downsample(2)
+    assert (d.width, d.height) == (3, 3)
+    assert d.cells[2, 2] == 100
+
+
+def test_to_cell_non_finite_is_none():
+    g = grid(["." * 4] * 4)
+    assert g.to_cell(float("nan"), 0.0) is None
+    assert g.to_cell(0.0, float("inf")) is None

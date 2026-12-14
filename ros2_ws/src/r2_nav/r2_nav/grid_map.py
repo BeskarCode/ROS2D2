@@ -30,8 +30,11 @@ class GridMap:
 
     def to_cell(self, x, y):
         """World (x, y) -> (row, col), or None when outside the map."""
-        col = math.floor((x - self.origin_x) / self.resolution)
-        row = math.floor((y - self.origin_y) / self.resolution)
+        fx = (x - self.origin_x) / self.resolution
+        fy = (y - self.origin_y) / self.resolution
+        if not (math.isfinite(fx) and math.isfinite(fy)):
+            return None
+        col, row = math.floor(fx), math.floor(fy)
         if 0 <= row < self.height and 0 <= col < self.width:
             return row, col
         return None
@@ -43,11 +46,13 @@ class GridMap:
 
     def downsample(self, factor):
         """Coarser grid: a block is occupied if any cell is, else unknown if
-        any cell is, else free. Edge cells that do not fill a block are dropped."""
+        any cell is, else free. Edge rows/columns that do not fill a block are
+        padded with unknown cells, so a wall at the edge survives."""
         if factor < 1:
             raise ValueError("factor must be >= 1")
-        h, w = self.height // factor, self.width // factor
-        c = self.cells[:h * factor, :w * factor]
+        h, w = -(-self.height // factor), -(-self.width // factor)
+        c = np.full((h * factor, w * factor), UNKNOWN, dtype=np.int8)
+        c[:self.height, :self.width] = self.cells
         blocks = c.reshape(h, factor, w, factor)
         occupied = (blocks >= OCCUPIED_AT).any(axis=(1, 3))
         unknown = (blocks == UNKNOWN).any(axis=(1, 3))
