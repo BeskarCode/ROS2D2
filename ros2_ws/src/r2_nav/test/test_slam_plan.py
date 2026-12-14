@@ -1,4 +1,5 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+import json
 from pathlib import Path
 
 import pytest
@@ -41,6 +42,10 @@ def test_slam_runs_on_every_profile_with_its_rate(profile):
     m = slam_plan("mapping", "", True, caps)[0]
     assert m["params"][1]["minimum_time_interval"] == caps["slam_min_time_interval"]
     assert m["params"][1]["resolution"] == caps["slam_resolution"]
+    assert m["params"][1]["max_laser_range"] == caps["slam_max_laser_range"]
+    assert m["params"][1]["map_update_interval"] == caps["slam_map_update_interval"]
+    assert m["params"][1]["scan_buffer_size"] == caps["slam_scan_buffer_size"]
+    assert "scan_buffer_size" not in slam_plan("localize", "/m/x", True, caps)[0]["params"][1]
 
 
 @pytest.mark.parametrize("name,ok", [("casa", True), ("salon-2", True), ("../x", False), ("A", False), ("", False), ("-x", False),
@@ -56,9 +61,38 @@ def test_map_base_is_absolute_without_extension_and_rejects_bad_names():
 
 
 def test_without_caps_the_pi4_values():
+    assert resolved("mapping", {}) == resolved("mapping", capabilities("pi4"))
+    assert resolved("localize", {}) == resolved("localize", capabilities("pi4"))
     p = slam_plan("mapping", "", True, {})[0]["params"][1]
-    caps = capabilities("pi4")
-    assert (p["minimum_time_interval"], p["resolution"]) == (caps["slam_min_time_interval"], caps["slam_resolution"]) == (2.0, 0.10)
+    assert (p["minimum_time_interval"], p["resolution"]) == (2.0, 0.10)
+
+
+def resolved(mode, caps):
+    """The full parameter set slam_toolbox gets: the shipped YAML, then our overrides on top."""
+    node = slam_plan(mode, "/m/x", True, caps, False, str(CONFIG))[0]
+    with open(node["params"][0], encoding="utf-8") as f:
+        p = yaml.safe_load(f)["slam_toolbox"]["ros__parameters"]
+    return {**p, **node["params"][1]}
+
+
+# what the pi4 and sim profiles resolved at 1aad186, before the B2 fallback moved into the pi4 row
+BEFORE = json.loads((Path(__file__).parent / "data" / "slam_resolved_before_pi5_split.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("key", sorted(BEFORE))
+def test_pi4_and_sim_resolve_exactly_what_they_did(key):
+    profile, mode = key.split("/")
+    assert resolved(mode, capabilities(profile)) == BEFORE[key]
+
+
+@pytest.mark.parametrize("mode", ["mapping", "localize"])
+def test_pi5_gets_the_finer_b1_slam(mode):
+    p = resolved(mode, capabilities("pi5_8gb"))
+    assert (p["max_laser_range"], p["map_update_interval"], p["resolution"], p["minimum_time_interval"]) == (8.0, 5.0, 0.05, 0.2)
+    assert p["scan_buffer_size"] == (10 if mode == "mapping" else 3)      # localization keeps the shipped 3
+    rest = lambda d: {k: v for k, v in d.items() if k not in
+                      ("max_laser_range", "map_update_interval", "scan_buffer_size", "resolution", "minimum_time_interval")}
+    assert rest(p) == rest(BEFORE[f"pi4/{mode}"])                         # nothing else differs from the Pi 4
 
 
 @pytest.mark.parametrize("name", ["slam_mapping.yaml", "slam_localization.yaml"])
@@ -66,8 +100,9 @@ def test_shipped_config_has_our_frames(name):
     with open(CONFIG / name, encoding="utf-8") as f:
         p = yaml.safe_load(f)["slam_toolbox"]["ros__parameters"]
     assert (p["odom_frame"], p["map_frame"], p["base_frame"], p["scan_topic"]) == ("odom", "map", "base_link", "/scan")
-    assert p["max_laser_range"] == 6.0 and p["resolution"] == 0.05      # 6.0: the Pi 4 fallback (B2)
-    assert p["map_update_interval"] == 20.0 and p["scan_buffer_size"] <= 5
+    assert p["max_laser_range"] == 8.0 and p["resolution"] == 0.05      # B1's values: the profiles override them
+    assert p["map_update_interval"] == 5.0
+    assert p["scan_buffer_size"] == (10 if name == "slam_mapping.yaml" else 3)
     assert p.get("use_map_saver", False) is False                    # save_map needs nav2_map_server: we serialize
 
 

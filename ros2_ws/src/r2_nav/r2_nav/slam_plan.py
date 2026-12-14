@@ -15,6 +15,9 @@ _NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")      # fullmatch: "$" would let 
 # the pi4 profile's values (r2_sensors/hardware.py), used when caps does not bring them
 _DEFAULT_RESOLUTION = 0.10
 _DEFAULT_MIN_TIME_INTERVAL = 2.0
+_DEFAULT_MAX_LASER_RANGE = 6.0
+_DEFAULT_MAP_UPDATE_INTERVAL = 20.0
+_DEFAULT_SCAN_BUFFER_SIZE = 5          # mapping only: localization keeps its YAML's 3
 
 _NODES = {
     "mapping": ("async_slam_toolbox_node", "slam_mapping.yaml"),
@@ -46,9 +49,13 @@ def slam_plan(mode, map_base, has_pkg, caps=None, use_sim_time=False, config_dir
     executable, yaml_name = _NODES[mode]
     overrides = {"resolution": float(caps.get("slam_resolution", _DEFAULT_RESOLUTION)),
                  "minimum_time_interval": float(caps.get("slam_min_time_interval", _DEFAULT_MIN_TIME_INTERVAL)),
+                 "max_laser_range": float(caps.get("slam_max_laser_range", _DEFAULT_MAX_LASER_RANGE)),
+                 "map_update_interval": float(caps.get("slam_map_update_interval", _DEFAULT_MAP_UPDATE_INTERVAL)),
                  # we configure and activate the lifecycle node from our launch: no Nav2 lifecycle manager
                  "use_lifecycle_manager": False,
                  "use_sim_time": bool(use_sim_time)}
+    if mode == "mapping":
+        overrides["scan_buffer_size"] = int(caps.get("slam_scan_buffer_size", _DEFAULT_SCAN_BUFFER_SIZE))
     if mode == "localize":
         if not map_base:
             raise ValueError("slam localize needs a map (absolute base path without extension)")

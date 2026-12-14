@@ -69,7 +69,8 @@ def test_pi4_only_lacks_nav2():
 def test_every_profile_has_every_key():
     keys = {"modes", "face_tracking", "slam", "waypoint_patrol", "nav2", "face_detect_max_cameras", "camera_fps",
             "detect_width", "obstacle_memory_cell_m", "nav_rate_hz", "web_3d_quality", "obstacle_memory_size_m",
-            "slam_resolution", "slam_min_time_interval", "planner_replan_s", "planner_downsample"}
+            "slam_resolution", "slam_min_time_interval", "planner_replan_s", "planner_downsample",
+            "slam_max_laser_range", "slam_map_update_interval", "slam_scan_buffer_size"}
     for p in PROFILES:
         assert keys <= set(capabilities(p))
 
@@ -81,6 +82,12 @@ def test_map_and_planner_settings_are_plan_03s():          # 03-modos-autonomos-
         c = capabilities(p)
         assert (c["obstacle_memory_size_m"], c["slam_resolution"], c["slam_min_time_interval"],
                 c["planner_replan_s"], c["planner_downsample"]) == v, p
+    slam = {"pi4": (6.0, 20.0, 5),                         # B2 fallback on the Pi 4
+            "pi5_8gb": (8.0, 5.0, 10),                     # B1's values, measured on the Pi 5 in B2
+            "sim": (6.0, 20.0, 5)}                         # as the sim resolved before the split (B10's bench)
+    for p, v in slam.items():
+        c = capabilities(p)
+        assert (c["slam_max_laser_range"], c["slam_map_update_interval"], c["slam_scan_buffer_size"]) == v, p
     assert capabilities("pi4")["web_3d_quality"] == "standard" and capabilities("pi5_8gb")["web_3d_quality"] == "high"
 
 

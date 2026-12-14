@@ -36,15 +36,21 @@ _CAPS = {
             # and at 0.10 m / 1 s. The planning grid stays 0.10 m (downsample 1): never 0.10 m cells
             # with downsample > 1
             "slam_resolution": 0.10, "slam_min_time_interval": 2.0, "planner_replan_s": 5.0,
-            "planner_downsample": 1, "web_3d_quality": "standard"},
+            "planner_downsample": 1, "web_3d_quality": "standard",
+            # also from B2's fallback: shorter range, rarer map updates, a smaller mapping scan buffer
+            "slam_max_laser_range": 6.0, "slam_map_update_interval": 20.0, "slam_scan_buffer_size": 5},
     "pi5_8gb": {**_GATES, "nav2": True, "camera_fps": 30, "detect_width": 480, "face_detect_max_cameras": 4,
                 "obstacle_memory_cell_m": 0.05, "nav_rate_hz": 20.0, "obstacle_memory_size_m": 6.0,
                 "slam_resolution": 0.05, "slam_min_time_interval": 0.2, "planner_replan_s": 2.0,
-                "planner_downsample": 1, "web_3d_quality": "high"},
+                "planner_downsample": 1, "web_3d_quality": "high",
+                # B1's slam (the shipped YAMLs' values): the Pi 5 has the CPU for it (B2)
+                "slam_max_laser_range": 8.0, "slam_map_update_interval": 5.0, "slam_scan_buffer_size": 10},
     "sim": {**_GATES, "nav2": True, "camera_fps": 15, "detect_width": 320, "face_detect_max_cameras": 4,
             "obstacle_memory_cell_m": 0.05, "nav_rate_hz": 10.0, "obstacle_memory_size_m": 4.0,
             "slam_resolution": 0.05, "slam_min_time_interval": 0.5, "planner_replan_s": 5.0,
-            "planner_downsample": 2, "web_3d_quality": "high"},
+            "planner_downsample": 2, "web_3d_quality": "high",
+            # the Pi 4's range/update/buffer, as the sim had them since B2 (the map bench relies on it)
+            "slam_max_laser_range": 6.0, "slam_map_update_interval": 20.0, "slam_scan_buffer_size": 5},
 }
 
 
