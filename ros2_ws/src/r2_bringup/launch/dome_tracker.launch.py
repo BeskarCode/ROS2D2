@@ -22,18 +22,37 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
+from r2_nav.nav_core import DEFAULTS, NavConfigError, config_path, load_nav
+from r2_nav.profile import nav_tier
 from r2_sensors.hardware import hardware_info
 
 
 def share(pkg, *path):
     return os.path.join(get_package_share_directory(pkg), *path)
+
+
+def _map_tier():
+    """nav.yaml's map.tier (the one in ~/.config/ros2d2 wins), "auto" when it cannot be read."""
+    try:
+        return load_nav(config_path(share("r2_nav", "config", "nav.yaml")))["map"]["tier"]
+    except (OSError, NavConfigError):
+        return DEFAULTS["map"]["tier"]
+
+
+def _nav2(context, caps):
+    """Nav2 (Pi 5, sim) when slam is on and the nav2 tier applies: profile, nav.yaml map.tier, installed."""
+    if LaunchConfiguration("slam").perform(context) == "off":
+        return []
+    if nav_tier(caps, forced=_map_tier()) != "nav2":
+        return []
+    return [IncludeLaunchDescription(PythonLaunchDescriptionSource(share("r2_nav", "launch", "nav2.launch.py")))]
 
 
 def generate_launch_description():
@@ -88,6 +107,8 @@ def generate_launch_description():
                                  launch_arguments={"slam": LaunchConfiguration("slam"),
                                                    "map": LaunchConfiguration("map")}.items(),
                                  condition=IfCondition(PythonExpression(["'", LaunchConfiguration("slam"), "' != 'off'"]))),
+        # Nav2 (Pi 5 and sim, with slam on): its chain ends at /nav2/cmd_vel, never at the feet
+        OpaqueFunction(function=_nav2, args=[hw["capabilities"]]),
         IncludeLaunchDescription(PythonLaunchDescriptionSource(share("r2_sim", "launch", "sim.launch.py")),
                                  condition=IfCondition(LaunchConfiguration("sim"))),
         Node(

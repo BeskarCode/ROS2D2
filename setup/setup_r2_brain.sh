@@ -26,6 +26,7 @@ R2_HOME="$(getent passwd "$R2_USER" | cut -d: -f6)"
 ROS_DOMAIN=2   # all R2 nodes share this DDS domain
 
 log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ $EUID -ne 0 ]]; then
   echo "Run with sudo: sudo bash $0" >&2
@@ -270,6 +271,24 @@ else
   fi
 fi
 
+log "Nav2 tier (Pi 5): planner, controller, behaviours, waypoints, collision monitor"
+# Only where the hardware profile runs Nav2 (r2_sensors/hardware.py says so: asked from the sources,
+# it is pure Python; HOME: so it reads the user's ~/.config/ros2d2/hardware.yaml). The loose packages,
+# not navigation2 nor nav2-bringup: those pull in Gazebo, AMCL, map_server, rviz... If apt fails R2
+# stays on the light tier (map_nav's A*): nav_tier sees no Nav2.
+NAV2_GATE="$(HOME="$R2_HOME" PYTHONPATH="$SCRIPT_DIR/../ros2_ws/src/r2_sensors" python3 -c 'from r2_sensors.hardware import capabilities, detect_profile; print(capabilities(detect_profile())["nav2"])' || true)"
+if [[ "$NAV2_GATE" == "True" ]]; then
+  if ! apt-get install -y \
+    ros-${ROS_DISTRO}-nav2-controller ros-${ROS_DISTRO}-nav2-planner ros-${ROS_DISTRO}-nav2-navfn-planner \
+    ros-${ROS_DISTRO}-nav2-behaviors ros-${ROS_DISTRO}-nav2-bt-navigator ros-${ROS_DISTRO}-nav2-waypoint-follower \
+    ros-${ROS_DISTRO}-nav2-collision-monitor ros-${ROS_DISTRO}-nav2-lifecycle-manager \
+    ros-${ROS_DISTRO}-nav2-regulated-pure-pursuit-controller ros-${ROS_DISTRO}-nav2-msgs; then
+    echo "WARNING: Nav2 could not be installed on ${ROS_DISTRO}: R2 stays on the light tier (map_nav's A*)"
+  fi
+else
+  echo "Nav2: not on this hardware profile (light tier)"
+fi
+
 log "Shell environment"
 BASHRC="${R2_HOME}/.bashrc"
 if ! grep -q '# >>> r2-brain >>>' "$BASHRC"; then
@@ -290,7 +309,6 @@ EOF
 fi
 
 log "ROS2D2 service (starts with the Pi; the web console restarts it)"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ -f "$SCRIPT_DIR/r2d2.service" ]]; then
   sed -e "s#@USER@#${R2_USER}#g" -e "s#@HOME@#${R2_HOME}#g" -e "s#@DISTRO@#${ROS_DISTRO}#g"     "$SCRIPT_DIR/r2d2.service" > /etc/systemd/system/r2d2.service
   # (systemd environment files take no comments at the end of a line)
