@@ -36,15 +36,17 @@ test('labels and the shared profile reach late listeners', () => {
   assert.deepEqual(seen, ['pi4', 'pi5_8gb']);
 });
 
-test('applyPixelRatio: unchanged ratio does not touch the canvas; a change redraws', async () => {
+test('applyPixelRatio: onChange never runs while it is called; a later ratio change calls it', async () => {
   const { applyPixelRatio } = await import('../www/hardware.js');
   globalThis.devicePixelRatio = 2;
-  let ratio = 2, sets = 0, redraws = 0;
+  let ratio = 1, sets = 0, redraws = 0;
   const r = { getPixelRatio: () => ratio, setPixelRatio: (v) => { ratio = v; sets++; } };
-  applyPixelRatio(r, () => redraws++);
-  assert.deepEqual([sets, redraws], [0, 0]);
+  applyPixelRatio(r, () => redraws++);          // ratio 1 -> 2 here, silently (and a known profile replays synchronously)
+  assert.deepEqual([sets, redraws, ratio], [1, 0, 2]);
+  setHardware(parseHardware(sys('pi4', { web_3d_quality: 'standard' })));   // same ratio: untouched
+  assert.deepEqual([sets, redraws], [1, 0]);
   globalThis.devicePixelRatio = 1;
-  const r2 = { getPixelRatio: () => ratio, setPixelRatio: (v) => { ratio = v; sets++; } };
-  applyPixelRatio(r2, () => redraws++);
-  assert.deepEqual([sets, redraws, ratio], [1, 1, 1]);
+  setHardware(parseHardware(sys('pi5_8gb', { web_3d_quality: 'high' })));   // ratio changes later: redraw
+  assert.equal(ratio, 1);
+  assert.equal(redraws >= 1, true);
 });

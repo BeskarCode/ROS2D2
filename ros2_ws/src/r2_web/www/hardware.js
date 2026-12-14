@@ -42,8 +42,10 @@ export function applyPixelRatio(renderer, onChange = () => {}) {
     const v = Math.min(devicePixelRatio, renderSettings(q).pixelRatioMax);
     if (renderer.getPixelRatio() === v) return;   // setPixelRatio always resizes the canvas, which wipes it
     renderer.setPixelRatio(v);
-    onChange();
+    if (!building) onChange();   // not while the caller is still building its view (its draw may not exist yet)
   };
+  let building = true;
   set(undefined);
   onHardware((hw) => set(hw.caps.web_3d_quality));
+  building = false;
 }
