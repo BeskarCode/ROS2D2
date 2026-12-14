@@ -74,7 +74,7 @@ def test_every_profile_has_every_key():
         assert keys <= set(capabilities(p))
 
 def test_map_and_planner_settings_are_plan_03s():          # 03-modos-autonomos-navegacion.md, task A12
-    want = {"pi4":     (4.0, 0.05, 0.5, 5.0, 2),
+    want = {"pi4":     (4.0, 0.10, 2.0, 5.0, 1),          # B2 fallback: slam 0.10 m / 2 s, planner 0.10 m
             "pi5_8gb": (6.0, 0.05, 0.2, 2.0, 1),
             "sim":     (4.0, 0.05, 0.5, 5.0, 2)}
     for p, v in want.items():

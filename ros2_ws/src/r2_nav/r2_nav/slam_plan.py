@@ -13,8 +13,8 @@ MAPS_DIR = os.path.expanduser("~/.config/ros2d2/maps")
 _NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 
 # the pi4 profile's values (r2_sensors/hardware.py), used when caps does not bring them
-_DEFAULT_RESOLUTION = 0.05
-_DEFAULT_MIN_TIME_INTERVAL = 0.5
+_DEFAULT_RESOLUTION = 0.10
+_DEFAULT_MIN_TIME_INTERVAL = 2.0
 
 _NODES = {
     "mapping": ("async_slam_toolbox_node", "slam_mapping.yaml"),

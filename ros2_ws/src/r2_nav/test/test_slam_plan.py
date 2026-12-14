@@ -55,7 +55,9 @@ def test_map_base_is_absolute_without_extension_and_rejects_bad_names():
 
 
 def test_without_caps_the_pi4_values():
-    assert slam_plan("mapping", "", True, {})[0]["params"][1]["minimum_time_interval"] == 0.5
+    p = slam_plan("mapping", "", True, {})[0]["params"][1]
+    caps = capabilities("pi4")
+    assert (p["minimum_time_interval"], p["resolution"]) == (caps["slam_min_time_interval"], caps["slam_resolution"]) == (2.0, 0.10)
 
 
 @pytest.mark.parametrize("name", ["slam_mapping.yaml", "slam_localization.yaml"])
@@ -63,7 +65,8 @@ def test_shipped_config_has_our_frames(name):
     with open(CONFIG / name, encoding="utf-8") as f:
         p = yaml.safe_load(f)["slam_toolbox"]["ros__parameters"]
     assert (p["odom_frame"], p["map_frame"], p["base_frame"], p["scan_topic"]) == ("odom", "map", "base_link", "/scan")
-    assert p["max_laser_range"] == 8.0 and p["resolution"] == 0.05
+    assert p["max_laser_range"] == 6.0 and p["resolution"] == 0.05      # 6.0: the Pi 4 fallback (B2)
+    assert p["map_update_interval"] == 20.0 and p["scan_buffer_size"] <= 5
     assert p.get("use_map_saver", False) is False                    # save_map needs nav2_map_server: we serialize
 
 

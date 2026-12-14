@@ -30,3 +30,22 @@ The S3 row has the console open in a browser (rosbridge 17 %): not comparable wi
 - **Item 9 (USB camera JPEG pass-through, task 14): not applicable on the Pi 4.** Its only camera is the network dome cam. Re-evaluate if a USB camera is added.
 - **Item 10 (Cyclone DDS 4 MB buffer, task 15): not justified.** `image_raw` arrives at 9.1 Hz, the dome cam's own rate: no frames lost.
 - **Item 8 (compressed detector input, task 16): not justified.** `face_detector` uses 2.1 % in A with faces at 14 Hz, far under the 15 % threshold of B. Decided by the user from state A.
+
+## slam_toolbox on the Pi 4 (plan 03 B2, 2026-12-14)
+
+Measured with `docker/slam_perf.sh` on the Pi 4 (Lyrical, slam_toolbox 2.10.0, 3.7 GB) with the live stack
+running in domain 2. The bag is from the simulator (3 min of Go-to goals in the `rooms` scene, 15 m driven,
+360-ray scans at 10 Hz): the droid had no lidar plugged in. The bag plays in domain 78 with `--clock`;
+slam maps it, saves the map, then localizes on it with the bag played again. %CPU is pidstat's (100 = one
+core), 24 samples of 5 s. The live stack was in state A (no lidar, autonomous mode off), not C.
+
+| settings (pi4 row + slam_*.yaml) | mapping mean / p95 | localizing mean / p95 | MemAvailable min | swap | map->odom | /nav/state, /odom |
+|---|---|---|---|---|---|---|
+| 0.05 m, 0.5 s, buffer 10, max range 8, update 5 s (B1) | 6.9 / 13.8 | **28.6** / 46.6 | 1749 MB | 0 | 20 Hz | 10 / 20 Hz |
+| fallback: 0.10 m, 1.0 s, buffer 5, max range 6, update 10 s | 7.6 / 12.6 | **26.9** / 47.8 | 1745 MB | 0 | 20 Hz | 10 / 20 Hz |
+| fallback, second step: 0.10 m, **2.0 s**, update **20 s** (now the pi4 default) | 6.3 / 11.6 | 15.3 / 34.2 | 1738 MB | 0 | 20 Hz | 10 / 20 Hz |
+
+Budget (Pi 4): mapping ≤ 40 % mean, p95 ≤ 80 %; localizing ≤ 25 %; MemAvailable ≥ 800 MB, no swap. slam_toolbox's
+RSS is ~80 MB. `get_throttled` 0x0, 46-48 °C. The pi4 row now has `planner_downsample: 1`, so the planning
+grid stays at 0.10 m. Still to do on the droid: 5 + 5 min live with the real lidar (its scans are denser
+than the simulator's 360 rays, so the CPU can be higher).

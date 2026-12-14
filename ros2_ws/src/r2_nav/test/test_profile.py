@@ -36,7 +36,7 @@ def test_nav2_not_installed_falls_back_to_light():
 
 def test_pi5_is_only_finer_never_required():
     p4, p5 = nav_settings(capabilities("pi4")), nav_settings(capabilities("pi5_8gb"))
-    assert p4 == PI4_SETTINGS == {"rate_hz": 10.0, "memory_cell_m": 0.10, "memory_size_m": 4.0, "replan_s": 5.0, "downsample": 2}
+    assert p4 == PI4_SETTINGS == {"rate_hz": 10.0, "memory_cell_m": 0.10, "memory_size_m": 4.0, "replan_s": 5.0, "downsample": 1}
     assert p5["memory_cell_m"] < p4["memory_cell_m"] and p5["rate_hz"] >= p4["rate_hz"]
     assert nav_settings({}) == PI4_SETTINGS
 

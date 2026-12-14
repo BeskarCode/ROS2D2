@@ -6,7 +6,7 @@ gets the Pi 4's settings. The Pi 5 is only finer (a faster tick, a finer obstacl
 required. Nav2 only runs when the profile says so AND it is installed (it fails closed); the modes
 of today are never refused (they fail open)."""
 
-PI4_SETTINGS = {"rate_hz": 10.0, "memory_cell_m": 0.10, "memory_size_m": 4.0, "replan_s": 5.0, "downsample": 2}
+PI4_SETTINGS = {"rate_hz": 10.0, "memory_cell_m": 0.10, "memory_size_m": 4.0, "replan_s": 5.0, "downsample": 1}
 _KEYS = {"rate_hz": "nav_rate_hz", "memory_cell_m": "obstacle_memory_cell_m", "memory_size_m": "obstacle_memory_size_m",
          "replan_s": "planner_replan_s", "downsample": "planner_downsample"}
 WAYPOINT_NEEDS_SLAM = "waypoint patrol needs slam on this hardware"

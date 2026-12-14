@@ -32,8 +32,11 @@ _GATES = {"modes": MODES, "face_tracking": True, "slam": True, "waypoint_patrol"
 _CAPS = {
     "pi4": {**_GATES, "nav2": False, "camera_fps": 15, "detect_width": 320, "face_detect_max_cameras": 4,
             "obstacle_memory_cell_m": 0.10, "nav_rate_hz": 10.0, "obstacle_memory_size_m": 4.0,
-            "slam_resolution": 0.05, "slam_min_time_interval": 0.5, "planner_replan_s": 5.0,
-            "planner_downsample": 2, "web_3d_quality": "standard"},
+            # slam at 0.10 m / 2 s: plan 03 B2 measured localizing over its CPU budget at 0.05 m / 0.5 s
+            # and at 0.10 m / 1 s. The planning grid stays 0.10 m (downsample 1): never 0.10 m cells
+            # with downsample > 1
+            "slam_resolution": 0.10, "slam_min_time_interval": 2.0, "planner_replan_s": 5.0,
+            "planner_downsample": 1, "web_3d_quality": "standard"},
     "pi5_8gb": {**_GATES, "nav2": True, "camera_fps": 30, "detect_width": 480, "face_detect_max_cameras": 4,
                 "obstacle_memory_cell_m": 0.05, "nav_rate_hz": 20.0, "obstacle_memory_size_m": 6.0,
                 "slam_resolution": 0.05, "slam_min_time_interval": 0.2, "planner_replan_s": 2.0,

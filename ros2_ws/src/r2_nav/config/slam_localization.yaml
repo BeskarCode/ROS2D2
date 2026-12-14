@@ -21,11 +21,11 @@ slam_toolbox:
     debug_logging: false
     throttle_scans: 1
     transform_publish_period: 0.05        # R2 (shipped 0.02)
-    map_update_interval: 5.0
+    map_update_interval: 20.0             # R2 (shipped 5.0): Pi 4 budget fallback, plan 03 B2 (second step)
     resolution: 0.05                      # R2: from caps["slam_resolution"]
     restamp_tf: false
     min_laser_range: 0.0
-    max_laser_range: 8.0                  # R2 (shipped 20.0; clamped to scan.range_max anyway)
+    max_laser_range: 6.0                  # R2 (shipped 20.0): Pi 4 budget fallback, plan 03 B2; clamped to scan.range_max
     minimum_time_interval: 0.5            # R2: from caps["slam_min_time_interval"]
     transform_timeout: 0.2
     tf_buffer_duration: 10.0              # R2 (shipped 30.0)
@@ -36,7 +36,7 @@ slam_toolbox:
     minimum_travel_distance: 0.1          # R2 (localising; shipped 0.5)
     minimum_travel_heading: 0.1           # R2 (localising; shipped 0.5)
     check_min_dist_and_heading_precisely: false
-    scan_buffer_size: 3                   # as shipped for localization
+    scan_buffer_size: 3                   # as shipped for localization (already under the B2 fallback's 5)
     scan_buffer_maximum_scan_distance: 10.0
     link_match_minimum_response_fine: 0.1
     link_scan_maximum_distance: 1.5
