@@ -1,6 +1,6 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // Navigation page: what Patrol and Free roam's head (the wander node, /wander/state) shows. Pure: node --test.
-import { formatCm } from './units.js';
+import { formatCm, formatCmPerS } from './units.js';
 
 const HEAD = { walk: 'walking', look: 'looking around', greet: 'saying hello', turn_away: 'turning away' };
 
@@ -30,4 +30,17 @@ export function comeLabel(st) {
   else if (st.distance != null && ['called', 'turning', 'approaching'].includes(st.state)) t += ` · ${formatCm(st.distance)}`;
   if (st.why && st.state !== 'arrived') t += ` · ${st.why}`;
   return t;
+}
+
+const STATE_CLASS = { going: 'ok', arrived: 'ok', forward: 'ok', avoiding: 'warn', turning: 'warn', reversing: 'warn', waiting: 'warn',
+  searching: 'warn', stop: 'bad', 'gave up': 'bad', 'no data': 'bad', 'sensor lost': 'bad', 'no odom': 'bad' };
+
+/** The navigator's state card, in plain words: the state, its colour class ('ok' | 'warn' | 'bad' | ''), why,
+ *  and one line with the speed, the tries, the lidar points and (when known) how far the nearest thing is. */
+export function navStateView(st, { scanPoints, free }) {
+  const state = st.state || '?';
+  const parts = [`driving ${formatCmPerS(st.v ?? 0)}, ${Math.round((st.w ?? 0) * 180 / Math.PI)}°/s`,
+    `tries ${st.tries ?? 0}`, `lidar ${scanPoints} points`];
+  if (free != null) parts.push(`${formatCm(free)} free`);
+  return { state, cls: STATE_CLASS[state] || '', why: st.why || '', line: parts.join(' · ') };
 }

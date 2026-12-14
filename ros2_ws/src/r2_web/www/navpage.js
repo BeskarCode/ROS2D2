@@ -3,29 +3,36 @@
 // goal, edit the simulated room, and read the telemetry and what goes to the Mega.
 import { $ } from './dom.js';
 import { getJson, postJson } from './api.js';
-import './statusbar.js';
+import { onRun } from './statusbar.js';
 import './remote.js';
 import { connect, publish, subscribe } from './rosbridge.js';
 import { MODELS } from './models.js';
-import { formatCm, formatCmPerS, fromUi, toUi, uiScale } from './units.js';
+import { formatCm, fromUi, toUi, uiScale } from './units.js';
 import { createNavMap } from './navmap.js';
 import { createNavView3d } from './navview3d.js';
 import { createModePick } from './modepick.js';
 import { GROUPS, FIELDS, changedKeys, getK, liveOrder, liveParam, setK, toNavYaml } from './navsettings.js';
 import { call } from './rosbridge.js';
-import { freeText, nearestPoint, sensorHits } from './sensormath.js';
+import { nearestPoint, sensorHits } from './sensormath.js';
 import { onSaveKey, toast } from './savekey.js';
 import { createDirty, guardUnload } from './dirty.js';
 import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { STALE_S, lateNotice, piClock, stampOf } from './piclock.js';
-import { comeLabel, headLabel } from './wanderview.js';
+import { comeLabel, headLabel, navStateView } from './wanderview.js';
 import { SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
 
 const COL = SENSOR_COLOURS;
-const STATE_CLASS = { going: 'ok', arrived: 'ok', forward: 'ok', avoiding: 'warn', turning: 'warn', reversing: 'warn', waiting: 'warn',
-                      searching: 'warn', stop: 'bad', 'gave up': 'bad', 'no data': 'bad', 'sensor lost': 'bad', 'no odom': 'bad' };
 const ROOM_LABELS = { default: 'Test room', living: 'Living room', corridor: 'Narrow corridor', rooms: 'Several rooms', event: 'Event with people' };
+
+// the navigator's state card: its nodes are made once, each message only sets their text
+const ns = (() => {
+  const box = $('navstate'), mk = (cls, tag = 'div') => { const e = document.createElement(tag); e.className = cls; return e; };
+  const big = mk('big'), why = mk('why'), sub = mk('sub'), line = mk('', 'span'), odom = mk('odomage', 'span');
+  sub.append(line, ' · ', odom);
+  box.append(big, why, sub);
+  return { big, why, line, odom };
+})();
 
 export const page = {
   // until /odom arrives (it needs the Mega or the simulator) the droid stands at the origin,
@@ -134,9 +141,16 @@ connect(() => loadFiles());
 // the simulator is running (it sent /sim/world): its tools show and the Mega is a simulated one; the
 // header's first pill (statuspills.js) says SIMULATION on every page
 let simulated = false;
+let runMode = null;     // 'real' | 'sim', from the header (statusbar.js); null until it answers
+// the simulator's tools: shown while the simulator runs, never on the real droid (an emptied bar goes too)
+function showSimTools() {
+  document.querySelectorAll('.simonly').forEach((e) => { e.hidden = !simulated || runMode === 'real'; });
+  $('simbar').hidden = runMode === 'real';
+}
+onRun((r) => { runMode = r; showSimTools(); });
 function simMode(on) {
   simulated = on;
-  document.querySelectorAll('.simonly').forEach((e) => { e.hidden = !on; });
+  showSimTools();
   if (on) $('megahint').textContent = 'simulated Mega';
   else showMega();
   $('maphint').textContent = on
@@ -265,18 +279,15 @@ function telemetry() {
     rw.style.display = lidar || r0 == null || s.pitch_deg > 30 ? 'none' : '';
     if (r0 != null) rw.style.left = `${frac(r0) * 100}%`;
   }
-  const state = st.state || '?';
-  const col = { ok: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)' }[STATE_CLASS[state]] || 'var(--muted)';
-  $('navstate').innerHTML = `<div class="big" style="color:${col}"></div><div class="why"></div>
-    <div style="color:var(--muted);margin-top:4px">/foot/cmd_vel: ${formatCmPerS(st.v ?? 0)}, ${Math.round((st.w ?? 0) * 180 / Math.PI)}°/s
-    · tries ${st.tries ?? 0} · lidar ${P.scan.length} points${freeNow() ? ` · ${freeText(freeNow())}` : ''}
-    · <span class="odomage"></span></div>`;
-  const oa = sources.odom, odomOk = oa != null && oa < 0.5, oe = $('navstate').querySelector('.odomage');
-  oe.textContent = oa == null ? 'odom: none' : `odom ${oa.toFixed(2)} s`;
-  oe.style.color = odomOk ? '' : 'var(--red)';
-  $('navstate').querySelector('.big').textContent = state;
+  const view = navStateView(st, { scanPoints: P.scan.length, free: freeNow() });
+  ns.big.textContent = view.state;
+  ns.big.style.color = { ok: 'var(--green)', warn: 'var(--amber)', bad: 'var(--red)' }[view.cls] || 'var(--muted)';
+  ns.line.textContent = view.line;
+  const oa = sources.odom, odomOk = oa != null && oa < 0.5;
+  ns.odom.textContent = oa == null ? 'odom: none' : `odom ${oa.toFixed(2)} s`;
+  ns.odom.style.color = odomOk ? '' : 'var(--red)';
   const head = wanderNow(), come = comeNow();
-  $('navstate').querySelector('.why').textContent = (st.why || '')
+  ns.why.textContent = view.why
     + (come ? ` · Come here: ${comeLabel(come)}` : '')
     + (head ? ` · ${headLabel(head)}${head.home_dist != null && head.radius ? ` · ${formatCm(head.home_dist)} of ${formatCm(head.radius)} from the start` : ''}` : '');
   $('hz').textContent = `${P.stateTimes.length / 2} Hz`;
@@ -395,18 +406,20 @@ function fmt(f, v) {
   if (f.options) return v;
   return `${Math.round(toUi(f, v) * 100) / 100} ${uiScale(f.unit).unit || ''}`.trim();
 }
+$('open-settings').addEventListener('click', () => $('settings').showModal());
+$('settings').querySelector('.r2modal-x').addEventListener('click', () => $('settings').close());
+$('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').close(); });
 function buildSettings() {
   if (!P.nav || !Object.keys(P.nav).length) return;
-  const open = $('settings').querySelector('details')?.open;
-  $('settings').innerHTML = `<details${open ? ' open' : ''}><summary><i class="fa-solid fa-sliders"></i>Settings <span class="st"></span> <span class="badge warn" id="unsaved"${unsaved.dirty() ? '' : ' hidden'}>Unsaved changes</span></summary>
+  $('settings').querySelector('.body').innerHTML = `<p class="st"></p>
     <div class="groups">${GROUPS.map(([title, icon, fields]) => `<div><h4><i class="fa-solid ${icon}"></i> ${title}</h4>${fields.map((f) => {
       const ctl = f.bool ? `<input type="checkbox" id="nav-${f.key}" data-k="${f.key}">`
         : f.options ? `<select id="nav-${f.key}" data-k="${f.key}">${f.options.map((o) => `<option>${o}</option>`).join('')}</select>`
         : `<input type="range" id="nav-${f.key}" data-k="${f.key}" min="${toUi(f, f.min)}" max="${toUi(f, f.max)}" step="${toUi(f, f.step)}">`;
-      return `<div class="f" data-k="${f.key}" title="${f.help || ''}"><label for="nav-${f.key}">${f.label}</label>${ctl}<b></b></div>`;
+      return `<div class="f" data-k="${f.key}"><label for="nav-${f.key}">${f.label}</label>${ctl}<b></b><small class="help">${f.help || ''}</small></div>`;
     }).join('')}</div>`).join('')}</div>
     <div class="acts"><button class="primary" id="nav-save" title="Keep these settings in ~/.config/ros2d2/nav.yaml"><i class="fa-solid fa-floppy-disk"></i>Save</button>
-      <button id="nav-defaults" title="Every setting back to the package's defaults (applied now; Save to keep it)"><i class="fa-solid fa-rotate-left"></i>Defaults</button></div></details>`;
+      <button id="nav-defaults" title="Every setting back to the package's defaults (applied now; Save to keep it)"><i class="fa-solid fa-rotate-left"></i>Defaults</button></div>`;
   for (const f of FIELDS) {
     const row = $('settings').querySelector(`.f[data-k="${f.key}"]`), inp = row.querySelector('[data-k]');
     const show = () => { row.querySelector('b').textContent = fmt(f, getK(P.nav, f.key)); };
@@ -426,7 +439,6 @@ function buildSettings() {
     for (const f of FIELDS) setK(P.nav, f.key, getK(P.navDefaults, f.key));
     unsaved.mark('settings');
     buildSettings();
-    $('settings').querySelector('details').open = true;
     for (const k of order) await applyLive(k);          // one at a time, in that order
   };
   settingsState();

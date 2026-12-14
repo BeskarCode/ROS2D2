@@ -153,7 +153,7 @@ lidar stopped) is not taken as "nothing there": R2 stops (state *sensor lost*) a
 in red when it is missing. On the droid the odometry comes from what went to the Mega plus the IMU
 (the *dead_reckoning* node); in the simulator, from the simulated room.
 
-**Settings**: every setting of how R2 moves on its own (nav.yaml; the title shows an **Unsaved changes** chip while a change is applied but not saved, and the browser asks before the page is closed with it pending), in groups: safety circle, speed
+**Settings**: the **Settings** button under the map opens a window with every setting of how R2 moves on its own, each with a short written explanation under its slider (nav.yaml; the title shows an **Unsaved changes** chip while a change is applied but not saved, and the browser asks before the page is closed with it pending), in groups: safety circle, speed
 (with *slowing down* for gentle slow-downs and *real braking*, the deceleration R2 really stops with:
 measure it on the droid), what to do when blocked (Go to a point: how long it waits, how far it
 backs up, when a try counts and how long the way must be clear), Go forward's slow search, **Patrol and

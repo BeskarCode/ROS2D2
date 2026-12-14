@@ -12,6 +12,13 @@ import { headerParts, scanAgeOf, statusPills } from './statuspills.js';
 
 const st = { run: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false };
 let box = null, heartAt = 0, started = false;
+const runWatchers = [];
+
+/** A page's way to know "the real droid or the simulation" ('real' | 'sim'): called now if known, and on every change. */
+export function onRun(fn) {
+  runWatchers.push(fn);
+  if (st.run) fn(st.run);
+}
 
 /** What only a page knows, for its optional pill (the Console's { simdome: true|false }). */
 export function setStatus(patch) {
@@ -111,7 +118,7 @@ function start() {
   });
   setInterval(render, 1000);       // ages the "seen lately" ones
   // the real droid or the simulation: asked now and every 10 s (it only changes with a restart)
-  poll(() => getJson('api/system/mode').then(({ data: m }) => { if (m) { st.run = m.mode || null; render(); } }), 10000);
+  poll(() => getJson('api/system/mode').then(({ data: m }) => { if (m) { const was = st.run; st.run = m.mode || null; render(); if (st.run !== was) runWatchers.forEach((f) => f(st.run)); } }), 10000);
   // nothing heard after a while is "nothing there", not "not known yet"
   setTimeout(() => { for (const k of ['picoAt', 'scanAt']) if (st[k] == null) st[k] = 0; render(); }, 8000);
 }
