@@ -21,7 +21,7 @@ html { scroll-padding-top: var(--header-bottom, 0px); }
   /* the sensor types (the same values as SENSOR_COLOURS and OFF_COLOUR in palette.js) */
   --s-lidar: #39c5cf; --s-tof: #a371f7; --s-sonar: #f0b429; --s-tof-off: #9aa3ad; --s-sonar-off: #5c6570;
   /* plain black and white */
-  --black: #000; --white: #fff; --ignored: #6e7681;
+  --black: #000; --white: #fff; --shadow: #0008; --ignored: #6e7681;
   /* the Pico board's mirror (Setup > System): the board, its parts and its LEDs */
   --pcb-ok-bg: #12261a; --pcb-off: #484f58;
   --pcb-blue: #12408f; --pcb-blue-line: #0b2a63; --pcb-ink: #dbe7ff; --pcb-val: #cfe0ff; --pcb-oled: #0f3d8a;

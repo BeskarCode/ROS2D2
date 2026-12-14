@@ -14,8 +14,30 @@ export const src = (file) => readFileSync(new URL(file, WWW), 'utf8');
 const HEX_OK = ['palette.js', 'imusphere.js', 'label3d.js', 'navview3d.js', 'sensorview3d.js', 'navmap.js', 'sensormap.js'];
 // allowed `style="` count per file: values computed at run time (a position, a width, a colour), which no class can hold
 const STYLE_OK = { 'boardview.js': 36, 'navpage.js': 1, 'sensors.js': 1, 'system.js': 2 };
-// a colour: #rrggbb, or #rgb when it ends a value (`#fff;` `#000'` `#333)`), so a 3-letter CSS id like `#add {` is not one
-export const HEX_RE = /(?<![&\w#])#(?:[0-9a-fA-F]{6}(?![\w-])|[0-9a-fA-F]{3}(?=\s*[;)'"`}]))/g;
+const HEX_RE = /(?<![&\w#])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![\w-])/g;
+// a quoted `#abc` is an id when it is an href/for/aria-* value or the argument of querySelector and the like
+const ID_BEFORE_QUOTE = /(?:\b(?:href|for|data-target|aria-[\w-]+)\s*=\s*|\b(?:querySelector(?:All)?|closest|matches|getElementById)\(\s*|url\(\s*)$/;
+
+/** The index of every hex colour used as a value (3, 4, 6 or 8 digits) in `text`; ids (`#add {`, `'#add'`, `href="#add"`) are not colours. */
+export function hexColours(text) {
+  const out = [];
+  for (const m of text.matchAll(HEX_RE)) {
+    const i = m.index, end = i + m[0].length;
+    const lineStart = text.lastIndexOf('\n', i - 1) + 1;
+    const before = text.slice(lineStart, i);
+    const q = before.slice(-1);
+    if (q === "'" || q === '"' || q === '`') {
+      if (ID_BEFORE_QUOTE.test(before.slice(0, -1))) continue;
+    } else {
+      if (before.trim() === '' || /url\(\s*$/.test(before)) continue;           // a selector at the start of a line, url(#id)
+      if (!/[:(,\s]$/.test(before)) continue;                                    // `.a#add`, `>#add`, `[#add` ...
+      const rest = text.slice(end, text.indexOf('\n', end) < 0 ? text.length : text.indexOf('\n', end));
+      if (/^[^;{}]*\{/.test(rest)) continue;                                     // a selector: `#add {` `#add, .x {`
+    }
+    out.push(i);
+  }
+  return out;
+}
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
 
 /** Every place in `dir` (www/, not vendor/) that breaks a convention: { rule, file, line }[]. */
@@ -25,7 +47,7 @@ export function lintWww(dir) {
   for (const file of files) {
     const text = readFileSync(join(dir, file), 'utf8');
     const add = (rule, index) => out.push({ rule, file, line: lineOf(text, index) });
-    if (!HEX_OK.includes(file)) for (const m of text.matchAll(HEX_RE)) add('hex', m.index);
+    if (!HEX_OK.includes(file)) for (const i of hexColours(text)) add('hex', i);
     const styles = [...text.matchAll(/style="/g)];
     for (const m of styles.slice(STYLE_OK[file] || 0)) add('inline-style', m.index);
     if (file !== 'dom.js') for (const m of text.matchAll(/\bconst \$ =/g)) add('dollar', m.index);
@@ -63,10 +85,15 @@ export function zIndexLiterals(dir = fileURLToPathDir()) {
 }
 
 test('the hex rule counts colours, not ids', () => {
-  const hits = (s) => [...s.matchAll(HEX_RE)].map((m) => m[0]);
-  assert.deepEqual(hits('#add { color: red } #abc.x, #fed > p'), []);
-  assert.deepEqual(hits('a { color: #fff; background: #0d1117 } b { fill: var(--x, #000) }'), ['#fff', '#0d1117', '#000']);
-  assert.deepEqual(hits("ctx.fillStyle = '#000'; svg = `fill=\"#e6edf3\"`"), ['#000', '#e6edf3']);
+  const hits = (s) => hexColours(s).map((i) => s.slice(i).match(/#\w+/)[0]);
+  // ids and references: never colours
+  assert.deepEqual(hits('#add { color: red }\n#abc, .x > #fed { top: 0 }\n#add,\n.y { top: 0 }'), []);
+  assert.deepEqual(hits("a.querySelector('#add'); document.querySelectorAll(\"#abc\"); el.closest(`#fed`)"), []);
+  assert.deepEqual(hits('<a href="#add">x</a> <label for="#abc"> <path fill="url(#fed)"/> a { fill: url(#add) }'), []);
+  // colours: 3, 4, 6 and 8 digits, in CSS, in JS strings and in attributes
+  assert.deepEqual(hits('a { color: #fff !important; box-shadow: 0 4px 12px #0008; b: (#000, #fff); }'), ['#fff', '#0008', '#000', '#fff']);
+  assert.deepEqual(hits("x = '#000'; y = { c: \"#0d1117\" }; `<circle fill=\"#e6edf3\"/>` setColor('#add')"), ['#000', '#0d1117', '#e6edf3', '#add']);
+  assert.deepEqual(hits('a { background: #12345678 } .b { color:#abc }'), ['#12345678', '#abc']);
 });
 test('no page injects its own <style> from JS', () => {
   // a CSS block in a template literal: a `{` that is not a `${` interpolation
