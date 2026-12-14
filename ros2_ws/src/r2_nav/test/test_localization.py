@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 import pytest
 
@@ -179,3 +181,38 @@ def test_a_match_gap_voids_ok_even_if_on_match_comes_before_state():
         w.on_map_odom(t / 10, 0, 0, 0)
         w.on_match(t / 10, 0.9)
     assert w.state(10.5) == "ok"
+
+
+def _settled(w):
+    for t in range(0, 20):
+        w.on_map_odom(t / 10, 0, 0, 0, odom_pose=(8.0, 0.0, 0.0))
+
+
+def test_small_heading_correction_far_from_the_odom_origin_is_not_a_jump():
+    w = LocalizationWatch()
+    _settled(w)
+    # 0.04 rad about the origin moves the map->odom translation by 0.32 m at
+    # d = 8 m, but R2 itself stays put in the map frame: here the correction
+    # is the one that keeps R2's map pose still (rotation about R2).
+    th = 0.04
+    # new transform maps odom (8, 0) to the same map point as the old one
+    x = 8.0 - 8.0 * math.cos(th)
+    y = -8.0 * math.sin(th)
+    w.on_map_odom(2.0, x, y, th, odom_pose=(8.0, 0.0, 0.0))
+    assert w._lost is False and w.why == ""
+
+
+def test_real_shift_of_the_map_pose_is_a_jump():
+    w = LocalizationWatch()
+    _settled(w)
+    w.on_map_odom(2.0, 0.40, 0.0, 0.0, odom_pose=(8.0, 0.0, 0.0))
+    assert w._lost and w.why == "map->odom jumped"
+
+
+def test_without_odom_pose_the_jump_is_measured_at_the_origin():
+    w = LocalizationWatch()
+    w.on_map_odom(0.0, 0, 0, 0)
+    w.on_map_odom(0.1, 0, 0, 0.04)
+    assert not w._lost
+    w.on_map_odom(0.2, 0.5, 0, 0.04)
+    assert w._lost

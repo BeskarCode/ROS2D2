@@ -78,7 +78,15 @@ class LocalizationWatch:
         self._why = why
         self._good_since = None
 
-    def on_map_odom(self, now, x, y, th):
+    def on_map_odom(self, now, x, y, th, odom_pose=None):
+        """Feed a map->odom transform (x, y, th).
+
+        odom_pose=(x, y, th) is R2's odom->base_link pose at that time. When
+        given, the translational jump is measured on R2's pose in the map
+        frame (the same odom pose through the old and the new transform), so
+        a small heading correction far from the odom origin is not a jump.
+        Without it the jump is measured at the odom origin.
+        """
         if self._last_tf is not None and now - self._last_tf > self.tf_stale_s:
             self._lose("map->odom was stale")
         if not all(math.isfinite(v) for v in (x, y, th)):
@@ -87,7 +95,17 @@ class LocalizationWatch:
             return
         if self._pose is not None:
             px, py, pth = self._pose
-            if (math.hypot(x - px, y - py) > self.jump_m
+            if odom_pose is not None and all(
+                    math.isfinite(v) for v in odom_pose[:2]):
+                ox, oy = odom_pose[0], odom_pose[1]
+                oc, os_ = math.cos(pth), math.sin(pth)
+                nc, ns = math.cos(th), math.sin(th)
+                dist = math.hypot(
+                    (x + nc * ox - ns * oy) - (px + oc * ox - os_ * oy),
+                    (y + ns * ox + nc * oy) - (py + os_ * ox + oc * oy))
+            else:
+                dist = math.hypot(x - px, y - py)
+            if (dist > self.jump_m
                     or _angle_diff(th, pth) > self.jump_rad):
                 self._lose("map->odom jumped")
         self._pose = (x, y, th)
