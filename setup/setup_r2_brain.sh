@@ -274,6 +274,16 @@ if [[ -f "$SCRIPT_DIR/r2d2.service" ]]; then
   systemctl daemon-reload
   systemctl enable r2d2
   echo "Enabled r2d2.service: it starts once the workspace is built (cd ~/r2_ws && colcon build)"
+  # An unattended upgrade must never restart the droid's brain (it may be driving): needrestart
+  # leaves r2d2 alone and the new libraries load on the next manual restart or reboot.
+  mkdir -p /etc/needrestart/conf.d
+  cat > /etc/needrestart/conf.d/r2d2.conf <<'EOF'
+# ROS2D2: never restart the droid's services after a library upgrade (an unattended
+# upgrade restarted r2d2 six times in 10 min on 2026-11-27). They pick up new libraries
+# on the next manual restart or reboot.
+$nrconf{override_rc}{qr(^r2d2)} = 0;
+$nrconf{override_rc}{qr(^r2d2-lidar)} = 0;
+EOF
 fi
 
 log "Check"
