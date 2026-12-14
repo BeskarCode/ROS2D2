@@ -10,7 +10,7 @@ import { $ } from './dom.js';
 import { getJson, postJson } from './api.js';
 import { createPadLink } from './padlink.js';
 import { maskOf } from './padlogic.js';
-import { actionGrid, modeButtons, stickValue } from './phonelogic.js';
+import { actionGrid, modeButtons, phonePills, stickValue } from './phonelogic.js';
 import { advertise, call, connect, publish, subscribe } from './rosbridge.js';
 import { STOP_CANCEL, onStop, stopAll, stopMessage } from './stopall.js';
 import { confirmDialog, promptDialog } from './dialog.js';
@@ -18,7 +18,7 @@ import { toast } from './savekey.js';
 
 const link = createPadLink();
 let remote = { stick_limit_pct: 20, guest: false, favorites: [] };
-let modes = {}, sim = false, mode = '', auto = false, track = false, heartAt = 0;
+let modes = {}, runMode = null, sim = false, mode = '', auto = false, track = false, heartAt = 0;
 
 // ---------- tabs ----------
 let tab = 'drive';
@@ -216,8 +216,13 @@ $('ph-stop').addEventListener('click', async () => {
 function showStatus() {
   const p = link.pads();
   const rosOk = Date.now() - heartAt < 3000;
-  $('ph-ros').className = rosOk ? 'ok' : 'bad';
-  $('ph-mega').className = p.mega ? 'ok' : 'bad';
+  $('ph-pills').replaceChildren(...phonePills({ run: runMode, ros: rosOk, mega: !!p.mega }, Date.now()).map((q) => {
+    const el = document.createElement('span');
+    el.className = `pill ${q.cls}`;
+    el.title = q.title || '';
+    el.textContent = q.text;
+    return el;
+  }));
   const other = link.owner() === 'other';
   document.body.classList.toggle('ph-other', other);
   $('ph-other').hidden = !other;
@@ -233,7 +238,16 @@ link.onPads(showStatus);
 setInterval(showStatus, 1000);
 
 // ---------- loading ----------
+// real droid or simulation, from the API (the Go-to-a-point button is for the simulation only)
+async function loadRun() {
+  const m = (await getJson('api/system/mode')).data;
+  const now = m && m.mode ? m.mode : null;       // no answer: not known yet
+  if (now !== runMode) { runMode = now; sim = runMode === 'sim'; renderModes(); showStatus(); }
+}
+setInterval(loadRun, 10000);
+
 async function load() {
+  await loadRun();
   const r = (await getJson('api/remote')).data;
   if (r && r.remote) remote = r.remote;           // no answer: the defaults
   const m = (await getJson('api/modes')).data;
@@ -251,6 +265,5 @@ subscribe('/web/heartbeat', 'std_msgs/msg/String', () => { heartAt = Date.now();
 subscribe('/r2/mode', 'std_msgs/msg/String', (m) => { mode = m.data; renderModes(); });
 subscribe('/r2/auto_mode', 'std_msgs/msg/Bool', (m) => { auto = m.data; renderModes(); });
 subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => { track = m.data; renderModes(); });
-subscribe('/sim/world', 'std_msgs/msg/String', () => { if (!sim) { sim = true; renderModes(); } }, 5000);
 subscribe('/r2/modes/reload', 'std_msgs/msg/Empty', () => load());
 link.start();                                        // the two Navs are on while this page is on screen

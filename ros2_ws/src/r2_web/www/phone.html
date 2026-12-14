@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ROS2D2 Phone</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -25,11 +25,9 @@
   button { font: inherit; color: var(--text); }
   .ph-top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; }
   .ph-top img { height: 22px; } .ph-top img.ph-as { height: 28px; margin-right: -4px; }
-  .ph-dots { display: flex; gap: 8px; font-size: var(--fs-s); color: var(--muted); flex: 1; min-width: 0; }
-  .ph-dots span::before { content: '●'; margin-right: 4px; color: var(--muted); }
-  .ph-dots span.ok::before { color: var(--green); } .ph-dots span.bad::before { color: var(--red); }
+  .ph-pills { flex: 1; min-width: 0; }
   .ph-stop { background: var(--red); border: none; border-radius: 10px; padding: 10px 18px; min-height: 48px; font-weight: 800;
-             letter-spacing: .08em; color: #fff; display: inline-flex; gap: 8px; align-items: center; }
+             letter-spacing: .08em; color: #fff; display: inline-flex; gap: 8px; align-items: center; touch-action: none; }
   .ph-stop:active { filter: brightness(1.25); }
   .ph-note { flex: none; margin: 8px 12px 0; padding: 8px 10px; border-radius: 8px; font-size: var(--fs-s); border: 1px solid var(--amber); color: var(--amber); }
   .ph-note[hidden] { display: none; }
@@ -51,10 +49,10 @@
   .ph-nav { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .ph-nav h3 { margin: 0; font-size: var(--fs-s); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   /* .r2stick, .r2knob, .r2btn (console.css) are the Remote window's: here only the phone's sizes */
-  .ph-stick { width: min(42vw, 42vh, 190px); aspect-ratio: 1; }
+  .ph-stick { width: min(42vw, 42vh, 190px); aspect-ratio: 1; touch-action: none; }
   .ph-knob { width: 34%; aspect-ratio: 1; margin: -17% 0 0 -17%; pointer-events: none; }
   .ph-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-  .ph-b { min-width: 48px; min-height: 44px; border-radius: 10px; font-weight: 700; }
+  .ph-b { min-width: 48px; min-height: 44px; border-radius: 10px; font-weight: 700; touch-action: none; }
   .ph-b.down { background: var(--blue); border-color: var(--blue); }
   .ph-b.cross { color: var(--pad-cross); } .ph-b.circle { color: var(--pad-circle); }
   .ph-limit { grid-column: 1 / -1; text-align: center; }
@@ -73,7 +71,6 @@
   .ph-act.on small::after { content: ' · on'; color: var(--green); font-weight: 700; }
   .ph-stat { min-height: 1.3em; margin: 8px 0 0; }
   body.ph-other .ph-drive, body.ph-other .ph-grid { opacity: .45; pointer-events: none; }
-  .ph-dots { overflow: hidden; white-space: nowrap; }
   .ph-stop { flex: none; }
   @media (max-width: 420px) { .ph-top img { height: 18px; } .ph-top img.ph-as { height: 24px; } .ph-stop { padding: 10px 14px; } }
   /* landscape (a short screen): each stick at its edge of the screen, its buttons in a column inside */
@@ -94,7 +91,7 @@
 <body>
   <header class="ph-top">
     <img src="favicon.png" alt="Astromech Spain" class="ph-as"><img src="ros2d2-logo.png" alt="ROS2D2">
-    <div class="ph-dots"><span id="ph-ros">ROS</span><span id="ph-mega">Mega</span></div>
+    <div class="pills ph-pills" id="ph-pills"></div>
     <button class="ph-stop" id="ph-stop" type="button" title="Let everything go and switch the mode and face tracking off"><i class="fa-solid fa-hand"></i>STOP</button>
   </header>
   <p class="ph-note" id="ph-other" hidden><i class="fa-solid fa-display"></i> Another device is driving R2. This phone takes over when it has been quiet for a second.</p>

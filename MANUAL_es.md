@@ -281,6 +281,11 @@ sus acciones y encender sus modos. Conéctate a la WiFi de R2 (`R2D2`) y abre
 **Compartir → Añadir a pantalla de inicio** la deja como una app, a pantalla completa y con su icono;
 en Android funciona igual.
 
+La cabecera muestra tres pastillas, como en el escritorio: **REAL DROID** o **SIMULATION** (se lo
+pregunta a la Pi cada 10 segundos), **ROS** y **Mega**. Puedes hacer zoom con dos dedos en la página;
+los sticks, los botones del Nav y STOP ignoran el pellizco y el doble toque para que un zoom nunca
+estorbe al conducir.
+
 - **Drive**: el stick del foot a la izquierda y el del dome a la derecha, cada uno con los botones de
   su Nav (L1, L2, PS, ✕, ○), pulsados mientras tienes el dedo encima. **Los sticks solo llegan hasta
   un punto**: el 20 % del recorrido del mando por defecto (Setup → Modes → Remote and phone), y la Pi

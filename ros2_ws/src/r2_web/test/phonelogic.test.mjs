@@ -1,7 +1,10 @@
 // The phone view's logic without the page: the sticks, the mode buttons and the action grid
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actionGrid, modeButtons, stickValue } from '../www/phonelogic.js';
+import { readFileSync } from 'node:fs';
+import { actionGrid, modeButtons, phonePills, stickValue } from '../www/phonelogic.js';
+
+const src = (f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8');
 
 test('stickValue: centre, the edge, kept inside the circle; up is a smaller y', () => {
   assert.deepEqual(stickValue(0, 0, 50), { x: 128, y: 128 });
@@ -44,4 +47,20 @@ test('actionGrid: a combination given to a mode starts the mode, so it is no act
   const g = actionGrid([], '', { patrol: { combo: 'FOOT_UP_CROSS' } });
   assert.ok(!g.rest.some((a) => a.combo === 'FOOT_UP_CROSS'));
   assert.ok(!g.rest.some((a) => a.combo === 'DOME_PS_L2'));    // face tracking is in Modes
+});
+
+test('the phone shows REAL or SIMULATION like the desktop', () => {
+  assert.deepEqual(phonePills({ run: 'sim', ros: true, mega: false }, 0).map((p) => p.key), ['run', 'ros', 'mega']);
+  assert.match(phonePills({ run: 'sim', ros: true, mega: true }, 0)[0].text, /simulation/i);
+});
+test('the phone no longer blocks zoom', () => assert.doesNotMatch(src('phone.html'), /user-scalable=no/));
+test('sticks, pads and the drive/stop controls take no pinch or double-tap while driving', () => {
+  const css = src('phone.html');
+  for (const sel of ['.ph-stick', '.ph-b', '.ph-stop']) {
+    assert.match(css, new RegExp(`${sel.replace('.', '\\.')}[^{}]*\\{[^}]*touch-action: none`), sel);
+  }
+});
+test('the phone gets sim from the API, not from /sim/world', () => {
+  assert.doesNotMatch(src('phone.js'), /\/sim\/world/);
+  assert.match(src('phone.js'), /api\/system\/mode/);
 });

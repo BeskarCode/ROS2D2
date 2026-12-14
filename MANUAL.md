@@ -272,6 +272,10 @@ and switch its modes. Join R2's WiFi (`R2D2`) and open **`http://10.42.0.1:8080/
 link in Setup → Modes). On the iPhone, Safari's **Share → Add to Home Screen** makes it an app, full
 screen and with its icon; it works the same on Android.
 
+The header shows three pills, as on the desktop: **REAL DROID** or **SIMULATION** (it asks the Pi every
+10 seconds), **ROS** and **Mega**. You can pinch to zoom the page; the sticks, the Nav buttons and
+STOP ignore pinch and double-tap so a zoom never gets in the way of driving.
+
 - **Drive**: the foot stick on the left, the dome's on the right, each with its Nav's buttons (L1, L2,
   PS, ✕, ○), held while your finger is on them. **The sticks only go so far**: 20 % of the controller's
   travel by default (Setup → Modes → Remote and phone), and the Pi keeps them there whatever the page

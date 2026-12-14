@@ -2,6 +2,7 @@
 // The phone view without the page (tested with node --test, test/phonelogic.test.mjs): a finger on a
 // stick as the Nav's 0..255, which mode buttons to show, and the grid of actions.
 import { MD_ACTIONS, shortcutList } from './shortcuts.js';
+import { statusPills } from './statuspills.js';
 import { FACE_TRACKING, MODES, MODE_LABELS, comboLabel } from './modesform.js';
 
 // The finger dx, dy pixels from the stick's centre, on a stick of `radius` pixels -> the Nav's
@@ -41,4 +42,11 @@ export function actionGrid(favorites, query, modes = {}) {
     .map((c) => ({ combo: c, label: comboLabel(c), what: MD_ACTIONS[c] }))
     .filter((a) => !q || `${a.what} ${a.label}`.toLowerCase().includes(q));
   return { favs, rest };
+}
+
+// The phone's header pills: the desktop's, only these (real droid or simulation, ROS, Mega).
+// s: { run: 'sim' | 'real' | null, ros, mega }
+const PHONE_PILLS = ['run', 'ros', 'mega'];
+export function phonePills(s, now) {
+  return statusPills(s, now).filter((p) => PHONE_PILLS.includes(p.key));
 }
