@@ -1,19 +1,21 @@
 // A lint of www/ that only warns while STRICT is false: it counts the places that still break the
 // console's conventions (colours in tokens, no inline style, one `$`, one definition of .seg/.stat/.toolbar,
-// every <label> tied to its control). Later tasks fix the warnings and then set STRICT = true.
+// every <label> tied to its control). STRICT: any warning fails the test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const STRICT = false;
+export const STRICT = true;
 
 const WWW = new URL('../www/', import.meta.url);
 export const src = (file) => readFileSync(new URL(file, WWW), 'utf8');
 
 const HEX_OK = ['palette.js', 'imusphere.js', 'label3d.js', 'navview3d.js', 'sensorview3d.js', 'navmap.js', 'sensormap.js'];
-const STYLE_OK = { 'boardview.js': 33 };   // allowed `style="` count per file
-const HEX_RE = /(?<![&\w#])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])/g;
+// allowed `style="` count per file: values computed at run time (a position, a width, a colour), which no class can hold
+const STYLE_OK = { 'boardview.js': 36, 'navpage.js': 1, 'sensors.js': 1, 'system.js': 2 };
+// a colour: #rrggbb, or #rgb when it ends a value (`#fff;` `#000'` `#333)`), so a 3-letter CSS id like `#add {` is not one
+export const HEX_RE = /(?<![&\w#])#(?:[0-9a-fA-F]{6}(?![\w-])|[0-9a-fA-F]{3}(?=\s*[;)'"`}]))/g;
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
 
 /** Every place in `dir` (www/, not vendor/) that breaks a convention: { rule, file, line }[]. */
@@ -35,7 +37,7 @@ export function lintWww(dir) {
   return out;
 }
 
-test('www follows the conventions (warn only)', (t) => {
+test('www follows the conventions', (t) => {
   const found = lintWww(fileURLToPathDir());
   const byRule = {};
   for (const w of found) byRule[w.rule] = (byRule[w.rule] || 0) + 1;
@@ -60,6 +62,12 @@ export function zIndexLiterals(dir = fileURLToPathDir()) {
   return out;
 }
 
+test('the hex rule counts colours, not ids', () => {
+  const hits = (s) => [...s.matchAll(HEX_RE)].map((m) => m[0]);
+  assert.deepEqual(hits('#add { color: red } #abc.x, #fed > p'), []);
+  assert.deepEqual(hits('a { color: #fff; background: #0d1117 } b { fill: var(--x, #000) }'), ['#fff', '#0d1117', '#000']);
+  assert.deepEqual(hits("ctx.fillStyle = '#000'; svg = `fill=\"#e6edf3\"`"), ['#000', '#e6edf3']);
+});
 test('no page injects its own <style> from JS', () => {
   // a CSS block in a template literal: a `{` that is not a `${` interpolation
   const inj = ['dialog.js', 'savekey.js', 'offline.js', 'remote.js'].filter((f) => /createElement\('style'\)|\.textContent = `[^`]*[^$`]\{/.test(src(f)));
