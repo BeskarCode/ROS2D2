@@ -1,8 +1,9 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-// The header's status pills, the same on every page: real droid or simulation, then ROS, Mega, Navs,
+// The header's status pills, the same on every page: real droid or simulation, the hardware, then ROS, Mega, Navs,
 // Pico, Lidar, Camera, Mode, each as
 // "Name: state" (green ok, amber so-so, red gone, grey not known yet). Pure: tested with node --test.
 import { MODE_LABELS } from './modesform.js';
+import { PROFILE_LABELS } from './hardware.js';
 
 const FRESH_MS = 3000;
 
@@ -26,6 +27,8 @@ export function statusPills(s, now) {
   out.push(s.run === 'sim' ? pill('run', 'fa-flask', 'SIMULATION', 'warn', runTitle, 'setup.html#system')
     : s.run === 'real' ? pill('run', 'fa-robot', 'REAL DROID', 'ok', runTitle, 'setup.html#system')
       : pill('run', 'fa-robot', 'Droid: …', '', runTitle, 'setup.html#system'));
+  out.push(pill('hw', 'fa-server', PROFILE_LABELS[s.hw] ?? 'Hardware: …', PROFILE_LABELS[s.hw] ? 'ok' : '',
+    'The computer ROS2D2 runs on: the Pi 4, the Pi 5 or the simulation'));
   out.push(pill('ros', 'fa-plug', `ROS: ${s.ros == null ? '…' : s.ros ? 'connected' : 'not connected'}`,
     s.ros == null ? '' : s.ros ? 'ok' : 'bad', 'The page talking to ROS on the Pi (rosbridge)'));
   out.push(pill('mega', 'fa-microchip', `Mega: ${s.mega == null ? '…' : s.mega ? 'connected' : 'not connected'}`,

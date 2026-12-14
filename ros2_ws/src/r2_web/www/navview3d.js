@@ -8,6 +8,7 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { loadModelMetres } from './models.js';
 import { textSprite } from './label3d.js';
 import { freeText, lidarPointColours, splitScan } from './sensormath.js';
+import { onHardware, renderSettings } from './hardware.js';
 import { CANVAS, SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
 
 const COL = SENSOR_COLOURS;
@@ -17,8 +18,9 @@ const V = (x, y, z) => new THREE.Vector3(y, z, x);
 
 export function createNavView3d(container) {
   container.textContent = '';
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(devicePixelRatio);
+  const renderer = new THREE.WebGLRenderer({ antialias: renderSettings(undefined).antialias });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(undefined).pixelRatioMax));
+  onHardware((hw) => renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(hw.caps.web_3d_quality).pixelRatioMax)));   // antialias is fixed at creation
   renderer.localClippingEnabled = true;
   container.append(renderer.domElement);
   const scene = new THREE.Scene();

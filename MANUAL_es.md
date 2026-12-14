@@ -25,7 +25,7 @@ propia de R2 (`10.42.0.1`) o una red de confianza. rosbridge tiene que
 ser la 2.7.0 o posterior: una anterior no se arranca (y la consola no conecta); se actualiza con
 `sudo apt-get install --only-upgrade ros-${ROS_DISTRO}-rosbridge-suite`.
 
-Las píldoras junto al menú son las mismas en todas las páginas y dicen cómo están las cosas: **ROS**
+Las píldoras junto al menú son las mismas en todas las páginas y dicen cómo están las cosas: **REAL DROID** o **SIMULATION**, el ordenador en el que corre R2 (**Pi 4**, **Pi 5 8 GB** o **Simulation**), **ROS**
 (el enlace de la consola con ROS), el **Mega**, los **Navs** (qué mando tiene el Mega en cada hueco,
 foot y dome: `real`, `virtual` desde la ventana Remote o el móvil, o `none` si no hay), la placa de la **Pico** (con su versión de firmware),
 el **Lidar**, la **Camera** (o cuántas de las cámaras contestan) y el **Mode** encendido (uno
@@ -81,6 +81,8 @@ lista la sigue, como `tail -f`; si subes para leer algo se queda quieta hasta qu
 ---
 
 ## Navigation
+
+Nav2 (la pila de navegación opcional) es solo para la Pi 5 y el simulador. En una Pi 4 su control se queda a la vista, apagado, con el motivo al lado (*needs Raspberry Pi 5*); todo lo demás funciona igual en cualquier Pi.
 
 ![La página Navigation: mapa, R2 en 3D y lecturas](media/console-navigation-modes.gif)
 

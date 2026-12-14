@@ -8,6 +8,7 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { loadModelMetres } from './models.js';
 import { TYPES, freeText, isLidar, lidarPointColours, reach, toThree } from './sensormath.js';
 import { textSprite } from './label3d.js';
+import { onHardware, renderSettings } from './hardware.js';
 import { CANVAS } from './palette.js';
 
 const rad = (d) => d * Math.PI / 180;
@@ -16,8 +17,9 @@ const look = (s, state) => ({ ...TYPES[s.type], colour: (state.colours && state.
 const V = (x, y, z) => new THREE.Vector3(...toThree(x, y, z));
 
 export function createSensorView3d(container, { onHover = () => {} } = {}) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(devicePixelRatio);
+  const renderer = new THREE.WebGLRenderer({ antialias: renderSettings(undefined).antialias });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(undefined).pixelRatioMax));
+  onHardware((hw) => renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(hw.caps.web_3d_quality).pixelRatioMax)));   // antialias is fixed at creation
   renderer.localClippingEnabled = true;
   container.prepend(renderer.domElement);
   const scene = new THREE.Scene();

@@ -8,9 +8,10 @@ import { advertise, call, connect, publish, subscribe } from './rosbridge.js';
 import { STOP_CANCEL, stopAll } from './stopall.js';
 import { createStopButton } from './stopbutton.js';
 import { toast } from './savekey.js';
+import { HARDWARE_URL, parseHardware, setHardware } from './hardware.js';
 import { headerParts, scanAgeOf, statusPills } from './statuspills.js';
 
-const st = { run: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false };
+const st = { run: null, hw: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false };
 let box = null, heartAt = 0, started = false;
 const runWatchers = [];
 
@@ -118,6 +119,14 @@ function start() {
   });
   setInterval(render, 1000);       // ages the "seen lately" ones
   // the real droid or the simulation: asked now and every 10 s (it only changes with a restart)
+  // the hardware profile: read once (it changes only with a restart), asked again until it answers
+  let hwKnown = false;
+  const askHw = () => hwKnown ? Promise.resolve() : getJson(HARDWARE_URL).then(({ data }) => {
+    const hw = parseHardware(data);
+    if (!hw.profile) return;
+    hwKnown = true; st.hw = hw.profile; setHardware(hw); render();
+  });
+  poll(() => askHw(), 10000);
   poll(() => getJson('api/system/mode').then(({ data: m }) => { if (m) { const was = st.run; st.run = m.mode || null; render(); if (st.run !== was) runWatchers.forEach((f) => f(st.run)); } }), 10000);
   // nothing heard after a while is "nothing there", not "not known yet"
   setTimeout(() => { for (const k of ['picoAt', 'scanAt']) if (st[k] == null) st[k] = 0; render(); }, 8000);

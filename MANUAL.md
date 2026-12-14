@@ -25,7 +25,7 @@ pretends to be a page is still held to that list, and there is no password, so u
 or newer: an older one is not started (the console then does not connect); update it with
 `sudo apt-get install --only-upgrade ros-${ROS_DISTRO}-rosbridge-suite`.
 
-The pills next to the menu are the same on every page and say how things are: **ROS** (the
+The pills next to the menu are the same on every page and say how things are: **REAL DROID** or **SIMULATION**, the computer R2 runs on (**Pi 4**, **Pi 5 8 GB** or **Simulation**), **ROS** (the
 console's link to ROS), the **Mega**, the **Navs** (which controller the Mega has on each slot, foot
 and dome: `real`, `virtual` from the Remote window or the phone, or `none`), the **Pico** board (its firmware version), the **Lidar**, the
 **Camera** (or how many of the cameras answer) and the **Mode** on (an automatic one, or face
@@ -79,6 +79,8 @@ the list follows it, like `tail -f`; scroll up to read and it stays put until yo
 ---
 
 ## Navigation
+
+Nav2 (the optional navigation stack) is only for the Pi 5 and the simulation. On a Pi 4 its control stays in view, switched off, with the reason next to it (*needs Raspberry Pi 5*); everything else works the same on every Pi.
 
 ![The Navigation page: map, R2 in 3D and readings](media/console-navigation-modes.gif)
 

@@ -10,9 +10,9 @@ const all = { ros: true, mega: true, picoAt: now - 500, pico: { connected: true,
   pads: { mega: true, supported: true, F: 'real', D: 'real' } };
 const byKey = (list) => Object.fromEntries(list.map((p) => [p.key, p]));
 
-test('the same eight pills in order: real droid or simulation first, then "Name: state"', () => {
+test('the same nine pills in order: real droid or simulation first, then "Name: state"', () => {
   const p = statusPills(all, now);
-  assert.deepEqual(p.map((x) => x.key), ['run', 'ros', 'mega', 'navs', 'pico', 'lidar', 'cam', 'mode']);
+  assert.deepEqual(p.map((x) => x.key), ['run', 'hw', 'ros', 'mega', 'navs', 'pico', 'lidar', 'cam', 'mode']);
   const k = byKey(p);
   assert.equal(k.ros.text, 'ROS: connected'); assert.equal(k.ros.cls, 'ok');
   assert.equal(k.mega.text, 'Mega: connected');
@@ -106,4 +106,11 @@ test('the simulated dome pill only while the tracker turns a simulated dome', ()
   assert.equal(statusPills(all, now).some((p) => p.key === 'simdome'), false);
   const k = byKey(statusPills({ ...all, simdome: true }, now));
   assert.equal(k.simdome.text, 'simulated dome'); assert.equal(k.simdome.cls, 'warn');
+});
+
+test('hardware pill: the profile, or "Hardware: …" until it is known', () => {
+  const k = byKey(statusPills({ ...all, hw: 'pi5_8gb' }, now));
+  assert.equal(k.hw.text, 'Pi 5 8 GB');
+  assert.equal(statusPills({ ...all, hw: 'pi5_8gb' }, now)[1].key, 'hw');
+  assert.equal(byKey(statusPills(all, now)).hw.text, 'Hardware: …');
 });

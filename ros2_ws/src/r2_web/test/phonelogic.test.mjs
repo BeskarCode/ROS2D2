@@ -50,7 +50,7 @@ test('actionGrid: a combination given to a mode starts the mode, so it is no act
 });
 
 test('the phone shows REAL or SIMULATION like the desktop', () => {
-  assert.deepEqual(phonePills({ run: 'sim', ros: true, mega: false }, 0).map((p) => p.key), ['run', 'ros', 'mega']);
+  assert.deepEqual(phonePills({ run: 'sim', ros: true, mega: false }, 0).map((p) => p.key), ['run', 'hw', 'ros', 'mega']);
   assert.match(phonePills({ run: 'sim', ros: true, mega: true }, 0)[0].text, /simulation/i);
 });
 test('the phone no longer blocks zoom', () => assert.doesNotMatch(src('phone.html'), /user-scalable=no/));
