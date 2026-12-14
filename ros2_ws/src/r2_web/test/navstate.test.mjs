@@ -22,3 +22,11 @@ test('no free distance: the line leaves it out; unknown or missing state', () =>
   assert.equal(u.cls, '');
   assert.equal(u.why, '');
 });
+
+test('the settings dialog is not modal: the header STOP stays clickable; Esc closes it', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../www/navpage.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /\$\('settings'\)\.showModal\(/);
+  assert.match(src, /\$\('settings'\)\.show\(\)/);
+  assert.match(src, /e\.key === 'Escape' && \$\('settings'\)\.open\) \$\('settings'\)\.close\(\)/);
+});

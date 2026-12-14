@@ -41,6 +41,7 @@
   .navstate .big { font-size:16px; font-weight:700; }
   .navstate .sub { color:var(--muted); margin-top:4px; }
   #log { padding:8px 12px; flex:1; min-height:80px; overflow:auto; background:var(--canvas); }   /* its lines: .mlog in console.css */
+  #settings { position:fixed; top:84px; right:12px; left:auto; bottom:auto; margin:0; height:fit-content; max-height:calc(100% - 96px); z-index:var(--z-overlay); }   /* below the header: its STOP stays clickable */
   #settings .st { margin:0 0 6px; color:var(--muted); font-size: var(--fs-s); }
   #settings .st.warn { color: var(--amber); }
   #settings .groups { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px 18px; }

@@ -406,9 +406,10 @@ function fmt(f, v) {
   if (f.options) return v;
   return `${Math.round(toUi(f, v) * 100) / 100} ${uiScale(f.unit).unit || ''}`.trim();
 }
-$('open-settings').addEventListener('click', () => $('settings').showModal());
+// not modal on purpose: the header's STOP must stay clickable while these settings are open
+$('open-settings').addEventListener('click', () => { if (!$('settings').open) $('settings').show(); });
 $('settings').querySelector('.r2modal-x').addEventListener('click', () => $('settings').close());
-$('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').close(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('settings').open) $('settings').close(); });   // a non-modal dialog gets no cancel from Esc
 function buildSettings() {
   if (!P.nav || !Object.keys(P.nav).length) return;
   $('settings').querySelector('.body').innerHTML = `<p class="st"></p>
@@ -416,12 +417,13 @@ function buildSettings() {
       const ctl = f.bool ? `<input type="checkbox" id="nav-${f.key}" data-k="${f.key}">`
         : f.options ? `<select id="nav-${f.key}" data-k="${f.key}">${f.options.map((o) => `<option>${o}</option>`).join('')}</select>`
         : `<input type="range" id="nav-${f.key}" data-k="${f.key}" min="${toUi(f, f.min)}" max="${toUi(f, f.max)}" step="${toUi(f, f.step)}">`;
-      return `<div class="f" data-k="${f.key}"><label for="nav-${f.key}">${f.label}</label>${ctl}<b></b><small class="help">${f.help || ''}</small></div>`;
+      return `<div class="f" data-k="${f.key}"><label for="nav-${f.key}">${f.label}</label>${ctl}<b></b><small class="help"></small></div>`;
     }).join('')}</div>`).join('')}</div>
     <div class="acts"><button class="primary" id="nav-save" title="Keep these settings in ~/.config/ros2d2/nav.yaml"><i class="fa-solid fa-floppy-disk"></i>Save</button>
       <button id="nav-defaults" title="Every setting back to the package's defaults (applied now; Save to keep it)"><i class="fa-solid fa-rotate-left"></i>Defaults</button></div>`;
   for (const f of FIELDS) {
     const row = $('settings').querySelector(`.f[data-k="${f.key}"]`), inp = row.querySelector('[data-k]');
+    row.querySelector('.help').textContent = f.help || '';
     const show = () => { row.querySelector('b').textContent = fmt(f, getK(P.nav, f.key)); };
     if (f.bool) inp.checked = !!getK(P.nav, f.key); else inp.value = f.options ? getK(P.nav, f.key) : toUi(f, getK(P.nav, f.key));
     show();
