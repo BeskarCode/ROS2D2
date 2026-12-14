@@ -2,6 +2,7 @@
    The console's shared look: colours, header, controls, cards, help and status. Every page links it
    before its own <style>, which keeps only its layout. Colours only through these variables. */
 
+html { scroll-padding-top: var(--header-bottom, 0px); }
 :root {
   --bg: #0d1117; --panel: #161b22; --line: #2a313c; --line2: #3a4250; --text: #e6edf3; --muted: #8b949e;
   --blue: #3b82f6; --green: #3fb950; --amber: #d29922; --red: #f85149; --yellow: #ffd60a;
