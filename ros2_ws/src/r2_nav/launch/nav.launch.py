@@ -4,6 +4,7 @@ and on the droid the dead reckoning that gives them /odom (the simulator brings 
 
     ros2 launch r2_nav nav.launch.py                       # droid
     ros2 launch r2_nav nav.launch.py dead_reckoning:=false # the simulation
+    ros2 launch r2_nav nav.launch.py map_nav:=true         # with slam: Go to a point on the map, route Patrol
 """
 
 import os
@@ -42,6 +43,11 @@ def generate_launch_description():
                               description="nav.yaml (the one in ~/.config/ros2d2 wins if it exists)"),
         DeclareLaunchArgument("dead_reckoning", default_value="true",
                               description="true: /odom from what went to the Mega + the IMU (false in the simulation)"),
+        DeclareLaunchArgument("map_nav", default_value="false",
+                              description="true: the map planner (map_nav), with slam on"),
+        # what map_nav says about slam (the bringup's own slam / map arguments, when it has them)
+        DeclareLaunchArgument("slam", default_value="off", description="slam mode: off, mapping or localize"),
+        DeclareLaunchArgument("map", default_value="", description="the map localized in (slam:=localize)"),
         # the navigator, follow and wander (the head of Patrol and Free roam; the navigator is their
         # legs) share one process (NAV-11): one Python, rclpy and numpy instead of three, ~70 MB less
         # on the Pi; each node keeps its name. respawn: an error in one of them would stop the three.
@@ -50,5 +56,11 @@ def generate_launch_description():
              respawn=True, respawn_delay=2.0),
         Node(package="r2_nav", executable="dead_reckoning", name="dead_reckoning", output="screen",
              condition=IfCondition(LaunchConfiguration("dead_reckoning"))),
+        # the map planner (A* on slam_toolbox's map, the route of Patrol) in a process of its own: a long
+        # plan never holds up the navigator's tick. It gives goals, never velocities.
+        Node(package="r2_nav", executable="map_nav", name="map_nav", output="screen",
+             respawn=True, respawn_delay=2.0, condition=IfCondition(LaunchConfiguration("map_nav")),
+             parameters=[{"config": LaunchConfiguration("nav_config"),
+                          "slam": LaunchConfiguration("slam"), "map": LaunchConfiguration("map")}]),
         *rf2o,
     ])

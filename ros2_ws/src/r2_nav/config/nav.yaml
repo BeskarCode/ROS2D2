@@ -54,3 +54,11 @@ wander:                 # Patrol and Free roam (the wander node): a slow stroll,
   heading_home_deg: 30  # Patrol outside its radius: new courses point home within this
   hello: "S1:$12"       # MarcDuino command for the hello, or ""
   idle_sounds: []       # sounds it may play while looking round, e.g. ["S1:$15", "S1:$16"]
+map:                    # map_nav: Go to a point on the map and Patrol along a route (needs slam on)
+  tier: auto            # auto: Nav2 where the hardware runs it, else the A* planner; light: always the A* planner
+  plan_radius: 0.45     # m: the plan keeps R2's centre this far from walls
+  lookahead: 0.8        # m along the plan to the goal the navigator is given
+  replan_s: null        # s between plans (null = the hardware's: 5 on a Pi 4, 2 on a Pi 5)
+  off_path_m: 0.5       # m off the plan and it plans again from where R2 is
+  downsample: null      # map cells merged per side to plan faster (null = the hardware's)
+  fallback_s: 15.0      # s lost on the map before Go to a point gives up

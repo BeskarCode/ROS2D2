@@ -1052,3 +1052,23 @@ def test_a_give_up_on_a_plan_goal_in_patrol_goes_on():   # map_nav skips the way
     nav = Navigator(cfg(give_up_after=1, stuck_after_s=1), SENSORS); nav.wandering = True
     t = _give_up_on_the_plan(nav)
     d = _map_nav(nav, t + 0.1, 1); assert d.state in ("going", "avoiding") and d.tries == 0
+
+
+def test_the_map_block_is_checked():
+    assert parse_nav("map: {tier: light, fallback_s: 20}")["map"]["tier"] == "light"
+    assert parse_nav("")["map"]["replan_s"] is None
+    with pytest.raises(NavConfigError):
+        parse_nav("map: {tier: nav2}")          # only auto or light
+    with pytest.raises(NavConfigError):
+        parse_nav("map: {plan_radius: 5}")
+
+
+def test_the_map_block_takes_whole_or_decimal_numbers_and_null():
+    m = parse_nav("map: {replan_s: 3, downsample: 2, lookahead: 1, off_path_m: 0.6}")["map"]
+    assert m["replan_s"] == 3 and m["downsample"] == 2 and m["lookahead"] == 1
+    assert m["plan_radius"] == 0.45 and m["fallback_s"] == 15.0       # the rest keep their defaults
+    assert parse_nav("map: {replan_s: null, downsample: null}")["map"]["downsample"] is None
+    for bad in ("map: {downsample: 1.5}", "map: {fallback_s: null}", "map: {lookahead: true}", "map: {nope: 1}",
+                "map: 3", "map: {replan_s: .nan}"):
+        with pytest.raises(NavConfigError):
+            parse_nav(bad)

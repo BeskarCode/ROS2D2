@@ -67,6 +67,9 @@ DEFAULTS = {
     "wander": {"max_speed": 0.15, "radius": 2.0, "turn_every_s": [8, 20], "turn_deg": [30, 120], "pause_chance": 0.3,
                "pause_s": [3, 8], "greet_size": 0.08, "greet_s": 10, "greet_cooldown_s": 20, "blocked_s": 3,
                "heading_home_deg": 30, "hello": "S1:$12", "idle_sounds": []},
+    # map_nav (Go to a point on the map, Patrol along a route): null = the hardware profile's (profile.nav_settings)
+    "map": {"tier": "auto", "plan_radius": 0.45, "lookahead": 0.8, "replan_s": None, "off_path_m": 0.5,
+            "downsample": None, "fallback_s": 15.0},
 }
 # safety_radius stays above half the body (HALF_WIDTH): a smaller circle would let things touch a leg
 RANGES = {"safety_radius": (0.40, 1.5), "slow_from": (0.3, 3.0), "max_speed": (0.05, 0.4), "max_turn_deg": (5, 34),
@@ -81,6 +84,10 @@ BLOCKED_MODES = ("turn", "reverse", "wait")
 WANDER_RANGES = {"max_speed": (0.05, 0.4), "radius": (0.5, 10), "pause_chance": (0, 1), "greet_size": (0.02, 0.5),
                  "greet_s": (2, 60), "greet_cooldown_s": (0, 300), "blocked_s": (1, 20), "heading_home_deg": (0, 90)}
 WANDER_PAIRS = {"turn_every_s": (2, 120), "turn_deg": (10, 180), "pause_s": (0.5, 30)}   # [min, max] within these
+MAP_TIERS = ("auto", "light")   # light forces the A* planner on hardware that could run Nav2
+MAP_RANGES = {"plan_radius": (0.3, 1.0), "lookahead": (0.3, 3.0), "off_path_m": (0.2, 3.0), "fallback_s": (1, 120),
+              "replan_s": (0.5, 30), "downsample": (1, 4)}
+MAP_NULLABLE = ("replan_s", "downsample")   # null: the hardware profile's value
 from r2_nav.sound import SOUND  # noqa: E402  (here too: the navigator and older code import it from nav_core)
 
 from r2_nav.bridge_units import BridgeUnits  # noqa: E402
@@ -146,6 +153,9 @@ def parse_nav(text):
             continue
         if k == "wander":
             cfg["wander"] = _parse_wander(v)
+            continue
+        if k == "map":
+            cfg["map"] = _parse_map(v)
             continue
         cfg[k] = v
     for k, (lo, hi) in RANGES.items():
@@ -227,6 +237,31 @@ def _parse_wander(v):
             raise NavConfigError(err)
         w[k] = list(val) if isinstance(val, tuple) else ("" if val is None else val)
     return w
+
+
+def _parse_map(v):
+    """The map block (map_nav reads it from the file; it is no ROS parameter): every key optional."""
+    if not isinstance(v, dict):
+        raise NavConfigError("map: must be a block of key: value")
+    m = copy.deepcopy(DEFAULTS["map"])
+    for k, val in v.items():
+        if k not in m:
+            raise NavConfigError(f"map.{k}: unknown setting")
+        if k == "tier":
+            if val not in MAP_TIERS:
+                raise NavConfigError(f"map.tier: must be one of {', '.join(MAP_TIERS)}")
+        elif val is None and k in MAP_NULLABLE:
+            pass
+        else:
+            lo, hi = MAP_RANGES[k]
+            if not _number(val) or not lo <= val <= hi or (k == "downsample" and val != int(val)):
+                kind = "a whole number" if k == "downsample" else "a number"
+                null = "null (the hardware's) or " if k in MAP_NULLABLE else ""
+                raise NavConfigError(f"map.{k}: must be {null}{kind} from {lo} to {hi}")
+            if k == "downsample":
+                val = int(val)
+        m[k] = val
+    return m
 
 
 def course_fresh(course, now, stale):

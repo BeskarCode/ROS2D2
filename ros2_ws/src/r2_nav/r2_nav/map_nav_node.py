@@ -1,0 +1,369 @@
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+"""map_nav: Go to a point on the map and Patrol along a route (light tier: A* here, the navigator
+drives). In a process of its own: a long plan never holds up the navigator's tick. It gives goals,
+never velocities; the logic is map_nav_core (pure), this node only subscribes and converts.
+
+  in   /map               nav_msgs/OccupancyGrid     slam_toolbox's map (latched; may take 20 s on a Pi 4)
+  in   /tf                tf2_msgs/TFMessage         only map -> odom (slam_toolbox)
+  in   /odom              nav_msgs/Odometry          R2 in odom (raw, read at the tick)
+  in   /scan              sensor_msgs/LaserScan      raw, matched against the map twice a second
+  in   /nav/goal          geometry_msgs/PoseStamped  only frame "map" (odom goals are the navigator's)
+  in   /nav/cancel        std_msgs/Empty             forget the goal
+  in   /nav/route         std_msgs/String            JSON [[x, y], ...] (map, latched): Patrol's route
+  in   /r2/mode, /r2/auto_mode                       which mode, autonomous on
+  in   /nav/state         std_msgs/String            the navigator: "arrived" / "gave up" on the plan's goal
+  in   /map_nav/cmd       std_msgs/String            JSON {"op": "save", "name": ...} | {"op": "route", "points": [...]}
+  out  /nav/path_goal     std_msgs/String            JSON {x, y, remaining, final} in odom, 5 Hz while following
+  out  /map_nav/localized std_msgs/Bool              latched, every tick: R2 is localized on the map
+  out  /map_nav/state     std_msgs/String            JSON for the console, every tick
+  out  /nav/plan          nav_msgs/Path              the plan (map), for RViz / foxglove
+
+Parameters: config (nav.yaml, its map block), slam (off/mapping/localize) and map (its name), as launched.
+
+    ros2 run r2_nav map_nav
+"""
+import json
+import math
+import os
+import time
+
+from ament_index_python.packages import get_package_share_directory
+from geometry_msgs.msg import PoseStamped
+from nav_msgs.msg import OccupancyGrid, Odometry, Path
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from rclpy.serialization import deserialize_message
+from sensor_msgs.msg import LaserScan
+from std_msgs.msg import Bool, Empty, String
+from tf2_msgs.msg import TFMessage
+
+from r2_nav.grid_map import GridMap
+from r2_nav.localization import LocalizationWatch, match_ratio
+from r2_nav.map_nav_core import MapNav
+from r2_nav.modes import nav_mode
+from r2_nav.nav_core import DEFAULTS, NavConfigError, config_path, is_lidar, load_nav
+from r2_nav.navigator_node import read_pose
+from r2_nav.profile import mode_refusal, nav_settings
+from r2_nav.route_core import (SERIALIZE_OK, SERIALIZE_SERVICE, list_maps, load_route, map_base, map_name_ok,
+                               parse_route, save_route)
+from r2_nav.shaping import lidar_pose, scan_points
+from r2_nav.spin import run
+from r2_sensors.config import Reloader, in_use
+from r2_sensors.config import config_path as sensors_path
+from r2_sensors.latest import Latest
+
+TICK_S = 0.2          # 5 Hz
+MATCH_S = 0.5         # scan-to-map match at 2 Hz
+MATCH_RANGE = 6.0     # m: the slam YAMLs' max_laser_range
+ODOM_STALE = 0.5      # s: an older /odom is no pose
+SAVE_TIMEOUT = 5.0    # s for serialize_map to answer
+NOTE_S = 10.0         # s a command's result stays in why
+MAPS_EVERY = 5.0      # s between looks at the maps folder
+
+
+def yaw_of_quat(q):
+    return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+
+
+def compose(a, b):
+    """Pose b (in a's child frame) in a's parent frame: map->odom (a) with R2 in odom (b) = R2 in map."""
+    ax, ay, ath = a
+    c, s = math.cos(ath), math.sin(ath)
+    return (ax + c * b[0] - s * b[1], ay + s * b[0] + c * b[1], ath + b[2])
+
+
+def to_child(a, x, y):
+    """A map point (x, y) in odom, with map->odom = a."""
+    dx, dy = x - a[0], y - a[1]
+    c, s = math.cos(a[2]), math.sin(a[2])
+    return (c * dx + s * dy, -s * dx + c * dy)
+
+
+def hardware_caps():
+    try:
+        from r2_sensors.hardware import capabilities, detect_profile
+        return capabilities(detect_profile())
+    except Exception:                                  # noqa: BLE001 - unknown hardware: the Pi 4's
+        return {}
+
+
+def map_cfg(block, caps):
+    """nav.yaml's map block with replan_s and downsample from the hardware where it says null."""
+    cfg = dict(block)
+    settings = nav_settings(caps)
+    for k in ("replan_s", "downsample"):
+        if cfg[k] is None:
+            cfg[k] = settings[k]
+    return cfg
+
+
+class MapNavNode(Node):
+    def __init__(self):
+        super().__init__("map_nav")
+        default = os.path.join(get_package_share_directory("r2_nav"), "config", "nav.yaml")
+        path = config_path(self.declare_parameter("config", default).value)
+        self.slam = self.declare_parameter("slam", "off").value
+        self.map_name = self.declare_parameter("map", "").value
+        try:
+            block = load_nav(path)["map"]
+        except (OSError, NavConfigError) as e:
+            self.get_logger().error(f"nav.yaml: {e} (using the defaults)")
+            block = DEFAULTS["map"]
+        self.caps = hardware_caps()
+        self.mn = MapNav(map_cfg(block, self.caps), backend="light")
+        self.watch = LocalizationWatch()
+        self.refusal = mode_refusal("patrol", self.caps, with_route=True)
+
+        self.grid = None             # the full map (the match uses it; the plan a downsampled copy)
+        self.map_error = ""
+        self.map_odom = None         # (x, y, th) of map -> odom
+        self.match = None
+        self.route = []
+        self.route_text = None
+        self.mode, self.auto = None, False
+        self.note = None             # (time, text) of the last command's result
+        self.saving = None           # (deadline, name, future) while serialize_map works
+        self.maps, self.maps_t = [], -math.inf
+        self.last_path = None
+
+        self.sensors_reloader = Reloader(lambda: sensors_path(
+            os.path.join(get_package_share_directory("r2_sensors"), "config", "sensors.yaml")))
+        self.lidar = None
+        self._reload_sensors()
+
+        try:
+            from slam_toolbox.srv import SerializePoseGraph
+            self.serialize_cli = self.create_client(SerializePoseGraph, SERIALIZE_SERVICE)
+            self.serialize_req = SerializePoseGraph.Request
+        except ImportError:
+            self.serialize_cli = None                     # no slam_toolbox here: saving says slam is off
+
+        if map_name_ok(self.map_name):
+            self.route = load_route(self.map_name)        # the route saved with the map R2 localizes in
+            if self.route:
+                self.mn.on_route(self.route)
+
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        map_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
+        self.pub_goal = self.create_publisher(String, "/nav/path_goal", 10)
+        self.pub_loc = self.create_publisher(Bool, "/map_nav/localized", latched)
+        self.pub_state = self.create_publisher(String, "/map_nav/state", 10)
+        self.pub_plan = self.create_publisher(Path, "/nav/plan", latched)
+        self.create_subscription(OccupancyGrid, "/map", self._on_map, map_qos)
+        self.create_subscription(TFMessage, "/tf", self._on_tf, 100, raw=True)
+        self.odom_in = Latest(Odometry, lambda data, _t: read_pose(data))
+        self.create_subscription(Odometry, "/odom", lambda b: self.odom_in.put(self._now(), b), 10, raw=True)
+        self.scan_raw = None
+        self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data, raw=True)
+        self.create_subscription(PoseStamped, "/nav/goal", self._on_goal, 10)
+        self.create_subscription(Empty, "/nav/cancel", lambda _m: self.mn.on_cancel(), 10)
+        self.create_subscription(String, "/nav/route", self._on_route, latched)
+        self.create_subscription(String, "/r2/mode", self._on_mode, latched)
+        self.create_subscription(Bool, "/r2/auto_mode", self._on_auto, latched)
+        self.create_subscription(String, "/nav/state", self._on_nav_state, 10)
+        self.create_subscription(String, "/map_nav/cmd", self._on_cmd, 10)
+        self.create_timer(TICK_S, self._tick)
+        self.create_timer(MATCH_S, self._match)
+        self.create_timer(1.0, self._reload_sensors)
+        self.get_logger().info(f"map_nav ready ({path}; slam {self.slam}, map {self.map_name or '-'})")
+
+    def _now(self):
+        return time.time()
+
+    # ---------- inputs ----------
+    def _reload_sensors(self):
+        sensors = self.sensors_reloader.poll()
+        if sensors is not None:
+            self.lidar = next((s for s in in_use(sensors).values() if is_lidar(s)), None)
+
+    def _on_map(self, m):
+        o = m.info.origin
+        yaw = yaw_of_quat(o.orientation)
+        if abs(yaw) > 1e-3:
+            self.map_error = f"map not used: its origin is turned {math.degrees(yaw):.1f} deg (only 0 is supported)"
+            self.get_logger().error(self.map_error)
+            return
+        self.map_error = ""
+        self.grid = GridMap.from_fields(m.info.width, m.info.height, m.info.resolution,
+                                        o.position.x, o.position.y, m.data)
+        self.mn.on_map(self.grid)
+
+    def _odom_pose(self, now):
+        got = self.odom_in.peek()
+        if got is None or now - got[0] > ODOM_STALE:
+            return None
+        return got[1]
+
+    def _on_tf(self, data):
+        if b"map\x00" not in data:                    # most of /tf is odom -> base_link: not even read
+            return
+        for t in deserialize_message(data, TFMessage).transforms:
+            if t.header.frame_id == "map" and t.child_frame_id == "odom":
+                now = self._now()
+                tr = t.transform
+                self.map_odom = (tr.translation.x, tr.translation.y, yaw_of_quat(tr.rotation))
+                self.watch.on_map_odom(now, *self.map_odom, odom_pose=self._odom_pose(now))
+
+    def _on_scan(self, data):
+        self.scan_raw = data
+
+    def _on_goal(self, m):
+        if m.header.frame_id == "map":
+            self.mn.on_goal(self._now(), m.pose.position.x, m.pose.position.y)
+
+    def _set_route(self, points):
+        self.route = points
+        self.mn.on_route(points)
+
+    def _on_route(self, m):
+        if m.data == self.route_text:                  # the latched copy of the same route
+            return
+        self.route_text = m.data
+        points = parse_route(m.data)
+        if points is None:
+            self._note("route not used: it must be a list of up to 50 [x, y]")
+            return
+        self._set_route(points)
+
+    def _on_mode(self, m):
+        self.mode = m.data
+        self.mn.on_mode(nav_mode(self.mode), self.auto)
+
+    def _on_auto(self, m):
+        self.auto = m.data
+        self.mn.on_mode(nav_mode(self.mode), self.auto)
+
+    def _on_nav_state(self, m):
+        try:
+            s = json.loads(m.data)
+        except ValueError:
+            return
+        if isinstance(s, dict) and isinstance(s.get("state"), str):
+            self.mn.on_nav_state(s["state"], s.get("goal_source", "odom"))
+
+    def _note(self, text):
+        self.note = (self._now(), text)
+        self.get_logger().info(text)
+
+    def _on_cmd(self, m):
+        try:
+            cmd = json.loads(m.data)
+        except ValueError:
+            cmd = None
+        op = cmd.get("op") if isinstance(cmd, dict) else None
+        if op == "save":
+            self._save(cmd.get("name"))
+        elif op == "route":
+            points = parse_route(json.dumps(cmd.get("points")))
+            if points is None:
+                self._note("route not used: it must be a list of up to 50 [x, y]")
+            else:
+                self._set_route(points)
+        else:
+            self._note('command not understood: {"op": "save", "name": ...} or {"op": "route", "points": [...]}')
+
+    def _save(self, name):
+        if not map_name_ok(name):
+            self._note("map not saved: bad name (lower-case letters, digits, '_' and '-', up to 32)")
+            return
+        if self.saving is not None:
+            self._note("map not saved: still saving the last one")
+            return
+        if self.serialize_cli is None or self.slam == "off" or not self.serialize_cli.service_is_ready():
+            self._note("map not saved: slam is off")
+            return
+        req = self.serialize_req()
+        req.filename = map_base(name)
+        self.saving = (self._now() + SAVE_TIMEOUT, name, self.serialize_cli.call_async(req))
+
+    def _check_save(self, now):
+        deadline, name, future = self.saving
+        if future.done():
+            self.saving = None
+            try:
+                result = future.result().result
+            except Exception as e:                     # noqa: BLE001 - the service failed: said, not raised
+                self._note(f"map not saved: {e}")
+                return
+            if result != SERIALIZE_OK:
+                self._note(f"map not saved: slam_toolbox answered {result}")
+                return
+            try:
+                save_route(name, self.route)
+            except OSError as e:
+                self._note(f"map saved as {name}, its route not: {e.strerror}")
+                return
+            self.maps_t = -math.inf
+            self._note(f"map saved as {name}")
+        elif now > deadline:
+            self.saving = None
+            future.cancel()
+            self._note(f"map not saved: slam_toolbox did not answer in {SAVE_TIMEOUT:.0f} s")
+
+    # ---------- the timers ----------
+    def _pose_map(self, now):
+        odom = self._odom_pose(now)
+        if odom is None or self.map_odom is None:
+            return None
+        return compose(self.map_odom, odom)
+
+    def _match(self):
+        now = self._now()
+        pose = self._pose_map(now)
+        if self.grid is None or pose is None or self.scan_raw is None:
+            return
+        s = deserialize_message(self.scan_raw, LaserScan)
+        self.scan_raw = None
+        pts = scan_points(s.ranges, s.angle_min, s.angle_increment, s.range_min, s.range_max, *lidar_pose(self.lidar))
+        self.match = match_ratio(self.grid, pose, pts, max_range=MATCH_RANGE)
+        self.watch.on_match(now, self.match)
+
+    def _tick(self):
+        now = self._now()
+        if self.saving is not None:
+            self._check_save(now)
+        pose = self._pose_map(now)
+        loc = self.watch.state(now)
+        out = self.mn.step(now, pose, loc, loc_why="" if loc == "ok" else self.watch.why)
+        if out.target is not None and self.map_odom is not None:
+            x, y = to_child(self.map_odom, *out.target)
+            self.pub_goal.publish(String(data=json.dumps(
+                {"x": round(x, 3), "y": round(y, 3), "remaining": round(out.remaining, 3), "final": out.final})))
+        self.pub_loc.publish(Bool(data=loc == "ok"))
+        if out.path != self.last_path:
+            self.last_path = out.path
+            self._publish_plan(out.path)
+        if now - self.maps_t >= MAPS_EVERY:
+            self.maps, self.maps_t = list_maps(), now
+        why = self.map_error or out.why
+        if self.note is not None and now - self.note[0] <= NOTE_S:
+            why = self.note[1]
+        r = lambda v: None if v is None else round(v, 3)   # noqa: E731
+        self.pub_state.publish(String(data=json.dumps({
+            "state": out.state, "why": why, "loc": loc, "match": r(self.match),
+            "pose_map": None if pose is None else [r(v) for v in pose],
+            "remaining": r(out.remaining), "path": [[r(x), r(y)] for x, y in out.path],
+            "route": [[x, y] for x, y in self.route], "route_i": out.route_i,
+            "maps": self.maps, "map": self.map_name, "slam": self.slam, "tier": self.mn.backend,
+            "refusal": self.refusal,
+        })))
+
+    def _publish_plan(self, points):
+        msg = Path()
+        msg.header.frame_id = "map"
+        msg.header.stamp = self.get_clock().now().to_msg()
+        for x, y in points:
+            p = PoseStamped()
+            p.header.frame_id = "map"
+            p.pose.position.x, p.pose.position.y = float(x), float(y)
+            p.pose.orientation.w = 1.0
+            msg.poses.append(p)
+        self.pub_plan.publish(msg)
+
+
+def main():
+    run(MapNavNode)
+
+
+if __name__ == "__main__":
+    main()

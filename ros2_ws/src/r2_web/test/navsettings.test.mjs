@@ -9,6 +9,7 @@ const DEFAULTS = JSON.parse(readFileSync(new URL('./fixtures/nav_defaults.json',
 const CFG = JSON.parse(JSON.stringify(DEFAULTS));
 const HIDDEN = {                                              // key: why it has no field on the page
   reaction_s: 'null = automatic from the sonar count; edit it in File',
+  map: 'map block: set in File; the Map panel (B11) shows the tier',
 };
 
 test('every nav.yaml setting is on the page once', () => {

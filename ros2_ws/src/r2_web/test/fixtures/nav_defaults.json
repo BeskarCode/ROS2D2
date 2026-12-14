@@ -63,5 +63,14 @@
     "heading_home_deg": 30,
     "hello": "S1:$12",
     "idle_sounds": []
+  },
+  "map": {
+    "tier": "auto",
+    "plan_radius": 0.45,
+    "lookahead": 0.8,
+    "replan_s": null,
+    "off_path_m": 0.5,
+    "downsample": null,
+    "fallback_s": 15.0
   }
 }

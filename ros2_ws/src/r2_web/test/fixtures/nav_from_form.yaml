@@ -33,6 +33,14 @@ heading_switch_cost: 0.15
 sudden_wait_s: 1.0
 turn_room: 0.4
 reaction_s: null
+map:
+  tier: "auto"
+  plan_radius: 0.45
+  lookahead: 0.8
+  replan_s: null
+  off_path_m: 0.5
+  downsample: null
+  fallback_s: 15
 wander:
   max_speed: 0.15
   radius: 3.5
