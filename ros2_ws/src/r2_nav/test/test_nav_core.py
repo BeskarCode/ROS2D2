@@ -1000,3 +1000,55 @@ def test_an_odom_goal_after_a_map_goal_starts_afresh():
     nav.set_goal(2.0, 0.0); assert nav.goal_source == "odom" and nav.tries == 0
     nav.tries = 2; nav.set_path_goal(0.1, 1.0, 0.0, 3.0, False)   # back to the plan: a new goal, tries from 0
     assert nav.goal_source == "map" and nav.tries == 0
+
+
+# ---------- cancel and give-up latches on plan goals (B7 review) ----------
+
+def _map_nav(nav, t0, steps, x=2.0, remaining=3.0, dt=0.1):
+    """map_nav at 5-10 Hz: localized, a fresh plan goal every step; the last decision."""
+    d = None
+    for i in range(steps):
+        t = t0 + i * dt
+        nav.set_localized(t, True); nav.set_path_goal(t, x, 0.0, remaining, False)
+        d = nav.step(t, (0, 0, 0), [], clear_ranges(), True)
+    return d
+
+
+def test_a_cancel_ignores_plan_goals_until_a_new_goal():
+    nav = Navigator(cfg(), SENSORS)
+    assert _map_nav(nav, 0.0, 3).v > 0
+    nav.cancel_by_user()
+    d = _map_nav(nav, 0.3, 10)                           # map_nav keeps sending its plan: R2 stays still
+    assert d.v == 0 and nav.goal is None and d.why == "cancelled: waiting for a new goal"
+    nav.set_goal(2.0, 0.0)                               # a new goal (odom) clears it
+    nav.cancel_by_user(); nav.allow_plan_goals()         # ...and so does a map goal, a route or a mode change
+    assert _map_nav(nav, 1.3, 2).v > 0 and nav.goal_source == "map"
+
+
+def test_an_odom_goal_after_a_cancel_drives():
+    nav = Navigator(cfg(), SENSORS); nav.cancel_by_user(); nav.set_goal(2.0, 0.0)
+    assert nav.step(0.0, (0, 0, 0), [], clear_ranges(), True).state in ("going", "avoiding")
+
+
+def _give_up_on_the_plan(nav):
+    """Plan goals whose path never gets shorter: tries until it gives up (give_up_after 1, stuck after 1 s)."""
+    for i in range(60):
+        d = _map_nav(nav, i / 10, 1)
+        if d.state == "gave up":
+            return i / 10
+    raise AssertionError("never gave up")
+
+
+def test_a_give_up_on_a_plan_goal_in_goto_sticks():
+    nav = Navigator(cfg(give_up_after=1, stuck_after_s=1), SENSORS)
+    t = _give_up_on_the_plan(nav)
+    d = _map_nav(nav, t + 0.1, 20)                       # map_nav keeps sending carrots: no new tries
+    assert d.state == "gave up" and d.hard_stop and d.v == 0 and nav.goal is None
+    nav.allow_plan_goals()                               # a new map goal / route / mode
+    d = _map_nav(nav, t + 2.2, 1); assert d.state in ("going", "avoiding") and d.tries == 0
+
+
+def test_a_give_up_on_a_plan_goal_in_patrol_goes_on():   # map_nav skips the waypoint; the next plan goal drives
+    nav = Navigator(cfg(give_up_after=1, stuck_after_s=1), SENSORS); nav.wandering = True
+    t = _give_up_on_the_plan(nav)
+    d = _map_nav(nav, t + 0.1, 1); assert d.state in ("going", "avoiding") and d.tries == 0

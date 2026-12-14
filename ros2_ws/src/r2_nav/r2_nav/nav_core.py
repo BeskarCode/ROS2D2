@@ -101,6 +101,7 @@ PROGRESS_RESETS = 0.5    # m closer to the goal since the last failed try: the c
 DRIFT_AWAY = 0.5         # m further from the goal than the closest it got: counts as a try
 PATH_STALE = 1.0         # s: a goal from the map plan (/nav/path_goal) older than this is no plan: hard stop
 LOCALIZED_STALE = 1.0    # s: an older /map_nav/localized (map_nav died, its last word latched) counts as lost
+PLAN_CANCELLED = "cancelled: waiting for a new goal"   # why, while a cancel keeps the plan's goals out
 # the Mega bridge's units (m/s and rad/s to foot units): bridge_units.BridgeUnits, kept calibrated by the nodes
 SIDE_SLOW_MIN = 0.3        # things beside the path slow R2 down to this fraction at most
 FLOOR_NEAR = 0.8         # floor sensor reading below 80% of the floor: something low in the way
@@ -602,6 +603,7 @@ class Navigator:
         self.path_t = -math.inf        # when the last map goal came
         self.localized_ok = False      # map_nav's last word: localized on the map; none yet = not localized
         self.localized_t = -math.inf
+        self.plan_blocked = None       # why plan goals are ignored (a cancel, a give-up in goto) until a new goal
         self.gave_up = None            # the reason, while stopped after giving up
         self.wander_give_ups = 0       # Patrol / Free roam: give-ups in a row (a full search turn, or no room to turn)
         self.give_up_at = None         # (x, y) of the last of them
@@ -670,6 +672,7 @@ class Navigator:
         self.forward_th = None
         self.goal = (x, y)
         self.goal_source = "odom"
+        self.plan_blocked = None       # a new goal: the plan's goals count again
         self.gave_up = None
         self.tries = 0
         self._reset_try_state()
@@ -677,12 +680,24 @@ class Navigator:
     def set_path_goal(self, now, x, y, remaining_m, final):
         """A goal from the map plan (map_nav, in odom): a carrot on the path, or its end when final.
         The first one (after another kind of goal, or none) starts like set_goal; the next ones only
-        move the goal on, keeping the tries and the try's state. remaining_m: path still to go."""
+        move the goal on, keeping the tries and the try's state. remaining_m: path still to go.
+        Ignored after a cancel or a give-up in goto (plan_blocked) until allow_plan_goals or set_goal."""
+        if self.plan_blocked:
+            return
         if self.goal_source != "map" or self.goal is None:
             self.set_goal(x, y)
             self.goal_source = "map"
         self.goal = (x, y)
         self.remaining, self.final, self.path_t = remaining_m, bool(final), now
+
+    def cancel_by_user(self):
+        """/nav/cancel: stop, and keep map_nav's plan goals out until the user gives a new goal."""
+        self.cancel()
+        self.plan_blocked = PLAN_CANCELLED
+
+    def allow_plan_goals(self):
+        """A new goal on the map, a new route or another mode: the plan's goals count again."""
+        self.plan_blocked = None
 
     def set_localized(self, now, ok):
         """map_nav's /map_nav/localized: ok = it knows where R2 is on the map."""
@@ -1038,7 +1053,7 @@ class Navigator:
             return self._step_forward(now, pose, scan_xy, ranges, stops, d)
         if self.goal is None:
             d.state = "gave up" if self.gave_up else "idle"
-            d.why = self.gave_up or "no goal"
+            d.why = self.gave_up or self.plan_blocked or "no goal"
             d.hard_stop = bool(self.gave_up)
             return d
         if not self._sees(0.0):
@@ -1089,6 +1104,8 @@ class Navigator:
             if self.tries > cfg["give_up_after"]:
                 n = cfg["give_up_after"]
                 self.gave_up = f"could not get past after {n} {'tries' if n > 1 else 'try'}: stopped until a new goal"
+                if self.goal_source == "map" and not self.wandering:
+                    self.plan_blocked = self.gave_up   # goto: map_nav's next carrot is not a new goal (Patrol skips the waypoint)
                 self.goal = None
                 self._reset_try_state()
                 d.state, d.why, d.tries, d.hard_stop = "gave up", self.gave_up, self.tries, True

@@ -10,7 +10,8 @@ in Patrol, the wander of before.
   in   /nav/goal          geometry_msgs/PoseStamped  where to go (frame odom; frame map is map_nav's, ignored here)
   in   /nav/path_goal     std_msgs/String            JSON {x, y, remaining, final} from map_nav: the plan's next goal (odom)
   in   /map_nav/localized std_msgs/Bool              map_nav knows where R2 is on the map (latched, every 0.2 s)
-  in   /nav/cancel        std_msgs/Empty             forget the goal
+  in   /nav/cancel        std_msgs/Empty             forget the goal; the plan's goals wait for a new goal, route or mode
+  in   /nav/route         std_msgs/String            map_nav's route (latched): a new one lets the plan's goals in again
   in   /odom              nav_msgs/Odometry          where R2 is (the simulator, later the odometry)
   in   /odom/quality      std_msgs/String            JSON from dead_reckoning: commands-only odometry or slips -> the lidar checks progress
   in   /scan              sensor_msgs/LaserScan      the lidar, already cut to what R2 does not hide
@@ -138,7 +139,9 @@ class NavigatorNode(Node):
         self.pub_sound = self.create_publisher(String, "/mega/command", 10)
         self.pub_state = self.create_publisher(String, "/nav/state", 10)
         self.create_subscription(PoseStamped, "/nav/goal", self._on_goal, 10)
-        self.create_subscription(Empty, "/nav/cancel", lambda _m: self.nav.cancel(), 10)
+        self.create_subscription(Empty, "/nav/cancel", lambda _m: self.nav.cancel_by_user(), 10)
+        self.route_text = None      # the last /nav/route: only a different one is a new route
+        self.create_subscription(String, "/nav/route", self._on_route, latched)
         self.create_subscription(String, "/nav/path_goal", self._on_path_goal, 10)
         self.create_subscription(Bool, "/map_nav/localized", lambda m: self.nav.set_localized(self._now(), m.data), latched)
         # /odom comes at 20 Hz: kept raw, deserialized at the 10 Hz tick of a mode that is on
@@ -190,7 +193,8 @@ class NavigatorNode(Node):
 
     def _on_goal(self, m):
         if m.header.frame_id == "map":
-            return                     # a goal on the map: map_nav plans it and sends /nav/path_goal
+            self.nav.allow_plan_goals()    # a new goal on the map: map_nav plans it and sends /nav/path_goal
+            return
         self.nav.set_goal(m.pose.position.x, m.pose.position.y)
         self.get_logger().info(f"goal {m.pose.position.x:.2f}, {m.pose.position.y:.2f}")
 
@@ -201,6 +205,11 @@ class NavigatorNode(Node):
         self.path_goal, self.path_goal_new = (self._now(), g), True
         if nav_mode(self.mode) == "goto":
             self._apply_path_goal()        # goto: at once; Patrol: at the tick, instead of the wander's course
+
+    def _on_route(self, m):
+        if m.data != self.route_text:      # the latched copy of the same route is not a new one
+            self.route_text = m.data
+            self.nav.allow_plan_goals()
 
     def _apply_path_goal(self):
         t, g = self.path_goal
@@ -214,6 +223,8 @@ class NavigatorNode(Node):
 
     def _on_mode(self, m):
         before = nav_mode(self.mode)
+        if m.data != self.mode:
+            self.nav.allow_plan_goals()    # another mode: a cancel or a give-up no longer holds the plan back
         self.mode = m.data
         if before is not None and nav_mode(self.mode) is None and self.out != (0.0, 0.0):
             # leaving to another mode: the zero now, before that mode's first command (not at our next tick)
