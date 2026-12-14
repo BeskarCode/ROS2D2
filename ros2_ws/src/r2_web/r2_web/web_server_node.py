@@ -98,7 +98,7 @@ from r2_web.cameras_api import ModesCache, save_cameras
 from r2_web.domecam_api import domecams_payload
 from r2_web.domecam_ota import MAX_FIRMWARE, DomecamOta, base_url
 from r2_web.http_body import MAX_BODY, BadBody, body_length, origin_ok, own_names
-from r2_web.http_cache import cache_control, etag
+from r2_web.http_cache import GzipCache, cache_control, etag, wants_gzip
 from r2_web.ws_probe import probe
 from r2_web.ws_relay import PATH as RELAY_PATH, relay, upgrade_ok, upstream_request
 from r2_web.heartbeat import heartbeat_json
@@ -158,6 +158,7 @@ class Handler(SimpleHTTPRequestHandler):
     domecam_ota = None          # DomecamOta, set by the node
     prev_stat = None            # the last /proc/stat sample, for the CPU %
     stat_lock = threading.Lock()
+    gzip_cache = GzipCache()
 
     def log_message(self, fmt, *args):
         pass
@@ -169,6 +170,7 @@ class Handler(SimpleHTTPRequestHandler):
         tag, self._etag = getattr(self, "_etag", None), None     # one request's (a connection serves several)
         if tag:
             self.send_header("ETag", tag)
+            self.send_header("Vary", "Accept-Encoding")     # the static files: plain or gzip
         super().end_headers()
 
     def _static(self):
@@ -182,13 +184,26 @@ class Handler(SimpleHTTPRequestHandler):
             st = os.stat(fs)
         except OSError:
             return super().do_GET()
-        tag = etag(st)
+        gz = wants_gzip(self.path, self.headers.get("Accept-Encoding", ""))
+        tag = etag(st, "gzip" if gz else "")
         self._etag = tag
         # the tag decides, not the date: a deploy can leave an older modification time
         del self.headers["If-Modified-Since"]
         if tag in [t.strip() for t in self.headers.get("If-None-Match", "").split(",")]:
             self.send_response(304)
             self.end_headers()
+            return None
+        if gz:
+            try:
+                body = self.gzip_cache.get(fs, st)
+            except OSError:
+                return super().do_GET()
+            self.send_response(200)
+            self.send_header("Content-Type", self.guess_type(fs))
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return None
         return super().do_GET()
 

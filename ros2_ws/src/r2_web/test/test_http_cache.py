@@ -23,3 +23,14 @@ def test_etag_changes_with_the_content_even_with_an_older_time(tmp_path):
     f.write_text("two!", encoding="utf-8")
     os.utime(f, ns=(1, 1))                  # a deploy that leaves an old modification time
     assert etag(os.stat(f)) != first
+
+
+def test_gzip_only_when_asked_and_for_text(tmp_path):
+    from r2_web.http_cache import wants_gzip
+    assert wants_gzip("/app.js", "gzip, deflate, br")
+    assert not wants_gzip("/app.js", "gzip;q=0, identity")
+    assert not wants_gzip("/models/r2.glb", "gzip")
+    f = tmp_path / "a.js"
+    f.write_text("one", encoding="utf-8")
+    st = os.stat(f)
+    assert etag(st, "gzip") != etag(st) and etag(st, "gzip").endswith('-gz"')

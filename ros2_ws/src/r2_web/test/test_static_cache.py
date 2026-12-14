@@ -119,3 +119,18 @@ def test_a_chunked_post_is_refused_and_the_connection_closed(server):
     assert r.status == 400
     assert r.getheader("Connection", "").lower() == "close"
     c.close()
+
+
+def test_js_served_gzipped_with_its_own_etag(server):
+    import gzip
+    srv, root = server
+    r, body = get(srv, "/app.js", {"Accept-Encoding": "gzip"})
+    assert r.status == 200 and r.getheader("Content-Encoding") == "gzip"
+    assert r.getheader("Vary") == "Accept-Encoding" and r.getheader("ETag").endswith('-gz"')
+    assert gzip.decompress(body) == b"one"
+    assert int(r.getheader("Content-Length")) == len(body)
+    r2, _ = get(srv, "/app.js", {"Accept-Encoding": "gzip", "If-None-Match": r.getheader("ETag")})
+    assert r2.status == 304
+    plain, body = get(srv, "/app.js")
+    assert plain.getheader("Content-Encoding") is None and body == b"one"
+    assert plain.getheader("Vary") == "Accept-Encoding"
