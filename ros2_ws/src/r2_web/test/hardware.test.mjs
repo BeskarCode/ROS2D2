@@ -35,3 +35,16 @@ test('labels and the shared profile reach late listeners', () => {
   setHardware(parseHardware(sys('pi5_8gb', { nav2: true })));
   assert.deepEqual(seen, ['pi4', 'pi5_8gb']);
 });
+
+test('applyPixelRatio: unchanged ratio does not touch the canvas; a change redraws', async () => {
+  const { applyPixelRatio } = await import('../www/hardware.js');
+  globalThis.devicePixelRatio = 2;
+  let ratio = 2, sets = 0, redraws = 0;
+  const r = { getPixelRatio: () => ratio, setPixelRatio: (v) => { ratio = v; sets++; } };
+  applyPixelRatio(r, () => redraws++);
+  assert.deepEqual([sets, redraws], [0, 0]);
+  globalThis.devicePixelRatio = 1;
+  const r2 = { getPixelRatio: () => ratio, setPixelRatio: (v) => { ratio = v; sets++; } };
+  applyPixelRatio(r2, () => redraws++);
+  assert.deepEqual([sets, redraws, ratio], [1, 1, 1]);
+});

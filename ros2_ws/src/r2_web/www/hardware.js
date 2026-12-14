@@ -38,7 +38,12 @@ export function onHardware(fn) { watchers.push(fn); if (current) fn(current); }
 
 /** Sets a renderer's pixel ratio from the profile (now, and when it arrives). Antialias is fixed at creation. */
 export function applyPixelRatio(renderer, onChange = () => {}) {
-  const set = (q) => { renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(q).pixelRatioMax)); onChange(); };
+  const set = (q) => {
+    const v = Math.min(devicePixelRatio, renderSettings(q).pixelRatioMax);
+    if (renderer.getPixelRatio() === v) return;   // setPixelRatio always resizes the canvas, which wipes it
+    renderer.setPixelRatio(v);
+    onChange();
+  };
   set(undefined);
   onHardware((hw) => set(hw.caps.web_3d_quality));
 }

@@ -18,7 +18,7 @@ const V = (x, y, z) => new THREE.Vector3(...toThree(x, y, z));
 
 export function createSensorView3d(container, { onHover = () => {} } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: renderSettings(undefined).antialias });
-  applyPixelRatio(renderer);   // antialias is fixed at creation
+  applyPixelRatio(renderer, () => render());   // antialias is fixed at creation
   renderer.localClippingEnabled = true;
   container.prepend(renderer.domElement);
   const scene = new THREE.Scene();

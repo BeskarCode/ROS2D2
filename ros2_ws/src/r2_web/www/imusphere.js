@@ -30,7 +30,7 @@ function skyTexture() {
 
 export function createImuSphere(el) {
   const renderer = new THREE.WebGLRenderer({ antialias: renderSettings(undefined).antialias, alpha: true });
-  applyPixelRatio(renderer);   // antialias is fixed at creation
+  applyPixelRatio(renderer, () => draw());   // antialias is fixed at creation
   el.append(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
