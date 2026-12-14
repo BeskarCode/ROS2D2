@@ -3,7 +3,7 @@ import pytest
 
 from r2_nav.astar import (astar, carrot, line_free, nearest_free, path_length,
                           plan_path, simplify)
-from r2_nav.grid_map import GridMap
+from r2_nav.grid_map import GridMap, blocked_mask
 
 
 def open_grid(n=60):
@@ -85,3 +85,52 @@ def test_path_length_and_carrot_mid_path():
     assert path_length(pts) == pytest.approx(2.0)
     t, rem, fin = carrot(pts, (0.9, 0.0), lookahead=0.5)
     assert t == pytest.approx((1.0, 0.4)) and rem == pytest.approx(1.1) and not fin
+
+
+def test_line_free_does_not_slip_between_corner_touching_blocks():
+    both = open_grid(4)
+    both[0, 1] = both[1, 0] = True
+    assert not line_free(both, (0, 0), (1, 1))
+    one = open_grid(4)
+    one[0, 1] = True
+    assert not line_free(one, (0, 0), (1, 1))
+    assert line_free(open_grid(4), (0, 0), (1, 1))
+
+
+def test_carrot_float_drift_returns_last_point():
+    rng = np.random.default_rng(7)
+    for _ in range(200):
+        pts = [tuple(p) for p in rng.uniform(0, 5, size=(8, 2))]
+        pose = tuple(rng.uniform(0, 5, size=2))
+        _, rem, _ = carrot(pts, pose, lookahead=1e9)
+        t, rem2, fin = carrot(pts, pose, lookahead=np.nextafter(rem, 0.0))
+        assert rem2 == pytest.approx(rem)
+        assert fin or t != pts[-1]
+
+
+def _walled_grid():
+    """6 x 6 m at 0.05 m: wall at col 60 up to row 89, unknown block bottom-left."""
+    cells = np.zeros((120, 120), dtype=np.int8)
+    cells[0:90, 60] = 100
+    cells[100:120, 0:30] = -1
+    g = GridMap.from_fields(120, 120, 0.05, 0.0, 0.0, cells.ravel())
+    return g, blocked_mask(g, 0.45)
+
+
+def test_plan_path_goal_in_unknown_area_is_none():
+    g, b = _walled_grid()
+    assert plan_path(g, b, (0.525, 1.525), (0.525, 5.525)) is None
+
+
+def test_plan_path_goal_pressed_against_a_wall_is_none():
+    g, b = _walled_grid()
+    # col 58 is 8 cells inside the wall's inflation, beyond the 5-cell goal snap
+    assert plan_path(g, b, (0.525, 1.525), (2.925, 1.525)) is None
+
+
+def test_plan_path_goes_round_the_wall_over_a_real_mask():
+    g, b = _walled_grid()
+    p = plan_path(g, b, (0.525, 1.525), (5.025, 1.525))
+    assert p is not None
+    assert all(not b[g.to_cell(x, y)] for x, y in p)
+    assert max(y for _, y in p) >= 4.9  # went through the gap above the wall

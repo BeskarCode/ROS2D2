@@ -104,7 +104,12 @@ def nearest_free(blocked, cell, max_cells):
 
 
 def line_free(blocked, a, b):
-    """True when every cell on the Bresenham line a..b (inclusive) is free."""
+    """True when every cell on the Bresenham line a..b (inclusive) is free.
+
+    A diagonal step also needs both orthogonal neighbours free (the same
+    corner rule as astar), so a line cannot slip between two blocked cells
+    that touch at a corner.
+    """
     r, c = int(a[0]), int(a[1])
     r1, c1 = int(b[0]), int(b[1])
     dr, dc = abs(r1 - r), abs(c1 - c)
@@ -117,12 +122,15 @@ def line_free(blocked, a, b):
         if r == r1 and c == c1:
             return True
         e2 = 2 * err
+        pr, pc = r, c
         if e2 > -dr:
             err -= dr
             c += sc
         if e2 < dc:
             err += dc
             r += sr
+        if r != pr and c != pc and not (_free(blocked, (pr, c)) and _free(blocked, (r, pc))):
+            return False
 
 
 def simplify(cells, blocked):
@@ -193,9 +201,13 @@ def carrot(points, pose_xy, lookahead=0.8):
     x, y = ax + best_t * (bx - ax), ay + best_t * (by - ay)
     i = best_i
     while True:
+        if i + 1 >= len(pts):  # float drift: the sum fell short of lookahead
+            return pts[-1], remaining, True
         bx, by = pts[i + 1]
         d = math.hypot(bx - x, by - y)
         if d >= need:
+            if i + 1 == len(pts) - 1 and d - need <= 1e-9:  # lands on the end
+                return pts[-1], remaining, True
             f = need / d if d else 0.0
             return (x + f * (bx - x), y + f * (by - y)), remaining, False
         need -= d
