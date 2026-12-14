@@ -98,6 +98,11 @@ class LocalizationWatch:
             return
         if not math.isfinite(ratio):
             ratio = 0.0
+        if not self._match_fresh(now):
+            # a gap in the matches voids any streak and the ok that rested on it
+            self._good_since = None
+            self._bad_since = None
+            self._ok = False
         self._last_match = now
         if ratio >= self.ok_match:
             self._bad_since = None
@@ -130,7 +135,7 @@ class LocalizationWatch:
             self._lost = False
             self._ok = True
             self._why = ""
-        elif self._ok and not self._match_fresh(now):
+        elif not self._match_fresh(now):
             self._ok = False
             self._good_since = None
 

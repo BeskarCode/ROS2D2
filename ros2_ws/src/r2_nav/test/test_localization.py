@@ -156,3 +156,26 @@ def test_middling_match_keeps_state_and_resets_the_bad_streak():
         w.on_map_odom(t / 10, 0, 0, 0)
         w.on_match(t / 10, 0.55 if t == 40 else 0.1)
     assert w.state(5.9) == "ok"
+
+
+def test_a_match_gap_voids_a_pending_good_streak():
+    w = LocalizationWatch()
+    for t in range(80):
+        w.on_map_odom(t / 10, 0, 0, 0)
+    w.on_match(0.0, 0.9)
+    w.on_map_odom(8.0, 0, 0, 0)
+    w.on_match(8.0, 0.9)
+    assert w.state(8.0) == "unknown"
+
+
+def test_a_match_gap_voids_ok_even_if_on_match_comes_before_state():
+    w = _ok_watch()
+    for t in range(25, 80):
+        w.on_map_odom(t / 10, 0, 0, 0)
+    w.on_map_odom(8.0, 0, 0, 0)
+    w.on_match(8.0, 0.9)
+    assert w.state(8.0) != "ok"
+    for t in range(81, 106):
+        w.on_map_odom(t / 10, 0, 0, 0)
+        w.on_match(t / 10, 0.9)
+    assert w.state(10.5) == "ok"
