@@ -6,6 +6,7 @@
 // in map (pose_map) and /odom gives it in odom: the two together give the map -> odom transform.
 import { formatCm } from './units.js';
 import { gate } from './hardware.js';
+import { piClock } from './piclock.js';
 
 export const ROUTE_MAX = 50;          // map_nav's route_core.MAX_ROUTE: a longer route is refused
 const SLAMS = ['off', 'mapping', 'localize'];
@@ -27,6 +28,25 @@ export function gridToImageData(info, data) {
 }
 
 const yawOf = (q) => (q ? Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)) : 0);
+
+export const ODOM_GAP_S = 0.5;        // s: an /odom further than this from the state's stamp is no match
+
+/** /map_nav/state while it is current by its own Pi stamp (piclock.js: unknown or older than
+ *  STALE_S is not current, whenever it arrived), otherwise null: then R2 is not localized here. */
+export function mapStateNow(state, clock = piClock, browserMs = Date.now()) {
+  return state && clock.current(state.stamp, browserMs) ? state : null;
+}
+
+/** The /odom sample ({t: Pi s, ...}) closest in time to stamp, or null when none is within ODOM_GAP_S. */
+export function matchOdom(samples, stamp) {
+  if (typeof stamp !== 'number' || !Number.isFinite(stamp)) return null;
+  let best = null;
+  for (const s of samples) {
+    if (typeof s.t !== 'number') continue;
+    if (Math.abs(s.t - stamp) <= ODOM_GAP_S && (!best || Math.abs(s.t - stamp) < Math.abs(best.t - stamp))) best = s;
+  }
+  return best;
+}
 
 /** map -> odom from R2's pose in both: poseMap [x, y, th] (map_nav's pose_map), odom {x, y, th}.
  *  The result is where odom sits in map: odomToMap and mapToOdom use it. */

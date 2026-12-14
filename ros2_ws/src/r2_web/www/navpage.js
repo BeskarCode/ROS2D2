@@ -25,7 +25,8 @@ import { comeLabel, headLabel, navStateView } from './wanderview.js';
 import { openPanel } from './panel.js';
 import { SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
 import { onHardware } from './hardware.js';
-import { ROUTE_MAX, gridToImageData, mapActions, mapOdomTf, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
+import { ROUTE_MAX, gridToImageData, mapActions, mapOdomTf, mapStateNow, matchOdom, odomToMap, routeCommand, statusLine,
+  tierLine } from './maplogic.js';
 
 const COL = SENSOR_COLOURS;
 const ROOM_LABELS = { default: 'Test room', living: 'Living room', corridor: 'Narrow corridor', rooms: 'Several rooms', event: 'Event with people' };
@@ -46,7 +47,7 @@ export const page = {
   scan: [], state: {}, wander: null, wanderAt: 0, selected: null, trail: [], stateTimes: [],
   mode: '',
   // the Map panel: map_nav's state, api/system/slam, the map image, map -> odom, the route (map), what a click does
-  mapNav: null, mapNavAt: 0, slam: null, hw: null, map: null, mapTf: null, odomSeen: [], route: [], routeAt: 0, clickRoute: false,
+  mapNav: null, slam: null, slamPending: null, slamError: '', hw: null, map: null, mapTf: null, odomSeen: [], route: [], routeAt: 0, clickRoute: false,
 };
 const P = page;
 
@@ -121,12 +122,11 @@ subscribe('/map', 'nav_msgs/msg/OccupancyGrid', (m) => {
 subscribe('/map_nav/state', 'std_msgs/msg/String', (m) => {
   let st;
   try { st = JSON.parse(m.data); } catch { return; }      // a frame that is not JSON is not ours
-  P.mapNav = st; P.mapNavAt = performance.now();
-  if (Array.isArray(st.pose_map) && P.odomSeen.length) {
-    // map -> odom from R2 in both frames: the /odom closest in time to the one map_nav used
-    const best = P.odomSeen.reduce((a, b) => (Math.abs((b.t ?? Infinity) - st.stamp) < Math.abs((a.t ?? Infinity) - st.stamp) ? b : a));
-    P.mapTf = mapOdomTf(st.pose_map, best.t == null ? P.pose : best);
-  }
+  P.mapNav = st;
+  // map -> odom from R2 in both frames: the /odom closest in time to the one map_nav used (none
+  // within 0.5 s, or no pose on the map: no transform, and nothing is put on the map)
+  const odom = Array.isArray(st.pose_map) ? matchOdom(P.odomSeen, st.stamp) : null;
+  P.mapTf = odom ? mapOdomTf(st.pose_map, odom) : null;
   // map_nav's copy of the route wins (another browser may have changed it), but not over a click just made
   if (Array.isArray(st.route) && performance.now() - P.routeAt > 1500 && JSON.stringify(st.route) !== JSON.stringify(P.route)) {
     P.route = st.route;
@@ -134,7 +134,10 @@ subscribe('/map_nav/state', 'std_msgs/msg/String', (m) => {
   }
   showMap();
 }, 200);
-const mapNavNow = () => (P.mapNav && performance.now() - P.mapNavAt < 1000 ? P.mapNav : null);
+// current by its own Pi stamp, like the telemetry (piclock.js): a late state is no state, so R2 counts as
+// not localized (goals go in odom, no route points) and its transform is not used
+const mapNavNow = () => mapStateNow(P.mapNav);
+const mapTfNow = () => (mapNavNow() ? P.mapTf : null);
 const wanderNow = () => (P.wander && performance.now() - P.wanderAt < 1000 ? P.wander : null);
 subscribe('/nav/state', 'std_msgs/msg/String', (m) => {
   P.state = JSON.parse(m.data);
@@ -198,8 +201,8 @@ simMode(false);
 const worldCmd = (cmd) => publish('/sim/world_cmd', 'std_msgs/msg/String', { data: JSON.stringify(cmd) });
 // a click is in odom (the canvas); while R2 is localized the goal goes on the map (map_nav plans it)
 function sendGoal(x, y) {
-  const st = mapNavNow(), frame = st && st.loc === 'ok' && P.mapTf ? 'map' : 'odom';
-  const [gx, gy] = frame === 'map' ? odomToMap(P.mapTf, x, y) : [x, y];
+  const st = mapNavNow(), tf = mapTfNow(), frame = st && st.loc === 'ok' && tf ? 'map' : 'odom';
+  const [gx, gy] = frame === 'map' ? odomToMap(tf, x, y) : [x, y];
   publish('/nav/goal', 'geometry_msgs/msg/PoseStamped',
     { header: { frame_id: frame }, pose: { position: { x: gx, y: gy, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } });
   addLine(`· goal x ${formatCm(gx)}, y ${formatCm(gy)} (${frame})`, 'info');
@@ -224,9 +227,10 @@ $('modepick').querySelector('.mp-press').classList.add('simonly');
 $('modepick').querySelector('.mp-press').hidden = !simulated;     // made after simMode(false) ran
 function onFloor(x, y) {
   if (!P.clickRoute) return sendGoal(x, y);
-  if (!mapActions(mapNavNow(), slamNow(mapNavNow())).canRoute || !P.mapTf) return toast('Route points need R2 localized on the map', 'warn');
+  const tf = mapTfNow();
+  if (!mapActions(mapNavNow(), slamNow(mapNavNow())).canRoute || !tf) return toast('Route points need R2 localized on the map', 'warn');
   if (P.route.length >= ROUTE_MAX) return toast(`A route holds at most ${ROUTE_MAX} points`, 'warn');
-  const [mx, my] = odomToMap(P.mapTf, x, y);
+  const [mx, my] = odomToMap(tf, x, y);
   P.route = [...P.route, [mx, my]];
   sendRoute();
   addLine(`· route point ${P.route.length}: x ${formatCm(mx)}, y ${formatCm(my)}`, 'info');
@@ -257,13 +261,26 @@ showRoute();
 function slamNow(st) {
   return st && typeof st.slam === 'string' ? { ...(P.slam || {}), slam: st.slam, map: st.map || '' } : P.slam;
 }
+// a switch asked for and not running yet: over when map_nav reports it (or, for off, goes quiet with the
+// api saying off), when the api reports the switch failed, or after SWITCH_MAX_MS
+const SWITCH_MAX_MS = 120000;
+function switchDone(st) {
+  const p = P.slamPending;
+  if (!p) return true;
+  const ran = st ? st.slam === p.slam && (p.slam !== 'localize' || st.map === p.map)
+    : p.slam === 'off' && P.slam && P.slam.slam === 'off';
+  if (ran || performance.now() - p.at > SWITCH_MAX_MS) P.slamPending = null;
+  return !P.slamPending;
+}
 function showMap() {
-  const st = mapNavNow(), sl = slamNow(st), a = mapActions(st, sl), slam = sl && sl.slam;
-  $('mapslam').textContent = !sl ? '–' : slam === 'localize' ? `localize in ${sl.map}` : slam;
-  $('map-on').disabled = !a.canMap;
+  const st = mapNavNow(), sl = slamNow(st), a = mapActions(st, sl), slam = sl && sl.slam, idle = switchDone(st);
+  const p = P.slamPending;
+  $('mapslam').textContent = !idle ? `switching to ${p.slam}${p.map ? ` ${p.map}` : ''}…`
+    : !sl ? '–' : slam === 'localize' ? `localize in ${sl.map}` : slam;
+  $('map-on').disabled = !idle || !a.canMap;
   $('map-save').disabled = !a.canSave;
-  $('map-loc').disabled = !a.canLocalize;
-  $('map-off').disabled = !sl || slam === 'off';
+  $('map-loc').disabled = !idle || !a.canLocalize;
+  $('map-off').disabled = !idle || !sl || slam === 'off';
   $('click-route').disabled = !a.canRoute && !P.clickRoute;
   $('mapstatus').textContent = st ? statusLine(st) : slam === 'off' ? 'map off: R2 navigates in odometry only' : statusLine(null);
   $('maptier').textContent = tierLine(st, P.hw);
@@ -281,6 +298,10 @@ function showMap() {
 async function loadSlam() {
   const r = await getJson('api/system/slam');
   if (r.data && typeof r.data.slam === 'string') P.slam = r.data;      // no answer = restarting: keep what we had
+  // a switch that failed after its 200 (r2-mode): said once, and the buttons work again
+  const err = (r.data && typeof r.data.error === 'string' && r.data.error) || '';
+  if (err && err !== P.slamError) { toast(`Map switch failed: ${err}`, 'bad', 10000); addLine(`· map switch failed: ${err}`, 'info'); P.slamPending = null; }
+  if (r.data) P.slamError = err;
   showMap();
 }
 poll(loadSlam, 5000);
@@ -293,6 +314,7 @@ async function switchSlam(slam, map = '') {
   if (!r.ok) { toast(r.error, 'bad'); return; }
   if (r.data.warning) toast(r.data.warning, 'warn', 8000);
   else toast(r.data.unchanged ? 'Already so: nothing to restart' : 'ROS2D2 restarts…', 'ok');
+  if (!r.data.unchanged) { P.slamPending = { slam, map, at: performance.now() }; P.slamError = ''; }
   addLine(`· map: ${slam}${map ? ` ${map}` : ''}`, 'info');
   loadSlam();
 }
@@ -462,7 +484,7 @@ export function frameState() {
     readings: stateCurrent() ? P.state.filtered || {} : {},
     stops: P.state.stops || {}, radius: P.nav.safety_radius, goal: P.state.goal, heading: P.state.heading, wander: wanderNow(),
     state: P.state.state, v: P.state.v, selected: P.selected, trail: P.trail,
-    map: P.map, mapTf: P.mapTf, route: P.route, routeI: mapNavNow() ? mapNavNow().route_i : null,
+    map: P.map, mapTf: mapTfNow(), route: P.route, routeI: mapNavNow() ? mapNavNow().route_i : null,
     showRays: $('rays').checked, showTrail: $('trail').checked,
   };
 }

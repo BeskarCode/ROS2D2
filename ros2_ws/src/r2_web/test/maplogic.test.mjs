@@ -3,8 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ROUTE_MAX, gridToImageData, mapActions, mapOdomTf, mapToCanvas, mapToOdom, odomToMap, routeCommand, statusLine,
-  tierLine } from '../www/maplogic.js';
+import { ROUTE_MAX, gridToImageData, mapActions, mapOdomTf, mapStateNow, mapToCanvas, mapToOdom, matchOdom, odomToMap, routeCommand,
+  statusLine, tierLine } from '../www/maplogic.js';
+import { createPiClock } from '../www/piclock.js';
 
 const near = (a, b, eps = 1e-9) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < eps, `${a} vs ${b}`));
 
@@ -75,4 +76,33 @@ test('the page: /map every 5 s, map goals, the route and the slam switch behind 
   assert.match(src, /publish\('\/map_nav\/cmd', 'std_msgs\/msg\/String'/);
   assert.match(src, /confirmDialog\(CONFIRM\.slam\)/);
   assert.match(src, /postJson\('api\/system\/slam'/);
+});
+test('tier line before the hardware is known says so, never hides it', () => {
+  assert.equal(tierLine({ tier: 'light' }, null), 'Planner: built-in A* · Nav2: checking the hardware…');
+  assert.equal(tierLine(null, { profile: null, caps: {} }), 'Planner: built-in A* · Nav2: checking the hardware…');
+});
+test('map_nav state counts only while current by its Pi stamp (piclock rule)', () => {
+  const clock = createPiClock();
+  clock.add(0, 0, 100);                       // the Pi said 100 s at browser 0 ms: offset +100 s
+  const st = { loc: 'ok', stamp: 100.2 };
+  assert.equal(mapStateNow(st, clock, 400), st);           // 0.2 s old
+  assert.equal(mapStateNow(st, clock, 1000), null);        // 0.8 s old: stale, whenever it arrived
+  assert.equal(mapStateNow({ loc: 'ok' }, clock, 400), null);            // no stamp: not current
+  assert.equal(mapStateNow(st, createPiClock(), 400), null);             // the Pi's clock unknown yet
+  assert.equal(mapStateNow(null, clock, 400), null);
+});
+test('a stale or missing state is not localized: no map goal, no route point', () => {
+  const clock = createPiClock();
+  clock.add(0, 0, 100);
+  const st = mapStateNow({ loc: 'ok', stamp: 99 }, clock, 400);
+  assert.equal(mapActions(st, { slam: 'localize' }).canRoute, false);
+});
+test('matchOdom: the /odom sample closest to the stamp, none further than 0.5 s', () => {
+  const s = [{ t: 10.0, x: 0 }, { t: 10.1, x: 1 }, { t: 10.2, x: 2 }];
+  assert.equal(matchOdom(s, 10.12).x, 1);
+  assert.equal(matchOdom(s, 10.65).x, 2);
+  assert.equal(matchOdom(s, 10.8), null);                  // /odom stopped
+  assert.equal(matchOdom([{ t: null, x: 0 }], 10), null);  // undated
+  assert.equal(matchOdom([], 10), null);
+  assert.equal(matchOdom(s, undefined), null);
 });

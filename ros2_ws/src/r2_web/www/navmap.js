@@ -33,7 +33,7 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
   // the simulated room; on the droid, the map if there is one (at least the 6 x 4 m round the origin)
   function fit(world, map, tf) {
     let b = [-3, 3, -2, 2];
-    if (map) { const m = mapBounds(map, tf); b = [Math.min(b[0], m[0]), Math.max(b[1], m[1]), Math.min(b[2], m[2]), Math.max(b[3], m[3])]; }
+    if (map && tf) { const m = mapBounds(map, tf); b = [Math.min(b[0], m[0]), Math.max(b[1], m[1]), Math.min(b[2], m[2]), Math.max(b[3], m[3])]; }
     const [x0, x1, y0, y1] = world ? world.room : b;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const half = Math.max((x1 - x0) / 2 + 0.2, ((y1 - y0) / 2 + 0.2) * 1.5);
@@ -52,8 +52,9 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     g.strokeStyle = '#1a2029'; g.lineWidth = 1;
     for (let x = Math.ceil(view.x0 * 2) / 2; x <= view.x1; x += 0.5) { g.beginPath(); g.moveTo(...P(x, view.y0)); g.lineTo(...P(x, view.y1)); g.stroke(); }
     for (let y = Math.ceil(view.y0 * 2) / 2; y <= view.y1; y += 0.5) { g.beginPath(); g.moveTo(...P(view.x0, y)); g.lineTo(...P(view.x1, y)); g.stroke(); }
-    // slam_toolbox's map: its image, one pixel per cell, turned and moved onto odom (map -> odom)
-    if (st.map) {
+    // slam_toolbox's map: its image, one pixel per cell, turned and moved onto odom (map -> odom);
+    // without a current map -> odom it is not drawn at all, and neither is the route
+    if (st.map && st.mapTf) {
       const v = { x0: view.x0, y1: view.y1, scale: S(), tf: st.mapTf }, info = st.map.info;
       const [ox, oy] = mapToCanvas(info, 0, 0, v), [ax, ay] = mapToCanvas(info, 1, 0, v), [bx, by] = mapToCanvas(info, 0, 1, v);
       g.save(); g.imageSmoothingEnabled = false;
@@ -79,8 +80,8 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
       g.stroke();
     }
     // the patrol route (map): numbered points joined in a loop, the one it heads for filled
-    if (st.route && st.route.length) {
-      const RP = (p) => P(...(st.mapTf ? mapToOdom(st.mapTf, p[0], p[1]) : p));
+    if (st.route && st.route.length && st.mapTf) {
+      const RP = (p) => P(...mapToOdom(st.mapTf, p[0], p[1]));
       g.setLineDash([6, 6]); g.strokeStyle = 'rgba(210,153,34,.8)'; g.lineWidth = 2; g.beginPath();
       st.route.forEach((p, i) => (i ? g.lineTo(...RP(p)) : g.moveTo(...RP(p))));
       if (st.route.length > 2) g.closePath();

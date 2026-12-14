@@ -218,8 +218,9 @@ it is doing: *off*, *mapping*, or *localize in* and the map's name.
 - **Localize in ▾**: pick a saved map; R2 starts where that map started and finds itself on it.
 - **Map off**: no map; R2 navigates in odometry only, as before.
 
-*Map*, *Localize in* and *Map off* restart ROS2D2 (it asks first; the page reconnects by itself,
-about 30 s). A warning from the Pi (for example, no lidar odometry for mapping) shows as a notice.
+*Map*, *Localize in* and *Map off* restart ROS2D2 (it asks first; it takes a while, and the page reconnects by
+itself). While it switches, the header says *switching to …* and these buttons wait; a switch that
+fails says why. A warning from the Pi (for example, no lidar odometry for mapping) shows as a notice.
 Nothing restarts while an automatic mode drives.
 
 **Goals on the map**: while R2 is localized (*loc ok*), a click on the floor in *Goal* mode sends the

@@ -224,8 +224,9 @@ qué está haciendo: *off*, *mapping*, o *localize in* y el nombre del mapa.
 - **Localize in ▾**: elige un mapa guardado; R2 empieza donde empezó ese mapa y se encuentra en él.
 - **Map off**: sin mapa; R2 navega solo con la odometría, como antes.
 
-*Map*, *Localize in* y *Map off* reinician ROS2D2 (pregunta antes; la página se reconecta sola, unos
-30 s). Un aviso de la Pi (por ejemplo, que falta la odometría del lidar para mapear) sale como aviso.
+*Map*, *Localize in* y *Map off* reinician ROS2D2 (pregunta antes; tarda un rato y la página se reconecta
+sola). Mientras cambia, la cabecera dice *switching to …* y estos botones esperan; si el cambio
+falla, dice por qué. Un aviso de la Pi (por ejemplo, que falta la odometría del lidar para mapear) sale como aviso.
 No se reinicia nada mientras conduce un modo automático.
 
 **Destinos en el mapa**: con R2 localizado (*loc ok*), un clic en el suelo en modo *Goal* manda el
