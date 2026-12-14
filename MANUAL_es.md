@@ -211,6 +211,37 @@ segundo de retraso, un aviso en rojo dice cuánto (*Data 2.3 s late: not reliabl
 muestra *not current* y se ocultan el círculo de espacio libre y los puntos del lidar. En ese caso no
 conduzcas mirando la pantalla. La navegación de R2 va en la Pi y no se ve afectada.
 
+### Map and route
+
+El panel **Map**, bajo el mapa de Navigation, usa el mapa de slam_toolbox. La cabecera del panel dice
+qué está haciendo: *off*, *mapping*, o *localize in* y el nombre del mapa.
+
+- **Map**: empieza un mapa nuevo. Lleva a R2 por la habitación (con el mando o con un modo) y el mapa
+  va creciendo bajo la vista del suelo: el suelo libre en claro, las paredes en oscuro y lo que aún no
+  ha visto, vacío. Se vuelve a dibujar cada 5 s.
+- **Save as…**: guarda el mapa con un nombre (minúsculas, cifras, `_` y `-`, hasta 32). Con él se
+  guardan la ruta de patrulla y el sitio donde empezó el mapa. Solo con R2 localizado.
+- **Localize in ▾**: elige un mapa guardado; R2 empieza donde empezó ese mapa y se encuentra en él.
+- **Map off**: sin mapa; R2 navega solo con la odometría, como antes.
+
+*Map*, *Localize in* y *Map off* reinician ROS2D2 (pregunta antes; la página se reconecta sola, unos
+30 s). Un aviso de la Pi (por ejemplo, que falta la odometría del lidar para mapear) sale como aviso.
+No se reinicia nada mientras conduce un modo automático.
+
+**Destinos en el mapa**: con R2 localizado (*loc ok*), un clic en el suelo en modo *Goal* manda el
+destino en el mapa, y el planificador busca el camino rodeando las paredes; si no está localizado, el
+destino va en odometría, como antes.
+
+**La ruta de patrulla**: con *Route point*, cada clic añade un punto a la ruta (hasta 50), dibujada
+como puntos ámbar numerados unidos en un bucle; el punto al que va R2 sale relleno. *Clear route* la
+olvida. Con ruta, Patrol recorre sus puntos en vez de pasear. Los puntos de ruta necesitan a R2
+localizado.
+
+Bajo los botones, una línea dice qué hace el planificador, en cm (*following · point 2 of 4 · 120 cm
+to go*, *no path: goal inside a wall*), y la siguiente qué planificador se usa: *Planner: built-in
+A\** en cualquier Pi, *Planner: Nav2* solo en una Pi 5. En una Pi 4 pone *Planner: built-in A\* ·
+Nav2: needs Raspberry Pi 5*. Si el hardware no puede patrullar una ruta, el motivo sale en ámbar.
+
 ---
 
 ## Mando a distancia

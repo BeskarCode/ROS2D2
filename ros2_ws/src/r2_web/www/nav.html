@@ -58,6 +58,7 @@
   .rd .sw.off { color:var(--red); border-color:var(--red); }
   h2.topline { border-top: 1px solid var(--line); }
   .hint.flush { padding: 0; }
+  .hint.warn { color: var(--amber); }
 </style>
 </head>
 <body>
@@ -85,6 +86,21 @@
       <button id="open-settings" title="How R2 drives, avoids things and patrols: every setting, with its explanation"><i class="fa-solid fa-sliders"></i>Settings</button>
       <span class="badge warn" id="unsaved" hidden>Unsaved changes</span>
     </div>
+    <h2 class="topline"><span><i class="fa-solid fa-map"></i>Map</span><span class="v" id="mapslam">–</span></h2>
+    <div class="toolbar">
+      <button id="map-on" title="Start a new map: slam_toolbox maps while R2 drives round (ROS2D2 restarts)"><i class="fa-solid fa-map"></i>Map</button>
+      <button id="map-save" title="Keep this map, its route and where it started under a name"><i class="fa-solid fa-floppy-disk"></i>Save as…</button>
+      <label class="chk" title="Localize R2 on a saved map (ROS2D2 restarts)"><i class="fa-solid fa-location-dot"></i><select id="map-loc" aria-label="Localize in a saved map"><option value="">Localize in ▾</option></select></label>
+      <button id="map-off" title="No map: R2 navigates in odometry only (ROS2D2 restarts)"><i class="fa-solid fa-power-off"></i>Map off</button>
+    </div>
+    <div class="toolbar">
+      <span class="seg" title="What a click on the floor does"><button id="click-goal" class="on" title="A click sends R2 there (on the map while it is localized)"><i class="fa-solid fa-location-crosshairs"></i>Goal</button><button id="click-route" title="A click adds a point to the patrol route on the map"><i class="fa-solid fa-route"></i>Route point</button></span>
+      <button id="clearroute" title="Forget the patrol route"><i class="fa-solid fa-eraser"></i>Clear route</button>
+      <span class="hint flush" id="routeinfo"></span>
+    </div>
+    <div class="hint" id="mapstatus">map: no data</div>
+    <div class="hint" id="maptier"></div>
+    <div class="hint warn" id="maprefusal" hidden></div>
     <dialog class="r2modal" id="settings" aria-labelledby="settings-title">
       <h3><i class="fa-solid fa-sliders"></i><span id="settings-title">Navigation settings</span><button type="button" class="r2modal-x" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></h3>
       <div class="body"></div>

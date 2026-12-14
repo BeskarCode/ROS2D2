@@ -79,7 +79,13 @@ def test_unknown_template_fails_closed():
 
 
 def test_published_names_are_in_publish():
-    assert [n for f, n in published_names() if not any(fnmatchcase(n, p) for p in PUBLISH)] == []
+    pats = PUBLISH + EXTENSIONS["map"]["publish"]
+    assert [n for f, n in published_names() if not any(fnmatchcase(n, p) for p in pats)] == []
+
+
+def test_the_map_extension_has_the_console_names():
+    assert EXTENSIONS["map"] == {"subscribe": ("/map", "/map_nav/state"), "publish": ("/map_nav/cmd", "/nav/route"), "services": ()}
+    assert "/nav/goal" in PUBLISH and EXTENSIONS["nav2"] == {"publish": (), "subscribe": (), "services": ()}
 
 
 def test_tables_have_no_stale_entries():

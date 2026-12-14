@@ -1,8 +1,10 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // Navigation page: watch the navigator drive R2 (the real one or the simulated one), give it a
-// goal, edit the simulated room, and read the telemetry and what goes to the Mega.
+// goal, edit the simulated room, and read the telemetry and what goes to the Mega. The Map panel:
+// slam_toolbox's map under the room, mapping / Save as / Localize in / Map off, goals on the map
+// while R2 is localized, and the patrol route on the map (maplogic.js).
 import { $ } from './dom.js';
-import { getJson, postJson } from './api.js';
+import { getJson, poll, postJson } from './api.js';
 import { onRun } from './statusbar.js';
 import './remote.js';
 import { connect, publish, subscribe } from './rosbridge.js';
@@ -16,12 +18,14 @@ import { call } from './rosbridge.js';
 import { nearestPoint, sensorHits } from './sensormath.js';
 import { onSaveKey, toast } from './savekey.js';
 import { createDirty, guardUnload } from './dirty.js';
-import { confirmDialog } from './dialog.js';
+import { confirmDialog, promptDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { STALE_S, lateNotice, piClock, stampOf } from './piclock.js';
 import { comeLabel, headLabel, navStateView } from './wanderview.js';
 import { openPanel } from './panel.js';
 import { SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
+import { onHardware } from './hardware.js';
+import { ROUTE_MAX, gridToImageData, mapActions, mapOdomTf, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
 
 const COL = SENSOR_COLOURS;
 const ROOM_LABELS = { default: 'Test room', living: 'Living room', corridor: 'Narrow corridor', rooms: 'Several rooms', event: 'Event with people' };
@@ -41,6 +45,8 @@ export const page = {
   sensors: {}, nav: {}, world: null, simSensors: null, pose: { x: 0, y: 0, th: 0 }, prevPose: null, poseAt: 0,
   scan: [], state: {}, wander: null, wanderAt: 0, selected: null, trail: [], stateTimes: [],
   mode: '',
+  // the Map panel: map_nav's state, api/system/slam, the map image, map -> odom, the route (map), what a click does
+  mapNav: null, mapNavAt: 0, slam: null, hw: null, map: null, mapTf: null, odomSeen: [], route: [], routeAt: 0, clickRoute: false,
 };
 const P = page;
 
@@ -66,6 +72,7 @@ subscribe('/odom', 'nav_msgs/msg/Odometry', (m) => {
   P.prevPose = interpolatedPose() || { x: p.position.x, y: p.position.y, th: yawOf(p.orientation) };
   P.pose = { x: p.position.x, y: p.position.y, th: yawOf(p.orientation) };
   P.poseAt = performance.now();
+  P.odomSeen = [...P.odomSeen.slice(-19), { t: stampOf(m), ...P.pose }];   // the last 2 s, for map -> odom
   const t = P.trail[P.trail.length - 1];
   if (!t || Math.hypot(t[0] - P.pose.x, t[1] - P.pose.y) > 0.05) { P.trail.push([P.pose.x, P.pose.y]); if (P.trail.length > 400) P.trail.shift(); }
   $('pose').textContent = `x ${formatCm(P.pose.x)} · y ${formatCm(P.pose.y)} · ${Math.round(P.pose.th * 180 / Math.PI)}°`;
@@ -101,6 +108,33 @@ subscribe('/come/state', 'std_msgs/msg/String', (m) => {
   try { P.come = JSON.parse(m.data); P.comeAt = performance.now(); } catch { /* a frame that is not JSON is not ours */ }
 });
 const comeNow = () => (P.come && performance.now() - P.comeAt < 1000 ? P.come : null);
+// slam_toolbox's map, at most every 5 s: made into an image once per message, drawn from it every frame
+subscribe('/map', 'nav_msgs/msg/OccupancyGrid', (m) => {
+  const img = gridToImageData(m.info, m.data);
+  if (!img.width || !img.height) return;
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  c.getContext('2d').putImageData(new ImageData(img.rgba, img.width, img.height), 0, 0);
+  P.map = { canvas: c, info: m.info };
+}, 5000);
+// map_nav: localized or not, R2 on the map, the route and the plan's state
+subscribe('/map_nav/state', 'std_msgs/msg/String', (m) => {
+  let st;
+  try { st = JSON.parse(m.data); } catch { return; }      // a frame that is not JSON is not ours
+  P.mapNav = st; P.mapNavAt = performance.now();
+  if (Array.isArray(st.pose_map) && P.odomSeen.length) {
+    // map -> odom from R2 in both frames: the /odom closest in time to the one map_nav used
+    const best = P.odomSeen.reduce((a, b) => (Math.abs((b.t ?? Infinity) - st.stamp) < Math.abs((a.t ?? Infinity) - st.stamp) ? b : a));
+    P.mapTf = mapOdomTf(st.pose_map, best.t == null ? P.pose : best);
+  }
+  // map_nav's copy of the route wins (another browser may have changed it), but not over a click just made
+  if (Array.isArray(st.route) && performance.now() - P.routeAt > 1500 && JSON.stringify(st.route) !== JSON.stringify(P.route)) {
+    P.route = st.route;
+    showRoute();
+  }
+  showMap();
+}, 200);
+const mapNavNow = () => (P.mapNav && performance.now() - P.mapNavAt < 1000 ? P.mapNav : null);
 const wanderNow = () => (P.wander && performance.now() - P.wanderAt < 1000 ? P.wander : null);
 subscribe('/nav/state', 'std_msgs/msg/String', (m) => {
   P.state = JSON.parse(m.data);
@@ -156,16 +190,19 @@ function simMode(on) {
   else showMega();
   $('maphint').textContent = on
     ? 'Click the floor to send R2 there. Drag an obstacle to move it; click it and press Delete (or right-click it) to remove it.'
-    : 'Click the floor to send R2 there (in the odometry frame).';
+    : 'Click the floor to send R2 there (on the map while R2 is localized, otherwise in the odometry frame).';
 }
 simMode(false);
 
 // ---------- commands ----------
 const worldCmd = (cmd) => publish('/sim/world_cmd', 'std_msgs/msg/String', { data: JSON.stringify(cmd) });
+// a click is in odom (the canvas); while R2 is localized the goal goes on the map (map_nav plans it)
 function sendGoal(x, y) {
+  const st = mapNavNow(), frame = st && st.loc === 'ok' && P.mapTf ? 'map' : 'odom';
+  const [gx, gy] = frame === 'map' ? odomToMap(P.mapTf, x, y) : [x, y];
   publish('/nav/goal', 'geometry_msgs/msg/PoseStamped',
-    { header: { frame_id: 'odom' }, pose: { position: { x, y, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } });
-  addLine(`· goal x ${x.toFixed(2)}, y ${y.toFixed(2)}`, 'info');
+    { header: { frame_id: frame }, pose: { position: { x: gx, y: gy, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } });
+  addLine(`· goal x ${formatCm(gx)}, y ${formatCm(gy)} (${frame})`, 'info');
 }
 function select(id) { P.selected = id; $('del').disabled = $('shirt').disabled = id == null; }
 let moveTimer = 0;
@@ -186,8 +223,93 @@ createModePick($('modepick'), { onPress: () => worldCmd({ op: 'press', what: 'bu
 $('modepick').querySelector('.mp-press').classList.add('simonly');
 $('modepick').querySelector('.mp-press').hidden = !simulated;     // made after simMode(false) ran
 function onFloor(x, y) {
-  sendGoal(x, y);
+  if (!P.clickRoute) return sendGoal(x, y);
+  if (!mapActions(mapNavNow(), slamNow(mapNavNow())).canRoute || !P.mapTf) return toast('Route points need R2 localized on the map', 'warn');
+  if (P.route.length >= ROUTE_MAX) return toast(`A route holds at most ${ROUTE_MAX} points`, 'warn');
+  const [mx, my] = odomToMap(P.mapTf, x, y);
+  P.route = [...P.route, [mx, my]];
+  sendRoute();
+  addLine(`· route point ${P.route.length}: x ${formatCm(mx)}, y ${formatCm(my)}`, 'info');
 }
+
+// ---------- the Map panel ----------
+function setClick(route) {
+  P.clickRoute = route;
+  $('click-goal').classList.toggle('on', !route);
+  $('click-route').classList.toggle('on', route);
+}
+$('click-goal').onclick = () => setClick(false);
+$('click-route').onclick = () => setClick(true);
+// latched, like map_nav's own copy: the navigator and map_nav take it even if they start later
+function sendRoute() {
+  P.routeAt = performance.now();
+  publish('/nav/route', 'std_msgs/msg/String', { data: routeCommand(P.route) }, { latch: true });
+  showRoute();
+}
+function showRoute() {
+  const n = P.route.length;
+  $('routeinfo').textContent = n ? `patrol route: ${n} point${n > 1 ? 's' : ''}` : 'no patrol route';
+}
+$('clearroute').onclick = () => { P.route = []; sendRoute(); addLine('· patrol route cleared', 'info'); };
+showRoute();
+// what runs now: map_nav's own slam and map while it talks (api/system/slam says what R2D2_ARGS asks for,
+// which differs during a switch); the saved maps always from the api
+function slamNow(st) {
+  return st && typeof st.slam === 'string' ? { ...(P.slam || {}), slam: st.slam, map: st.map || '' } : P.slam;
+}
+function showMap() {
+  const st = mapNavNow(), sl = slamNow(st), a = mapActions(st, sl), slam = sl && sl.slam;
+  $('mapslam').textContent = !sl ? '–' : slam === 'localize' ? `localize in ${sl.map}` : slam;
+  $('map-on').disabled = !a.canMap;
+  $('map-save').disabled = !a.canSave;
+  $('map-loc').disabled = !a.canLocalize;
+  $('map-off').disabled = !sl || slam === 'off';
+  $('click-route').disabled = !a.canRoute && !P.clickRoute;
+  $('mapstatus').textContent = st ? statusLine(st) : slam === 'off' ? 'map off: R2 navigates in odometry only' : statusLine(null);
+  $('maptier').textContent = tierLine(st, P.hw);
+  const refusal = st && st.refusal;
+  $('maprefusal').hidden = !refusal;
+  $('maprefusal').textContent = refusal || '';
+  // the saved maps, behind the "Localize in ▾" choice (rebuilt only when the list changed)
+  const sel = $('map-loc'), maps = (P.slam && P.slam.maps) || [];
+  if (sel.dataset.maps !== maps.join('\n')) {
+    sel.dataset.maps = maps.join('\n');
+    sel.replaceChildren(new Option(maps.length ? 'Localize in ▾' : 'Localize in ▾ (no saved map)', ''),
+      ...maps.map((n) => new Option(n, n)));
+  }
+}
+async function loadSlam() {
+  const r = await getJson('api/system/slam');
+  if (r.data && typeof r.data.slam === 'string') P.slam = r.data;      // no answer = restarting: keep what we had
+  showMap();
+}
+poll(loadSlam, 5000);
+setInterval(showMap, 1000);      // map_nav gone quiet: the panel says so
+onHardware((hw) => { P.hw = hw; showMap(); });
+// mapping, localizing and off restart ROS2D2 (r2-mode): asked first; the page reconnects by itself
+async function switchSlam(slam, map = '') {
+  if (!(await confirmDialog(CONFIRM.slam))) return;
+  const r = await postJson('api/system/slam', { slam, map });
+  if (!r.ok) { toast(r.error, 'bad'); return; }
+  if (r.data.warning) toast(r.data.warning, 'warn', 8000);
+  else toast(r.data.unchanged ? 'Already so: nothing to restart' : 'ROS2D2 restarts…', 'ok');
+  addLine(`· map: ${slam}${map ? ` ${map}` : ''}`, 'info');
+  loadSlam();
+}
+$('map-on').onclick = () => switchSlam('mapping');
+$('map-off').onclick = () => switchSlam('off');
+$('map-loc').onchange = () => {
+  const name = $('map-loc').value;
+  $('map-loc').value = '';
+  if (name) switchSlam('localize', name);
+};
+$('map-save').onclick = async () => {
+  const name = await promptDialog({ title: 'Save the map as', icon: 'fa-floppy-disk', ok: 'Save', max: 32,
+    value: (slamNow(mapNavNow()) || {}).map || '', lines: ['Lower-case letters, digits, _ and -, up to 32. The route and where the map started are saved with it.'] });
+  if (!name) return;
+  publish('/map_nav/cmd', 'std_msgs/msg/String', { data: JSON.stringify({ op: 'save', name }) });
+  addLine(`· saving the map as ${name}`, 'info');
+};
 function showSwitches() {
   const off = new Set((P.world && P.world.off) || []);
   document.querySelectorAll('#readings .sw').forEach((b) => {
@@ -340,6 +462,7 @@ export function frameState() {
     readings: stateCurrent() ? P.state.filtered || {} : {},
     stops: P.state.stops || {}, radius: P.nav.safety_radius, goal: P.state.goal, heading: P.state.heading, wander: wanderNow(),
     state: P.state.state, v: P.state.v, selected: P.selected, trail: P.trail,
+    map: P.map, mapTf: P.mapTf, route: P.route, routeI: mapNavNow() ? mapNavNow().route_i : null,
     showRays: $('rays').checked, showTrail: $('trail').checked,
   };
 }

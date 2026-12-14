@@ -35,7 +35,8 @@ NO_ACTIONS = ("/r2_web/no_actions",)
 # r2_sensors.hardware.capabilities(), except those in ALWAYS, which have no condition: the map works
 # on the Pi 4 too. Nav2 names are only allowed with the nav2 capability.
 EXTENSIONS = {
-    "map": {"publish": (), "subscribe": (), "services": ()},
+    # the Navigation page's Map panel (navpage.js): slam_toolbox's map, map_nav's state, Save as and the route
+    "map": {"publish": ("/map_nav/cmd", "/nav/route"), "subscribe": ("/map", "/map_nav/state"), "services": ()},
     "nav2": {"publish": (), "subscribe": (), "services": ()},
 }
 ALWAYS = ("map",)

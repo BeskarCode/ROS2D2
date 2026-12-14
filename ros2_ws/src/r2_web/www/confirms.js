@@ -15,4 +15,8 @@ export const CONFIRM = {
     title: 'Reset the simulated room?', icon: 'fa-rotate-left', ok: 'Reset',
     lines: ['The objects added or moved go back to how the room started, and the trail is cleared.'],
   },
+  slam: {
+    title: 'Restart ROS2D2 to change the map?', icon: 'fa-map', ok: 'Restart',
+    lines: ['ROS2D2 restarts to switch mapping or localization; the page reconnects by itself.'],
+  },
 };

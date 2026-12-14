@@ -1,6 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // Top-down map of the Navigation page (canvas, odom frame: x right, y up on screen).
-// Draws the room (in simulation), the droid at its pose, the safety circle, each distance
+// Draws slam_toolbox's map and the patrol route (both in map, put in odom by map -> odom),
+// the room (in simulation), the droid at its pose, the safety circle, each distance
 // sensor's beam as long as its reading, the lidar's points, the goal, the chosen heading and
 // the trail. Click the floor = goal; drag an obstacle = move it; right-click = remove it.
 // Draws only when something it shows changed (drawkeys.js), or after redraw().
@@ -8,6 +9,7 @@ import { sameFrame } from './drawkeys.js';
 import { R2, freeText, lidarPointColours, splitScan } from './sensormath.js';
 import { radiusCircle } from './wanderview.js';
 import { SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
+import { mapToCanvas, mapToOdom } from './maplogic.js';
 
 const COL = SENSOR_COLOURS;
 const rad = (d) => d * Math.PI / 180;
@@ -21,8 +23,18 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
   const P = (x, y) => [(x - view.x0) * S(), (view.y1 - y) * S()];
   const W = (px, py) => [view.x0 + px / S(), view.y1 - py / S()];
 
-  function fit(world) {
-    const [x0, x1, y0, y1] = world ? world.room : [-3, 3, -2, 2];
+  // the map's corners in odom (m): mapToCanvas on a 1 px/m canvas with its corner at the origin
+  function mapBounds(map, tf) {
+    const { width: w, height: h } = map.info, v = { x0: 0, y1: 0, scale: 1, tf };
+    const pts = [[0, 0], [w, 0], [0, h], [w, h]].map(([i, j]) => mapToCanvas(map.info, i, j, v)).map(([px, py]) => [px, -py]);
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  }
+  // the simulated room; on the droid, the map if there is one (at least the 6 x 4 m round the origin)
+  function fit(world, map, tf) {
+    let b = [-3, 3, -2, 2];
+    if (map) { const m = mapBounds(map, tf); b = [Math.min(b[0], m[0]), Math.max(b[1], m[1]), Math.min(b[2], m[2]), Math.max(b[3], m[3])]; }
+    const [x0, x1, y0, y1] = world ? world.room : b;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const half = Math.max((x1 - x0) / 2 + 0.2, ((y1 - y0) / 2 + 0.2) * 1.5);
     view = { x0: cx - half, x1: cx + half, y0: cy - half / 1.5, y1: cy + half / 1.5 };
@@ -35,11 +47,20 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     if (!stale && cv.width === drawnW && cv.height === drawnH && sameFrame(last, st)) return;
     stale = false; drawnW = cv.width; drawnH = cv.height;
     last = st;
-    fit(st.world);
+    fit(st.world, st.map, st.mapTf);
     g.clearRect(0, 0, cv.width, cv.height);
     g.strokeStyle = '#1a2029'; g.lineWidth = 1;
     for (let x = Math.ceil(view.x0 * 2) / 2; x <= view.x1; x += 0.5) { g.beginPath(); g.moveTo(...P(x, view.y0)); g.lineTo(...P(x, view.y1)); g.stroke(); }
     for (let y = Math.ceil(view.y0 * 2) / 2; y <= view.y1; y += 0.5) { g.beginPath(); g.moveTo(...P(view.x0, y)); g.lineTo(...P(view.x1, y)); g.stroke(); }
+    // slam_toolbox's map: its image, one pixel per cell, turned and moved onto odom (map -> odom)
+    if (st.map) {
+      const v = { x0: view.x0, y1: view.y1, scale: S(), tf: st.mapTf }, info = st.map.info;
+      const [ox, oy] = mapToCanvas(info, 0, 0, v), [ax, ay] = mapToCanvas(info, 1, 0, v), [bx, by] = mapToCanvas(info, 0, 1, v);
+      g.save(); g.imageSmoothingEnabled = false;
+      g.transform(ax - ox, ay - oy, bx - ox, by - oy, ox, oy);
+      g.drawImage(st.map.canvas, 0, 0);
+      g.restore();
+    }
     if (st.world) {
       const [x0, x1, y0, y1] = st.world.room;
       g.strokeStyle = '#8b949e'; g.lineWidth = 3; g.strokeRect(...P(x0, y1), (x1 - x0) * S(), (y1 - y0) * S());
@@ -56,6 +77,22 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
       g.strokeStyle = 'rgba(59,130,246,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(...P(...st.trail[0]));
       for (const t of st.trail) g.lineTo(...P(...t));
       g.stroke();
+    }
+    // the patrol route (map): numbered points joined in a loop, the one it heads for filled
+    if (st.route && st.route.length) {
+      const RP = (p) => P(...(st.mapTf ? mapToOdom(st.mapTf, p[0], p[1]) : p));
+      g.setLineDash([6, 6]); g.strokeStyle = 'rgba(210,153,34,.8)'; g.lineWidth = 2; g.beginPath();
+      st.route.forEach((p, i) => (i ? g.lineTo(...RP(p)) : g.moveTo(...RP(p))));
+      if (st.route.length > 2) g.closePath();
+      g.stroke(); g.setLineDash([]);
+      g.font = 'bold 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      st.route.forEach((p, i) => {
+        const [px, py] = RP(p);
+        g.fillStyle = i === st.routeI ? '#d29922' : '#0d1117'; g.strokeStyle = '#d29922'; g.lineWidth = 2;
+        g.beginPath(); g.arc(px, py, 10, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = i === st.routeI ? '#0d1117' : '#d29922'; g.fillText(String(i + 1), px, py + 1);
+      });
+      g.textAlign = 'start'; g.textBaseline = 'alphabetic';
     }
     // Patrol: the circle round where it started
     const c = radiusCircle(st.wander, P, (m) => m * S());

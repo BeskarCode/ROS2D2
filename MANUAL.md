@@ -205,6 +205,36 @@ half a second late, a red notice says how late (*Data 2.3 s late: not reliable*)
 *not current*, and the free circle and the lidar points are hidden. Do not drive by the screen
 then. R2's own navigation runs on the Pi and is not affected.
 
+### Map and route
+
+The **Map** panel under the Navigation map uses slam_toolbox's map. The header of the panel says what
+it is doing: *off*, *mapping*, or *localize in* and the map's name.
+
+- **Map**: start a new map. Drive R2 round the room (with the controller or a mode) and the map
+  grows under the floor view: free floor light, walls dark, what it has not seen yet left empty.
+  It is drawn again every 5 s.
+- **Save as…**: keep the map under a name (lower-case letters, digits, `_` and `-`, up to 32). The
+  patrol route and where the map started are saved with it. Only while R2 is localized.
+- **Localize in ▾**: pick a saved map; R2 starts where that map started and finds itself on it.
+- **Map off**: no map; R2 navigates in odometry only, as before.
+
+*Map*, *Localize in* and *Map off* restart ROS2D2 (it asks first; the page reconnects by itself,
+about 30 s). A warning from the Pi (for example, no lidar odometry for mapping) shows as a notice.
+Nothing restarts while an automatic mode drives.
+
+**Goals on the map**: while R2 is localized (*loc ok*), a click on the floor in *Goal* mode sends the
+goal on the map, and the planner finds the way round the walls; when it is not localized, the goal
+goes in odometry, as before.
+
+**The patrol route**: with *Route point*, each click adds a point to the route (up to 50), drawn as
+numbered amber points joined in a loop; the one R2 heads for is filled. *Clear route* forgets it.
+With a route, Patrol goes round its points instead of strolling. Route points need R2 localized.
+
+Under the buttons, one line says what the planner is doing, in cm (*following · point 2 of 4 · 120
+cm to go*, *no path: goal inside a wall*), and the next one which planner is in use: *Planner: built-in
+A\** on every Pi, *Planner: Nav2* only on a Pi 5. On a Pi 4 it reads *Planner: built-in A\* · Nav2:
+needs Raspberry Pi 5*. If the hardware cannot patrol a route, the reason shows in amber.
+
 ---
 
 ## Remote control
