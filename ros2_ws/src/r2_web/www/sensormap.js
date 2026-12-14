@@ -2,6 +2,7 @@
 // Top-down map of the droid and its sensors, in metres, front up (SVG). Sensors and the
 // test object are dragged with the mouse; they never leave the view (one outside after
 // zooming in is drawn on the edge, where it can be picked up again).
+import { STATE_COLOURS, UI } from './palette.js';
 import { formatCm } from './units.js';
 import { R2, TYPES, blindSectorsBase, freeText, isLidar, lidarPointColours, reach, toMap, fromMap } from './sensormath.js';
 
@@ -117,14 +118,14 @@ export function createSensorMap(svg, { onMove, onSelect, onObject, onHover = () 
       const [x, y] = at(s.x, s.y);
       const [dx, dy] = toMap(Math.cos(rad(s.yaw_deg)), Math.sin(rad(s.yaw_deg)));
       // the one under the mouse: a white halo around its dot
-      if (hov) o += `<circle cx="${x}" cy="${y}" r="${sw * 14}" fill="${T.colour}" fill-opacity="0.25" stroke="#e6edf3" stroke-width="${sw * 2}" pointer-events="none"/>`;
-      o += `<g data-name="${s.name}" style="cursor:grab"><circle cx="${x}" cy="${y}" r="${sw * (on ? 9 : 7)}" fill="#0d1117" ` +
+      if (hov) o += `<circle cx="${x}" cy="${y}" r="${sw * 14}" fill="${T.colour}" fill-opacity="0.25" stroke="${UI.text}" stroke-width="${sw * 2}" pointer-events="none"/>`;
+      o += `<g data-name="${s.name}" class="grab"><circle cx="${x}" cy="${y}" r="${sw * (on ? 9 : 7)}" fill="${UI.bg}" ` +
            `stroke="${T.colour}" stroke-width="${sw * 2.5}"/><line x1="${x}" y1="${y}" x2="${x + dx * sw * 16}" y2="${y + dy * sw * 16}" ` +
            `stroke="${T.colour}" stroke-width="${sw * (isLidar(s) ? 3.5 : 2.5)}"/></g>`;
     }
     const seen = state.sensors.some((s) => state.hits[s.name] != null);
-    if (ob) o += `<g data-name="" data-object="1" style="cursor:grab"><circle cx="${ox}" cy="${oy}" r="${Math.max(ob.size / 2, sw * 7)}" ` +
-         `fill="${seen ? '#3fb950' : '#e6edf3'}" fill-opacity=".9" stroke="#0d1117" stroke-width="${sw}"/></g>`;
+    if (ob) o += `<g data-name="" data-object="1" class="grab"><circle cx="${ox}" cy="${oy}" r="${Math.max(ob.size / 2, sw * 7)}" ` +
+         `fill="${seen ? STATE_COLOURS.ok : UI.text}" fill-opacity=".9" stroke="${UI.bg}" stroke-width="${sw}"/></g>`;
     svg.innerHTML = o;
   }
 

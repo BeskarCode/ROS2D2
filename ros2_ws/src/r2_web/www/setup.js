@@ -17,7 +17,7 @@ import { CAMERA_FPS, capFps } from './cammode.js';
 import { onSaveKey, toast } from './savekey.js';
 import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
-import { CAMERA_COLOURS } from './palette.js';
+import { CAMERA_COLOURS, UI } from './palette.js';
 import { createDirty, guardUnload } from './dirty.js';
 
 const TRACKER = '/dome_tracker';
@@ -197,18 +197,18 @@ function drawMap() {
   const R = 95;
   // degrees from the front (+ = right) -> point on the map (front = up)
   const at = (deg, rad) => [Math.sin(deg * Math.PI / 180) * rad, -Math.cos(deg * Math.PI / 180) * rad];
-  let out = `<circle r="${R}" fill="none" stroke="#2a313c" stroke-dasharray="3 4"/>`;
+  let out = `<circle r="${R}" fill="none" stroke="${UI.line}" stroke-dasharray="3 4"/>`;
   used.forEach((r, i) => {
     const c = COLOURS[i % COLOURS.length];
     const h = Math.min(r.hfov, 359.9);
     const [x1, y1] = at(r.yaw - h / 2, R), [x2, y2] = at(r.yaw + h / 2, R), [tx, ty] = at(r.yaw, R * 0.62);
     out += `<path d="M0 0 L${x1} ${y1} A${R} ${R} 0 ${h > 180 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${c}" fill-opacity=".22" stroke="${c}" stroke-width="1.5"/>`;
-    out += `<circle cx="${tx}" cy="${ty}" r="11" fill="#0d1117" stroke="${c}" stroke-width="2"/>` +
+    out += `<circle cx="${tx}" cy="${ty}" r="11" fill="${UI.bg}" stroke="${c}" stroke-width="2"/>` +
            `<text x="${tx}" y="${ty + 4.5}" text-anchor="middle" font-size="13" font-weight="700" fill="${c}">${i + 1}</text>`;
   });
-  out += `<circle r="26" fill="#161b22" stroke="#8b949e" stroke-width="2"/>` +
-         `<path d="M0 -40 L-7 -27 L7 -27 Z" fill="#e6edf3"/>` +
-         `<text y="5" text-anchor="middle" font-size="10" fill="#8b949e">dome</text>`;
+  out += `<circle r="26" fill="${UI.panel}" stroke="${UI.muted}" stroke-width="2"/>` +
+         `<path d="M0 -40 L-7 -27 L7 -27 Z" fill="${UI.text}"/>` +
+         `<text y="5" text-anchor="middle" font-size="10" fill="${UI.muted}">dome</text>`;
   svg.innerHTML = out;
   // Total view without counting overlaps twice (1 degree steps)
   let seen = 0;

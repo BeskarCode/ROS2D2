@@ -244,7 +244,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
   }
 
   // its own colour (or its type's), or its grey when a Pico sensor is not measuring
-  const IGNORED_COLOUR = '#6e7681';
+  const IGNORED_COLOUR = LIDAR_POINTS.ignored;
   const colourOf = (s) => (s.enabled === false ? IGNORED_COLOUR
     : OFF_COLOUR[s.type] && !isConnected(badge(s)[0]) ? OFF_COLOUR[s.type] : sensorColour(s));
 

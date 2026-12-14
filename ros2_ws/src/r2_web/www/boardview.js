@@ -4,6 +4,7 @@
 // DISPLAY button, which works both ways). The Pico sends the mirror only while this tab asks
 // for it (/pico/mirror_request every 2 s; the bridge renews MIR, the Pico stops 5 s after).
 import { esc } from './dom.js';
+import { BLACK } from './palette.js';
 import { getJson } from './api.js';
 import { CONNECTOR_NAMES, LONG_PRESS_MS, fbPixels, isLive, ledsOf, pixelColor, pressKind, pwrLit, readingsByConnector, shownConnectors, stripItems } from './boardmirror.js';
 import { rangesOf } from './piclock.js';
@@ -149,7 +150,7 @@ export function createBoardView(root) {
     drawOled(live && !old ? fbPixels(mirror.fb) : null);
   }
   function drawOled(px) {
-    oled.fillStyle = '#000';
+    oled.fillStyle = BLACK;
     oled.fillRect(0, 0, 128, 64);
     if (!px) return;
     for (let y = 0; y < 64; y++) {

@@ -20,6 +20,15 @@ html { scroll-padding-top: var(--header-bottom, 0px); }
   --stick-in: #1c2128; --stick-out: #0f1318; --knob-hi: #4b5563; --knob-lo: #1f2937; --knob-line: #6b7280;
   /* the sensor types (the same values as SENSOR_COLOURS and OFF_COLOUR in palette.js) */
   --s-lidar: #39c5cf; --s-tof: #a371f7; --s-sonar: #f0b429; --s-tof-off: #9aa3ad; --s-sonar-off: #5c6570;
+  /* plain black and white */
+  --black: #000; --white: #fff; --ignored: #6e7681;
+  /* the Pico board's mirror (Setup > System): the board, its parts and its LEDs */
+  --pcb-ok-bg: #12261a; --pcb-off: #484f58;
+  --pcb-blue: #12408f; --pcb-blue-line: #0b2a63; --pcb-ink: #dbe7ff; --pcb-val: #cfe0ff; --pcb-oled: #0f3d8a;
+  --pcb-hdr: #1a1a1a; --pcb-grey: #444; --pcb-dark: #333; --pcb-gold: #d4b13a; --pcb-glass: #111;
+  --led-off: #3a1414; --led-on: #ff3b30; --led-unknown: #ff8a80; --led-pico-off: #0e2a12; --led-pico-on: #3fff6a;
+  --pcb-pico: #2e7d32; --pcb-pico-line: #1b5e20; --pcb-rail: #1f2a1f; --pcb-term: #2e9e57; --pcb-screw: #eee;
+  --pcb-usbc: #9aa4ad; --pcb-qwiic: #f0f0f0; --pcb-qwiic-line: #ddd; --pcb-button: #555;
   --fs: 14px;        /* normal text */
   --fs-s: 12px;      /* secondary text: labels, help, pills, units */
   --gap: 10px;       /* between cards and round the page */
@@ -278,3 +287,7 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .r2remote .r2r-srow.r2r-sent { border-color: var(--green); background: rgba(63,185,80,.12); }
 .r2remote .r2r-srow .r2r-keys { color: var(--muted); font-size: var(--fs-s); white-space: nowrap; }
 .r2remote .r2r-sstat { min-height: 1.3em; margin: 8px 0 0; font-size: var(--fs-s); color: var(--muted); }
+
+/* small helpers */
+.grab { cursor: grab; }
+.r2remote .r2r-help.tight { margin: 4px 0 0; }

@@ -26,5 +26,14 @@ export const CANVAS = '#0b0f14';
 /** The Pico board's two-colour OLED: top rows yellow, the rest blue (the hardware's own yellow). */
 export const OLED_COLOURS = { top: '#ffd400', bottom: '#39c5cf' };
 
+/** The console's surface colours, for SVG and canvas drawn from JS (= --bg, --panel, --line, --text, --muted in console.css). */
+export const UI = { bg: '#0d1117', panel: '#161b22', line: '#2a313c', text: '#e6edf3', muted: '#8b949e' };
+
+/** Pure black: behind the board's OLED canvas (= --black). */
+export const BLACK = '#000';
+
+/** The browser bar colour of the phone view (= --bg; a <meta> cannot take a CSS variable). */
+export const THEME_COLOUR = UI.bg;
+
 /** '#rrggbb' -> 0xrrggbb, for three.js. */
 export const hexNumber = (c) => parseInt(String(c).replace('#', ''), 16);
