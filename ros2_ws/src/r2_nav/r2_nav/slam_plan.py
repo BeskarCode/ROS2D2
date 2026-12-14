@@ -53,16 +53,22 @@ def read_start(base):
     try:
         with open(_start_path(base), encoding="utf-8") as f:
             d = json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):     # unreadable, not JSON, nested too deep: as missing
         return None
     if not isinstance(d, dict):
         return None
     out = []
     for k in ("x", "y", "th"):
         v = d.get(k)
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
             return None
-        out.append(float(v))
+        try:
+            v = float(v)                              # a huge integer: OverflowError, as missing
+        except OverflowError:
+            return None
+        if not math.isfinite(v):
+            return None
+        out.append(v)
     if abs(out[0]) > START_LIMIT_M or abs(out[1]) > START_LIMIT_M:
         return None
     return tuple(out)

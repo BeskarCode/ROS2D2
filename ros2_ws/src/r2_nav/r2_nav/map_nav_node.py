@@ -303,8 +303,8 @@ class MapNavNode(Node):
                 self._note(f"map not saved: slam_toolbox answered {result}")
                 return
             try:
+                self.start.save(name)                 # first: a failed route write leaves no old start
                 save_route(name, self.route)
-                self.start.save(name)
             except OSError as e:
                 self._note(f"map saved as {name}, its route or start not: {e.strerror}")
                 return

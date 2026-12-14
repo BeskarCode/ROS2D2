@@ -90,7 +90,8 @@ class MapStart:
 
     def save(self, name, maps_dir=MAPS_DIR):
         """With the map saved as name. Localizing: the map's own start stays. Mapping with no pose yet:
-        no start (an old one would be another map's)."""
+        no start (an old one would be another map's). Saved while localizing under a new name it has no
+        start file: it localizes at the origin (right on the droid, whose odometry starts at 0)."""
         if self.slam != "mapping":
             return
         base = map_base(name, maps_dir)

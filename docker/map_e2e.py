@@ -7,7 +7,8 @@ restarts them in another slam mode.
 2. a tour of 4 goals in odom (the map is built on the way)
 3. /map_nav/cmd save e2e -> maps/e2e.posegraph and .data exist
 4. slam and nav restarted with slam:=localize map:=e2e, the sim's R2 back at its start -> /map_nav/state
-   loc "ok" within 20 s
+   loc "ok" within 20 s + the profile's map_update_interval (the match needs the first /map, which
+   slam_toolbox may publish only that late)
 5. a goal on the map at (2.5, 1.5) -> "arrived", and the true pose (/sim/world) within 0.35 m of it
 6. a route of 3 points -> route_i goes 0, 1, 2, 0
 7. a kidnap: the sim's R2 put down 1.5 m away -> within 3 s the navigator is stopped (v 0, a hard stop:
@@ -30,6 +31,8 @@ from nav_msgs.msg import Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
 
+from r2_nav.slam_plan import slam_plan
+from r2_sensors.hardware import capabilities, detect_profile
 from r2_sim.world import World, blocked_move
 
 OUT = os.environ.get("OUT", "/tmp/map_bench")
@@ -39,6 +42,9 @@ TOUR = [(-1.0, 1.2), (1.5, 1.2), (3.0, 2.0), (1.2, 2.2)]     # odom; left room, 
 GOAL = (2.5, 1.5)                                            # map
 ROUTE = [(1.0, 1.0), (3.0, 2.2), (-1.5, 1.0)]                # map; the last one back through the door
 KIDNAP_M = 1.5
+# what slam.launch.py resolves for localize on this machine's profile
+MAP_UPDATE_S = float(slam_plan("localize", "/x", True, capabilities(detect_profile()))[0]["params"][1]["map_update_interval"])
+LOC_OK_S = 20.0 + MAP_UPDATE_S
 HARD_STOPS = ("localization lost", "no plan")                # the navigator's stops for a map goal it cannot trust
 
 rclpy.init()
@@ -212,9 +218,9 @@ try:
     start_slam_and_nav("localize", MAP)
     wait(lambda: seen["mn"].get("slam") == "localize", 60)
     t1 = time.time()
-    ok = wait(lambda: seen["mn"].get("loc") == "ok", 20)
+    ok = wait(lambda: seen["mn"].get("loc") == "ok", LOC_OK_S)
     print(f"  map_nav up {t1 - t0:.0f} s after the launch; loc ok {time.time() - t1:.1f} s after that", flush=True)
-    step("localized on the saved map (loc ok within 20 s)", ok)
+    step(f"localized on the saved map (loc ok within 20 s + map_update_interval {MAP_UPDATE_S:g} s)", ok)
 
     # ---------- 5. a goal on the map ----------
     press("mode:goto")

@@ -132,7 +132,8 @@ def test_localize_starts_where_the_map_started(tmp_path):
 
 @pytest.mark.parametrize("text", [None, "", "nope", "[1, 2, 3]", '{"x": 1, "y": 2}', '{"x": 1, "y": 2, "th": NaN}',
                                   '{"x": true, "y": 2, "th": 0}', '{"x": "1", "y": 2, "th": 0}',
-                                  '{"x": 1e9, "y": 2, "th": 0}'])
+                                  '{"x": 1e9, "y": 2, "th": 0}', '{"x": 1' + "9" * 400 + ', "y": 2, "th": 0}',
+                                  "[" * 100000 + "]" * 100000])
 def test_a_missing_or_bad_start_file_starts_at_the_origin(tmp_path, text):
     base = str(tmp_path / "casa")
     if text is not None:
