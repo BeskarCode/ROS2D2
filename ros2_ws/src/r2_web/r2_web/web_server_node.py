@@ -94,7 +94,7 @@ from r2_web.modes_api import modes_payload, save_modes, set_start_mode
 from r2_web.nav_api import nav_payload, save_nav
 from r2_web.lidar_api import lidar_needs_restart
 from r2_web.lidar_usb_api import set_usb, usb_state
-from r2_web.mode_api import ModeJob, SlamJob
+from r2_web.mode_api import ModeJob, SlamJob, Switch
 from r2_web.power_api import PowerJob
 from r2_web.restart_api import RestartJob
 from r2_web.cameras_api import ModesCache, save_cameras
@@ -474,8 +474,9 @@ class WebServerNode(Node):
         self.stop_motor_client = self.create_client(EmptySrv, "/stop_motor")
         Handler.stop_lidar_motor = staticmethod(self._stop_lidar_motor)
         Handler.power = PowerJob(autonomous=self._autonomous, stop_motor=self._stop_lidar_motor)
-        Handler.mode = ModeJob(autonomous=self._autonomous)
-        Handler.slam = SlamJob(autonomous=self._autonomous)
+        switch = Switch()           # one restart at a time: the mode and the map both rewrite R2D2_ARGS
+        Handler.mode = ModeJob(autonomous=self._autonomous, switch=switch)
+        Handler.slam = SlamJob(autonomous=self._autonomous, switch=switch)
         Handler.restart = RestartJob(autonomous=self._autonomous)
         # rosbridge watchdog: a heartbeat every second, and every 15 s a check that rosbridge
         # still passes it on (it can stay alive and silent after an rclpy race when a page closes)

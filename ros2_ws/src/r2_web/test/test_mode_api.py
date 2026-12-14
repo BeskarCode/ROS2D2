@@ -81,22 +81,22 @@ def test_hardware_and_mode_api_agree_on_sim():
 
 
 # --- the map switch (slam:= and map:= in R2D2_ARGS) ---
-from r2_web.mode_api import NO_RF2O, OLD_SUDOERS, SlamJob, slam_of  # noqa: E402
+from r2_web.mode_api import NO_RF2O, OLD_SUDOERS, SWITCHING, SlamJob, Switch, slam_of  # noqa: E402
 
 
 class SlamBench:
     def __init__(self, text='R2D2_ARGS="sim:=true"\n', driving=False, check=(0, ""), slam_check=(0, ""),
-                 has_rf2o=True, maps=("casa",)):
+                 has_rf2o=True, maps=("casa",), apply=(0, ""), switch=None):
         self.calls, self.later_calls = [], []
-        self.check, self.slam_check = check, slam_check
+        self.check, self.slam_check, self.apply = check, slam_check, apply
         self.job = SlamJob(run=self.run, read=lambda: text, autonomous=lambda: driving, later=self.later,
-                           has_rf2o=has_rf2o, maps=lambda: list(maps))
+                           has_rf2o=has_rf2o, maps=lambda: list(maps), switch=switch)
 
     def run(self, args):
         self.calls.append(args)
         if args == ("check",):
             return self.check
-        return self.slam_check if args == ("slam-check",) else (0, "")
+        return self.slam_check if args == ("slam-check",) else self.apply
 
     def later(self, delay, fn):
         self.later_calls.append((delay, fn))
@@ -172,3 +172,41 @@ def test_mapping_without_rf2o_warns():
     code, out = SlamBench(has_rf2o=False).job.request("mapping", "")
     assert code == 200 and out["warning"] == NO_RF2O
     assert "warning" not in SlamBench().job.request("mapping", "")[1]
+
+
+def test_a_failed_switch_frees_the_next_one_and_says_why():
+    b = SlamBench(apply=(1, "r2-mode: cannot write /etc/default/r2d2"))
+    assert b.job.request("mapping", "")[0] == 200
+    assert b.job.request("off", "") == (409, {"error": SWITCHING})     # while it runs
+    b.later_calls[0][1]()
+    assert b.job.get()[1]["error"] == "r2-mode: cannot write /etc/default/r2d2"
+    b.apply = (0, "")
+    assert b.job.request("mapping", "")[0] == 200                     # not stuck at 409
+    assert "error" not in b.job.get()[1]
+    b.later_calls[1][1]()
+    assert b.job.request("off", "") == (409, {"error": SWITCHING})     # succeeded: ROS2D2 restarts
+
+
+def test_a_failed_mode_switch_frees_the_next_one():
+    b = Bench()
+    b.check = (0, "")
+    b.job.run = lambda arg: (b.calls.append(arg), (1, "") if arg == "sim" else (0, ""))[1]
+    assert b.job.request("sim")[0] == 200
+    b.later_calls[0][1]()
+    assert b.job.get()[1]["error"] == "r2-mode exited with 1"
+    assert b.job.request("sim")[0] == 200
+
+
+def test_mode_and_map_switch_one_at_a_time():
+    switch = Switch()
+    mode = Bench()
+    mode.job = ModeJob(run=mode.run, read=lambda: mode.text, later=mode.later, switch=switch)
+    slam = SlamBench(switch=switch)
+    assert mode.job.request("sim")[0] == 200
+    assert slam.job.request("mapping", "") == (409, {"error": SWITCHING})
+    assert slam.later_calls == []
+    switch2 = Switch()
+    slam2, mode2 = SlamBench(switch=switch2), Bench()
+    mode2.job = ModeJob(run=mode2.run, read=lambda: mode2.text, later=mode2.later, switch=switch2)
+    assert slam2.job.request("mapping", "")[0] == 200
+    assert mode2.job.request("sim") == (409, {"error": SWITCHING})

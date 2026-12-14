@@ -25,6 +25,26 @@ NOT_INSTALLED = "not installed: run setup/install_power.sh on the Pi once"
 SLAMS = ("off", "mapping", "localize")
 OLD_SUDOERS = "the map switch is not installed yet: run setup/install_power.sh on the Pi again"
 NO_RF2O = "mapping needs rf2o, or map while in Free roam"
+SWITCHING = "already switching: ROS2D2 is restarting"
+
+
+class Switch:
+    """One switch at a time for ModeJob and SlamJob (both rewrite R2D2_ARGS and restart ROS2D2): the
+    web server gives both the same one. `busy` is what was asked; `error` the last failed run's output."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.busy = None
+        self.error = ""
+
+    def apply(self, run, args):
+        """Runs the helper (after the answer). On success ROS2D2 restarts; on failure the switch is
+        free again and the error stays for GET, so one failure does not refuse every later switch."""
+        code, out = run(args)
+        if code != 0:
+            with self.lock:
+                self.busy = None
+                self.error = out or f"r2-mode exited with {code}"
 
 
 def args_of(text):
@@ -79,21 +99,23 @@ class ModeJob:
     """GET /api/system/mode; POST /api/system/mode {"mode": "sim" | "real"}."""
 
     def __init__(self, run=lambda arg: run_helper(arg, helper=HELPER), read=_read,
-                 autonomous=lambda: False, later=_later):
+                 autonomous=lambda: False, later=_later, switch=None):
         self.run, self.read, self.autonomous, self.later = run, read, autonomous, later
-        self.lock = threading.Lock()
-        self.requested = None
+        self.switch = switch or Switch()
 
     def get(self):
         text = self.read()
-        return 200, {"mode": mode_of(text), "args": " ".join(args_of(text))}
+        body = {"mode": mode_of(text), "args": " ".join(args_of(text))}
+        if self.switch.error:
+            body["error"] = self.switch.error
+        return 200, body
 
     def request(self, mode):
         if not isinstance(mode, str) or mode not in MODES:
             return 400, {"error": "mode must be sim or real"}
-        with self.lock:
-            if self.requested:
-                return 409, {"error": "already switching: ROS2D2 is restarting"}
+        with self.switch.lock:
+            if self.switch.busy:
+                return 409, {"error": SWITCHING}
             if mode_of(self.read()) == mode:
                 return 200, {"ok": True, "mode": mode, "unchanged": True}
             if self.autonomous():
@@ -101,8 +123,8 @@ class ModeJob:
             code, out = self.run("check")       # the sudo rule is there (or sudo asks for a password)
             if code != 0:
                 return 409, {"error": NOT_INSTALLED if "sudo" in out or "password" in out else out}
-            self.requested = mode
-        self.later(DELAY_S, lambda: self.run(mode))
+            self.switch.busy, self.switch.error = mode, ""
+        self.later(DELAY_S, lambda: self.switch.apply(self.run, mode))
         return 200, {"ok": True, "mode": mode}
 
 
@@ -111,14 +133,16 @@ class SlamJob:
     Like ModeJob: answers first, then r2-mode rewrites R2D2_ARGS and restarts ROS2D2."""
 
     def __init__(self, run=lambda args: run_helper(args, helper=HELPER), read=_read,
-                 autonomous=lambda: False, later=_later, has_rf2o=None, maps=list_maps):
+                 autonomous=lambda: False, later=_later, has_rf2o=None, maps=list_maps, switch=None):
         self.run, self.read, self.autonomous, self.later, self.maps = run, read, autonomous, later, maps
         self.has_rf2o = _has_rf2o() if has_rf2o is None else has_rf2o
-        self.lock = threading.Lock()
-        self.requested = None
+        self.switch = switch or Switch()
 
     def get(self):
-        return 200, {**slam_of(self.read()), "maps": self.maps()}
+        body = {**slam_of(self.read()), "maps": self.maps()}
+        if self.switch.error:
+            body["error"] = self.switch.error
+        return 200, body
 
     def request(self, slam, name):
         if not isinstance(slam, str) or slam not in SLAMS:
@@ -127,9 +151,9 @@ class SlamJob:
             name = ""
         elif not map_name_ok(name):
             return 400, {"error": "bad map name: lower-case letters, digits, '_' and '-', up to 32"}
-        with self.lock:
-            if self.requested:
-                return 409, {"error": "already switching: ROS2D2 is restarting"}
+        with self.switch.lock:
+            if self.switch.busy:
+                return 409, {"error": SWITCHING}
             if slam_of(self.read()) == {"slam": slam, "map": name}:
                 return 200, {"ok": True, "slam": slam, "map": name, "unchanged": True}
             if self.autonomous():
@@ -139,9 +163,9 @@ class SlamJob:
                 return 409, {"error": NOT_INSTALLED if "sudo" in out or "password" in out else out}
             if self.run(("slam-check",))[0] != 0:  # a rule (and r2-mode) from before the map switch
                 return 409, {"error": OLD_SUDOERS}
-            self.requested = slam
+            self.switch.busy, self.switch.error = slam, ""
         args = ("slam-localize", name) if slam == "localize" else ("slam-" + slam,)
-        self.later(DELAY_S, lambda: self.run(args))
+        self.later(DELAY_S, lambda: self.switch.apply(self.run, args))
         body = {"ok": True, "slam": slam, "map": name}
         if slam == "mapping" and not self.has_rf2o:
             body["warning"] = NO_RF2O

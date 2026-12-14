@@ -43,7 +43,8 @@ def test_slam_runs_on_every_profile_with_its_rate(profile):
     assert m["params"][1]["resolution"] == caps["slam_resolution"]
 
 
-@pytest.mark.parametrize("name,ok", [("casa", True), ("salon-2", True), ("../x", False), ("A", False), ("", False), ("-x", False)])
+@pytest.mark.parametrize("name,ok", [("casa", True), ("salon-2", True), ("../x", False), ("A", False), ("", False), ("-x", False),
+                                     ("casa\n", False), ("casa\r", False), ("\ncasa", False), ("x" * 32, True), ("x" * 33, False)])
 def test_map_names(name, ok):
     assert map_name_ok(name) is ok
 

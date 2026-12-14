@@ -10,7 +10,7 @@ import os
 import re
 
 MAPS_DIR = os.path.expanduser("~/.config/ros2d2/maps")
-_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")      # fullmatch: "$" would let "casa\n" in
 
 # the pi4 profile's values (r2_sensors/hardware.py), used when caps does not bring them
 _DEFAULT_RESOLUTION = 0.10
@@ -24,7 +24,7 @@ MODES = ("off", *_NODES)
 
 
 def map_name_ok(name):
-    return isinstance(name, str) and _NAME.match(name) is not None
+    return isinstance(name, str) and _NAME.fullmatch(name) is not None
 
 
 def map_base(name, maps_dir=MAPS_DIR):
