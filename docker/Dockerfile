@@ -10,6 +10,7 @@ FROM ros:jazzy-ros-base
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ros-jazzy-vision-msgs \
       ros-jazzy-imu-filter-madgwick \
+      ros-jazzy-slam-toolbox \
       python3-serial python3-smbus2 python3-yaml python3-pytest python3-pip \
       socat \
     && rm -rf /var/lib/apt/lists/*

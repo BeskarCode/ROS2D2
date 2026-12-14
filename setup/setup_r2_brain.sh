@@ -243,6 +243,33 @@ if ! sudo -u "$R2_USER" bash -c "source /opt/ros/${ROS_DISTRO}/setup.bash && cd 
   echo "WARNING: rf2o_laser_odometry did not build on ${ROS_DISTRO}: left out; the dead reckoning runs without it"
 fi
 
+log "Maps: slam_toolbox (mapping and localization on a saved map)"
+# r2_nav/launch/slam.launch.py builds a map from /scan or localizes on one. There is an arm64 binary
+# on Jazzy and Lyrical; building it from source is only a safety net (one compiler at a time, as
+# rf2o). If neither works it is left out and everything else runs without maps.
+SLAM="${R2_HOME}/r2_ws/src/slam_toolbox"
+if apt-get install -y "ros-${ROS_DISTRO}-slam-toolbox"; then
+  # a source copy left by an earlier run must not shadow the binary
+  if [[ -d "$SLAM" ]]; then sudo -u "$R2_USER" touch "$SLAM/COLCON_IGNORE"; fi
+else
+  echo "slam_toolbox: no binary package for ${ROS_DISTRO}, building it from source"
+  SLAM_OK=0
+  if [[ -d "$SLAM/.git" ]] || sudo -u "$R2_USER" git clone -b "${ROS_DISTRO}" https://github.com/SteveMacenski/slam_toolbox.git "$SLAM"; then
+    sudo -u "$R2_USER" git -C "$SLAM" fetch -q origin || true
+    sudo -u "$R2_USER" git -C "$SLAM" checkout -q "origin/${ROS_DISTRO}" || true
+    rm -f "$SLAM/COLCON_IGNORE"
+    # rosdep as root (apt needs it), with the cache that rosdep update left in the user's home
+    if bash -c "source /opt/ros/${ROS_DISTRO}/setup.bash && HOME=${R2_HOME} rosdep install -y --from-paths $SLAM --ignore-src" \
+       && sudo -u "$R2_USER" bash -c "source /opt/ros/${ROS_DISTRO}/setup.bash && cd ${R2_HOME}/r2_ws && MAKEFLAGS=-j1 colcon build --executor sequential --packages-select slam_toolbox --cmake-args -DCMAKE_BUILD_TYPE=Release"; then
+      SLAM_OK=1
+    fi
+  fi
+  if [[ "$SLAM_OK" != 1 ]]; then
+    if [[ -d "$SLAM" ]]; then sudo -u "$R2_USER" touch "$SLAM/COLCON_IGNORE"; fi
+    echo "WARNING: slam_toolbox could not be installed nor built on ${ROS_DISTRO}: left out; R2 runs without maps"
+  fi
+fi
+
 log "Shell environment"
 BASHRC="${R2_HOME}/.bashrc"
 if ! grep -q '# >>> r2-brain >>>' "$BASHRC"; then
