@@ -66,19 +66,22 @@ class GridMap:
 def blocked_mask(grid, radius_m, unknown_blocked=True):
     """Bool (H, W) mask, True = the robot centre cannot be there.
 
-    Occupied cells are dilated with a disc of ceil(radius_m / resolution) cells;
-    unknown cells are blocked too when unknown_blocked (not dilated).
+    A cell is blocked when its centre is within radius_m of an occupied cell's
+    centre (exact disc, not rounded up to whole cells); unknown cells are
+    blocked too when unknown_blocked (not dilated).
     """
     cells = grid.cells
     occupied = cells >= OCCUPIED_AT
-    r = int(math.ceil(radius_m / grid.resolution - 1e-9)) if radius_m > 0 else 0
     out = occupied.copy()
-    if r > 0:
+    if radius_m > 0:
+        res = grid.resolution
+        limit = (radius_m / res) ** 2 + 1e-9  # in squared cells
+        r = int(math.floor(math.sqrt(limit)))
         h, w = occupied.shape
         pad = np.zeros((h + 2 * r, w + 2 * r), dtype=bool)
         pad[r:r + h, r:r + w] = occupied
         for dy in range(-r, r + 1):
-            span = int(math.floor(math.sqrt(r * r - dy * dy)))
+            span = int(math.floor(math.sqrt(max(limit - dy * dy, 0.0))))
             for dx in range(-span, span + 1):
                 out |= pad[r + dy:r + dy + h, r + dx:r + dx + w]
     if unknown_blocked:
