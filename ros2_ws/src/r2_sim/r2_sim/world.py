@@ -387,6 +387,13 @@ class DriftingOdom:
     def reset(self, pose):
         self.pose = tuple(pose)
 
+    def after_cmd(self, op, error, pose):
+        """After a world command: a new room, a reset or a loaded scene that happened starts the
+        odometry again at the true pose. A failed one changed nothing, so no jump in /odom; a "place"
+        with drift is a kidnap the wheels did not see. With no drift it is always the true pose."""
+        if (op in ("reset", "room", "load") and not error) or self.exact:
+            self.reset(pose)
+
     def step(self, v: float, w: float, dt: float) -> tuple[float, float, float]:
         v = v * self.scale
         self.pose = step_pose(self.pose, v, w + self.drift * abs(v), dt)

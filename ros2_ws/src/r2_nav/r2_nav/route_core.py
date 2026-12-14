@@ -140,3 +140,16 @@ def save_route(name, points, maps_dir=MAPS_DIR):
         if os.path.exists(tmp):
             os.remove(tmp)
         raise
+
+
+def keep_route(slam, name, points, maps_dir=MAPS_DIR):
+    """A new route while localizing on the saved map <name> is saved with it at once (Save as is
+    for mapping only, so nothing else would write it). Returns what to say, or None when it stays in
+    memory only (mapping: Save as writes it; no map)."""
+    if slam != "localize" or not map_name_ok(name):
+        return None
+    try:
+        save_route(name, points, maps_dir)
+    except OSError as e:
+        return f"route not saved with {name}: {e.strerror or e}"
+    return f"route saved with {name}"

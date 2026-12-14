@@ -385,3 +385,57 @@ def test_map_cfg_carries_the_goal_tolerance():
     nav = parse_nav("goal_tolerance: 1.0")
     assert MapNav(map_cfg(nav["map"], {}, nav["goal_tolerance"])).arrived_near == pytest.approx(1.2)
     assert MapNav(map_cfg(nav["map"], {})).arrived_near == pytest.approx(0.6)
+
+
+# ---------- S11 final review fixes ----------
+def test_an_odom_goal_drops_the_map_goal():           # I1: the user's latest goal wins
+    mn = _goto()
+    assert mn.step(0.0, (-2.0, -1.0, 0.0), "ok").target is not None
+    mn.on_odom_goal()
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert out.target is None and out.state == "idle" and out.why == "replaced by an odom goal"
+
+
+def test_a_map_goal_held_while_lost_does_not_come_back_after_an_odom_goal():
+    mn = _goto()
+    assert mn.step(0.0, (-2.0, -1.0, 0.0), "lost").target is None    # lost: the goal is held
+    mn.on_odom_goal()                                                # the console sent an odom goal meanwhile
+    out = mn.step(1.0, (-2.0, -1.0, 0.0), "ok")                      # localized again within fallback_s
+    assert out.target is None and out.state == "idle"
+
+
+def test_an_odom_goal_leaves_the_patrol_route():
+    mn = MapNav(CFG)
+    mn.on_map(room_grid())
+    mn.on_mode("patrol", True)
+    mn.on_route([(-2.0, 1.0), (2.0, -1.0)])
+    mn.on_odom_goal()
+    assert mn.step(0.0, (-2.0, -1.0, 0.0), "ok").target is not None
+
+
+def test_while_mapping_a_low_match_is_not_localized_yet():     # M7: the map is still growing
+    mn = MapNav(CFG, mapping=True)
+    mn.on_map(room_grid())
+    mn.on_mode("goto", True)
+    mn.on_goal(0.0, 2.0, 1.0)
+    out = mn.step(0.0, (-2.0, -1.0, 0.0), "lost", loc_why="scan does not match the map")
+    assert out.state == "lost" and out.target is None
+    assert out.why.startswith("not localized yet: the map is still growing")
+    out = _goto().step(0.0, (-2.0, -1.0, 0.0), "lost", loc_why="scan does not match the map")
+    assert out.why.startswith("scan does not match the map")      # localizing: lost is lost
+
+
+def test_the_match_follows_the_profile_slam_range():
+    from r2_nav.map_nav_node import match_range
+    from r2_sensors.hardware import capabilities
+    assert match_range(capabilities("pi4")) == 6.0
+    assert match_range(capabilities("sim")) == 6.0
+    assert match_range(capabilities("pi5_8gb")) == 8.0
+    assert match_range({}) == 6.0                                      # unknown hardware: the Pi 4's
+
+
+def test_the_match_tolerance_is_in_metres():
+    from r2_nav.map_nav_node import match_tol_cells
+    assert match_tol_cells(0.10) == 1                                  # Pi 4 maps: 10 cm, as before
+    assert match_tol_cells(0.05) == 2                                  # Pi 5 and the sim: 10 cm too
+    assert match_tol_cells(0.30) == 1                                  # never under one cell

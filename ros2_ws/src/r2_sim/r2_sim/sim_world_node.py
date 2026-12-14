@@ -141,11 +141,7 @@ class SimWorld(Node):
             self.error = self._switch(cmd.get("name"), cmd.get("on"))
         else:
             self.error = self.world.apply(cmd)
-        # a new room, a reset or a loaded scene starts the odometry again where R2 is; "place" only
-        # moves it when it has no error (the page's "put R2 here"): with drift it is a kidnap, the
-        # wheels did not see it
-        if op in ("reset", "room", "load") or self.odom.exact:
-            self.odom.reset(self.world.pose)
+        self.odom.after_cmd(op, self.error, self.world.pose)   # a world change that happened restarts the odometry
         if self.error:
             self.get_logger().warning(f"world_cmd {m.data}: {self.error}")
         self._publish_world()

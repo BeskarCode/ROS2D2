@@ -222,6 +222,7 @@ qué está haciendo: *off*, *mapping*, o *localize in* y el nombre del mapa.
 - **Save as…**: guarda el mapa con un nombre (minúsculas, cifras, `_` y `-`, hasta 32). Con él se
   guardan la ruta de patrulla y el sitio donde empezó el mapa. Solo mientras mapea.
 - **Localize in ▾**: elige un mapa guardado; R2 empieza donde empezó ese mapa y se encuentra en él.
+  Un nombre que no es un mapa guardado se rechaza (*no saved map …*).
 - **Map off**: sin mapa; R2 navega solo con la odometría, como antes.
 
 *Map*, *Localize in* y *Map off* reinician ROS2D2 (pregunta antes; tarda un rato y la página se reconecta
@@ -231,12 +232,15 @@ No se reinicia nada mientras conduce un modo automático.
 
 **Destinos en el mapa**: con R2 localizado (*loc ok*), un clic en el suelo en modo *Goal* manda el
 destino en el mapa, y el planificador busca el camino rodeando las paredes; si no está localizado, el
-destino va en odometría, como antes.
+destino va en odometría, como antes. Un destino en odometría sustituye a uno en el mapa: R2 no vuelve
+al antiguo cuando se encuentra otra vez. Mientras mapea, R2 dice a menudo *not localized yet: the map
+is still growing*: llévalo un poco más por la habitación, o guarda el mapa y localízate en él.
 
 **La ruta de patrulla**: con *Route point*, cada clic añade un punto a la ruta (hasta 50), dibujada
 como puntos ámbar numerados unidos en un bucle; el punto al que va R2 sale relleno. *Clear route* la
 olvida. Con ruta, Patrol recorre sus puntos en vez de pasear. Los puntos de ruta necesitan a R2
-localizado.
+localizado. Localizado en un mapa guardado, la ruta (o *Clear route*) se guarda con ese mapa al
+momento (*route saved with …*); mientras mapea, la guarda *Save as…*.
 
 Bajo los botones, una línea dice qué hace el planificador, en cm (*following · point 2 of 4 · 120 cm
 to go*, *no path: goal inside a wall*), y la siguiente qué planificador se usa: *Planner: built-in

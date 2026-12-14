@@ -7,7 +7,7 @@ never velocities; the logic is map_nav_core (pure), this node only subscribes an
   in   /tf                tf2_msgs/TFMessage         only map -> odom (slam_toolbox)
   in   /odom              nav_msgs/Odometry          R2 in odom (raw, read at the tick)
   in   /scan              sensor_msgs/LaserScan      raw, matched against the map twice a second
-  in   /nav/goal          geometry_msgs/PoseStamped  only frame "map" (odom goals are the navigator's)
+  in   /nav/goal          geometry_msgs/PoseStamped  frame "map": the goal; any other: drops the map goal
   in   /nav/cancel        std_msgs/Empty             forget the goal
   in   /nav/route         std_msgs/String            JSON [[x, y], ...] (map, latched): Patrol's route
   in   /r2/mode, /r2/auto_mode                       which mode, autonomous on
@@ -46,8 +46,9 @@ from r2_nav.nav_core import DEFAULTS, NavConfigError, config_path, is_lidar, loa
 from r2_nav.navigator_node import read_pose
 from r2_nav.profile import mode_refusal, nav_settings
 from r2_nav.route_core import (SERIALIZE_OK, MapStart, SERIALIZE_SERVICE, list_maps, load_route, map_base, map_name_ok,
-                               parse_route, save_route)
+                               keep_route, parse_route, save_route)
 from r2_nav.shaping import lidar_pose, scan_points
+from r2_nav.slam_plan import _DEFAULT_MAX_LASER_RANGE
 from r2_nav.spin import run
 from r2_sensors.config import Reloader, in_use
 from r2_sensors.config import config_path as sensors_path
@@ -55,7 +56,7 @@ from r2_sensors.latest import Latest
 
 TICK_S = 0.2          # 5 Hz
 MATCH_S = 0.5         # scan-to-map match at 2 Hz
-MATCH_RANGE = 6.0     # m: the slam YAMLs' max_laser_range
+MATCH_TOL_M = 0.10    # m a scan point may be off a wall and still match it
 ODOM_STALE = 0.5      # s: an older /odom is no pose
 SAVE_TIMEOUT = 5.0    # s for serialize_map to answer
 NOTE_S = 10.0         # s a command's result stays in why
@@ -88,6 +89,17 @@ def hardware_caps():
         return {}
 
 
+def match_range(caps):
+    """m of scan matched against the map: slam's max_laser_range on this hardware (what the map holds;
+    farther walls are not in it and would count as misses)."""
+    return float(caps.get("slam_max_laser_range", _DEFAULT_MAX_LASER_RANGE))
+
+
+def match_tol_cells(resolution):
+    """MATCH_TOL_M in cells of a map of this resolution (at least one)."""
+    return max(1, math.ceil(MATCH_TOL_M / resolution - 1e-9))
+
+
 def map_cfg(block, caps, goal_tolerance=DEFAULTS["goal_tolerance"]):
     """nav.yaml's map block with replan_s and downsample from the hardware where it says null, and the
     navigator's goal_tolerance (how near an "arrived" can be)."""
@@ -112,7 +124,9 @@ class MapNavNode(Node):
             self.get_logger().error(f"nav.yaml: {e} (using the defaults)")
             nav = DEFAULTS
         self.caps = hardware_caps()
-        self.mn = MapNav(map_cfg(nav["map"], self.caps, nav["goal_tolerance"]), backend="light")
+        self.mn = MapNav(map_cfg(nav["map"], self.caps, nav["goal_tolerance"]), backend="light",
+                         mapping=self.slam == "mapping")
+        self.match_range = match_range(self.caps)
         self.watch = LocalizationWatch()
         self.start = MapStart(self.slam)   # where the map started, saved with it: localizing starts R2 there
         self.refusal = mode_refusal("patrol", self.caps, with_route=True)
@@ -216,10 +230,15 @@ class MapNavNode(Node):
     def _on_goal(self, m):
         if m.header.frame_id == "map":
             self.mn.on_goal(self._now(), m.pose.position.x, m.pose.position.y)
+        else:
+            self.mn.on_odom_goal()                     # the user's latest goal is not on the map: drop ours
 
     def _set_route(self, points):
         self.route = points
         self.mn.on_route(points)
+        note = keep_route(self.slam, self.map_name, points)   # localizing: saved with the map at once
+        if note is not None:
+            self._note(note)
 
     def _on_route(self, m):
         if m.data == self.route_text:                  # the latched copy of the same route
@@ -330,7 +349,8 @@ class MapNavNode(Node):
         s = deserialize_message(self.scan_raw, LaserScan)
         self.scan_raw = None
         pts = scan_points(s.ranges, s.angle_min, s.angle_increment, s.range_min, s.range_max, *lidar_pose(self.lidar))
-        self.match = match_ratio(self.grid, pose, pts, max_range=MATCH_RANGE)
+        self.match = match_ratio(self.grid, pose, pts, tol_cells=match_tol_cells(self.grid.resolution),
+                                 max_range=self.match_range)
         self.watch.on_match(now, self.match)
 
     def _tick(self):

@@ -277,3 +277,18 @@ def test_every_room_of_rooms_can_be_reached_from_the_start():
                 todo.append(n)
     for x, y in ((-1.0, 0.0), (2.5, 1.5), (2.0, -1.5)):     # left, top right, bottom right
         assert (round(x / step), round(y / step)) in seen
+
+
+def test_drifting_odom_resyncs_only_on_a_world_change_that_happened():   # B10 review minor 6
+    o = DriftingOdom((0.0, 0.0, 0.0), drift_deg_per_m=2.0)
+    o.step(0.2, 0.0, 1.0)
+    before = o.pose
+    o.after_cmd("reset", "some error", (5.0, 5.0, 0.0))     # failed: no jump in /odom
+    assert o.pose == before
+    o.after_cmd("place", None, (5.0, 5.0, 0.0))             # a kidnap: the wheels did not see it
+    assert o.pose == before
+    o.after_cmd("room", None, (1.0, 2.0, 0.5))
+    assert o.pose == (1.0, 2.0, 0.5)
+    exact = DriftingOdom((0.0, 0.0, 0.0))
+    exact.after_cmd("place", None, (3.0, 0.0, 0.0))         # no drift: always the true pose
+    assert exact.pose == (3.0, 0.0, 0.0)

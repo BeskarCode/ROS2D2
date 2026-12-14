@@ -1,9 +1,10 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 import json
 import math
+import os
 
 from r2_nav.route_core import (MapStart, Patrol, SERIALIZE_OK, SERIALIZE_SERVICE, SERIALIZE_TYPE, list_maps, load_route,
-                               map_base, map_name_ok, parse_route, save_route)
+                               keep_route, map_base, map_name_ok, parse_route, save_route)
 from r2_nav.slam_plan import read_start, write_start
 
 A, B, C = (0.0, 0.0), (1.0, 0.0), (1.0, 1.0)
@@ -107,3 +108,25 @@ def test_localizing_records_no_start_and_keeps_the_maps(tmp_path):
     assert s.pose is None
     s.save("casa", str(tmp_path))
     assert read_start(map_base("casa", str(tmp_path))) == (1.0, 1.0, 0.0)
+
+
+def test_a_route_set_while_localizing_is_saved_with_the_map(tmp_path):    # S11 I2
+    d = str(tmp_path)
+    assert keep_route("localize", "casa", [(1.0, 2.0), (3.0, 4.0)], d) == "route saved with casa"
+    assert load_route("casa", d) == [(1.0, 2.0), (3.0, 4.0)]
+    assert keep_route("localize", "casa", [], d) == "route saved with casa"     # cleared: cleared on disk too
+    assert load_route("casa", d) == []
+
+
+def test_a_route_is_kept_in_memory_only_while_mapping_or_with_no_map(tmp_path):
+    d = str(tmp_path)
+    for slam, name in (("mapping", "casa"), ("off", "casa"), ("localize", ""), ("localize", "../x")):
+        assert keep_route(slam, name, [(1.0, 2.0)], d) is None
+    assert os.listdir(d) == []
+
+
+def test_a_route_that_cannot_be_written_says_so(tmp_path):
+    blocker = tmp_path / "file"
+    blocker.write_text("x")                                # the maps folder is a file: no write
+    note = keep_route("localize", "casa", [(1.0, 2.0)], str(blocker))
+    assert note.startswith("route not saved with casa: ")

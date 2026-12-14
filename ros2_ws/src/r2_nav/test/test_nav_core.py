@@ -1072,3 +1072,40 @@ def test_the_map_block_takes_whole_or_decimal_numbers_and_null():
                 "map: 3", "map: {replan_s: .nan}"):
         with pytest.raises(NavConfigError):
             parse_nav(bad)
+
+
+# ---------- S11 final review fixes ----------
+
+def test_an_odom_goal_in_goto_keeps_an_old_plan_out():     # I1: an old map goal never takes over again
+    nav = Navigator(cfg(), SENSORS)
+    assert _map_nav(nav, 0.0, 3).v > 0
+    nav.set_odom_goal(-2.0, 0.0, goto=True)
+    _map_nav(nav, 0.3, 5)                                # carrots of the old goal (in flight, or loc back)
+    assert nav.goal == (-2.0, 0.0) and nav.goal_source == "odom"
+    nav.allow_plan_goals()                               # a new map goal, route or mode
+    _map_nav(nav, 0.8, 1)
+    assert nav.goal_source == "map"
+
+
+def test_an_odom_goal_in_patrol_does_not_stop_the_route():
+    nav = Navigator(cfg(), SENSORS); nav.wandering = True
+    nav.set_odom_goal(-2.0, 0.0, goto=False)
+    _map_nav(nav, 0.0, 1)
+    assert nav.goal_source == "map"
+
+
+def test_a_repeat_of_the_map_goal_just_reached_is_not_a_new_one():   # M4: one "arrived" sound
+    nav = Navigator(cfg(), SENSORS); nav.set_localized(0.0, True); nav.set_path_goal(0.0, 0.1, 0.0, 0.1, True)
+    assert "arrived" in nav.step(0.0, (0, 0, 0), [], clear_ranges(), True).events
+    nav.set_localized(0.2, True); nav.set_path_goal(0.2, 0.1, 0.0, 0.1, True)    # a carrot in flight
+    d = nav.step(0.2, (0, 0, 0), [], clear_ranges(), True)
+    assert "arrived" not in d.events and nav.goal is None
+    nav.set_localized(0.8, True); nav.set_path_goal(0.8, 0.1, 0.0, 0.1, True)    # later: a goal again
+    assert "arrived" in nav.step(0.8, (0, 0, 0), [], clear_ranges(), True).events
+
+
+def test_another_map_goal_right_after_an_arrival_counts():    # Patrol's next point at once
+    nav = Navigator(cfg(), SENSORS); nav.set_localized(0.0, True); nav.set_path_goal(0.0, 0.1, 0.0, 0.1, True)
+    assert "arrived" in nav.step(0.0, (0, 0, 0), [], clear_ranges(), True).events
+    nav.set_path_goal(0.1, 2.0, 0.0, 2.0, False)
+    assert nav.goal == (2.0, 0.0)

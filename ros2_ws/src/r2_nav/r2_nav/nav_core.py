@@ -109,6 +109,8 @@ DRIFT_AWAY = 0.5         # m further from the goal than the closest it got: coun
 PATH_STALE = 1.0         # s: a goal from the map plan (/nav/path_goal) older than this is no plan: hard stop
 LOCALIZED_STALE = 1.0    # s: an older /map_nav/localized (map_nav died, its last word latched) counts as lost
 PLAN_CANCELLED = "cancelled: waiting for a new goal"   # why, while a cancel keeps the plan's goals out
+PLAN_REPLACED = "replaced by an odom goal: waiting for a new goal"   # why, while an odom goal keeps them out
+REPEAT_ARRIVAL_S = 0.5   # s after reaching a map goal: a plan goal on the same spot is the old one, in flight
 # the Mega bridge's units (m/s and rad/s to foot units): bridge_units.BridgeUnits, kept calibrated by the nodes
 SIDE_SLOW_MIN = 0.3        # things beside the path slow R2 down to this fraction at most
 FLOOR_NEAR = 0.8         # floor sensor reading below 80% of the floor: something low in the way
@@ -639,6 +641,7 @@ class Navigator:
         self.localized_ok = False      # map_nav's last word: localized on the map; none yet = not localized
         self.localized_t = -math.inf
         self.plan_blocked = None       # why plan goals are ignored (a cancel, a give-up in goto) until a new goal
+        self.map_arrived = None        # (time, (x, y)) of the last map goal reached (a late carrot is not a new goal)
         self.gave_up = None            # the reason, while stopped after giving up
         self.wander_give_ups = 0       # Patrol / Free roam: give-ups in a row (a full search turn, or no room to turn)
         self.give_up_at = None         # (x, y) of the last of them
@@ -712,6 +715,14 @@ class Navigator:
         self.tries = 0
         self._reset_try_state()
 
+    def set_odom_goal(self, x, y, goto):
+        """/nav/goal in odom (the user's click while R2 is not localized). In Go to a point it replaces
+        any map goal: map_nav's goals (one in flight, or an old goal's once localized again) stay out
+        until a new map goal, route or mode (allow_plan_goals). In Patrol the route goes on."""
+        self.set_goal(x, y)
+        if goto:
+            self.plan_blocked = PLAN_REPLACED
+
     def set_path_goal(self, now, x, y, remaining_m, final):
         """A goal from the map plan (map_nav, in odom): a carrot on the path, or its end when final.
         The first one (after another kind of goal, or none) starts like set_goal; the next ones only
@@ -719,6 +730,9 @@ class Navigator:
         Ignored after a cancel or a give-up in goto (plan_blocked) until allow_plan_goals or set_goal."""
         if self.plan_blocked:
             return
+        if self.goal is None and self.map_arrived is not None and now - self.map_arrived[0] < REPEAT_ARRIVAL_S \
+                and math.hypot(x - self.map_arrived[1][0], y - self.map_arrived[1][1]) < self.cfg["goal_tolerance"]:
+            return                     # the goal just reached, sent again before map_nav heard: not a new one
         if self.goal_source != "map" or self.goal is None:
             self.set_goal(x, y)
             self.goal_source = "map"
@@ -1101,6 +1115,7 @@ class Navigator:
         on_map = self.goal_source == "map"
         pd = self.remaining if on_map else gd      # progress is judged on what is left of the path
         if gd < cfg["goal_tolerance"] and (not on_map or self.final):   # a carrot on the way is never "arrived"
+            self.map_arrived = (now, self.goal) if on_map else None
             self.goal, self.tries = None, 0
             self._reset_try_state()
             d.state, d.why, d.tries = "arrived", "goal reached", 0

@@ -197,7 +197,8 @@ class NavigatorNode(Node):
         if m.header.frame_id == "map":
             self.nav.allow_plan_goals()    # a new goal on the map: map_nav plans it and sends /nav/path_goal
             return
-        self.nav.set_goal(m.pose.position.x, m.pose.position.y)
+        # the user's latest goal: in Go to a point an old map goal's carrots no longer drive (map_nav drops it too)
+        self.nav.set_odom_goal(m.pose.position.x, m.pose.position.y, goto=nav_mode(self.mode) == "goto")
         self.get_logger().info(f"goal {m.pose.position.x:.2f}, {m.pose.position.y:.2f}")
 
     def _on_path_goal(self, m):

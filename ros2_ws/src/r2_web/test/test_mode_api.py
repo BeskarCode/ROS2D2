@@ -210,3 +210,28 @@ def test_mode_and_map_switch_one_at_a_time():
     mode2.job = ModeJob(run=mode2.run, read=lambda: mode2.text, later=mode2.later, switch=switch2)
     assert slam2.job.request("mapping", "")[0] == 200
     assert mode2.job.request("sim") == (409, {"error": SWITCHING})
+
+
+def test_localize_on_a_map_that_is_not_saved_is_refused():          # S11 M5
+    b = SlamBench(maps=("casa",))
+    assert b.job.request("localize", "garaje") == (404, {"error": "no saved map garaje"})
+    assert b.calls == [] and b.later_calls == []
+
+
+def test_each_switch_reports_only_its_own_failure():                 # S11 M6
+    switch = Switch()
+    mode = Bench()
+    mode.job = ModeJob(run=lambda arg: (1, "r2-mode: sim failed") if arg == "sim" else (0, ""),
+                       read=lambda: mode.text, later=mode.later, switch=switch)
+    slam = SlamBench(switch=switch)
+    assert mode.job.request("sim")[0] == 200
+    mode.later_calls[0][1]()
+    assert mode.job.get()[1]["error"] == "r2-mode: sim failed"
+    assert "error" not in slam.job.get()[1]                           # not a map switch failure
+    switch2 = Switch()
+    slam2, mode2 = SlamBench(switch=switch2, apply=(1, "r2-mode: map failed")), Bench()
+    mode2.job = ModeJob(run=mode2.run, read=lambda: mode2.text, later=mode2.later, switch=switch2)
+    assert slam2.job.request("mapping", "")[0] == 200
+    slam2.later_calls[0][1]()
+    assert slam2.job.get()[1]["error"] == "r2-mode: map failed"
+    assert "error" not in mode2.job.get()[1]

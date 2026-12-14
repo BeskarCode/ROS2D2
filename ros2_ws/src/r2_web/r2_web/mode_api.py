@@ -30,21 +30,27 @@ SWITCHING = "already switching: ROS2D2 is restarting"
 
 class Switch:
     """One switch at a time for ModeJob and SlamJob (both rewrite R2D2_ARGS and restart ROS2D2): the
-    web server gives both the same one. `busy` is what was asked; `error` the last failed run's output."""
+    web server gives both the same one. `busy` is what was asked; `error` the last failed run's output
+    and `kind` whose it was ("mode" or "slam"): each job's GET reports only its own."""
 
     def __init__(self):
         self.lock = threading.Lock()
         self.busy = None
         self.error = ""
+        self.kind = None
 
-    def apply(self, run, args):
+    def apply(self, run, args, kind=None):
         """Runs the helper (after the answer). On success ROS2D2 restarts; on failure the switch is
         free again and the error stays for GET, so one failure does not refuse every later switch."""
         code, out = run(args)
         if code != 0:
             with self.lock:
                 self.busy = None
-                self.error = out or f"r2-mode exited with {code}"
+                self.error, self.kind = out or f"r2-mode exited with {code}", kind
+
+    def error_of(self, kind):
+        """The last failure, if it was a switch of this kind."""
+        return self.error if self.kind == kind else ""
 
 
 def args_of(text):
@@ -106,8 +112,8 @@ class ModeJob:
     def get(self):
         text = self.read()
         body = {"mode": mode_of(text), "args": " ".join(args_of(text))}
-        if self.switch.error:
-            body["error"] = self.switch.error
+        if self.switch.error_of("mode"):
+            body["error"] = self.switch.error_of("mode")
         return 200, body
 
     def request(self, mode):
@@ -124,7 +130,7 @@ class ModeJob:
             if code != 0:
                 return 409, {"error": NOT_INSTALLED if "sudo" in out or "password" in out else out}
             self.switch.busy, self.switch.error = mode, ""
-        self.later(DELAY_S, lambda: self.switch.apply(self.run, mode))
+        self.later(DELAY_S, lambda: self.switch.apply(self.run, mode, "mode"))
         return 200, {"ok": True, "mode": mode}
 
 
@@ -140,8 +146,8 @@ class SlamJob:
 
     def get(self):
         body = {**slam_of(self.read()), "maps": self.maps()}
-        if self.switch.error:
-            body["error"] = self.switch.error
+        if self.switch.error_of("slam"):
+            body["error"] = self.switch.error_of("slam")
         return 200, body
 
     def request(self, slam, name):
@@ -151,6 +157,8 @@ class SlamJob:
             name = ""
         elif not map_name_ok(name):
             return 400, {"error": "bad map name: lower-case letters, digits, '_' and '-', up to 32"}
+        elif name not in self.maps():                # localize on a missing map: slam_toolbox would fail to load
+            return 404, {"error": f"no saved map {name}"}
         with self.switch.lock:
             if self.switch.busy:
                 return 409, {"error": SWITCHING}
@@ -165,7 +173,7 @@ class SlamJob:
                 return 409, {"error": OLD_SUDOERS}
             self.switch.busy, self.switch.error = slam, ""
         args = ("slam-localize", name) if slam == "localize" else ("slam-" + slam,)
-        self.later(DELAY_S, lambda: self.switch.apply(self.run, args))
+        self.later(DELAY_S, lambda: self.switch.apply(self.run, args, "slam"))
         body = {"ok": True, "slam": slam, "map": name}
         if slam == "mapping" and not self.has_rf2o:
             body["warning"] = NO_RF2O

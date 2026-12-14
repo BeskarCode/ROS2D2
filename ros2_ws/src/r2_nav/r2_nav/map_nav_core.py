@@ -22,6 +22,8 @@ ARRIVED_MARGIN_M = 0.2    # ...or goal_tolerance + this, when the navigator's to
 OUTSIDE_MAP = "R2 is outside the map"
 AGAINST_WALL = "R2 is against a wall: nowhere free to start from"
 START_BLOCKED = "R2 is too close to a wall (or off the map): moving away first"
+ODOM_GOAL = "replaced by an odom goal"
+MAP_GROWING = "not localized yet: the map is still growing"
 
 
 @dataclass
@@ -103,10 +105,12 @@ def no_path_reason(grid, blocked, start_xy, goal_xy):
 
 
 class MapNav:
-    def __init__(self, cfg, backend="light"):
+    def __init__(self, cfg, backend="light", mapping=False):
         """cfg: nav.yaml's map block with replan_s and downsample already numbers (nav_settings), and
-        the navigator's goal_tolerance (0.25 when missing)."""
+        the navigator's goal_tolerance (0.25 when missing). mapping: slam is building the map now (a
+        low match then means the map is still growing, and is said so)."""
         self.cfg = cfg
+        self.mapping = bool(mapping)
         self.arrived_near = max(ARRIVED_NEAR_M, cfg.get("goal_tolerance", 0.25) + ARRIVED_MARGIN_M)
         self.backend = backend
         self.grid = None          # the map, downsampled
@@ -152,6 +156,15 @@ class MapNav:
             self.goal = None
             self.dropped = "cancelled"
         self.pending = None
+
+    def on_odom_goal(self):
+        """A /nav/goal in odom (the console sends one while R2 is not localized): the user's latest
+        goal is that one, so the map goal is dropped, never followed again once localized."""
+        if self.goal is not None:
+            self.goal = None
+            self.dropped = ODOM_GOAL
+            self.pending = None
+            self._forget_plan()
 
     def on_route(self, points):
         self.patrol.set(points)
@@ -226,7 +239,9 @@ class MapNav:
         if self.lost_since is None:
             self.lost_since = now
         lost_for = now - self.lost_since
-        if loc == "lost":
+        if self.mapping:                         # the match is against a map that is still being built
+            why = MAP_GROWING
+        elif loc == "lost":
             why = loc_why or "lost on the map"
         else:                                    # "unknown" (or no pose yet): the same hold, said as it is
             why = "not localized yet" + (f" ({loc_why})" if loc_why else "")

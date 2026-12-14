@@ -216,6 +216,7 @@ it is doing: *off*, *mapping*, or *localize in* and the map's name.
 - **Save as…**: keep the map under a name (lower-case letters, digits, `_` and `-`, up to 32). The
   patrol route and where the map started are saved with it. Only while mapping.
 - **Localize in ▾**: pick a saved map; R2 starts where that map started and finds itself on it.
+  A name that is not a saved map is refused (*no saved map …*).
 - **Map off**: no map; R2 navigates in odometry only, as before.
 
 *Map*, *Localize in* and *Map off* restart ROS2D2 (it asks first; it takes a while, and the page reconnects by
@@ -225,11 +226,15 @@ Nothing restarts while an automatic mode drives.
 
 **Goals on the map**: while R2 is localized (*loc ok*), a click on the floor in *Goal* mode sends the
 goal on the map, and the planner finds the way round the walls; when it is not localized, the goal
-goes in odometry, as before.
+goes in odometry, as before. A goal in odometry replaces a goal on the map: R2 does not go back to the
+old one when it finds itself again. While mapping, R2 often reads *not localized yet: the map is still
+growing*: drive it round a little more, or save the map and localize in it.
 
 **The patrol route**: with *Route point*, each click adds a point to the route (up to 50), drawn as
 numbered amber points joined in a loop; the one R2 heads for is filled. *Clear route* forgets it.
 With a route, Patrol goes round its points instead of strolling. Route points need R2 localized.
+While localized in a saved map, the route (or *Clear route*) is saved with that map at once (*route
+saved with …*); while mapping, *Save as…* saves it.
 
 Under the buttons, one line says what the planner is doing, in cm (*following · point 2 of 4 · 120
 cm to go*, *no path: goal inside a wall*), and the next one which planner is in use: *Planner: built-in

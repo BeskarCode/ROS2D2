@@ -5,12 +5,12 @@ restarts them in another slam mode.
 
 1. room "rooms", slam:=mapping, the odometry drifting 2 deg/m
 2. a tour of 4 goals in odom (the map is built on the way)
-3. /map_nav/cmd save e2e -> maps/e2e.posegraph and .data exist
+3. /map_nav/cmd save e2e -> maps/e2e.posegraph and .data exist, and e2e.start.json (where the map started)
 4. slam and nav restarted with slam:=localize map:=e2e, the sim's R2 back at its start -> /map_nav/state
    loc "ok" within 20 s + the profile's map_update_interval (the match needs the first /map, which
    slam_toolbox may publish only that late)
 5. a goal on the map at (2.5, 1.5) -> "arrived", and the true pose (/sim/world) within 0.35 m of it
-6. a route of 3 points -> route_i goes 0, 1, 2, 0
+6. a route of 3 points -> map_nav takes it and saves it with the map (localizing), route_i goes 0, 1, 2, 0
 7. a kidnap: the sim's R2 put down 1.5 m away -> within 3 s the navigator is stopped (v 0, a hard stop:
    "localization lost" or "no plan"), the safety requirement; within 4 s /map_nav/state loc is "lost"
    (the watch's 3 s of bad matches plus a match period)
@@ -31,7 +31,8 @@ from nav_msgs.msg import Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
 
-from r2_nav.slam_plan import slam_plan
+from r2_nav.route_core import load_route
+from r2_nav.slam_plan import read_start, slam_plan
 from r2_sensors.hardware import capabilities, detect_profile
 from r2_sim.world import World, blocked_move
 
@@ -204,6 +205,7 @@ try:
          wait(lambda: os.path.isfile(base + ".posegraph") and os.path.isfile(base + ".data"), 15))
     wait(lambda: "map saved" in (seen["mn"].get("why") or ""), 3)
     print(f"  map_nav: {seen['mn'].get('why')!r}", flush=True)
+    step(f"start of the map saved: e2e.start.json {read_start(base)}", read_start(base) is not None)
 
     # ---------- 4. localize on it from the start ----------
     press("stick")                                    # autonomous off while nothing navigates
@@ -239,7 +241,8 @@ try:
 
     # ---------- 6. a route ----------
     map_cmd.publish(String(data=json.dumps({"op": "route", "points": [list(p) for p in ROUTE]})))
-    wait(lambda: seen["mn"].get("route") == [list(p) for p in ROUTE], 5)
+    step("route set on map_nav", wait(lambda: seen["mn"].get("route") == [list(p) for p in ROUTE], 5))
+    step("route saved with the map: e2e.route.json", wait(lambda: load_route(MAP, MAPS) == ROUTE, 3))
     press("mode:patrol")
     visits, gave_up, t0 = [], 0, time.time()
     prev_state = None
@@ -259,7 +262,7 @@ try:
     step("route: route_i goes 0, 1, 2, 0 (every point reached)", ok and visits[:4] == [0, 1, 2, 0] and gave_up == 0)
 
     # ---------- 7. kidnap ----------
-    wait(lambda: seen["state"].get("v", 0) > 0.05, 10)     # moving towards point 0 again
+    step("moving towards point 0 again", wait(lambda: seen["state"].get("v", 0) > 0.05, 10))
     spot = kidnap_spot(true_pose())
     step("a free spot 1.5 m away", spot is not None)
     world_cmd(op="place", x=spot[0], y=spot[1], th=true_pose()[2])
