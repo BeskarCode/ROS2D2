@@ -136,6 +136,7 @@ function setCameras(list) {
     unsubscribe(`/cameras/${c.name}/camera_info`, c.onInfo);
     stopStream(c.tile.querySelector('img'));
   }
+  boxObserver.disconnect();   // the old tiles' pictures are gone: forget them
   cams = list.sort((a, b) => a.yaw - b.yaw).map((c) => ({ ...c, width: null, frames: 0, latest: null }));
   const box = $('cams');
   box.textContent = '';
@@ -557,8 +558,8 @@ let angleShown = null;
 function frame() {
   // + = right. Ease towards the latest estimate: it arrives ~15 times a second
   const eased = easeDome(shown, angleDeg);
+  if (eased.shown !== shown) needsRender = true;   // includes the last snap to the target
   shown = eased.shown;
-  if (eased.moving) needsRender = true;
   if (angleDeg !== angleShown) {
     angleShown = angleDeg;
     $('angle').textContent = `${angleDeg >= 0 ? '+' : ''}${angleDeg.toFixed(0)}°`;
