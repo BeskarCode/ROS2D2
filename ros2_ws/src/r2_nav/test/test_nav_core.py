@@ -948,3 +948,55 @@ def test_no_progress_is_judged_on_what_is_seen_not_on_the_memory():
         assert not old_says                                                        # the box hid the push
         caught = caught or nav._no_progress(t)
     assert caught
+
+
+# ---------- goals from a map plan (B7) ----------
+
+def test_path_goal_updates_keep_the_tries():
+    nav = Navigator(cfg(), SENSORS); nav.set_localized(0.0, True); nav.set_path_goal(0.0, 1.0, 0.0, 3.0, False); nav.tries = 2
+    nav.set_path_goal(0.1, 1.1, 0.0, 2.9, False); assert nav.tries == 2 and nav.goal == (1.1, 0.0)
+
+
+def test_a_carrot_is_never_arrived_and_the_final_goal_is():
+    nav = Navigator(cfg(), SENSORS); nav.set_localized(0.0, True); nav.set_path_goal(0.0, 0.1, 0.0, 2.0, False)
+    assert nav.step(0.0, (0, 0, 0), [], clear_ranges(), True).state != "arrived"
+    nav.set_path_goal(0.1, 0.1, 0.0, 0.1, True)
+    assert nav.step(0.1, (0, 0, 0), [], clear_ranges(), True).state == "arrived"
+
+
+def test_progress_uses_the_remaining_path():
+    nav = Navigator(cfg(stuck_after_s=3), SENSORS)
+    for i in range(60):                                  # carrot always 0.8 m ahead, path getting shorter
+        nav.set_localized(i / 10, True); nav.set_path_goal(i / 10, 0.8, 0.0, 6.0 - i * 0.03, False)
+        d = nav.step(i / 10, (0, 0, 0), [], clear_ranges(), True)
+    assert d.tries == 0
+
+
+def test_a_stale_path_goal_stops_hard():
+    nav = Navigator(cfg(), SENSORS); nav.set_path_goal(0.0, 2.0, 0.0, 2.0, False); nav.set_localized(1.5, True)
+    d = nav.step(1.5, (0, 0, 0), [], clear_ranges(), True); assert d.state == "no plan" and d.hard_stop and d.v == 0
+
+
+def test_a_stale_localized_word_is_lost():                # map_nav died: its last latched True is not enough
+    nav = Navigator(cfg(), SENSORS); nav.set_localized(0.0, True)
+    nav.set_path_goal(1.2, 2.0, 0.0, 2.0, False)
+    d = nav.step(1.2, (0, 0, 0), [], clear_ranges(), True); assert d.state == "localization lost" and d.hard_stop
+
+
+def test_lost_on_the_map_stops_hard_but_odom_goals_do_not_care():
+    nav = Navigator(cfg(), SENSORS); nav.set_path_goal(0.0, 2.0, 0.0, 2.0, False); nav.set_localized(0.0, False)
+    d = nav.step(0.1, (0, 0, 0), [], clear_ranges(), True); assert d.state == "localization lost" and d.hard_stop
+    nav.set_goal(2.0, 0.0); assert nav.step(0.2, (0, 0, 0), [], clear_ranges(), True).state in ("going", "avoiding")
+
+
+def test_never_localized_never_moves_to_a_map_goal():    # by default it is not localized
+    nav = Navigator(cfg(), SENSORS); nav.set_path_goal(0.0, 2.0, 0.0, 2.0, False)
+    d = nav.step(0.0, (0, 0, 0), [], clear_ranges(), True)
+    assert d.state == "localization lost" and d.hard_stop and d.v == 0 and nav.goal_source == "map"
+
+
+def test_an_odom_goal_after_a_map_goal_starts_afresh():
+    nav = Navigator(cfg(), SENSORS); nav.set_localized(0.0, True); nav.set_path_goal(0.0, 1.0, 0.0, 3.0, False); nav.tries = 2
+    nav.set_goal(2.0, 0.0); assert nav.goal_source == "odom" and nav.tries == 0
+    nav.tries = 2; nav.set_path_goal(0.1, 1.0, 0.0, 3.0, False)   # back to the plan: a new goal, tries from 0
+    assert nav.goal_source == "map" and nav.tries == 0

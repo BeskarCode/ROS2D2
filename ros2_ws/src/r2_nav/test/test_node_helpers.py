@@ -1,7 +1,7 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 import json
 
-from r2_nav.nav_core import Decision, clamp_param, ramp, state_json
+from r2_nav.nav_core import Decision, clamp_param, parse_path_goal, ramp, state_json
 
 
 def test_ramp():
@@ -27,6 +27,18 @@ def test_state_json():
     # when it was published (Pi wall clock), so the console can tell old news from current
     assert json.loads(state_json(d, None, None, {}, {}, stamp=1796650000.123456))["stamp"] == 1796650000.123
     assert json.loads(state_json(d, None, None, {}, {}))["stamp"] is None
+    # which kind of goal it follows: odom (/nav/goal) or a map plan (/nav/path_goal)
+    assert json.loads(state_json(d, None, None, {}, {}))["goal_source"] == "odom"
+    assert json.loads(state_json(d, (1.0, 0.0), None, {}, {}, goal_source="map"))["goal_source"] == "map"
+
+
+def test_parse_path_goal():
+    assert parse_path_goal('{"x": 1, "y": 2, "remaining": 3, "final": false}') == {"x": 1.0, "y": 2.0, "remaining": 3.0, "final": False}
+    assert parse_path_goal('{"x": "nan"}') is None and parse_path_goal("[") is None
+    for bad in ('{"x": NaN, "y": 0, "remaining": 1, "final": false}', '{"x": 1, "y": 0, "remaining": Infinity, "final": true}',
+                '{"x": 1, "y": 0, "remaining": 1, "final": 1}', '{"x": true, "y": 0, "remaining": 1, "final": true}',
+                '{"x": 1, "y": 0, "remaining": -1, "final": true}', '{"x": 1, "y": 0, "final": true}', '7', ''):
+        assert parse_path_goal(bad) is None, bad
 
 
 def test_navigator_silent_in_other_mode():

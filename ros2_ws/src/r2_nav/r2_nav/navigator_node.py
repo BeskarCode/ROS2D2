@@ -3,9 +3,13 @@
 mode is on (switched on with the controller). Modes it drives: goto (towards /nav/goal),
 forward (straight on, searching slowly for a way out when boxed in), and patrol and free (Go
 forward's way along the course the wander node gives, at wander.max_speed). Follow a colour has
-its own node.
+its own node. With a map (map_nav), goto and Patrol with a route follow the plan's goals instead:
+only while map_nav says R2 is localized and the plan keeps coming; otherwise a hard stop (goto) or,
+in Patrol, the wander of before.
 
-  in   /nav/goal          geometry_msgs/PoseStamped  where to go (frame odom)
+  in   /nav/goal          geometry_msgs/PoseStamped  where to go (frame odom; frame map is map_nav's, ignored here)
+  in   /nav/path_goal     std_msgs/String            JSON {x, y, remaining, final} from map_nav: the plan's next goal (odom)
+  in   /map_nav/localized std_msgs/Bool              map_nav knows where R2 is on the map (latched, every 0.2 s)
   in   /nav/cancel        std_msgs/Empty             forget the goal
   in   /odom              nav_msgs/Odometry          where R2 is (the simulator, later the odometry)
   in   /odom/quality      std_msgs/String            JSON from dead_reckoning: commands-only odometry or slips -> the lidar checks progress
@@ -43,9 +47,9 @@ from r2_nav.bridge_units import watch_bridge_units
 from r2_nav.profile import nav_settings
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.modes import WANDER_MODES, nav_mode
-from r2_nav.nav_core import (REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator, NavConfigError, body_error,
-                             clamp_param, config_path, course_fresh, declare_wander, is_lidar, load_nav, state_json,
-                             wander_param_error)
+from r2_nav.nav_core import (PATH_STALE, REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator,
+                             NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_wander, is_lidar,
+                             load_nav, parse_path_goal, state_json, wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
 from r2_sensors.cdr import deserialize_or, pose_of, range_of
@@ -124,6 +128,8 @@ class NavigatorNode(Node):
         self.out = (0.0, 0.0)
         self.last = None
         self.course = None          # (time, rad) of the last /wander/heading
+        self.path_goal = None       # (time, parse_path_goal dict) of the last /nav/path_goal
+        self.path_goal_new = False  # ...not yet handed to the navigator
         self.hold = False
         self.running = None         # (mode the navigator runs, autonomous on) at the last tick
 
@@ -133,6 +139,8 @@ class NavigatorNode(Node):
         self.pub_state = self.create_publisher(String, "/nav/state", 10)
         self.create_subscription(PoseStamped, "/nav/goal", self._on_goal, 10)
         self.create_subscription(Empty, "/nav/cancel", lambda _m: self.nav.cancel(), 10)
+        self.create_subscription(String, "/nav/path_goal", self._on_path_goal, 10)
+        self.create_subscription(Bool, "/map_nav/localized", lambda m: self.nav.set_localized(self._now(), m.data), latched)
         # /odom comes at 20 Hz: kept raw, deserialized at the 10 Hz tick of a mode that is on
         self.odom_in = Latest(Odometry, lambda data, _t: read_pose(data))
         self.create_subscription(Odometry, "/odom", lambda b: self.odom_in.put(self._now(), b), 10, raw=True)
@@ -181,8 +189,23 @@ class NavigatorNode(Node):
         return time.time()
 
     def _on_goal(self, m):
+        if m.header.frame_id == "map":
+            return                     # a goal on the map: map_nav plans it and sends /nav/path_goal
         self.nav.set_goal(m.pose.position.x, m.pose.position.y)
         self.get_logger().info(f"goal {m.pose.position.x:.2f}, {m.pose.position.y:.2f}")
+
+    def _on_path_goal(self, m):
+        g = parse_path_goal(m.data)
+        if g is None:
+            return
+        self.path_goal, self.path_goal_new = (self._now(), g), True
+        if nav_mode(self.mode) == "goto":
+            self._apply_path_goal()        # goto: at once; Patrol: at the tick, instead of the wander's course
+
+    def _apply_path_goal(self):
+        t, g = self.path_goal
+        self.nav.set_path_goal(t, g["x"], g["y"], g["remaining"], g["final"])
+        self.path_goal_new = False
 
     def _take_odom(self):
         got = self.odom_in.take()
@@ -308,7 +331,10 @@ class NavigatorNode(Node):
         if auto and not self.gate.ready(now):
             auto = False                             # the lidar is spinning up: hold still (<= 5 s)
         waiting = False
-        if mine in WANDER_MODES and auto:
+        if mine == "patrol" and auto and self.path_goal is not None and now - self.path_goal[0] <= PATH_STALE:
+            if self.path_goal_new:
+                self._apply_path_goal()                  # Patrol with a route: the plan's goal, not the wander
+        elif mine in WANDER_MODES and auto:
             if course_fresh(self.course, now, COURSE_STALE):
                 self.nav.steer(self.course[1], self.hold)
             else:
@@ -342,7 +368,8 @@ class NavigatorNode(Node):
             self.last_state = now
             self.pub_state.publish(String(data=state_json(d, self.nav.goal, heading, filtered, raw, ignored,
                                                           mode=mine, sources=sources, stamp=time.time(),
-                                                          odom_quality=self.nav.odom_quality)))
+                                                          odom_quality=self.nav.odom_quality,
+                                                          goal_source=self.nav.goal_source)))
 
 
 def main():

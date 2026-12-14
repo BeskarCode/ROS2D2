@@ -99,6 +99,8 @@ OBSTACLE_QUIET = 3.0     # s between two "obstacle" sounds
 HALF_WIDTH = 0.36        # m: half the droid's width (feet), for the corridor it needs
 PROGRESS_RESETS = 0.5    # m closer to the goal since the last failed try: the count starts again
 DRIFT_AWAY = 0.5         # m further from the goal than the closest it got: counts as a try
+PATH_STALE = 1.0         # s: a goal from the map plan (/nav/path_goal) older than this is no plan: hard stop
+LOCALIZED_STALE = 1.0    # s: an older /map_nav/localized (map_nav died, its last word latched) counts as lost
 # the Mega bridge's units (m/s and rad/s to foot units): bridge_units.BridgeUnits, kept calibrated by the nodes
 SIDE_SLOW_MIN = 0.3        # things beside the path slow R2 down to this fraction at most
 FLOOR_NEAR = 0.8         # floor sensor reading below 80% of the floor: something low in the way
@@ -251,11 +253,11 @@ def ramp(current, wanted, max_step):
 
 
 def state_json(d, goal, heading_odom, filtered, raw, ignored=(), mode="goto", sources=None, stamp=None,
-               odom_quality=None):
+               odom_quality=None, goal_source="odom"):
     """What /nav/state carries for the web page (one JSON object). sources: {name: s since its
     last message} for odom, the lidar and each distance sensor (None: never heard). stamp: when it
     was published (Pi wall clock, s), so the page can tell a message held up on the way from a
-    current one: the telemetry is only valid while it is current."""
+    current one: the telemetry is only valid while it is current. goal_source: Navigator.goal_source."""
     r = lambda v: None if v is None else round(v, 3)   # noqa: E731
     return json.dumps({
         "state": d.state, "why": d.why, "v": round(d.v, 3), "w": round(d.w, 3),
@@ -266,7 +268,29 @@ def state_json(d, goal, heading_odom, filtered, raw, ignored=(), mode="goto", so
         "lost": list(d.lost), "sources": {k: (None if v is None else round(v, 2)) for k, v in (sources or {}).items()},
         "stamp": r(stamp), "odom_quality": odom_quality,
         "open": [[round(h, 3), round(c, 2)] for h, c in d.open],
+        "goal_source": goal_source,
     })
+
+
+def parse_path_goal(text):
+    """/nav/path_goal's JSON {"x", "y", "remaining", "final"} (odom, m) -> a dict of finite floats and
+    a bool, or None when it is not that (bad JSON, a missing key, NaN, a negative remaining...)."""
+    try:
+        g = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(g, dict) or not isinstance(g.get("final"), bool):
+        return None
+    out = {}
+    for k in ("x", "y", "remaining"):
+        v = g.get(k)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            return None
+        out[k] = float(v)
+    if out["remaining"] < 0:
+        return None
+    out["final"] = g["final"]
+    return out
 
 
 SEARCH_MIN_AFTER_PUSH = math.radians(45)   # after a push the lidar caught: turn at least this before going on
@@ -572,6 +596,12 @@ class Navigator:
         self.memory = ObstacleMemory(hw["memory_size_m"], hw["memory_cell_m"], cfg["memory_s"])
         self.units = BridgeUnits()
         self.goal = None
+        self.goal_source = "odom"      # "odom" (set_goal), "map" (set_path_goal, light tier) or "nav2"
+        self.remaining = math.inf      # map goal: m of planned path still to go (the progress watchdog's distance)
+        self.final = False             # map goal: the goal is the plan's end, not a carrot on the way
+        self.path_t = -math.inf        # when the last map goal came
+        self.localized_ok = False      # map_nav's last word: localized on the map; none yet = not localized
+        self.localized_t = -math.inf
         self.gave_up = None            # the reason, while stopped after giving up
         self.wander_give_ups = 0       # Patrol / Free roam: give-ups in a row (a full search turn, or no room to turn)
         self.give_up_at = None         # (x, y) of the last of them
@@ -639,9 +669,28 @@ class Navigator:
     def set_goal(self, x, y):
         self.forward_th = None
         self.goal = (x, y)
+        self.goal_source = "odom"
         self.gave_up = None
         self.tries = 0
         self._reset_try_state()
+
+    def set_path_goal(self, now, x, y, remaining_m, final):
+        """A goal from the map plan (map_nav, in odom): a carrot on the path, or its end when final.
+        The first one (after another kind of goal, or none) starts like set_goal; the next ones only
+        move the goal on, keeping the tries and the try's state. remaining_m: path still to go."""
+        if self.goal_source != "map" or self.goal is None:
+            self.set_goal(x, y)
+            self.goal_source = "map"
+        self.goal = (x, y)
+        self.remaining, self.final, self.path_t = remaining_m, bool(final), now
+
+    def set_localized(self, now, ok):
+        """map_nav's /map_nav/localized: ok = it knows where R2 is on the map."""
+        self.localized_ok, self.localized_t = bool(ok), now
+
+    def localized_at(self, now):
+        """Localized, and map_nav said so recently (an old word, from a map_nav that died, is lost)."""
+        return self.localized_ok and now - self.localized_t <= LOCALIZED_STALE
 
     def start_forward(self, th):
         """Go forward: drive along heading th (odom), steering round things; boxed in, turn
@@ -975,6 +1024,16 @@ class Navigator:
             d.state, d.hard_stop = "no odom", True
             d.why = "no odometry (/odom): it would not know where it goes"
             return d
+        if self.forward_th is None and self.goal is not None and self.goal_source == "map":
+            # a goal from the map plan only while map_nav says it knows where R2 is, and plans still come
+            if not self.localized_at(now):
+                d.state, d.hard_stop = "localization lost", True
+                d.why = "STOP: lost on the map: waiting to find itself again"
+                return d
+            if now - self.path_t > PATH_STALE:
+                d.state, d.hard_stop = "no plan", True
+                d.why = f"STOP: no plan from map_nav for {PATH_STALE:.0f} s: not moving towards an old goal"
+                return d
         if self.forward_th is not None:
             return self._step_forward(now, pose, scan_xy, ranges, stops, d)
         if self.goal is None:
@@ -989,7 +1048,9 @@ class Navigator:
         x, y, th = pose
         gx, gy = self.goal
         gd = math.hypot(gx - x, gy - y)
-        if gd < cfg["goal_tolerance"]:
+        on_map = self.goal_source == "map"
+        pd = self.remaining if on_map else gd      # progress is judged on what is left of the path
+        if gd < cfg["goal_tolerance"] and (not on_map or self.final):   # a carrot on the way is never "arrived"
             self.goal, self.tries = None, 0
             self._reset_try_state()
             d.state, d.why, d.tries = "arrived", "goal reached", 0
@@ -1007,23 +1068,23 @@ class Navigator:
         slow = lambda dist: max(0.0, min(1.0, (dist - R) / cfg["slow_from"]))   # noqa: E731
         v = vmax * min(slow(clear), max(SIDE_SLOW_MIN, slow(nearest_ahead(pts)))) * max(0.0, math.cos(heading))
         state = "avoiding" if abs(wrap(heading - want)) > math.radians(12) else "going"
-        why = ("steering round an obstacle" if state == "avoiding" else "heading for the goal") + f", {gd:.2f} m to go"
+        why = ("steering round an obstacle" if state == "avoiding" else "heading for the goal") + f", {pd:.2f} m to go"
         intruder = inside_ahead(pts, R + brake, cfg["safety_cone_deg"])
         blocked = too_close is not None or clear < R + brake or intruder is not None
 
-        self.closest = min(self.closest, gd)
+        self.closest = min(self.closest, pd)
         # progress watchdog: going round in circles, stuck in a corner or wandering away from the
         # goal while steering round things counts as a try too
-        if self.best_t is None or gd < self.best_d - 0.15:
-            self.best_d, self.best_t = gd, now
-        stuck = now - self.best_t > cfg["stuck_after_s"] or gd > self.best_d + DRIFT_AWAY or self._no_progress(now)
+        if self.best_t is None or pd < self.best_d - 0.15:
+            self.best_d, self.best_t = pd, now
+        stuck = now - self.best_t > cfg["stuck_after_s"] or pd > self.best_d + DRIFT_AWAY or self._no_progress(now)
         if stuck:
-            self.best_d, self.best_t = gd, now
+            self.best_d, self.best_t = pd, now
         if (blocked and not self.was_blocked) or stuck:
             # brushing past a table blocks it briefly again and again while it gets closer:
             # only count tries that come without real progress since the previous one (closer
             # than it had ever been then: wandering off and coming back is not progress)
-            self.tries = 1 if self.try_d - gd >= PROGRESS_RESETS else self.tries + 1
+            self.tries = 1 if self.try_d - pd >= PROGRESS_RESETS else self.tries + 1
             self.try_d = self.closest
             if self.tries > cfg["give_up_after"]:
                 n = cfg["give_up_after"]
