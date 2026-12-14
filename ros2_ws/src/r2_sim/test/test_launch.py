@@ -19,7 +19,8 @@ def entities(sim, mega="true", pico="true"):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     ctx = LaunchContext()
-    ctx.launch_configurations.update({"sim": sim, "mega": mega, "pico": pico, "lidar": "auto", "web": "false", "port": "/dev/null"})
+    ctx.launch_configurations.update({"sim": sim, "mega": mega, "pico": pico, "lidar": "auto", "web": "false", "port": "/dev/null",
+                                      "slam": "off", "map": ""})
     out = []
     for e in mod.generate_launch_description().entities:
         if getattr(e, "condition", None) is not None and not e.condition.evaluate(ctx):

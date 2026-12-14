@@ -7,14 +7,15 @@ Mega, and its pretend sensors publish on the same topics as the real ones.
   in   /sim/world_cmd    std_msgs/String   JSON edits from the web page: add, move, remove, room, reset,
                                            place, noise, save, load, press (the fake Mega's buttons
                                            and mode:<name>), sensor {name, on} (simulator only)
-  out  /odom             nav_msgs/Odometry and TF odom -> base_link
+  out  /odom             nav_msgs/Odometry and TF odom -> base_link: the wheel odometry, which drifts with
+                                           odom_drift_deg_per_m / odom_scale (none by default: the true pose)
   out  /scan_raw         sensor_msgs/LaserScan   the lidar (scan_crop cuts it into /scan)
   out  /range/<name>     sensor_msgs/Range       each VL53L0X / HC-SR04 of sensors.yaml
   in   /r2/mode          std_msgs/String   (latched) while it is "follow" the person wearing the colour
                                            (marker: true) is published on /marker at 15 Hz, as
                                            color_marker_node would: it is not launched with sim:=true
   out  /marker           std_msgs/String   JSON {seen, bearing, area, cx, cy, t}
-  out  /sim/world        std_msgs/String   JSON: room, obstacles, pose, noise, scenes, bump, error (latched)
+  out  /sim/world        std_msgs/String   JSON: room, obstacles, pose (the true one), noise, scenes, bump, error (latched)
   out  /sim/sensors      std_msgs/String   JSON list of the sensors being simulated (latched)
 
     ros2 run r2_sim sim_world
@@ -39,7 +40,8 @@ from r2_shadow_bridge.protocol import units_to_twist
 from r2_sensors.config import Reloader, config_path
 from r2_sensors.range_summary import RangeSummary, publish_if_due
 from r2_nav.modes import MODES
-from r2_sim.world import ROOMS, SensorSim, World, blocked_move, parse_foot, sensors_to_publish, step_pose
+from r2_sim.world import (ROOMS, DriftingOdom, SensorSim, World, blocked_move, parse_foot, sensors_to_publish,
+                          step_pose)
 
 SCENES = os.path.expanduser("~/.config/ros2d2/scenes")
 NAME = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
@@ -56,9 +58,15 @@ class SimWorld(Node):
         p("scan_step_deg", 1.0)            # 1 deg keeps the Pi easy at 10 Hz
         p("seed", -1)                      # -1 = random
         p("mega_ctl", CTL_FIFO)            # the fake Mega's button FIFO
+        # the wheel odometry's error (/odom and odom -> base_link; /sim/world keeps the true pose): its heading
+        # turns this many degrees per metre driven, and its distance is scaled. 0 and 1: no error at all
+        p("odom_drift_deg_per_m", 0.0)
+        p("odom_scale", 1.0)
         seed = self.get_parameter("seed").value
         self.sim = SensorSim(None if seed < 0 else seed)
         self.world = World.default()
+        self.odom = DriftingOdom(self.world.pose, self.get_parameter("odom_drift_deg_per_m").value,
+                                 self.get_parameter("odom_scale").value)
         default = os.path.join(get_package_share_directory("r2_sensors"), "config", "sensors.yaml")
         self.reloader = Reloader(lambda: config_path(default))
         self.sensors = self.reloader.poll() or {}
@@ -133,6 +141,11 @@ class SimWorld(Node):
             self.error = self._switch(cmd.get("name"), cmd.get("on"))
         else:
             self.error = self.world.apply(cmd)
+        # a new room, a reset or a loaded scene starts the odometry again where R2 is; "place" only
+        # moves it when it has no error (the page's "put R2 here"): with drift it is a kidnap, the
+        # wheels did not see it
+        if op in ("reset", "room", "load") or self.odom.exact:
+            self.odom.reset(self.world.pose)
         if self.error:
             self.get_logger().warning(f"world_cmd {m.data}: {self.error}")
         self._publish_world()
@@ -203,12 +216,13 @@ class SimWorld(Node):
             self.bump = bump
             self._publish_world()
         self.world.pose = list(nxt)
+        self.odom.step(0.0 if bump else v, w, dt)       # stuck against a wall: the feet stall
         stamp = self.get_clock().now().to_msg()
-        self._publish_pose(stamp, v, w)
+        self._publish_pose(stamp, v * self.odom.scale, w)
         self._publish_sensors(stamp)
 
     def _publish_pose(self, stamp, v, w):
-        x, y, th = self.world.pose
+        x, y, th = self.odom.pose
         qz, qw = math.sin(th / 2), math.cos(th / 2)
         o = Odometry()
         o.header.stamp, o.header.frame_id, o.child_frame_id = stamp, "odom", "base_link"

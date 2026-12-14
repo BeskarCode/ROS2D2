@@ -106,11 +106,14 @@ ROOMS = {
                       {"id": 5, "kind": "box", "x": 2.2, "y": 0.4, "w": 0.4, "h": 0.4, "height": 0.9}],
         "pose": (-3.4, 0.0, 0.0),
     },
-    # three rooms: a wall across with a door, and the right half split again with another door
+    # three rooms: a wall across with a door, and the right half split again with another door. Both
+    # doors are 1.4 m: the safety circle needs 1.1 m, and a door just that wide stops R2 whenever its
+    # odometry is a little off. The first is off the middle so the wall splitting the right half does
+    # not end in it (that made two 0.55 m halves: R2 could not get through)
     "rooms": {
         "room": (-4.0, 4.0, -3.0, 3.0),
-        "obstacles": [_wall(1, 0.0, -3.0, 0.0, -0.6), _wall(2, 0.0, 0.6, 0.0, 3.0),
-                      _wall(3, 0.0, 0.0, 1.4, 0.0), _wall(4, 2.6, 0.0, 4.0, 0.0),
+        "obstacles": [_wall(1, 0.0, -3.0, 0.0, 0.5), _wall(2, 0.0, 1.9, 0.0, 3.0),
+                      _wall(3, 0.0, 0.0, 1.3, 0.0), _wall(4, 2.7, 0.0, 4.0, 0.0),
                       {"id": 5, "kind": "box", "x": -2.5, "y": 2.2, "w": 1.0, "h": 0.6, "height": 0.8},
                       {"id": 6, "kind": "box", "x": 3.0, "y": -2.3, "w": 1.2, "h": 0.5, "height": 0.9}]
         + _legs(-2.0, -1.5, 1.0, 0.7, 7),
@@ -364,6 +367,30 @@ def step_pose(pose, v, w, dt):
     x, y, th = pose
     mid = th + w * dt / 2
     return (x + v * dt * math.cos(mid), y + v * dt * math.sin(mid), th + w * dt)
+
+
+class DriftingOdom:
+    """Wheel odometry that is not quite right, as a real droid's: the distance is off by scale and the
+    heading turns drift_deg_per_m degrees for every metre driven. With no drift and scale 1 it is the
+    true pose (step_pose). It only knows what the wheels did: R2 picked up and put down elsewhere
+    (a kidnap) does not move it."""
+
+    def __init__(self, pose, drift_deg_per_m: float = 0.0, scale: float = 1.0):
+        self.pose = tuple(pose)
+        self.drift = math.radians(drift_deg_per_m)
+        self.scale = scale
+
+    @property
+    def exact(self):
+        return self.drift == 0.0 and self.scale == 1.0
+
+    def reset(self, pose):
+        self.pose = tuple(pose)
+
+    def step(self, v: float, w: float, dt: float) -> tuple[float, float, float]:
+        v = v * self.scale
+        self.pose = step_pose(self.pose, v, w + self.drift * abs(v), dt)
+        return self.pose
 
 
 def blocked_move(world, pose):

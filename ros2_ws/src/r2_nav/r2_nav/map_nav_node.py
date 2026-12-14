@@ -281,6 +281,12 @@ class MapNavNode(Node):
             return
         req = self.serialize_req()
         req.filename = map_base(name)
+        try:
+            # slam_toolbox does not make the folder: on a droid with no map yet it failed with 255
+            os.makedirs(os.path.dirname(req.filename), exist_ok=True)
+        except OSError as e:
+            self._note(f"map not saved: {e.strerror}")
+            return
         self.saving = (self._now() + SAVE_TIMEOUT, name, self.serialize_cli.call_async(req))
 
     def _check_save(self, now):

@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from r2_sim.world import SensorSim, World, blocked_move, parse_foot, step_pose
+from r2_sim.world import DriftingOdom, SensorSim, World, blocked_move, parse_foot, step_pose
 from r2_sensors.config import load_sensors
 
 SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
@@ -249,3 +249,31 @@ def test_cached_cast_follows_every_change_of_the_room():
     _same_as_before(w)
     w.obstacles[0]["x"] += 0.3            # changed by hand, as the node's "move" does in place
     _same_as_before(w)
+
+
+def test_drifting_odom_turns_with_distance():
+    o = DriftingOdom((0.0, 0.0, 0.0), drift_deg_per_m=2.0)
+    for _ in range(100):
+        pose = o.step(0.1, 0.0, 0.1)          # 1 m straight
+    assert math.degrees(pose[2]) == pytest.approx(2.0, abs=0.05)
+
+
+def test_no_drift_is_the_true_pose():
+    o = DriftingOdom((0.0, 0.0, 0.0))
+    assert o.step(0.2, 0.1, 0.5) == pytest.approx(step_pose((0, 0, 0), 0.2, 0.1, 0.5))
+
+
+def test_every_room_of_rooms_can_be_reached_from_the_start():
+    from collections import deque
+    w = World.preset("rooms")
+    step = 0.05
+    start = (round(w.pose[0] / step), round(w.pose[1] / step))
+    seen, todo = {start}, deque([start])
+    while todo:
+        i, j = todo.popleft()
+        for n in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if n not in seen and not blocked_move(w, (n[0] * step, n[1] * step, 0.0)):
+                seen.add(n)
+                todo.append(n)
+    for x, y in ((-1.0, 0.0), (2.5, 1.5), (2.0, -1.5)):     # left, top right, bottom right
+        assert (round(x / step), round(y / step)) in seen
