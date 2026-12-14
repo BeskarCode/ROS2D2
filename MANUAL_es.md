@@ -84,7 +84,7 @@ lista la sigue, como `tail -f`; si subes para leer algo se queda quieta hasta qu
 
 ## Navigation
 
-Nav2 (la pila de navegación opcional) es solo para la Pi 5 y el simulador. En una Pi 4 su control se queda a la vista, apagado, con el motivo al lado (*needs Raspberry Pi 5*); todo lo demás funciona igual en cualquier Pi.
+Nav2 (la pila de navegación opcional) es solo para la Pi 5 y el simulador. Todavía no está en la consola; cuando llegue necesitará una Raspberry Pi 5. Mientras tanto la píldora de la cabecera te dice en qué ordenador corre R2, y todo lo demás funciona igual en cualquier Pi.
 
 ![La página Navigation: mapa, R2 en 3D y lecturas](media/console-navigation-modes.gif)
 
@@ -285,8 +285,8 @@ sus acciones y encender sus modos. Conéctate a la WiFi de R2 (`R2D2`) y abre
 **Compartir → Añadir a pantalla de inicio** la deja como una app, a pantalla completa y con su icono;
 en Android funciona igual.
 
-La cabecera muestra tres pastillas, como en el escritorio: **REAL DROID** o **SIMULATION** (se lo
-pregunta a la Pi cada 10 segundos), **ROS** y **Mega**. Puedes hacer zoom con dos dedos en la página;
+La cabecera muestra cuatro pastillas, como en el escritorio: **REAL DROID** o **SIMULATION** (se lo
+pregunta a la Pi cada 10 segundos), el perfil del hardware (**Pi 4**, **Pi 5 8 GB** o **Simulation**), **ROS** y **Mega**. Puedes hacer zoom con dos dedos en la página;
 los sticks, los botones del Nav y STOP ignoran el pellizco y el doble toque para que un zoom nunca
 estorbe al conducir.
 

@@ -82,7 +82,7 @@ the list follows it, like `tail -f`; scroll up to read and it stays put until yo
 
 ## Navigation
 
-Nav2 (the optional navigation stack) is only for the Pi 5 and the simulation. On a Pi 4 its control stays in view, switched off, with the reason next to it (*needs Raspberry Pi 5*); everything else works the same on every Pi.
+Nav2 (the optional navigation stack) is only for the Pi 5 and the simulation. It is not in the console yet; when it arrives it will need a Raspberry Pi 5. Meanwhile the header pill shows which computer R2 runs on, and everything else works the same on every Pi.
 
 ![The Navigation page: map, R2 in 3D and readings](media/console-navigation-modes.gif)
 
@@ -276,8 +276,8 @@ and switch its modes. Join R2's WiFi (`R2D2`) and open **`http://10.42.0.1:8080/
 link in Setup → Modes). On the iPhone, Safari's **Share → Add to Home Screen** makes it an app, full
 screen and with its icon; it works the same on Android.
 
-The header shows three pills, as on the desktop: **REAL DROID** or **SIMULATION** (it asks the Pi every
-10 seconds), **ROS** and **Mega**. You can pinch to zoom the page; the sticks, the Nav buttons and
+The header shows four pills, as on the desktop: **REAL DROID** or **SIMULATION** (it asks the Pi every
+10 seconds), the hardware profile (**Pi 4**, **Pi 5 8 GB** or **Simulation**), **ROS** and **Mega**. You can pinch to zoom the page; the sticks, the Nav buttons and
 STOP ignore pinch and double-tap so a zoom never gets in the way of driving.
 
 - **Drive**: the foot stick on the left, the dome's on the right, each with its Nav's buttons (L1, L2,
