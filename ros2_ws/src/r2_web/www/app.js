@@ -9,6 +9,7 @@ import { onSaveKey } from './savekey.js';
 import { RoomEnvironment } from './vendor/environments/RoomEnvironment.js';
 import { MODELS, loadModel } from './models.js';
 import { applyPixelRatio, renderSettings } from './hardware.js';
+import { easeDome } from './domeanim.js';
 import { createModePick } from './modepick.js';
 import { CAMERA_COLOURS, hexNumber } from './palette.js';
 import { advertise, call, connect, publish, setParam, subscribe, unsubscribe } from './rosbridge.js';
@@ -25,6 +26,14 @@ const TRACKER = '/dome_tracker';
 // ---------- node parameters, changed live through rosbridge ----------
 // The cameras the tracker follows, left to right: { name, yaw, hfov, width, frames, latest, tile }
 let cams = [];
+let aimDirty = true;
+const boxObserver = new ResizeObserver((entries) => {
+  for (const e of entries) {
+    const c = cams.find((x) => x.tile && x.tile.contains(e.target));
+    if (c) measureBox(c);
+  }
+});
+
 const detector = (c) => `/cameras/${c.name}/face_detector`;
 
 // kind 'bool' | 'double': the ROS type, so a whole number typed in the rate box stays a double
@@ -62,7 +71,7 @@ function readParams() {
 
 // the tracker turns a simulated dome (its Simulate box): the aim marks show, and the header says so
 let domeSimulated = false;
-function showSim(on) { domeSimulated = on; setStatus({ simdome: on }); }
+function showSim(on) { domeSimulated = on; aimDirty = true; setStatus({ simdome: on }); }
 
 // The mode the controller switched on (/r2/mode from the Mega bridge, latched; "" = none): it picks
 // each tile's picture (the mode pill itself is in the shared status bar, statusbar.js)
@@ -138,6 +147,10 @@ function setCameras(list) {
     c.tile.innerHTML = '<img alt=""><div class="offline">OFFLINE</div><div class="num"></div><div class="aim"><span>simulated dome</span></div>';
     c.tile.querySelector('.num').textContent = i + 1;
     box.append(c.tile);
+    const img = c.tile.querySelector('img');
+    img.addEventListener('load', () => measureBox(c));
+    boxObserver.observe(img);
+    measureBox(c);
     // One faces message per picture the detector handled: it only counts the detector's fps
     // (whether the camera is alive comes from camera_info, below)
     c.onFaces = (m) => {
@@ -204,6 +217,7 @@ function addFans() {
 $('showfov').addEventListener('change', () => {
   const f = current && current.dome.getObjectByName('fans');
   if (f) f.visible = $('showfov').checked;
+  needsRender = true;
 });
 setInterval(() => {
   $('fps').textContent = fpsText(cams.map((c) => c.frames));
@@ -325,8 +339,10 @@ $('zero').addEventListener('click', () => publish('/dome/angle_reset', 'std_msgs
 
 // ---------- 3D view ----------
 const canvas = $('view3d');
+// The 3D view is drawn only when something changed: the dome turning, the camera orbiting, the size, a model
+let needsRender = true;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: renderSettings(undefined).antialias, alpha: true });
-applyPixelRatio(renderer);   // antialias is fixed at creation
+applyPixelRatio(renderer, () => { needsRender = true; });   // antialias is fixed at creation
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
 camera.position.set(4.2, 4.6, 6.4);
@@ -362,6 +378,7 @@ async function showModel(key) {
     if (current) scene.remove(current.root);
     current = next;
     scene.add(current.root);
+    needsRender = true;
     $('credit').innerHTML = MODELS[key].credit ? 'Model: ' + MODELS[key].credit : '';
     addFans();
     savePref('model', key);
@@ -387,6 +404,7 @@ function showTune() {
   }
   $('t-out').textContent = `domeFrom: ${tv.split.toFixed(3)}, pitch: ${tv.pitch.toFixed(1)}, roll: ${tv.roll.toFixed(1)}`;
   tuneTurn = tv.turn;
+  needsRender = true;
 }
 function setCut(vals) { Object.assign(tv, vals); showTune(); }
 function modelCut() {
@@ -435,8 +453,9 @@ if (params.has('tune')) {
   $('t-plane').addEventListener('change', () => {
     const m = current && current.root.getObjectByName('cutMarker');
     if (m) m.visible = $('t-plane').checked;
+    needsRender = true;
   });
-  $('t-hide').addEventListener('change', () => { if (current) current.dome.visible = !$('t-hide').checked; });
+  $('t-hide').addEventListener('change', () => { if (current) current.dome.visible = !$('t-hide').checked; needsRender = true; });
   showTune();
 }
 // The cut drawn on the model: a see-through magenta disc on the plane, with a bright rim
@@ -470,6 +489,7 @@ async function recut() {
   if (current) scene.remove(current.root);
   current = next;
   scene.add(current.root);
+  needsRender = true;
   decorate();
   addFans();
 }
@@ -507,16 +527,25 @@ function resize() {
     camera.updateProjectionMatrix();
   }
 }
+controls.addEventListener('change', () => { needsRender = true; });
+new ResizeObserver(() => { needsRender = true; }).observe(canvas);
+
+// Size of each camera picture (c.box), kept by a ResizeObserver and the first load: placeAim runs
+// only when this, the dome angle or the simulated flag changes
+function measureBox(c) {
+  const img = c.tile.querySelector('img');
+  const ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 4 / 3;
+  c.box = { bw: img.clientWidth, bh: img.clientHeight, ratio };
+  aimDirty = true;
+}
 
 // The picture is letterboxed inside its box (object-fit: contain): put the line on the picture itself
 function placeAim() {
   for (const c of cams) {
     const aim = c.tile.querySelector('.aim');
     const frac = 0.5 + (angleDeg - c.yaw) / c.hfov;      // where the simulated dome looks, in this picture
-    if (!domeSimulated || frac < 0 || frac > 1) { aim.style.display = 'none'; continue; }
-    const img = c.tile.querySelector('img');
-    const bw = img.clientWidth, bh = img.clientHeight;
-    const ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 4 / 3;
+    if (!domeSimulated || frac < 0 || frac > 1 || !c.box) { aim.style.display = 'none'; continue; }
+    const { bw, bh, ratio } = c.box;
     const w = Math.min(bw, bh * ratio);
     aim.style.display = 'block';
     aim.style.left = ((bw - w) / 2 + frac * w) + 'px';
@@ -524,20 +553,29 @@ function placeAim() {
 }
 
 let shown = 0;
+let angleShown = null;
 function frame() {
   // + = right. Ease towards the latest estimate: it arrives ~15 times a second
-  let diff = ((angleDeg - shown + 540) % 360) - 180;
-  shown += diff * 0.35;
-  // ?turn=90 holds the dome at that angle, to check where a new model is cut
-  const turn = tuneTurn ?? (params.has('turn') ? Number(params.get('turn')) : null);
-  if (current) current.dome.rotation.y = -THREE.MathUtils.degToRad(turn ?? shown);
-  $('angle').textContent = `${angleDeg >= 0 ? '+' : ''}${angleDeg.toFixed(0)}°`;
+  const eased = easeDome(shown, angleDeg);
+  shown = eased.shown;
+  if (eased.moving) needsRender = true;
+  if (angleDeg !== angleShown) {
+    angleShown = angleDeg;
+    $('angle').textContent = `${angleDeg >= 0 ? '+' : ''}${angleDeg.toFixed(0)}°`;
+    aimDirty = true;
+  }
   // Where the simulated dome looks, on the (fixed) camera picture
-  placeAim();
+  if (aimDirty) { aimDirty = false; placeAim(); }
 
-  resize();
   controls.update();
-  renderer.render(scene, camera);
+  if (needsRender) {
+    needsRender = false;
+    resize();
+    // ?turn=90 holds the dome at that angle, to check where a new model is cut
+    const turn = tuneTurn ?? (params.has('turn') ? Number(params.get('turn')) : null);
+    if (current) current.dome.rotation.y = -THREE.MathUtils.degToRad(turn ?? shown);
+    renderer.render(scene, camera);
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

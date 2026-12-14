@@ -37,8 +37,8 @@ export function setHardware(hw) { current = hw; watchers.forEach((f) => f(hw)); 
 export function onHardware(fn) { watchers.push(fn); if (current) fn(current); }
 
 /** Sets a renderer's pixel ratio from the profile (now, and when it arrives). Antialias is fixed at creation. */
-export function applyPixelRatio(renderer) {
-  const set = (q) => renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(q).pixelRatioMax));
+export function applyPixelRatio(renderer, onChange = () => {}) {
+  const set = (q) => { renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(q).pixelRatioMax)); onChange(); };
   set(undefined);
   onHardware((hw) => set(hw.caps.web_3d_quality));
 }
