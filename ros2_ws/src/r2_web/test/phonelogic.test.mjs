@@ -64,3 +64,9 @@ test('the phone gets sim from the API, not from /sim/world', () => {
   assert.doesNotMatch(src('phone.js'), /\/sim\/world/);
   assert.match(src('phone.js'), /api\/system\/mode/);
 });
+test('the phone reads the hardware profile and gives it to its pills', () => {
+  const js = src('phone.js');
+  assert.match(js, /parseHardware\(\(await getJson\(HARDWARE_URL\)\)\.data\)/);
+  assert.match(js, /phonePills\(\{[^}]*hw: hwProfile/);
+  assert.equal(phonePills({ run: 'real', hw: 'pi4', ros: true, mega: true }, 0)[1].text, 'Pi 4');
+});

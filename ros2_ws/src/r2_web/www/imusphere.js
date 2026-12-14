@@ -5,7 +5,7 @@
 // yellow one is the acceleration without gravity (what moves R2). Drag to look from another side.
 // It draws only when told (set, drag, resize): nothing runs while the tab is hidden.
 import * as THREE from 'three';
-import { onHardware, renderSettings } from './hardware.js';
+import { applyPixelRatio, renderSettings } from './hardware.js';
 
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
 
@@ -30,8 +30,7 @@ function skyTexture() {
 
 export function createImuSphere(el) {
   const renderer = new THREE.WebGLRenderer({ antialias: renderSettings(undefined).antialias, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(undefined).pixelRatioMax));
-  onHardware((hw) => renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(hw.caps.web_3d_quality).pixelRatioMax)));   // antialias is fixed at creation
+  applyPixelRatio(renderer);   // antialias is fixed at creation
   el.append(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);

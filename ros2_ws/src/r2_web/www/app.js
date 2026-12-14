@@ -8,7 +8,7 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { onSaveKey } from './savekey.js';
 import { RoomEnvironment } from './vendor/environments/RoomEnvironment.js';
 import { MODELS, loadModel } from './models.js';
-import { onHardware, renderSettings } from './hardware.js';
+import { applyPixelRatio, renderSettings } from './hardware.js';
 import { createModePick } from './modepick.js';
 import { CAMERA_COLOURS, hexNumber } from './palette.js';
 import { advertise, call, connect, publish, setParam, subscribe, unsubscribe } from './rosbridge.js';
@@ -326,8 +326,7 @@ $('zero').addEventListener('click', () => publish('/dome/angle_reset', 'std_msgs
 // ---------- 3D view ----------
 const canvas = $('view3d');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: renderSettings(undefined).antialias, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(undefined).pixelRatioMax));
-onHardware((hw) => renderer.setPixelRatio(Math.min(devicePixelRatio, renderSettings(hw.caps.web_3d_quality).pixelRatioMax)));   // antialias is fixed at creation
+applyPixelRatio(renderer);   // antialias is fixed at creation
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
 camera.position.set(4.2, 4.6, 6.4);

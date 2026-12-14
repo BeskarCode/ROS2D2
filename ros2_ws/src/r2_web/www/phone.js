@@ -8,6 +8,7 @@
 // press their combination, as a controller would: the Pi never switches a mode on by itself.
 import { $ } from './dom.js';
 import { getJson, postJson } from './api.js';
+import { HARDWARE_URL, parseHardware } from './hardware.js';
 import { createPadLink } from './padlink.js';
 import { maskOf } from './padlogic.js';
 import { actionGrid, modeButtons, phonePills, stickValue } from './phonelogic.js';
@@ -18,7 +19,7 @@ import { toast } from './savekey.js';
 
 const link = createPadLink();
 let remote = { stick_limit_pct: 20, guest: false, favorites: [] };
-let modes = {}, runMode = null, sim = false, mode = '', auto = false, track = false, heartAt = 0;
+let modes = {}, hwProfile = null, runMode = null, sim = false, mode = '', auto = false, track = false, heartAt = 0;
 
 // ---------- tabs ----------
 let tab = 'drive';
@@ -216,7 +217,7 @@ $('ph-stop').addEventListener('click', async () => {
 function showStatus() {
   const p = link.pads();
   const rosOk = Date.now() - heartAt < 3000;
-  $('ph-pills').replaceChildren(...phonePills({ run: runMode, ros: rosOk, mega: !!p.mega }, Date.now()).map((q) => {
+  $('ph-pills').replaceChildren(...phonePills({ run: runMode, hw: hwProfile, ros: rosOk, mega: !!p.mega }, Date.now()).map((q) => {
     const el = document.createElement('span');
     el.className = `pill ${q.cls}`;
     el.title = q.title || '';
@@ -240,6 +241,10 @@ setInterval(showStatus, 1000);
 // ---------- loading ----------
 // real droid or simulation, from the API (the Go-to-a-point button is for the simulation only)
 async function loadRun() {
+  if (!hwProfile) {                                // the hardware profile: once, asked again with this poll until it answers
+    hwProfile = parseHardware((await getJson(HARDWARE_URL)).data).profile;
+    if (hwProfile) showStatus();
+  }
   const m = (await getJson('api/system/mode')).data;
   const now = m && m.mode ? m.mode : null;       // no answer: not known yet
   if (now !== runMode) { runMode = now; sim = runMode === 'sim'; renderModes(); showStatus(); }
