@@ -56,7 +56,6 @@ from r2_sensors.latest import Latest
 
 TICK_S = 0.2          # 5 Hz
 MATCH_S = 0.5         # scan-to-map match at 2 Hz
-MATCH_TOL_M = 0.10    # m a scan point may be off a wall and still match it
 ODOM_STALE = 0.5      # s: an older /odom is no pose
 SAVE_TIMEOUT = 5.0    # s for serialize_map to answer
 NOTE_S = 10.0         # s a command's result stays in why
@@ -93,11 +92,6 @@ def match_range(caps):
     """m of scan matched against the map: slam's max_laser_range on this hardware (what the map holds;
     farther walls are not in it and would count as misses)."""
     return float(caps.get("slam_max_laser_range", _DEFAULT_MAX_LASER_RANGE))
-
-
-def match_tol_cells(resolution):
-    """MATCH_TOL_M in cells of a map of this resolution (at least one)."""
-    return max(1, math.ceil(MATCH_TOL_M / resolution - 1e-9))
 
 
 def map_cfg(block, caps, goal_tolerance=DEFAULTS["goal_tolerance"]):
@@ -349,8 +343,7 @@ class MapNavNode(Node):
         s = deserialize_message(self.scan_raw, LaserScan)
         self.scan_raw = None
         pts = scan_points(s.ranges, s.angle_min, s.angle_increment, s.range_min, s.range_max, *lidar_pose(self.lidar))
-        self.match = match_ratio(self.grid, pose, pts, tol_cells=match_tol_cells(self.grid.resolution),
-                                 max_range=self.match_range)
+        self.match = match_ratio(self.grid, pose, pts, max_range=self.match_range)
         self.watch.on_match(now, self.match)
 
     def _tick(self):

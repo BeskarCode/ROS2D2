@@ -433,9 +433,3 @@ def test_the_match_follows_the_profile_slam_range():
     assert match_range(capabilities("pi5_8gb")) == 8.0
     assert match_range({}) == 6.0                                      # unknown hardware: the Pi 4's
 
-
-def test_the_match_tolerance_is_in_metres():
-    from r2_nav.map_nav_node import match_tol_cells
-    assert match_tol_cells(0.10) == 1                                  # Pi 4 maps: 10 cm, as before
-    assert match_tol_cells(0.05) == 2                                  # Pi 5 and the sim: 10 cm too
-    assert match_tol_cells(0.30) == 1                                  # never under one cell
