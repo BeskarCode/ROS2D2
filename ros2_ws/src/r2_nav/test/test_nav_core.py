@@ -1188,3 +1188,30 @@ def test_nav2_request_stops_on_a_lost_sensor_and_without_auto():
     n = nav2(); n.set_velocity_request(0.0, 0.2, 0.0)
     assert n.step(0.05, (0, 0, 0), [], clear_ranges(), True, lost=["tof_front"]).state == "sensor lost"
     assert n.step(0.1, (0, 0, 0), [], clear_ranges(), False).state == "manual"
+
+
+def test_a_cancel_holds_against_nav2_requests():
+    n = nav2(); n.set_velocity_request(0.0, 0.2, 0.0)
+    assert n.step(0.05, (0, 0, 0), [], clear_ranges(), True).v > 0
+    n.cancel_by_user()
+    for k in range(1, 6):                                       # Nav2 keeps publishing until its goal is cancelled
+        n.set_velocity_request(0.05 + 0.1 * k, 0.2, 0.0)
+        d = n.step(0.06 + 0.1 * k, (0, 0, 0), [], clear_ranges(), True)
+        assert d.v == 0 and n.goal_source != "nav2"
+    n.allow_plan_goals()                                        # a new map goal / route / mode lifts it
+    n.set_velocity_request(0.7, 0.2, 0.0)
+    assert n.step(0.75, (0, 0, 0), [], clear_ranges(), True).v > 0
+
+
+def test_a_give_up_holds_against_nav2_requests():
+    n = nav2(); n.wandering = True; n.wander_give_ups = 3; n.steer(0.0, False)   # Patrol boxed in for good
+    n.set_velocity_request(0.0, 0.2, 0.0)
+    d = n.step(0.05, (0, 0, 0), [], clear_ranges(), True)
+    assert d.v == 0 and d.state == "gave up" and n.gave_up and n.goal_source != "nav2"
+
+
+@pytest.mark.parametrize("v", [-5.0, -0.3])                     # BackUp asking faster than the light tier backs up
+def test_nav2_backup_is_clipped_at_reverse_speed(v):
+    n = nav2(); n.set_velocity_request(0.0, v, 0.0)
+    d = n.step(0.05, (0, 0, 0), [], clear_ranges(), True)
+    assert d.v == pytest.approx(-cfg()["reverse_speed"])

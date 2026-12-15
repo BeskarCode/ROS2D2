@@ -763,11 +763,12 @@ class Navigator:
     def set_velocity_request(self, now, v, w):
         """Nav2's velocity (/nav2/cmd_vel), only while request_allowed: then it drives, through the
         same safety as the rest (_step_nav2). Otherwise ignored: a stray Nav2 command never takes over
-        Go forward, Free roam or follow."""
-        if not self.request_allowed:
+        Go forward, Free roam or follow. Refused too while a cancel or a give-up holds (plan_blocked,
+        gave_up): only what lifts them on the light tier (a new goal, route or mode) lets Nav2 drive again."""
+        if not self.request_allowed or self.plan_blocked or self.gave_up:
             return
         if self.goal_source != "nav2":
-            self.goal, self.forward_th, self.gave_up, self.tries = None, None, None, 0
+            self.goal, self.forward_th, self.tries = None, None, 0
             self._reset_try_state()
             self.goal_source = "nav2"
         self.request = (now, v, w)
@@ -1095,15 +1096,15 @@ class Navigator:
             return d
         wm, vmax = self._limits()
         w = max(-wm, min(wm, w))
-        v = max(-vmax, min(vmax, v))
+        v = max(-cfg["reverse_speed"], min(vmax, v))   # backing up no faster than the light tier does
         pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d, pose)
         R = cfg["safety_radius"]
         clear = clearance(pts, 0.0, cfg["half_width"])
-        why = "following Nav2"
+        state, why = "nav2", "following Nav2"
         if v > 0:
             intruder = inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"])
             if too_close is not None or intruder is not None or clear < R + self.brake:
-                v, d.hard_stop = 0.0, True
+                v, d.hard_stop, state = 0.0, True, "stop"
                 if too_close is not None:
                     why = f"STOP: {too_close}{': ' + floor_why if floor_why else ''} (Nav2 asked to go ahead)"
                 else:
@@ -1113,11 +1114,11 @@ class Navigator:
             d.why = "Nav2 asked to turn: no room to turn"
             return d
         if v < 0 and not self._rear_free(pts, ranges, stops):
-            v, d.hard_stop = 0.0, True
+            v, d.hard_stop, state = 0.0, True, "stop"
             why = "STOP: no free view behind (Nav2 asked to back up)"
         if v > 0:
             v = min(v, vmax * max(0.0, min(1.0, (clear - R) / cfg["slow_from"])))
-        d.v, d.w, d.state, d.why = v, w, "nav2", why
+        d.v, d.w, d.state, d.why = v, w, state, why
         return d
 
     def step(self, now, pose, scan_xy, ranges, auto_on, speed=0.0, lost=()):

@@ -29,7 +29,7 @@ through the same safety as everything else; this node stays the only way from Na
   out  /nav/state         std_msgs/String            JSON for the web console (see nav_core.state_json), at most 10 Hz
 
 Parameters: every key of nav.yaml (sounds as sounds.<event>), changeable live; `config`; `nav2_twist_stamped`
-(the launch sets it from nav2_plan.twist_stamped: the type Nav2 publishes on this distro).
+(the launch sets it from nav2_plan.twist_stamped: the type Nav2 publishes on this distro; read at startup only).
 
     ros2 run r2_nav navigator
 """
