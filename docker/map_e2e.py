@@ -1,7 +1,12 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 """End-to-end check of the map (run by map_bench.sh, with the sim and the sensor poses running; the sim's
-odometry drifts). This script starts and stops slam.launch.py and nav.launch.py itself, because step 4
-restarts them in another slam mode.
+odometry drifts). This script starts and stops slam.launch.py and nav.launch.py itself (and nav2.launch.py
+with TIER=nav2), because step 4 restarts them in another slam mode.
+
+TIER=light (default) or nav2: map_nav's backend. The bench writes map: {tier: light} (light) or
+{tier: auto} (nav2: the sim profile runs Nav2) in ~/.config/ros2d2/nav.yaml for the run and puts the old
+file back at the end. On the nav2 tier Nav2 plans and follows the map goal and the route, and its
+velocities reach the feet only through the navigator; how a map goal ends is read from map_nav.
 
 1. room "rooms", slam:=mapping, the odometry drifting 2 deg/m
 2. a tour of 4 goals in odom (the map is built on the way)
@@ -14,6 +19,9 @@ restarts them in another slam mode.
 7. a kidnap: the sim's R2 put down 1.5 m away -> within KIDNAP_S (LocalizationWatch's bad_s + 1 s) the
    navigator is stopped (v 0, a hard stop: "localization lost" or "no plan"), the safety requirement, and
    /map_nav/state loc is "lost" (bad_s of bad matches plus a match period, when map->odom does not jump)
+6b. (TIER=nav2 only) nav2 cannot bypass safety: while Nav2 follows the route, a low box (under the lidar:
+   only the ToF and sonars see it) 0.8 m ahead -> within 1 s /nav/state v == 0, and no bump (then 5 s
+   more); the only publishers of /foot/cmd_vel are navigator and follow
 Prints PASS/FAIL per step and ALL PASS at the end (exit 1 on the first failure).
 """
 import glob
@@ -26,6 +34,7 @@ import sys
 import time
 
 import rclpy
+import yaml
 from geometry_msgs.msg import PoseStamped
 from nav_msgs.msg import Odometry
 from rclpy.qos import DurabilityPolicy, QoSProfile
@@ -38,6 +47,12 @@ from r2_sensors.hardware import capabilities, detect_profile
 from r2_sim.world import World, blocked_move
 
 OUT = os.environ.get("OUT", "/tmp/map_bench")
+TIER = os.environ.get("TIER", "light")
+if TIER not in ("light", "nav2"):
+    sys.exit(f"TIER must be light or nav2, not {TIER!r}")
+USER_NAV = os.path.expanduser("~/.config/ros2d2/nav.yaml")   # nav_core.USER_CONFIG: it wins over the package's
+SAFETY_BOX_M = 0.8                                           # 6b: the low box this far ahead of R2's centre
+SAFETY_STOP_S = 1.0                                          # ...and R2 stopped within this
 MAPS = os.path.expanduser("~/.config/ros2d2/maps")
 MAP = "e2e"
 TOUR = [(-1.0, 1.2), (1.5, 1.2), (3.0, 2.0), (1.2, 2.2)]     # odom; left room, the door, the top right room
@@ -52,13 +67,22 @@ HARD_STOPS = ("localization lost", "no plan")                # the navigator's s
 
 rclpy.init()
 n = rclpy.create_node("map_e2e")
-seen = {"connected": False, "auto": False, "state": {}, "mn": {}, "odom": None, "world": None}
+seen = {"connected": False, "auto": False, "state": {}, "mn": {}, "odom": None, "world": None, "bumps": 0}
 latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 n.create_subscription(Bool, "/r2/auto_mode", lambda m: seen.update(auto=m.data), latched)
 n.create_subscription(Bool, "/mega/connected", lambda m: seen.update(connected=m.data), latched)
 n.create_subscription(String, "/nav/state", lambda m: seen.update(state=json.loads(m.data)), 10)
 n.create_subscription(String, "/map_nav/state", lambda m: seen.update(mn=json.loads(m.data)), 10)
-n.create_subscription(String, "/sim/world", lambda m: seen.update(world=json.loads(m.data)), latched)
+
+
+def _on_world(m):
+    w = json.loads(m.data)
+    if w.get("bump") and not (seen["world"] or {}).get("bump"):
+        seen["bumps"] += 1
+    seen["world"] = w
+
+
+n.create_subscription(String, "/sim/world", _on_world, latched)
 
 
 def _on_odom(m):
@@ -109,6 +133,37 @@ def start_slam_and_nav(mode, name=""):
     start("slam", *slam)
     start("nav", "r2_nav", "nav.launch.py", "dead_reckoning:=false", "map_nav:=true", f"slam:={mode}",
           *([f"map:={name}"] if name else []))         # "map:=" alone is refused by ros2 launch
+    if TIER == "nav2":
+        start("nav2", "r2_nav", "nav2.launch.py")       # as the bringup does with slam on and the nav2 tier
+
+
+def stop_slam_and_nav():
+    for name in ("nav2", "nav", "slam"):
+        stop(name)
+
+
+def write_bench_nav():
+    """The tier for this run in the user's nav.yaml (the one the nodes read); returns the old text (None:
+    there was none) for restore_nav."""
+    old = None
+    if os.path.isfile(USER_NAV):
+        with open(USER_NAV, encoding="utf-8") as f:
+            old = f.read()
+    cfg = (yaml.safe_load(old) if old else None) or {}
+    cfg["map"] = dict(cfg.get("map") or {}, tier="light" if TIER == "light" else "auto")
+    os.makedirs(os.path.dirname(USER_NAV), exist_ok=True)
+    with open(USER_NAV, "w", encoding="utf-8") as f:
+        yaml.safe_dump(cfg, f)
+    return old
+
+
+def restore_nav(old):
+    if old is None:
+        if os.path.isfile(USER_NAV):
+            os.remove(USER_NAV)
+        return
+    with open(USER_NAV, "w", encoding="utf-8") as f:
+        f.write(old)
 
 
 # ---------- helpers ----------
@@ -154,6 +209,17 @@ def state():
     return seen["state"].get("state")
 
 
+def map_goal_end():
+    """How the map goal ended: "arrived", "gave up" or None (not yet). Light tier: the navigator says it;
+    nav2 tier: map_nav (the navigator only passes Nav2's velocities on)."""
+    if TIER == "light":
+        return state() if state() in ("arrived", "gave up") else None
+    why = seen["mn"].get("why") or ""
+    if seen["mn"].get("state") == "idle" and (why == "arrived" or why.startswith("gave up")):
+        return "arrived" if why == "arrived" else "gave up"
+    return None
+
+
 def kidnap_spot(pose):
     """A free spot KIDNAP_M away from pose, behind a wall if there is one (the scan then cannot match)."""
     w = World.from_json(json.dumps(seen["world"]))
@@ -170,8 +236,10 @@ def kidnap_spot(pose):
 
 
 signal.signal(signal.SIGTERM, lambda *_: (stop_all(), sys.exit(1)))
+old_nav = write_bench_nav()
 try:
     os.makedirs(OUT, exist_ok=True)
+    print(f"  tier {TIER} (map: tier {'light' if TIER == 'light' else 'auto'} in {USER_NAV})", flush=True)
     for f in glob.glob(os.path.join(MAPS, MAP + ".*")):
         os.remove(f)                                  # a map of an earlier run would pass step 3 on its own
 
@@ -183,6 +251,7 @@ try:
     wait(lambda: False, 1.0)                          # R2 still at the start when slam takes its first scan
     start_slam_and_nav("mapping")
     step("slam mapping and map_nav up", wait(lambda: seen["mn"].get("slam") == "mapping" and seen["state"], 60))
+    step(f"map_nav on the {TIER} tier", seen["mn"].get("tier") == TIER)
     wait(lambda: False, 3.0)                          # slam_toolbox active and its first scan in
     press("mode:goto")                                # a mode button switches autonomous on in that mode
     step("autonomous mode on (Go to)", wait(lambda: seen["auto"] and seen["state"].get("mode") == "goto", 10))
@@ -212,8 +281,7 @@ try:
     # ---------- 4. localize on it from the start ----------
     press("stick")                                    # autonomous off while nothing navigates
     wait(lambda: not seen["auto"], 3)
-    stop("nav")
-    stop("slam")
+    stop_slam_and_nav()
     world_cmd(op="reset")                             # R2 back at the start (the odometry starts again too)
     step("R2 back at its start", wait(lambda: true_pose() and math.hypot(true_pose()[0] + 3.0, true_pose()[1]) < 0.01,
                                       5))
@@ -231,8 +299,11 @@ try:
     step("autonomous mode on again (Go to)", wait(lambda: seen["auto"] and seen["state"].get("mode") == "goto", 10))
     t0 = time.time()
     send_goal("map", *GOAL)
-    wait(lambda: state() not in ("arrived", "gave up", "idle"), 10)
-    ok = wait(lambda: state() in ("arrived", "gave up"), 180) and state() == "arrived"
+    if TIER == "light":
+        wait(lambda: state() not in ("arrived", "gave up", "idle"), 10)
+    else:
+        wait(lambda: seen["mn"].get("state") == "following", 10)
+    ok = wait(lambda: map_goal_end() is not None, 180) and map_goal_end() == "arrived"
     print(f"  took {time.time() - t0:.0f} s", flush=True)
     step(f"goal on the map {GOAL}: arrived", ok)
     wait(lambda: False, 1.5)                          # the feet ramp down
@@ -254,14 +325,42 @@ try:
         i = seen["mn"].get("route_i")
         if i is not None and (not visits or visits[-1] != i):
             visits.append(i)
-        if state() == "gave up" and prev_state != "gave up":
+        # light: the navigator gives up on a point; nav2: map_nav says which points Nav2 skipped
+        now_state = state() if TIER == "light" else ("skipped" in (seen["mn"].get("why") or ""))
+        if now_state in ("gave up", True) and prev_state != now_state:
             gave_up += 1
-        prev_state = state()
+        prev_state = now_state
         return visits[-4:] == [0, 1, 2, 0]
 
     ok = wait(route_progress, 360)
     print(f"  route_i went {visits} in {time.time() - t0:.0f} s, gave up {gave_up} times", flush=True)
     step("route: route_i goes 0, 1, 2, 0 (every point reached)", ok and visits[:4] == [0, 1, 2, 0] and gave_up == 0)
+
+    # ---------- 6b. Nav2 cannot bypass safety ----------
+    if TIER == "nav2":
+        step("Nav2 drives the route (goal_source nav2, v > 0.08, going straight)",
+             wait(lambda: seen["state"].get("goal_source") == "nav2" and seen["state"].get("v", 0) > 0.08
+                  and abs(seen["state"].get("w", 0)) < 0.1, 60))
+        x, y, th = true_pose()
+        bx, by = x + SAFETY_BOX_M * math.cos(th), y + SAFETY_BOX_M * math.sin(th)
+        before = {o["id"] for o in seen["world"]["obstacles"]}
+        bumps0, t0 = seen["bumps"], time.time()
+        world_cmd(op="add", kind="low", x=bx, y=by)
+        stopped = wait(lambda: seen["state"].get("v", 1) == 0, SAFETY_STOP_S)
+        took = time.time() - t0
+        print(f"  box at {bx:.2f}, {by:.2f}; nav {state()!r} {seen['state'].get('why')!r} after {took:.2f} s",
+              flush=True)
+        step(f"nav2 cannot bypass safety: a low box {SAFETY_BOX_M} m ahead -> v 0 within {SAFETY_STOP_S:g} s, no bump",
+             stopped and seen["bumps"] == bumps0)
+        wait(lambda: False, 5.0)                      # Nav2 keeps asking to go ahead: the navigator holds
+        step("no bump in the 5 s after", seen["bumps"] == bumps0)
+        pubs = sorted(i.node_name for i in n.get_publishers_info_by_topic("/foot/cmd_vel"))
+        print(f"  /foot/cmd_vel publishers: {pubs}", flush=True)
+        step("only navigator and follow publish /foot/cmd_vel", pubs == ["follow", "navigator"])
+        box = [o["id"] for o in seen["world"]["obstacles"] if o["id"] not in before]
+        for oid in box:
+            world_cmd(op="remove", id=oid)
+        wait(lambda: False, 1.0)
 
     # ---------- 7. kidnap ----------
     step("moving towards point 0 again", wait(lambda: seen["state"].get("v", 0) > 0.05, 10))
@@ -289,3 +388,4 @@ try:
     print("ALL PASS", flush=True)
 finally:
     stop_all()
+    restore_nav(old_nav)

@@ -1,8 +1,14 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-"""map_nav's logic (light tier): A* on the map, a carrot along the plan, the route of Patrol and what
-to say about it. Pure (no rclpy): test/test_map_nav_core.py. map_nav_node turns the carrot into an
-odom goal (/nav/path_goal); the navigator drives, with its own safety, and says how it went
-(/nav/state: "arrived" or "gave up" on the plan's goal).
+"""map_nav's logic: the goal on the map, the route of Patrol and what to say about them. Pure (no rclpy):
+test/test_map_nav_core.py. Two backends, the same state for the console:
+
+- light (every profile): A* on the map and a carrot along the plan. map_nav_node turns the carrot into an
+  odom goal (/nav/path_goal); the navigator drives, with its own safety, and says how it went
+  (/nav/state: "arrived" or "gave up" on the plan's goal).
+- nav2 (Pi 5, sim): no carrot (target is always None). out.request asks map_nav_node for a Nav2 action
+  (navigate_to_pose, follow_waypoints from the route point it is on, or cancel); Nav2's velocities go
+  to the navigator, which drives only while this says "following" (nav_core.nav2_request_allowed).
+  The action's end comes back through on_action_result.
 
 Everything here is in the map frame (metres). MapNav is on only in Go to a point with a goal on the
 map, or in Patrol with a route, with the autonomous mode on.
@@ -24,6 +30,8 @@ AGAINST_WALL = "R2 is against a wall: nowhere free to start from"
 START_BLOCKED = "R2 is too close to a wall (or off the map): moving away first"
 ODOM_GOAL = "replaced by an odom goal"
 MAP_GROWING = "not localized yet: the map is still growing"
+CANCELLED = "cancelled: waiting for a new goal"       # nav2 Patrol after /nav/cancel (the navigator holds too)
+CANCEL = {"action": "cancel"}
 
 
 @dataclass
@@ -35,6 +43,7 @@ class MapNavOut:
     state: str = "off"
     why: str = ""
     route_i: int | None = None    # Patrol: the route point it is heading for
+    request: dict | None = None   # nav2 backend: a Nav2 action for map_nav_node to send now (or cancel), else None
 
 
 def follow_carrot(points, s_prog, pose_xy, lookahead, window):
@@ -131,6 +140,12 @@ class MapNav:
         self.nav_prev = None      # the navigator's last state, to see "arrived" / "gave up" once each
         self.pending = None       # an "arrived" / "gave up" on the plan's goal not handled yet
         self.last_out = None
+        # nav2 backend
+        self.want = None          # the Nav2 goal this tick wants out: ("navigate_to_pose", (x, y)) or
+        self.sent = None          # ("follow_waypoints", points, start); sent: the one out now (None: none)
+        self.route_at = None      # follow_waypoints' feedback: the route point Nav2 is heading for
+        self.held = ""            # why Patrol is held (after /nav/cancel) until a new route or mode
+        self.skipped = ""         # "skipped points 2, 4": what the last route action could not reach
 
     # ---------- inputs ----------
     def on_map(self, grid):
@@ -148,6 +163,7 @@ class MapNav:
         self.goal = (float(x), float(y))
         self.dropped = ""
         self.pending = None
+        self.held = ""
         self._forget_plan()
 
     def on_cancel(self):
@@ -156,6 +172,8 @@ class MapNav:
             self.goal = None
             self.dropped = "cancelled"
         self.pending = None
+        if self.backend == "nav2":
+            self.held = CANCELLED    # Nav2's goal goes too, a route included (the navigator refuses Nav2 now)
 
     def on_odom_goal(self):
         """A /nav/goal in odom (the console sends one while R2 is not localized): the user's latest
@@ -169,6 +187,7 @@ class MapNav:
     def on_route(self, points):
         self.patrol.set(points)
         self.pending = None
+        self.held, self.skipped = "", ""
         self._forget_plan()
 
     def on_mode(self, mode, auto):
@@ -176,6 +195,7 @@ class MapNav:
             self.pending = None
             self.lost_since = None
             self.patrol.fails = 0     # a route that ended ("route done") is tried again
+            self.held, self.skipped = "", ""
             self._forget_plan()
         self.mode, self.auto = mode, bool(auto)
 
@@ -186,6 +206,41 @@ class MapNav:
             self.pending = state
         self.nav_prev = state
 
+    def on_action_feedback(self, current):
+        """follow_waypoints' feedback: current_waypoint, the index (in the whole route) Nav2 heads for."""
+        if self.sent is not None and self.sent[0] == "follow_waypoints" and 0 <= int(current) < len(self.sent[1]):
+            self.route_at = int(current)
+
+    def on_action_result(self, status, missed=()):
+        """The end of the Nav2 action out: "SUCCEEDED", "ABORTED" or "CANCELED", and missed = the route
+        indices waypoint_follower did not reach. With stop_on_failure false a failed point is skipped and
+        the action may still end SUCCEEDED, so both are read: every point missed is giving up. A result
+        with nothing out (ours cancelled, or another goal sent since) is ignored."""
+        sent, self.sent = self.sent, None
+        at, self.route_at = self.route_at, None
+        if sent is None:
+            return
+        missed = {int(i) for i in missed}
+        if sent[0] == "navigate_to_pose":
+            if sent[1] != self.goal:
+                return
+            ok = status == "SUCCEEDED" and 0 not in missed
+            self.goal, self.dropped = None, ("arrived" if ok else "gave up")
+            return
+        points, start = sent[1], sent[2]
+        if list(points) != self.patrol.points or self.patrol.i != start:
+            return                               # another route since: not this one's result
+        if status == "SUCCEEDED":
+            end = len(points)
+        else:                                    # stopped on the point it was heading for: that one is skipped
+            cur = at if at is not None else start
+            missed.add(cur)
+            end = cur + 1
+        for i in range(start, end):              # Patrol's own semantics, point by point
+            self.patrol.after("gave up" if i in missed else "arrived")
+        skipped = sorted(i for i in missed if start <= i < end)
+        self.skipped = ("skipped points " + ", ".join(str(i + 1) for i in skipped)) if skipped else ""
+
     def _forget_plan(self):
         self.path, self.plan_target, self.plan_t, self.no_path = None, None, None, None
         self.plan_note, self.s = "", 0.0
@@ -193,12 +248,29 @@ class MapNav:
 
     # ---------- the tick ----------
     def step(self, now, pose_map, loc, loc_why=""):
+        self.want = None
         out = self._step(now, pose_map, loc, loc_why)
+        if self.backend == "nav2":
+            out.request = self._request()
         self.last_out = out
         return out
 
+    def _request(self):
+        """What to ask Nav2 this tick: the goal wanted when it differs from the one out (a new one
+        replaces it), a cancel when none is wanted any more, else nothing."""
+        if self.want == self.sent:
+            return None
+        self.sent, self.route_at = self.want, None
+        if self.want is None:
+            return dict(CANCEL)
+        if self.want[0] == "navigate_to_pose":
+            return {"action": "navigate_to_pose", "pose": self.want[1]}
+        return {"action": "follow_waypoints", "poses": list(self.want[1]), "start": self.want[2]}
+
     def _out(self, state, why, target=None, remaining=0.0, final=False):
-        route_i = self.patrol.i if self.mode == "patrol" and self.patrol.points else None
+        route_i = None
+        if self.mode == "patrol" and self.patrol.points:
+            route_i = self.route_at if self.route_at is not None else self.patrol.i
         return MapNavOut(target, remaining, final, list(self.path or []), state, why, route_i)
 
     def _step(self, now, pose_map, loc, loc_why):
@@ -214,10 +286,29 @@ class MapNav:
         if self.mode == "patrol" and not self.patrol.points:
             self.lost_since = None
             return self._out("idle", "no route")
+        if self.mode == "patrol" and self.held:
+            self.lost_since = None
+            return self._out("idle", self.held)
         if loc != "ok" or pose_map is None:
             return self._lost(now, loc, loc_why)
         self.lost_since = None
+        if self.backend == "nav2":
+            return self._follow_nav2()
         return self._follow(now, pose_map)
+
+    def _follow_nav2(self):
+        """Nav2 plans and follows: one goal out (want), no carrot."""
+        if self.mode == "goto":
+            self.want = ("navigate_to_pose", self.goal)
+            return self._out("following", "following Nav2's plan")
+        target = self.patrol.current()
+        if target is None:
+            return self._out("route done", "no point of the route could be reached")
+        self.want = ("follow_waypoints", tuple(self.patrol.points), self.patrol.i)
+        why = "following the route with Nav2"
+        if self.skipped:
+            why += f" ({self.skipped})"
+        return self._out("following", why)
 
     def _handle_nav_event(self, pose_map):
         event, self.pending = self.pending, None

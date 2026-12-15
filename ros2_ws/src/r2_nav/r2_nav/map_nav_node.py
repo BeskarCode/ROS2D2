@@ -1,7 +1,9 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-"""map_nav: Go to a point on the map and Patrol along a route (light tier: A* here, the navigator
-drives). In a process of its own: a long plan never holds up the navigator's tick. It gives goals,
-never velocities; the logic is map_nav_core (pure), this node only subscribes and converts.
+"""map_nav: Go to a point on the map and Patrol along a route. Light tier: A* here, the navigator
+drives. Nav2 tier (nav_tier: Pi 5, sim): Nav2's actions navigate_to_pose / follow_waypoints plan and
+follow, and Nav2's velocities reach the feet only through the navigator. In a process of its own: a long
+plan never holds up the navigator's tick. It gives goals, never velocities; the logic is map_nav_core
+(pure), this node only subscribes and converts.
 
   in   /map               nav_msgs/OccupancyGrid     slam_toolbox's map (latched; may take 20 s on a Pi 4)
   in   /tf                tf2_msgs/TFMessage         only map -> odom (slam_toolbox)
@@ -13,9 +15,11 @@ never velocities; the logic is map_nav_core (pure), this node only subscribes an
   in   /r2/mode, /r2/auto_mode                       which mode, autonomous on
   in   /nav/state         std_msgs/String            the navigator: "arrived" / "gave up" on the plan's goal
   in   /map_nav/cmd       std_msgs/String            JSON {"op": "save", "name": ...} | {"op": "route", "points": [...]}
-  out  /nav/path_goal     std_msgs/String            JSON {x, y, remaining, final} in odom, 5 Hz while following
+  out  /nav/path_goal     std_msgs/String            JSON {x, y, remaining, final} in odom, 5 Hz while following (light)
+  act  navigate_to_pose   nav2_msgs/NavigateToPose   nav2 tier: Go to a point (bt_navigator)
+  act  follow_waypoints   nav2_msgs/FollowWaypoints  nav2 tier: the route, from the point it is on (waypoint_follower)
   out  /map_nav/localized std_msgs/Bool              latched, every tick: R2 is localized on the map
-  out  /map_nav/state     std_msgs/String            JSON for the console, every tick
+  out  /map_nav/state     std_msgs/String            JSON for the console, every tick (tier: the backend running)
   out  /nav/plan          nav_msgs/Path              the plan (map), for RViz / foxglove
   out  /nav/route         std_msgs/String            a route from /map_nav/cmd, latched, as the console sends one
 
@@ -44,7 +48,7 @@ from r2_nav.map_nav_core import MapNav
 from r2_nav.modes import nav_mode
 from r2_nav.nav_core import DEFAULTS, NavConfigError, config_path, is_lidar, load_nav
 from r2_nav.navigator_node import read_pose
-from r2_nav.profile import mode_refusal, nav_settings
+from r2_nav.profile import mode_refusal, nav_settings, nav_tier
 from r2_nav.route_core import (SERIALIZE_OK, MapStart, SERIALIZE_SERVICE, list_maps, load_route, map_base, map_name_ok,
                                keep_route, parse_route, save_route)
 from r2_nav.shaping import lidar_pose, scan_points
@@ -60,6 +64,7 @@ ODOM_STALE = 0.5      # s: an older /odom is no pose
 SAVE_TIMEOUT = 5.0    # s for serialize_map to answer
 NOTE_S = 10.0         # s a command's result stays in why
 MAPS_EVERY = 5.0      # s between looks at the maps folder
+STATUS = {4: "SUCCEEDED", 5: "CANCELED", 6: "ABORTED"}   # action_msgs/GoalStatus: how a Nav2 action ended
 
 
 def yaw_of_quat(q):
@@ -78,6 +83,29 @@ def to_child(a, x, y):
     dx, dy = x - a[0], y - a[1]
     c, s = math.cos(a[2]), math.sin(a[2])
     return (c * dx + s * dy, -s * dx + c * dy)
+
+
+def missed_indices(result):
+    """The route indices waypoint_follower did not reach, from a FollowWaypoints result: the only place
+    that knows its type. Nav2 1.3.14 (Jazzy): missed_waypoints, MissedWaypoint[] with .index; 1.5.3
+    (Lyrical): WaypointStatus[] (to check on the Pi 5: ros2 interface show nav2_msgs/action/FollowWaypoints).
+    Elements with .index (or .waypoint_index), or plain integers."""
+    out = []
+    for m in getattr(result, "missed_waypoints", None) or ():
+        if isinstance(m, int):
+            out.append(m)
+            continue
+        i = getattr(m, "index", getattr(m, "waypoint_index", None))
+        if i is not None:
+            out.append(int(i))
+    return tuple(out)
+
+
+def heading(frm, to):
+    """The yaw of a goal at `to` reached from `frm` (0 when they are the same point): Nav2 then does
+    not turn on the spot at the end to a made-up heading."""
+    dx, dy = to[0] - frm[0], to[1] - frm[1]
+    return math.atan2(dy, dx) if math.hypot(dx, dy) > 1e-6 else 0.0
 
 
 def hardware_caps():
@@ -118,8 +146,16 @@ class MapNavNode(Node):
             self.get_logger().error(f"nav.yaml: {e} (using the defaults)")
             nav = DEFAULTS
         self.caps = hardware_caps()
-        self.mn = MapNav(map_cfg(nav["map"], self.caps, nav["goal_tolerance"]), backend="light",
-                         mapping=self.slam == "mapping")
+        cfg = map_cfg(nav["map"], self.caps, nav["goal_tolerance"])
+        backend = nav_tier(self.caps, forced=cfg["tier"])
+        self.nav2 = self._nav2_clients() if backend == "nav2" else None
+        if self.nav2 is None:
+            backend = "light"
+        # tier in /map_nav/state is this backend: the navigator lets Nav2's velocities in only when it is nav2
+        self.mn = MapNav(cfg, backend=backend, mapping=self.slam == "mapping")
+        self.goal_seq = 0            # nav2: the goal out now (results of older ones are not ours)
+        self.goal_handle = None
+        self.unsent = None           # nav2: a goal waiting for its action server to come up
         self.match_range = match_range(self.caps)
         self.watch = LocalizationWatch()
         self.start = MapStart(self.slam)   # where the map started, saved with it: localizing starts R2 there
@@ -181,6 +217,103 @@ class MapNavNode(Node):
 
     def _now(self):
         return time.time()
+
+    # ---------- Nav2's actions (nav2 tier) ----------
+    def _nav2_clients(self):
+        try:
+            from nav2_msgs.action import FollowWaypoints, NavigateToPose
+            from rclpy.action import ActionClient
+        except ImportError as e:
+            self.get_logger().error(f"nav2 tier, but nav2_msgs cannot be imported ({e}): light tier")
+            return None
+        return {"navigate_to_pose": (ActionClient(self, NavigateToPose, "navigate_to_pose"), NavigateToPose),
+                "follow_waypoints": (ActionClient(self, FollowWaypoints, "follow_waypoints"), FollowWaypoints)}
+
+    def _pose_stamped(self, x, y, yaw):
+        p = PoseStamped()
+        p.header.frame_id = "map"
+        p.header.stamp = self.get_clock().now().to_msg()
+        p.pose.position.x, p.pose.position.y = float(x), float(y)
+        p.pose.orientation.z, p.pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
+        return p
+
+    def _nav2_request(self, req, pose):
+        """map_nav_core's request: the goal out is cancelled first (a new one replaces it), then the
+        new one is sent (when its server is up; until then it waits in unsent)."""
+        self.goal_seq += 1
+        self.unsent = None
+        if self.goal_handle is not None:
+            self.goal_handle.cancel_goal_async()
+            self.goal_handle = None
+        if req["action"] == "cancel":
+            return
+        here = pose[:2] if pose is not None else None
+        if req["action"] == "navigate_to_pose":
+            client, action = self.nav2["navigate_to_pose"]
+            goal = action.Goal()
+            x, y = req["pose"]
+            goal.pose = self._pose_stamped(x, y, heading(here or (x, y), (x, y)))
+        else:
+            client, action = self.nav2["follow_waypoints"]
+            goal = action.Goal()
+            goal.number_of_loops = 0
+            goal.goal_index = int(req["start"])          # 04 section 5.2: from the route point it is on
+            pts = req["poses"]
+            # each point faces the way from the one before (the first from the last: a loop), the
+            # point it starts at the way from R2
+            goal.poses = [self._pose_stamped(x, y, heading(here if i == req["start"] and here else pts[i - 1], (x, y)))
+                          for i, (x, y) in enumerate(pts)]
+        self.unsent = (self.goal_seq, client, goal, req["action"])
+        self._send_unsent()
+
+    def _send_unsent(self):
+        seq, client, goal, kind = self.unsent
+        if not client.server_is_ready():
+            return                                    # Nav2 still starting: sent at a later tick
+        self.unsent = None
+        future = client.send_goal_async(
+            goal, feedback_callback=lambda fb: self._on_feedback(seq, kind, fb))
+        future.add_done_callback(lambda f: self._on_goal_response(seq, f))
+
+    def on_exit(self):
+        """Shutting down (or respawning): Nav2's goal goes with this node."""
+        if self.goal_handle is not None:
+            self.goal_handle.cancel_goal_async()
+
+    def _on_feedback(self, seq, kind, fb):
+        if seq == self.goal_seq and kind == "follow_waypoints":
+            self.mn.on_action_feedback(fb.feedback.current_waypoint)
+
+    def _on_goal_response(self, seq, future):
+        try:
+            handle = future.result()
+        except Exception as e:                        # noqa: BLE001 - the action failed: said, not raised
+            handle = None
+            self.get_logger().error(f"Nav2 goal not sent: {e}")
+        if seq != self.goal_seq:                      # replaced or cancelled meanwhile
+            if handle is not None and handle.accepted:
+                handle.cancel_goal_async()
+            return
+        if handle is None or not handle.accepted:
+            self.mn.on_action_result("ABORTED")       # refused: as if it gave up
+            return
+        self.goal_handle = handle
+        handle.get_result_async().add_done_callback(lambda f: self._on_result(seq, f))
+
+    def _on_result(self, seq, future):
+        if seq != self.goal_seq:
+            return
+        self.goal_handle = None
+        try:
+            got = future.result()
+        except Exception as e:                        # noqa: BLE001
+            self.get_logger().error(f"Nav2 result not read: {e}")
+            self.mn.on_action_result("ABORTED")
+            return
+        status = STATUS.get(got.status, "ABORTED")
+        missed = missed_indices(got.result)
+        self.get_logger().info(f"Nav2 action ended {status}" + (f", missed {list(missed)}" if missed else ""))
+        self.mn.on_action_result(status, missed)
 
     # ---------- inputs ----------
     def _reload_sensors(self):
@@ -354,6 +487,10 @@ class MapNavNode(Node):
         self.start.see(pose)
         loc = self.watch.state(now)
         out = self.mn.step(now, pose, loc, loc_why="" if loc == "ok" else self.watch.why)
+        if out.request is not None:
+            self._nav2_request(out.request, pose)
+        elif self.unsent is not None:
+            self._send_unsent()
         if out.target is not None and self.map_odom is not None:
             x, y = to_child(self.map_odom, *out.target)
             self.pub_goal.publish(String(data=json.dumps(
@@ -365,6 +502,8 @@ class MapNavNode(Node):
         if now - self.maps_t >= MAPS_EVERY:
             self.maps, self.maps_t = list_maps(), now
         why = self.map_error or out.why
+        if self.unsent is not None:
+            why += " (waiting for Nav2 to start)"
         if self.note is not None and now - self.note[0] <= NOTE_S:
             why = self.note[1]
         r = lambda v: None if v is None else round(v, 3)   # noqa: E731

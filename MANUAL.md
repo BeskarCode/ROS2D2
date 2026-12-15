@@ -82,7 +82,7 @@ the list follows it, like `tail -f`; scroll up to read and it stays put until yo
 
 ## Navigation
 
-Nav2 (the optional navigation stack) is only for the Pi 5 and the simulation. It is not in the console yet; when it arrives it will need a Raspberry Pi 5. Meanwhile the header pill shows which computer R2 runs on, and everything else works the same on every Pi.
+Nav2 (the optional navigation stack) runs only on the Pi 5 and in the simulation. There it plans and follows the goals on the map and the patrol route instead of the built-in A\*, and its speeds still go through R2's own safety: Nav2 cannot drive R2 past anything its sensors see. Everything else works the same on every Pi, and the header pill shows which computer R2 runs on.
 
 ![The Navigation page: map, R2 in 3D and readings](media/console-navigation-modes.gif)
 
@@ -240,6 +240,10 @@ Under the buttons, one line says what the planner is doing, in cm (*following ·
 cm to go*, *no path: goal inside a wall*), and the next one which planner is in use: *Planner: built-in
 A\** on every Pi, *Planner: Nav2* only on a Pi 5. On a Pi 4 it reads *Planner: built-in A\* · Nav2:
 needs Raspberry Pi 5*. If the hardware cannot patrol a route, the reason shows in amber.
+With Nav2 the first line reads *following: following Nav2's plan* or *following: following the route
+with Nav2*; a route point Nav2 could not reach is skipped and named (*skipped points 2, 4*). *Cancel goal*
+stops Nav2's goal too; in Patrol R2 then waits (*cancelled: waiting for a new goal*) until a new route
+or another mode.
 
 ---
 

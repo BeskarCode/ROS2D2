@@ -433,3 +433,178 @@ def test_the_match_follows_the_profile_slam_range():
     assert match_range(capabilities("pi5_8gb")) == 8.0
     assert match_range({}) == 6.0                                      # unknown hardware: the Pi 4's
 
+
+
+# ---------- B14: the Nav2 backend ----------
+def test_nav2_backend_sends_one_navigate_to_pose_and_cancels_when_lost():
+    mn = MapNav(CFG, backend="nav2"); mn.on_map(room_grid()); mn.on_mode("goto", True); mn.on_goal(0.0, 2.0, 1.0)
+    assert mn.step(0.0, (-2.0, -1.0, 0.0), "ok").request == {"action": "navigate_to_pose", "pose": (2.0, 1.0)}
+    assert mn.step(0.2, (-1.9, -1.0, 0.0), "ok").request is None          # no resend
+    assert mn.step(0.4, (-1.9, -1.0, 0.0), "lost").request == {"action": "cancel"}
+
+
+def test_nav2_backend_never_gives_a_path_goal():
+    mn = MapNav(CFG, backend="nav2"); mn.on_map(room_grid()); mn.on_mode("goto", True); mn.on_goal(0.0, 2.0, 1.0)
+    assert all(mn.step(t / 5, (-2.0, -1.0, 0.0), "ok").target is None for t in range(40))   # past replan_s too
+
+
+def test_nav2_backend_route_uses_the_same_patrol_semantics():
+    mn = MapNav(CFG, backend="nav2"); mn.on_map(room_grid()); mn.on_mode("patrol", True)
+    mn.on_route([(-2.0, 1.0), (2.0, -1.0)])
+    assert mn.step(0.0, (-2.0, -1.0, 0.0), "ok").request["action"] == "follow_waypoints"
+    mn.on_action_result("ABORTED"); assert mn.step(0.1, (-2.0, -1.0, 0.0), "ok").route_i == 1
+
+
+def test_nav2_success_with_every_point_missed_is_giving_up():   # SUCCEEDED with misses: not verified, so read both
+    mn = MapNav(CFG, backend="nav2"); mn.on_map(room_grid()); mn.on_mode("patrol", True)
+    mn.on_route([(-2.0, 1.0), (2.0, -1.0)]); mn.step(0.0, (-2.0, -1.0, 0.0), "ok")
+    mn.on_action_result("SUCCEEDED", missed=(1,)); out = mn.step(0.1, (-2.0, -1.0, 0.0), "ok")
+    assert "skipped points 2" in out.why                         # some missed: the route goes on, the console says which
+    mn2 = MapNav(CFG, backend="nav2"); mn2.on_map(room_grid()); mn2.on_mode("goto", True); mn2.on_goal(0.0, 2.0, 1.0)
+    mn2.step(0.0, (-2.0, -1.0, 0.0), "ok"); mn2.on_action_result("SUCCEEDED", missed=(0,))
+    assert "gave up" in mn2.step(0.1, (-2.0, -1.0, 0.0), "ok").why
+
+
+@pytest.mark.parametrize("backend", ["light", "nav2"])
+def test_both_tiers_publish_the_same_state_keys(backend):
+    mn = MapNav(CFG, backend=backend); mn.on_map(room_grid()); mn.on_mode("goto", True)
+    assert set(vars(mn.step(0.0, (0, 0, 0), "ok"))) >= {"state", "why", "route_i", "path"}
+
+
+def _nav2_goto():
+    mn = MapNav(CFG, backend="nav2")
+    mn.on_map(room_grid())
+    mn.on_mode("goto", True)
+    mn.on_goal(0.0, 2.0, 1.0)
+    assert mn.step(0.0, (-2.0, -1.0, 0.0), "ok").request["action"] == "navigate_to_pose"
+    return mn
+
+
+def _nav2_patrol(route=((-2.0, 1.0), (2.0, -1.0), (2.0, 1.0))):
+    mn = MapNav(CFG, backend="nav2")
+    mn.on_map(room_grid())
+    mn.on_mode("patrol", True)
+    mn.on_route(list(route))
+    return mn
+
+
+def test_nav2_goto_succeeded_is_arrived_and_aborted_is_gave_up():
+    mn = _nav2_goto()
+    mn.on_action_result("SUCCEEDED")
+    out = mn.step(0.2, (2.0, 1.0, 0.0), "ok")
+    assert (out.state, out.why, out.request) == ("idle", "arrived", None)
+    mn = _nav2_goto()
+    mn.on_action_result("ABORTED")
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert (out.state, out.request) == ("idle", None) and out.why.startswith("gave up")
+
+
+def test_nav2_following_state_while_the_goal_is_out():
+    mn = _nav2_goto()
+    out = mn.step(0.2, (-1.9, -1.0, 0.0), "ok")
+    assert out.state == "following" and out.target is None and out.path == []
+
+
+@pytest.mark.parametrize("change", ["off", "follow", "patrol", "cancel", "odom_goal", "no_map"])
+def test_nav2_goto_cancels_the_goal_on_every_way_out(change):
+    mn = _nav2_goto()
+    if change == "off":
+        mn.on_mode("goto", False)
+    elif change in ("follow", "patrol"):
+        mn.on_mode(change, True)
+    elif change == "cancel":
+        mn.on_cancel()
+    elif change == "odom_goal":
+        mn.on_odom_goal()               # the odom goal drives (the navigator), Nav2 lets go
+    else:
+        mn.clear_map()
+    assert mn.step(0.2, (-2.0, -1.0, 0.0), "ok").request == {"action": "cancel"}
+    assert mn.step(0.4, (-2.0, -1.0, 0.0), "ok").request is None       # once
+
+
+def test_nav2_relocalized_within_fallback_sends_the_goal_again_and_after_it_gives_up():
+    mn = _nav2_goto()
+    assert mn.step(0.2, (-2.0, -1.0, 0.0), "lost").request == {"action": "cancel"}
+    assert mn.step(1.0, (-2.0, -1.0, 0.0), "ok").request["action"] == "navigate_to_pose"
+    mn.step(2.0, (-2.0, -1.0, 0.0), "lost")
+    out = mn.step(2.0 + CFG["fallback_s"], (-2.0, -1.0, 0.0), "lost")
+    assert out.state == "idle" and "gave up" in out.why
+    assert mn.step(30.0, (-2.0, -1.0, 0.0), "ok").request is None
+
+
+def test_nav2_patrol_lost_cancels_and_falls_back_like_the_light_tier():
+    mn = _nav2_patrol()
+    assert mn.step(0.0, (-2.0, -1.0, 0.0), "ok").request["action"] == "follow_waypoints"
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "lost")
+    assert out.request == {"action": "cancel"} and out.state == "lost"
+    assert mn.step(0.2 + CFG["fallback_s"], (-2.0, -1.0, 0.0), "lost").state == "fallback"
+
+
+def test_nav2_route_request_starts_at_route_i_and_feedback_moves_route_i():
+    mn = _nav2_patrol()
+    req = mn.step(0.0, (-2.0, -1.0, 0.0), "ok").request
+    assert req == {"action": "follow_waypoints", "poses": [(-2.0, 1.0), (2.0, -1.0), (2.0, 1.0)], "start": 0}
+    mn.on_action_feedback(1)
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert out.route_i == 1 and out.request is None
+    mn.on_action_result("ABORTED")                        # stuck on point 2: skipped, on from point 3
+    req = mn.step(0.4, (-2.0, -1.0, 0.0), "ok").request
+    assert req["action"] == "follow_waypoints" and req["start"] == 2
+    assert "skipped points 2" in mn.step(0.6, (-2.0, -1.0, 0.0), "ok").why
+
+
+def test_nav2_route_succeeded_goes_round_again_from_the_first_point():
+    mn = _nav2_patrol()
+    mn.step(0.0, (-2.0, -1.0, 0.0), "ok")
+    mn.on_action_feedback(2)
+    mn.on_action_result("SUCCEEDED")
+    out = mn.step(0.2, (2.0, 1.0, 0.0), "ok")
+    assert out.route_i == 0 and out.request["start"] == 0 and "skipped" not in out.why
+
+
+def test_nav2_route_with_every_point_missed_is_route_done():
+    mn = _nav2_patrol()
+    mn.step(0.0, (-2.0, -1.0, 0.0), "ok")
+    mn.on_action_result("SUCCEEDED", missed=(0, 1, 2))
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert out.state == "route done" and out.request is None
+
+
+def test_nav2_patrol_cancel_holds_until_a_new_route_or_mode():
+    mn = _nav2_patrol()
+    mn.step(0.0, (-2.0, -1.0, 0.0), "ok")
+    mn.on_cancel()                                        # /nav/cancel: the navigator holds too
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert out.request == {"action": "cancel"} and out.state == "idle" and out.why.startswith("cancelled")
+    assert mn.step(0.4, (-2.0, -1.0, 0.0), "ok").request is None
+    mn.on_route([(-2.0, 1.0), (2.0, -1.0)])
+    assert mn.step(0.6, (-2.0, -1.0, 0.0), "ok").request["action"] == "follow_waypoints"
+
+
+def test_nav2_a_new_goal_replaces_the_one_out():
+    mn = _nav2_goto()
+    mn.on_goal(0.3, -2.0, 1.0)
+    assert mn.step(0.4, (-2.0, -1.0, 0.0), "ok").request == {"action": "navigate_to_pose", "pose": (-2.0, 1.0)}
+
+
+def test_nav2_a_result_with_nothing_out_is_ignored():
+    mn = _nav2_goto()
+    mn.on_cancel()
+    mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    mn.on_action_result("CANCELED")
+    out = mn.step(0.4, (-2.0, -1.0, 0.0), "ok")
+    assert out.why == "cancelled" and out.request is None
+
+
+def test_light_backend_never_asks_nav2():
+    mn = _goto()
+    assert all(mn.step(t / 5, (-2.0, -1.0, 0.0), "ok").request is None for t in range(10))
+
+
+def test_missed_indices_reads_both_result_shapes():
+    from types import SimpleNamespace as NS
+    from r2_nav.map_nav_node import missed_indices
+    assert missed_indices(NS(missed_waypoints=[NS(index=1, error_code=0), NS(index=3, error_code=0)])) == (1, 3)
+    assert missed_indices(NS(missed_waypoints=[2, 4])) == (2, 4)
+    assert missed_indices(NS(error_code=0)) == ()
+    assert missed_indices(None) == ()

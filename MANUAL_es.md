@@ -84,7 +84,7 @@ lista la sigue, como `tail -f`; si subes para leer algo se queda quieta hasta qu
 
 ## Navigation
 
-Nav2 (la pila de navegación opcional) es solo para la Pi 5 y el simulador. Todavía no está en la consola; cuando llegue necesitará una Raspberry Pi 5. Mientras tanto la píldora de la cabecera te dice en qué ordenador corre R2, y todo lo demás funciona igual en cualquier Pi.
+Nav2 (la pila de navegación opcional) corre solo en la Pi 5 y en el simulador. Allí planifica y sigue los destinos en el mapa y la ruta de patrulla en lugar del A\* integrado, y sus velocidades siguen pasando por la seguridad propia de R2: Nav2 no puede llevar a R2 más allá de nada que vean sus sensores. Todo lo demás funciona igual en cualquier Pi, y la píldora de la cabecera te dice en qué ordenador corre R2.
 
 ![La página Navigation: mapa, R2 en 3D y lecturas](media/console-navigation-modes.gif)
 
@@ -246,6 +246,10 @@ Bajo los botones, una línea dice qué hace el planificador, en cm (*following �
 to go*, *no path: goal inside a wall*), y la siguiente qué planificador se usa: *Planner: built-in
 A\** en cualquier Pi, *Planner: Nav2* solo en una Pi 5. En una Pi 4 pone *Planner: built-in A\* ·
 Nav2: needs Raspberry Pi 5*. Si el hardware no puede patrullar una ruta, el motivo sale en ámbar.
+Con Nav2 la primera línea pone *following: following Nav2's plan* o *following: following the route
+with Nav2*; un punto de la ruta al que Nav2 no pudo llegar se salta y se nombra (*skipped points 2,
+4*). *Cancel goal* para también el destino de Nav2; en Patrol R2 espera entonces (*cancelled: waiting for a
+new goal*) hasta una ruta nueva u otro modo.
 
 ---
 
