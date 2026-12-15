@@ -133,6 +133,13 @@ def nav2_request_allowed(now, mode, auto_on, mn_state, mn_t):
                 and mn_state.get("tier") == "nav2" and mn_state.get("state") == "following")
 
 
+def patrol_map_held(now, tier, mode, mn_state, mn_t):
+    """map_nav holds Patrol's route (a cancel, a give-up: /map_nav/state "held"): on the nav2 tier, in
+    Patrol, from a current state only. Then the wander takes no course and R2 stays still."""
+    return bool(tier == "nav2" and mode == "patrol" and isinstance(mn_state, dict) and mn_t is not None
+                and now - mn_t <= MAP_NAV_STALE and mn_state.get("held") is True)
+
+
 NAV2_RELEASED = ("idle", "route done", "fallback", "off", "no path")   # map_nav states that end a lost hold
 
 
@@ -800,6 +807,26 @@ class Navigator:
             self.nav2_block_at = None
             self.goal_source = "nav2"
         self.request = (now, v, w)
+
+    def nav2_gate(self, allowed, held):
+        """The node's verdict each tick: allowed = Nav2's requests may drive (nav2_request_allowed),
+        held = R2 got lost while Nav2 drove (nav2_hold_lost). Holds, lets go of Nav2, or hands it the feet."""
+        if held:
+            self.hold_request()
+        elif self.goal_source == "nav2" and not allowed:
+            self.clear_request()                     # Nav2 no longer drives: its last request goes
+        elif allowed and not self.request_allowed:
+            self.nav2_take_over()
+        self.request_allowed = allowed
+
+    def nav2_take_over(self):
+        """Nav2 takes over (a map goal, or Patrol's route once localized): no wander course or old goal
+        drives meanwhile. A give-up that is not Nav2's (an odom goal's, the wander's) goes, as set_goal
+        lifts it on the light tier; Nav2's own give-up latch and a cancel (plan_blocked) stay."""
+        self.cancel()
+        if not self.nav2_gave_up:
+            self.gave_up = None
+            self.tries = 0
 
     def hold_request(self):
         """Nav2 may no longer drive because R2 is lost on the map (nav2_hold_lost): its request goes, but

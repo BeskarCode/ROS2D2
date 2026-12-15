@@ -1366,3 +1366,76 @@ def test_a_lost_hold_drops_the_ladder():
     assert n.nav2_ladder.active
     n.hold_request()
     assert not n.nav2_ladder.active                     # found again later: no reverse without Nav2 asking
+
+
+# ---------- S12 final review: a give-up that is not Nav2's does not lock Nav2 out ----------
+from r2_nav.nav_core import WANDER_STOPPED, patrol_map_held  # noqa: E402
+
+
+def _odom_goal_gave_up():
+    n = Navigator(cfg(give_up_after=2), SENSORS); n.nav2_tier = True; n.set_localized(0.0, True)
+    n.set_goal(2.0, 0.0)                                # Go to a point, an odom goal (R2 not localized yet)
+    t = 0.0
+    for _ in range(3):                                  # blocked, freed, blocked again: it gives up
+        run(n, 3, ranges=clear_ranges(tof_front=0.2), t0=t); t += 0.3
+        run(n, 15, t0=t); t += 1.5
+    assert n.gave_up and not n.nav2_gave_up and n.goal is None
+    return n, t
+
+
+def test_an_odom_goal_give_up_does_not_lock_out_nav2_on_a_map_goal():
+    n, t = _odom_goal_gave_up()
+    n.nav2_gate(allowed=True, held=False)               # a map goal: map_nav follows Nav2's plan
+    n.set_localized(t, True)
+    n.set_velocity_request(t, 0.2, 0.0)
+    d = n.step(t + 0.05, (0.0, 0.0, 0.0), [], clear_ranges(), True)
+    assert n.goal_source == "nav2" and d.v > 0 and d.state == "nav2"
+
+
+def test_a_wander_give_up_does_not_lock_out_nav2_when_it_takes_patrol():
+    n = Navigator(cfg(), SENSORS); n.nav2_tier = True; n.wandering = True; n.set_localized(0.0, True)
+    n.wander_give_ups = 3; n.steer(0.0, False)          # the wander before the first localization: boxed in
+    assert n.gave_up == WANDER_STOPPED
+    n.nav2_gate(allowed=True, held=False)               # localized: map_nav starts following the route
+    n.set_velocity_request(0.1, 0.2, 0.0)
+    d = n.step(0.15, (0.0, 0.0, 0.0), [], clear_ranges(), True)
+    assert n.goal_source == "nav2" and d.v > 0
+
+
+def test_nav2_own_give_up_holds_across_the_take_over_edge():
+    n, t = _patrol_nav2_gave_up()
+    n.nav2_gate(allowed=False, held=False)
+    n.nav2_gate(allowed=True, held=False)               # map_nav follows again, no new goal, route or mode
+    n.set_velocity_request(t, 0.2, 0.0)
+    d = n.step(t + 0.05, (0.0, 0.0, 0.0), [], clear_ranges(), True)
+    assert d.v == 0 and d.state == "gave up" and n.nav2_gave_up and n.goal_source != "nav2"
+
+
+def test_a_cancel_holds_across_the_take_over_edge():
+    n = nav2(); n.request_allowed = False; n.nav2_tier = True
+    n.cancel_by_user()
+    n.nav2_gate(allowed=True, held=False)
+    n.set_velocity_request(0.1, 0.2, 0.0)
+    assert n.step(0.15, (0.0, 0.0, 0.0), [], clear_ranges(), True).v == 0 and n.goal_source != "nav2"
+
+
+def test_nav2_gate_holds_clears_and_takes_over():
+    n = nav2(); n.set_velocity_request(0.0, 0.2, 0.0)
+    n.nav2_gate(allowed=False, held=True)               # lost on the map: hard stop, still Nav2's
+    assert n.request is None and n.goal_source == "nav2" and not n.request_allowed
+    n.nav2_gate(allowed=False, held=False)              # released: Nav2 no longer drives
+    assert n.goal_source == "odom"
+    n.start_forward(0.0)
+    n.nav2_gate(allowed=True, held=False)               # take-over: no wander course drives meanwhile
+    assert n.forward_th is None and n.request_allowed
+
+
+def test_patrol_map_held_needs_nav2_patrol_a_fresh_state_and_held_true():
+    st = {"tier": "nav2", "state": "idle", "held": True}
+    assert patrol_map_held(5.0, "nav2", "patrol", st, 4.5)
+    assert not patrol_map_held(5.0, "nav2", "patrol", st, 5.0 - 1.1)        # map_nav silent: stale
+    assert not patrol_map_held(5.0, "light", "patrol", st, 4.9)              # the light tier never holds
+    assert not patrol_map_held(5.0, "nav2", "goto", st, 4.9)                 # Patrol only
+    assert not patrol_map_held(5.0, "nav2", "patrol", dict(st, held=False), 4.9)
+    assert not patrol_map_held(5.0, "nav2", "patrol", dict(st, held="yes"), 4.9)
+    assert not patrol_map_held(5.0, "nav2", "patrol", None, None)
