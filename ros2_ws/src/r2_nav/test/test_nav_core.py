@@ -1298,3 +1298,71 @@ def test_the_bench_can_point_every_node_at_its_own_nav_yaml(monkeypatch, tmp_pat
     assert config_path("/pkg/nav.yaml") == str(f)
     monkeypatch.delenv("R2_NAV_CONFIG")
     assert config_path("/pkg/nav.yaml") in ("/pkg/nav.yaml", os.path.expanduser("~/.config/ros2d2/nav.yaml"))
+
+
+# ---------- B14 review fixes: Patrol on the nav2 tier holds its latch ----------
+def _patrol_nav2_gave_up():
+    n = nav2(memory_s=0.0); n.wandering = True; n.nav2_tier = True
+    t = 0.0
+    for _ in range(cfg()["give_up_after"] + 1):
+        _nav2_tick(n, t, []); t += 0.1
+        _nav2_tick(n, t, BOX); t += 0.1
+        for _ in range(60):
+            _nav2_tick(n, t, []); t += 0.1
+    assert n.gave_up and n.nav2_gave_up
+    n.request_allowed = False
+    n.clear_request()                                   # map_nav cancelled: idle, waiting for a new route or mode
+    n.map_held = True
+    return n, t
+
+
+def test_patrol_nav2_give_up_is_not_handed_to_the_wander():
+    n, t = _patrol_nav2_gave_up()
+    for k in range(50):                                 # the wander node keeps sending fresh courses
+        n.steer(0.3, False)
+        d = n.step(t + k / 10, (0.0, 0.0, 0.0), [], clear_ranges(), True)
+        assert d.v == 0 and d.state == "gave up"
+    assert n.gave_up and n.forward_th is None
+
+
+def test_patrol_nav2_cancel_holds_v_zero_until_a_mode_change():
+    n = nav2(); n.wandering = True; n.nav2_tier = True
+    assert _nav2_tick(n, 0.0, []).v > 0
+    n.cancel_by_user()
+    n.request_allowed = False
+    n.clear_request()
+    n.map_held = True                                   # map_nav: idle, "cancelled: waiting for a new goal"
+    for k in range(50):
+        n.steer(0.3, False)
+        assert n.step(0.1 + k / 10, (0.0, 0.0, 0.0), [], clear_ranges(), True).v == 0
+    n.on_mode_change(); n.map_held = False              # another mode (map_nav lets go of its hold too)
+    n.steer(0.3, False)
+    assert n.step(6.0, (0.0, 0.0, 0.0), [], clear_ranges(), True).v > 0
+
+
+def test_a_mode_change_releases_the_patrol_nav2_give_up():
+    n, t = _patrol_nav2_gave_up()
+    n.on_mode_change(); n.map_held = False
+    n.steer(0.3, False)
+    assert n.step(t, (0.0, 0.0, 0.0), [], clear_ranges(), True).v > 0
+
+
+def test_start_forward_keeps_the_nav2_latch():
+    n, _ = _patrol_nav2_gave_up()
+    n.start_forward(0.0)
+    assert n.gave_up
+
+
+def test_light_tier_patrol_still_wanders_after_a_cancel():
+    n = Navigator(cfg(), SENSORS); n.wandering = True     # nav2_tier False: today's behaviour
+    n.cancel_by_user(); n.map_held = True
+    n.steer(0.0, False)
+    assert n.step(0.0, (0.0, 0.0, 0.0), [], clear_ranges(), True).v > 0
+
+
+def test_a_lost_hold_drops_the_ladder():
+    n = nav2(memory_s=0.0)
+    _nav2_tick(n, 0.0, BOX)
+    assert n.nav2_ladder.active
+    n.hold_request()
+    assert not n.nav2_ladder.active                     # found again later: no reverse without Nav2 asking

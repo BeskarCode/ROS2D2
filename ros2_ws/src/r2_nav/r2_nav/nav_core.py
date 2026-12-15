@@ -683,6 +683,8 @@ class Navigator:
         self.nav2_ladder = RecoveryLadder(cfg["recover_wait_s"], cfg["reverse_max"], cfg["reverse_speed"])
         self.nav2_block_at = None      # (x, y) of the last safety stop of a Nav2 request (the try count's place)
         self.nav2_gave_up = False      # gave_up comes from Nav2's tries: a new goal, route or mode lifts it
+        self.nav2_tier = False         # the node runs the nav2 tier (Patrol's route is Nav2's, not the wander's)
+        self.map_held = False          # nav2 tier: map_nav holds Patrol's route (idle after a cancel or a give-up)
         self.plan_blocked = None       # why plan goals are ignored (a cancel, a give-up in goto) until a new goal
         self.map_arrived = None        # (time, (x, y)) of the last map goal reached (a late carrot is not a new goal)
         self.gave_up = None            # the reason, while stopped after giving up
@@ -801,8 +803,10 @@ class Navigator:
 
     def hold_request(self):
         """Nav2 may no longer drive because R2 is lost on the map (nav2_hold_lost): its request goes, but
-        goal_source stays "nav2", so the step stops hard ("localization lost") and no wander takes over."""
+        goal_source stays "nav2", so the step stops hard ("localization lost") and no wander takes over.
+        A recovery ladder under way stops too: found again, R2 does not back up without Nav2 asking."""
         self.request = None
+        self.nav2_ladder.stop()
 
     def clear_request(self):
         """Forget Nav2's request (no longer allowed, another mode, autonomous off, a cancel): it stops."""
@@ -837,14 +841,22 @@ class Navigator:
     def start_forward(self, th):
         """Go forward: drive along heading th (odom), steering round things; boxed in, turn
         slowly to find a way out and carry on that way; a full turn with none: give up."""
-        self.goal, self.gave_up, self.tries = None, None, 0
+        # Nav2's give-up latch outlives a fresh course: only a new goal, route or mode lifts it
+        self.goal, self.tries = None, 0
+        self.gave_up = self.gave_up if self.nav2_gave_up else None
         self._reset_try_state()
         self.forward_th = th
 
     def steer(self, th, hold):
         """Patrol and Free roam: travel along th (odom), Go forward's way. Not going (just switched on,
         or it gave up after a full turn): set off. While it turns to find a way out it keeps doing
-        that; the new course counts once it is out. hold: feet still."""
+        that; the new course counts once it is out. hold: feet still. On the nav2 tier, while Nav2's
+        give-up latch or map_nav's hold of the route stands (a cancel, a give-up), no course is taken:
+        R2 stays still until a new goal, route or mode."""
+        if self.nav2_tier and (self.nav2_gave_up or self.map_held):
+            self.forward_th = None
+            self.hold = bool(hold)
+            return
         if self.forward_th is None:
             if self.wandering and self.wander_give_ups >= WANDER_GIVE_UP_AFTER:
                 self.gave_up = WANDER_STOPPED      # boxed in for good: still until the mode is switched

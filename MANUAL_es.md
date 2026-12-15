@@ -252,8 +252,9 @@ with Nav2*; un punto de la ruta al que Nav2 no pudo llegar se salta y se nombra 
 new goal*) hasta una ruta nueva u otro modo.
 Si los sensores de R2 lo paran ante algo que Nav2 no ve, R2 espera, retrocede un poco y deja que Nav2
 lo intente otra vez; tras *give up after* intentos se para (*gave up: the navigator could not get past*)
-hasta un destino, una ruta o un modo nuevos. Si se pierde en el mapa, se para (*localization lost*)
-hasta que se encuentra.
+hasta un destino, una ruta o un modo nuevos. Si se pierde en el mapa, se para en el acto
+(*localization lost*). Si a los 15 s (*fallback_s* en nav.yaml) no se ha encontrado, Patrol sigue paseando solo con sus propios sensores hasta que se encuentre,
+igual que con el planificador integrado, y Go to a point se rinde (*gave up: lost on the map*).
 
 ---
 

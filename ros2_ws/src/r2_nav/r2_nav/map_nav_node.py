@@ -160,6 +160,8 @@ class MapNavNode(Node):
         self.unsent = None           # nav2: a goal waiting for its action server to come up (or to accept it)
         self.pending_goal = None     # nav2: (client, goal, kind) last sent, sent again if refused at start-up
         self.first_try, self.next_try = -math.inf, -math.inf
+        self.send_future = None      # nav2: the accept of the goal last sent, while in flight
+        self.send_error_logged = False   # one error line per goal, not one per retry
         self.match_range = match_range(self.caps)
         self.watch = LocalizationWatch()
         self.start = MapStart(self.slam)   # where the map started, saved with it: localizing starts R2 there
@@ -269,12 +271,19 @@ class MapNavNode(Node):
                           for i, (x, y) in enumerate(pts)]
         self.unsent = (self.goal_seq, client, goal, req["action"])
         self.first_try, self.next_try = self._now(), -math.inf
+        self.send_error_logged = False
         self._send_unsent()
 
     def _send_unsent(self):
         seq, client, goal, kind = self.unsent
-        if not client.server_is_ready() or self._now() < self.next_try:
+        if not client.server_is_ready():
+            if self._now() - self.first_try >= NAV2_START_S:
+                self.unsent = None                    # Nav2 never came up: said, and nothing drives
+                self.get_logger().error(f"Nav2's {kind} server not up after {NAV2_START_S:.0f} s: Nav2 not available")
+                self.mn.on_nav2_unavailable()
             return                                    # Nav2 still starting: sent at a later tick
+        if self._now() < self.next_try:
+            return
         self.unsent = None
         self.next_try = self._now() + RESEND_S
         stamp = self.get_clock().now().to_msg()        # a goal sent again carries a fresh stamp
@@ -283,12 +292,24 @@ class MapNavNode(Node):
         self.pending_goal = (client, goal, kind)
         future = client.send_goal_async(
             goal, feedback_callback=lambda fb: self._on_feedback(seq, kind, fb))
+        self.send_future = future
         future.add_done_callback(lambda f: self._on_goal_response(seq, f))
 
     def on_exit(self):
         """Shutting down (or respawning): Nav2's goal goes with this node."""
         if self.goal_handle is not None:
             self.goal_handle.cancel_goal_async()
+            return
+        fut = self.send_future
+        if fut is not None and not fut.done():       # accepted or not is not known yet: wait a little
+            try:
+                import rclpy
+                rclpy.spin_until_future_complete(self, fut, timeout_sec=0.5)
+                handle = fut.result() if fut.done() else None
+                if handle is not None and handle.accepted:
+                    handle.cancel_goal_async()
+            except Exception:                          # noqa: BLE001 - shutting down: best effort only
+                pass
 
     def _on_feedback(self, seq, kind, fb):
         if seq == self.goal_seq and kind == "follow_waypoints":
@@ -299,7 +320,9 @@ class MapNavNode(Node):
             handle = future.result()
         except Exception as e:                        # noqa: BLE001 - the action failed: said, not raised
             handle = None
-            self.get_logger().error(f"Nav2 goal not sent: {e}")
+            if not self.send_error_logged:            # it is tried again every second: said once
+                self.send_error_logged = True
+                self.get_logger().error(f"Nav2 goal not sent: {e}")
         if seq != self.goal_seq:                      # replaced or cancelled meanwhile
             if handle is not None and handle.accepted:
                 handle.cancel_goal_async()
@@ -529,7 +552,9 @@ class MapNavNode(Node):
             "remaining": r(out.remaining), "path": [[r(x), r(y)] for x, y in out.path],
             "route": [[x, y] for x, y in self.route], "route_i": out.route_i,
             "maps": self.maps, "map": self.map_name, "slam": self.slam, "tier": self.mn.backend,
-            "refusal": self.refusal, "stamp": r(time.time()),   # Pi clock: the console shows only current data
+            "refusal": self.refusal,
+            "held": bool(out.state == "idle" and self.mn.mode == "patrol" and self.mn.held),  # Patrol waits: no wander
+            "stamp": r(time.time()),   # Pi clock: the console shows only current data
         })))
 
     def _publish_plan(self, points):

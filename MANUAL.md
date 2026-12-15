@@ -246,7 +246,9 @@ stops Nav2's goal too; in Patrol R2 then waits (*cancelled: waiting for a new go
 or another mode.
 If R2's own sensors stop it in front of something Nav2 does not see, R2 waits, backs up a little and
 lets Nav2 try again; after *give up after* tries it stops (*gave up: the navigator could not get past*)
-until a new goal, route or mode. Lost on the map, it stops (*localization lost*) until it finds itself.
+until a new goal, route or mode. Lost on the map, it stops at once (*localization lost*). If it has not
+found itself after 15 s (*fallback_s* in nav.yaml), Patrol strolls on using only its own sensors until it
+does, as with the built-in planner, and Go to a point gives up (*gave up: lost on the map*).
 
 ---
 

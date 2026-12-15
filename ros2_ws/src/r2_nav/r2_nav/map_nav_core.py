@@ -32,6 +32,7 @@ ODOM_GOAL = "replaced by an odom goal"
 MAP_GROWING = "not localized yet: the map is still growing"
 CANCELLED = "cancelled: waiting for a new goal"       # nav2 Patrol after /nav/cancel (the navigator holds too)
 CANCEL = {"action": "cancel"}
+NAV2_DOWN = "Nav2 not available"
 NAVIGATOR_GAVE_UP = "gave up: the navigator could not get past"   # nav2: its safety stopped Nav2 for good
 
 
@@ -208,6 +209,15 @@ class MapNav:
         if self.backend == "nav2" and state != self.nav_prev and state == "gave up" and goal_source == "nav2":
             self._nav2_gave_up()
         self.nav_prev = state
+
+    def on_nav2_unavailable(self):
+        """Nav2's action server never came up (map_nav_node gave it NAV2_START_S): the goal is dropped, a
+        route is held until a new one or another mode (then it is tried again). Nothing drives meanwhile."""
+        self.sent, self.route_at = None, None
+        if self.mode == "goto" and self.goal is not None:
+            self.goal, self.dropped = None, "gave up: " + NAV2_DOWN
+        elif self.mode == "patrol":
+            self.held = NAV2_DOWN + ": waiting for a new route or mode"
 
     def _nav2_gave_up(self):
         """The navigator stopped Nav2 for good (blocked give_up_after times): Nav2's goal is cancelled and,

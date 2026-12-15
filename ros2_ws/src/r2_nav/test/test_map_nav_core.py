@@ -622,3 +622,124 @@ def test_nav2_a_navigator_give_up_cancels_nav2_and_holds_the_route():
     mn.on_nav_state("gave up", goal_source="nav2")
     out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
     assert out.request == {"action": "cancel"} and out.why.startswith("gave up")
+
+
+def test_nav2_not_available_drops_the_goal_and_holds_the_route():
+    mn = _nav2_goto()
+    mn.on_nav2_unavailable()
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert out.state == "idle" and out.why == "gave up: Nav2 not available" and out.request is None
+    mn = _nav2_patrol(); mn.step(0.0, (-2.0, -1.0, 0.0), "ok")
+    mn.on_nav2_unavailable()
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert out.state == "idle" and out.why.startswith("Nav2 not available") and out.request is None
+    mn.on_route([(-2.0, 1.0), (2.0, -1.0)])
+    assert mn.step(0.4, (-2.0, -1.0, 0.0), "ok").request["action"] == "follow_waypoints"
+
+
+# ---------- map_nav_node's goal sending (fake action client, no ROS graph) ----------
+class _Fut:
+    def __init__(self, result=None, exc=None):
+        self._r, self._e, self.cbs = result, exc, []
+
+    def result(self):
+        if self._e:
+            raise self._e
+        return self._r
+
+    def done(self):
+        return True
+
+    def add_done_callback(self, cb):
+        self.cbs.append(cb)
+
+
+class _Client:
+    def __init__(self, ready=True):
+        self.ready, self.sent = ready, []
+
+    def server_is_ready(self):
+        return self.ready
+
+    def send_goal_async(self, goal, feedback_callback=None):
+        f = _Fut()
+        self.sent.append(f)
+        return f
+
+
+class _Log:
+    def __init__(self):
+        self.lines = []
+
+    def info(self, m): self.lines.append(m)
+    warn = error = info
+
+
+def _fake_node(now=0.0, ready=True):
+    from types import SimpleNamespace as NS
+    from r2_nav.map_nav_node import MapNavNode
+    mn = MapNav(CFG, backend="nav2"); mn.on_map(room_grid()); mn.on_mode("goto", True); mn.on_goal(0.0, 2.0, 1.0)
+    clock = NS(now=lambda: NS(to_msg=lambda: 0))
+    node = NS(mn=mn, goal_seq=0, goal_handle=None, unsent=None, pending_goal=None, first_try=-1e9, next_try=-1e9,
+              send_error_logged=False, t=now, log=_Log())
+    node._now = lambda: node.t
+    node.get_logger = lambda: node.log
+    node.get_clock = lambda: clock
+    client = _Client(ready)
+    goal = NS(pose=NS(header=NS(stamp=None)))
+    node.nav2 = {"navigate_to_pose": (client, NS(Goal=lambda: goal)), "follow_waypoints": (client, NS(Goal=lambda: goal))}
+    for name in ("_nav2_request", "_send_unsent", "_on_goal_response", "_on_result", "_on_feedback",
+                 "_pose_stamped", "_check_unsent"):
+        if hasattr(MapNavNode, name):
+            setattr(node, name, getattr(MapNavNode, name).__get__(node))
+    node._pose_stamped = lambda x, y, yaw: NS(header=NS(stamp=None))
+    mn.step(0.0, (-2.0, -1.0, 0.0), "ok")             # the core has the goal out
+    return node, client
+
+
+def test_a_refused_goal_is_sent_again_after_a_second():
+    from types import SimpleNamespace as NS
+    node, client = _fake_node()
+    node._nav2_request({"action": "navigate_to_pose", "pose": (2.0, 1.0)}, (-2.0, -1.0, 0.0))
+    assert len(client.sent) == 1
+    node._on_goal_response(node.goal_seq, _Fut(NS(accepted=False)))     # Nav2 still activating
+    node._send_unsent(); assert len(client.sent) == 1                    # not before RESEND_S
+    node.t = 1.1; node._send_unsent(); assert len(client.sent) == 2
+    assert node.mn.goal is not None                                     # not given up
+
+
+def test_a_refused_goal_is_not_sent_again_once_replaced_or_cancelled():
+    from types import SimpleNamespace as NS
+    node, client = _fake_node()
+    node._nav2_request({"action": "navigate_to_pose", "pose": (2.0, 1.0)}, (-2.0, -1.0, 0.0))
+    old = node.goal_seq
+    node._nav2_request({"action": "cancel"}, (-2.0, -1.0, 0.0))         # /nav/cancel, a mode change, a new goal
+    node._on_goal_response(old, _Fut(NS(accepted=False)))
+    node.t = 2.0
+    assert node.unsent is None
+
+
+def test_a_goal_refused_for_30_s_is_given_up():
+    from types import SimpleNamespace as NS
+    node, client = _fake_node()
+    node._nav2_request({"action": "navigate_to_pose", "pose": (2.0, 1.0)}, (-2.0, -1.0, 0.0))
+    node.t = 31.0
+    node._on_goal_response(node.goal_seq, _Fut(NS(accepted=False)))
+    assert node.unsent is None and node.mn.goal is None and node.mn.dropped == "gave up"
+
+
+def test_a_server_that_never_comes_up_is_nav2_not_available():
+    node, client = _fake_node(ready=False)
+    node._nav2_request({"action": "navigate_to_pose", "pose": (2.0, 1.0)}, (-2.0, -1.0, 0.0))
+    node.t = 10.0; node._send_unsent(); assert node.unsent is not None and not client.sent
+    node.t = 31.0; node._send_unsent()
+    assert node.unsent is None and node.mn.dropped == "gave up: Nav2 not available"
+
+
+def test_a_failing_send_is_logged_once_per_goal():
+    node, client = _fake_node()
+    node._nav2_request({"action": "navigate_to_pose", "pose": (2.0, 1.0)}, (-2.0, -1.0, 0.0))
+    for k in range(5):
+        node._on_goal_response(node.goal_seq, _Fut(exc=RuntimeError("boom")))
+        node.t += 1.1; node._send_unsent()
+    assert sum("boom" in line for line in node.log.lines) == 1
