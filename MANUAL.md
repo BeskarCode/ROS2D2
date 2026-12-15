@@ -241,9 +241,10 @@ cm to go*, *no path: goal inside a wall*), and the next one which planner is in 
 A\** on every Pi, *Planner: Nav2* only on a Pi 5. On a Pi 4 it reads *Planner: built-in A\* · Nav2:
 needs Raspberry Pi 5*. If the hardware cannot patrol a route, the reason shows in amber.
 With Nav2 the first line reads *following: following Nav2's plan* or *following: following the route
-with Nav2*; a route point Nav2 could not reach is skipped and named (*skipped points 2, 4*). *Cancel goal*
-stops Nav2's goal too; in Patrol with a route R2 then waits (*cancelled: waiting for a new goal*) until a new route
-or another mode.
+with Nav2*; a route point Nav2 could not reach is skipped and named (*skipped points 2, 4*). *Cancel
+goal* stops Nav2's goal too; in Patrol with a route R2 then waits (*cancelled: waiting for a new goal*)
+until a new route or another mode. In Patrol without a route there is no Nav2 goal: R2 strolls on with
+its own sensors, as with the built-in planner.
 If R2's own sensors stop it in front of something Nav2 does not see, R2 waits, backs up a little and
 lets Nav2 try again; after *give up after* tries it stops (*gave up: the navigator could not get past*)
 until a new goal, route or mode. Lost on the map, it stops at once (*localization lost*). If it has not

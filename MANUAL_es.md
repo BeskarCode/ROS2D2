@@ -248,13 +248,15 @@ A\** en cualquier Pi, *Planner: Nav2* solo en una Pi 5. En una Pi 4 pone *Planne
 Nav2: needs Raspberry Pi 5*. Si el hardware no puede patrullar una ruta, el motivo sale en ámbar.
 Con Nav2 la primera línea pone *following: following Nav2's plan* o *following: following the route
 with Nav2*; un punto de la ruta al que Nav2 no pudo llegar se salta y se nombra (*skipped points 2,
-4*). *Cancel goal* para también el destino de Nav2; en Patrol con ruta R2 espera entonces (*cancelled: waiting for a
-new goal*) hasta una ruta nueva u otro modo.
+4*). *Cancel goal* para también el destino de Nav2; en Patrol con ruta R2 espera entonces
+(*cancelled: waiting for a new goal*) hasta una ruta nueva u otro modo. En Patrol sin ruta no hay
+destino de Nav2: R2 sigue paseando con sus propios sensores, igual que con el planificador integrado.
 Si los sensores de R2 lo paran ante algo que Nav2 no ve, R2 espera, retrocede un poco y deja que Nav2
 lo intente otra vez; tras *give up after* intentos se para (*gave up: the navigator could not get past*)
 hasta un destino, una ruta o un modo nuevos. Si se pierde en el mapa, se para en el acto
-(*localization lost*). Si a los 15 s (*fallback_s* en nav.yaml) no se ha encontrado, Patrol sigue paseando solo con sus propios sensores hasta que se encuentre,
-igual que con el planificador integrado, y Go to a point se rinde (*gave up: lost on the map*).
+(*localization lost*). Si a los 15 s (*fallback_s* en nav.yaml) no se ha encontrado, Patrol sigue
+paseando solo con sus propios sensores hasta que se encuentre, igual que con el planificador integrado,
+y Go to a point se rinde (*gave up: lost on the map*).
 
 ---
 
