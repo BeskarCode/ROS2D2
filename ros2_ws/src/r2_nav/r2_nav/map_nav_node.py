@@ -64,6 +64,8 @@ ODOM_STALE = 0.5      # s: an older /odom is no pose
 SAVE_TIMEOUT = 5.0    # s for serialize_map to answer
 NOTE_S = 10.0         # s a command's result stays in why
 MAPS_EVERY = 5.0      # s between looks at the maps folder
+NAV2_START_S = 30.0   # s a refused goal is sent again (Nav2's servers still activating), then it counts as given up
+RESEND_S = 1.0        # s between those tries
 STATUS = {4: "SUCCEEDED", 5: "CANCELED", 6: "ABORTED"}   # action_msgs/GoalStatus: how a Nav2 action ended
 
 
@@ -155,7 +157,9 @@ class MapNavNode(Node):
         self.mn = MapNav(cfg, backend=backend, mapping=self.slam == "mapping")
         self.goal_seq = 0            # nav2: the goal out now (results of older ones are not ours)
         self.goal_handle = None
-        self.unsent = None           # nav2: a goal waiting for its action server to come up
+        self.unsent = None           # nav2: a goal waiting for its action server to come up (or to accept it)
+        self.pending_goal = None     # nav2: (client, goal, kind) last sent, sent again if refused at start-up
+        self.first_try, self.next_try = -math.inf, -math.inf
         self.match_range = match_range(self.caps)
         self.watch = LocalizationWatch()
         self.start = MapStart(self.slam)   # where the map started, saved with it: localizing starts R2 there
@@ -264,13 +268,19 @@ class MapNavNode(Node):
             goal.poses = [self._pose_stamped(x, y, heading(here if i == req["start"] and here else pts[i - 1], (x, y)))
                           for i, (x, y) in enumerate(pts)]
         self.unsent = (self.goal_seq, client, goal, req["action"])
+        self.first_try, self.next_try = self._now(), -math.inf
         self._send_unsent()
 
     def _send_unsent(self):
         seq, client, goal, kind = self.unsent
-        if not client.server_is_ready():
+        if not client.server_is_ready() or self._now() < self.next_try:
             return                                    # Nav2 still starting: sent at a later tick
         self.unsent = None
+        self.next_try = self._now() + RESEND_S
+        stamp = self.get_clock().now().to_msg()        # a goal sent again carries a fresh stamp
+        for p in ([goal.pose] if kind == "navigate_to_pose" else goal.poses):
+            p.header.stamp = stamp
+        self.pending_goal = (client, goal, kind)
         future = client.send_goal_async(
             goal, feedback_callback=lambda fb: self._on_feedback(seq, kind, fb))
         future.add_done_callback(lambda f: self._on_goal_response(seq, f))
@@ -295,6 +305,12 @@ class MapNavNode(Node):
                 handle.cancel_goal_async()
             return
         if handle is None or not handle.accepted:
+            if self._now() - self.first_try < NAV2_START_S:
+                # an inactive server refuses goals (its lifecycle is still activating, e.g. right after a
+                # restart while the map -> odom transform comes up): the same goal again a little later
+                self.unsent = (seq, self.pending_goal[0], self.pending_goal[1], self.pending_goal[2])
+                return
+            self.get_logger().warn(f"Nav2 refused the goal for {NAV2_START_S:.0f} s: given up")
             self.mn.on_action_result("ABORTED")       # refused: as if it gave up
             return
         self.goal_handle = handle
