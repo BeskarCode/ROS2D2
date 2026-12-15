@@ -9,9 +9,9 @@
 # or in the ros2d2-dev container like the other benches. Needs slam_toolbox. Uses ROS_DOMAIN_ID 77 so it
 # does not disturb a running r2d2 service; writes the map e2e in ~/.config/ros2d2/maps (removed first).
 #
-#   TIER=light (default): map_nav's A* (map: {tier: light} in ~/.config/ros2d2/nav.yaml for the run)
+#   TIER=light (default): map_nav's A* (map: {tier: light} in the bench's own nav.yaml, $OUT/nav.yaml)
 #   TIER=nav2: Nav2 plans and follows (sim or Pi 5 profile, Nav2 installed), plus the step
-#              "nav2 cannot bypass safety". The old nav.yaml is put back at the end.
+#              "nav2 cannot bypass safety". The user's ~/.config/ros2d2/nav.yaml is read, never written.
 # Ends with ALL PASS, or FAIL <step> and exit 1.
 set -o pipefail
 DISTRO_SETUP=$(ls /opt/ros/*/setup.bash | head -1)

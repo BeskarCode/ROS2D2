@@ -608,3 +608,17 @@ def test_missed_indices_reads_both_result_shapes():
     assert missed_indices(NS(missed_waypoints=[2, 4])) == (2, 4)
     assert missed_indices(NS(error_code=0)) == ()
     assert missed_indices(None) == ()
+
+
+def test_nav2_a_navigator_give_up_cancels_nav2_and_holds_the_route():
+    mn = _nav2_patrol()
+    mn.step(0.0, (-2.0, -1.0, 0.0), "ok")
+    mn.on_nav_state("gave up", goal_source="nav2")                # the navigator's latch: Nav2 cannot drive
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert out.request == {"action": "cancel"} and out.state == "idle" and out.why.startswith("gave up")
+    mn.on_route([(-2.0, 1.0), (2.0, -1.0)])                       # a new route lifts it
+    assert mn.step(0.4, (-2.0, -1.0, 0.0), "ok").request["action"] == "follow_waypoints"
+    mn = _nav2_goto()
+    mn.on_nav_state("gave up", goal_source="nav2")
+    out = mn.step(0.2, (-2.0, -1.0, 0.0), "ok")
+    assert out.request == {"action": "cancel"} and out.why.startswith("gave up")

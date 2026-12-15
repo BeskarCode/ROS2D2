@@ -133,6 +133,18 @@ def nav2_request_allowed(now, mode, auto_on, mn_state, mn_t):
                 and mn_state.get("tier") == "nav2" and mn_state.get("state") == "following")
 
 
+NAV2_RELEASED = ("idle", "route done", "fallback", "off", "no path")   # map_nav states that end a lost hold
+
+
+def nav2_hold_lost(now, mn_state, mn_t, localized):
+    """Nav2 was driving and map_nav no longer lets it: hold a hard stop ("localization lost", as the light
+    tier does for a map goal) while R2 is lost on the map or map_nav is silent, instead of handing the
+    feet to Patrol's wander. Released when map_nav says the goal ended or falls back on purpose."""
+    if not localized or not isinstance(mn_state, dict) or mn_t is None or now - mn_t > MAP_NAV_STALE:
+        return True
+    return mn_state.get("state") not in NAV2_RELEASED and mn_state.get("state") != "following"
+
+
 def twist_of(msg):
     """(v, w) of a Twist (Jazzy's Nav2) or a TwistStamped (Lyrical's): linear.x, angular.z."""
     t = getattr(msg, "twist", msg)
@@ -143,7 +155,13 @@ class NavConfigError(ValueError):
     pass
 
 
+NAV_CONFIG_ENV = "R2_NAV_CONFIG"   # a nav.yaml that wins over both (the map bench's own, never the user's file)
+
+
 def config_path(default):
+    forced = os.environ.get(NAV_CONFIG_ENV)
+    if forced:
+        return forced
     return USER_CONFIG if os.path.isfile(USER_CONFIG) else default
 
 
@@ -660,6 +678,9 @@ class Navigator:
         self.localized_t = -math.inf
         self.request_allowed = False   # the node's nav2_request_allowed: Nav2's requests may drive
         self.request = None            # (time, v, w) of Nav2's last velocity request
+        self.nav2_ladder = RecoveryLadder(cfg["recover_wait_s"], cfg["reverse_max"], cfg["reverse_speed"])
+        self.nav2_block_at = None      # (x, y) of the last safety stop of a Nav2 request (the try count's place)
+        self.nav2_gave_up = False      # gave_up comes from Nav2's tries: a new goal, route or mode lifts it
         self.plan_blocked = None       # why plan goals are ignored (a cancel, a give-up in goto) until a new goal
         self.map_arrived = None        # (time, (x, y)) of the last map goal reached (a late carrot is not a new goal)
         self.gave_up = None            # the reason, while stopped after giving up
@@ -732,6 +753,7 @@ class Navigator:
         self.goal_source = "odom"
         self.plan_blocked = None       # a new goal: the plan's goals count again
         self.gave_up = None
+        self.nav2_gave_up = False
         self.tries = 0
         self._reset_try_state()
 
@@ -770,12 +792,20 @@ class Navigator:
         if self.goal_source != "nav2":
             self.goal, self.forward_th, self.tries = None, None, 0
             self._reset_try_state()
+            self.nav2_ladder.stop()
+            self.nav2_block_at = None
             self.goal_source = "nav2"
         self.request = (now, v, w)
+
+    def hold_request(self):
+        """Nav2 may no longer drive because R2 is lost on the map (nav2_hold_lost): its request goes, but
+        goal_source stays "nav2", so the step stops hard ("localization lost") and no wander takes over."""
+        self.request = None
 
     def clear_request(self):
         """Forget Nav2's request (no longer allowed, another mode, autonomous off, a cancel): it stops."""
         self.request = None
+        self.nav2_ladder.stop()
         if self.goal_source == "nav2":
             self.goal_source = "odom"
 
@@ -785,8 +815,14 @@ class Navigator:
         self.plan_blocked = PLAN_CANCELLED
 
     def allow_plan_goals(self):
-        """A new goal on the map, a new route or another mode: the plan's goals count again."""
+        """A new goal on the map, a new route or another mode: the plan's goals count again (and Nav2's,
+        after it gave up)."""
         self.plan_blocked = None
+        self._lift_nav2_give_up()
+
+    def _lift_nav2_give_up(self):
+        if self.nav2_gave_up:
+            self.gave_up, self.nav2_gave_up = None, False
 
     def set_localized(self, now, ok):
         """map_nav's /map_nav/localized: ok = it knows where R2 is on the map."""
@@ -832,6 +868,7 @@ class Navigator:
         self.memory.clear()
         if self.gave_up == WANDER_STOPPED:
             self.gave_up = None
+        self._lift_nav2_give_up()
 
     def _count_give_up(self, pose):
         """A give-up in Patrol / Free roam: the third in a row stops it until the mode changes."""
@@ -1083,12 +1120,26 @@ class Navigator:
     def _step_nav2(self, now, pose, scan_xy, ranges, stops, d):
         """Nav2's last velocity request, through the same safety as goto: lost on the map or no fresh
         request is a hard stop; the speed caps, the safety circle and cone, the sensors' stops, the room
-        to turn and the view behind all apply; it slows down near things as goto does."""
+        to turn and the view behind all apply; it slows down near things as goto does. A request stopped
+        by something ahead counts a try and runs the recovery ladder (wait, then back up) to its end
+        before Nav2 drives again, even if the way looks clear meanwhile (a low thing under the beams, or
+        one the memory forgot); past give_up_after tries it gives up until a new goal, route or mode."""
         cfg = self.cfg
+        if self.gave_up:
+            d.state, d.why, d.hard_stop = "gave up", self.gave_up, True
+            return d
         if not self.localized_at(now):
             d.state, d.hard_stop = "localization lost", True
             d.why = "STOP: lost on the map: not following Nav2 until it finds itself again"
             return d
+        pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d, pose)
+        if self.nav2_ladder.active:
+            rung = self.nav2_ladder.step(now, self.dt, False, cfg["allow_reverse"] and self._rear_free(pts, ranges, stops))
+            if rung is not None:
+                d.v, d.w, d.state, d.hard_stop = rung.v, 0.0, rung.state, True
+                d.why = f"{rung.why} (Nav2 waits)"
+                d.heading = math.pi if rung.v < 0 else 0.0
+                return d
         t, v, w = self.request if self.request is not None else (-math.inf, 0.0, 0.0)
         if now - t > REQUEST_STALE or not (math.isfinite(v) and math.isfinite(w)):
             d.state, d.hard_stop = "no request", True
@@ -1097,18 +1148,24 @@ class Navigator:
         wm, vmax = self._limits()
         w = max(-wm, min(wm, w))
         v = max(-cfg["reverse_speed"], min(vmax, v))   # backing up no faster than the light tier does
-        pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d, pose)
         R = cfg["safety_radius"]
         clear = clearance(pts, 0.0, cfg["half_width"])
         state, why = "nav2", "following Nav2"
+        blocked = False
         if v > 0:
             intruder = inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"])
             if too_close is not None or intruder is not None or clear < R + self.brake:
+                blocked = True
                 v, d.hard_stop, state = 0.0, True, "stop"
                 if too_close is not None:
                     why = f"STOP: {too_close}{': ' + floor_why if floor_why else ''} (Nav2 asked to go ahead)"
                 else:
                     why = "keeping the safety circle clear (Nav2 asked to go ahead)"
+        if blocked and not self.was_blocked:
+            if self._nav2_try(pose, d):
+                self.was_blocked = True
+                return d                                 # gave up
+        self.was_blocked = blocked
         if w != 0 and not turn_room(pts, cfg["turn_room"]):
             d.state, d.hard_stop = "stuck", True
             d.why = "Nav2 asked to turn: no room to turn"
@@ -1120,6 +1177,31 @@ class Navigator:
             v = min(v, vmax * max(0.0, min(1.0, (clear - R) / cfg["slow_from"])))
         d.v, d.w, d.state, d.why = v, w, state, why
         return d
+
+    def _nav2_try(self, pose, d):
+        """A Nav2 request just stopped by something ahead: one more try (from 1 again once R2 got
+        WANDER_FREED_M away from the last stop), the ladder starts; past give_up_after: gives up.
+        Returns True when it gave up (d says so)."""
+        here = (pose[0], pose[1])
+        far = self.nav2_block_at is None or math.hypot(here[0] - self.nav2_block_at[0],
+                                                       here[1] - self.nav2_block_at[1]) >= WANDER_FREED_M
+        self.tries = 1 if far else self.tries + 1
+        self.nav2_block_at = here
+        d.tries = self.tries
+        cfg = self.cfg
+        if self.tries > cfg["give_up_after"]:
+            n = cfg["give_up_after"]
+            self.gave_up = f"could not get past after {n} {'tries' if n > 1 else 'try'}: stopped until a new goal"
+            self.nav2_gave_up = True
+            self.tries, self.nav2_block_at = 0, None
+            self.nav2_ladder.stop()
+            d.state, d.why, d.hard_stop, d.v, d.w = "gave up", self.gave_up, True, 0.0, 0.0
+            d.events.append("give_up")
+            return True
+        d.events.append("blocked")
+        self.nav2_ladder = RecoveryLadder(cfg["recover_wait_s"], cfg["reverse_max"], cfg["reverse_speed"])
+        self.nav2_ladder.start(self.last_t if self.last_t is not None else 0.0)
+        return False
 
     def step(self, now, pose, scan_xy, ranges, auto_on, speed=0.0, lost=()):
         """See _step. Whatever it decides, it never drives forward with nothing looking ahead nor

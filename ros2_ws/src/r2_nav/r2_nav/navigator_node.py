@@ -56,7 +56,7 @@ from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.modes import WANDER_MODES, nav_mode
 from r2_nav.nav_core import (PATH_STALE, REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator,
                              NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_wander, is_lidar,
-                             load_nav, nav2_request_allowed, parse_path_goal, state_json, twist_of, wander_param_error)
+                             load_nav, nav2_hold_lost, nav2_request_allowed, parse_path_goal, state_json, twist_of, wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
 from r2_sensors.cdr import deserialize_or, pose_of, range_of
@@ -374,14 +374,20 @@ class NavigatorNode(Node):
             auto = False                             # the lidar is spinning up: hold still (<= 5 s)
         mn_t, mn = self.mn_state if self.mn_state is not None else (None, None)
         allowed = self.tier == "nav2" and nav2_request_allowed(now, mine, auto, mn, mn_t)
-        if self.nav.request_allowed and not allowed:
+        # Nav2 was driving and R2 got lost on the map (or map_nav went silent): a hard stop, as the light
+        # tier's "localization lost", never Patrol's wander, until map_nav finds R2 or ends / falls back
+        held = (not allowed and self.nav.goal_source == "nav2"
+                and nav2_hold_lost(now, mn, mn_t, self.nav.localized_at(now)))
+        if held:
+            self.nav.hold_request()
+        elif self.nav.goal_source == "nav2" and not allowed:
             self.nav.clear_request()                     # Nav2 no longer drives: its last request goes
         elif allowed and not self.nav.request_allowed:
             self.nav.cancel()                            # Nav2 takes over: no wander course or old goal drives meanwhile
         self.nav.request_allowed = allowed
         waiting = False
-        if mine == "patrol" and allowed:
-            pass                                         # Patrol on Nav2: its requests drive, not the plan nor the wander
+        if mine == "patrol" and (allowed or held):
+            pass                                         # Patrol on Nav2: its requests drive (or the hold), not the plan nor the wander
         elif mine == "patrol" and auto and self.path_goal is not None and now - self.path_goal[0] <= PATH_STALE:
             if self.path_goal_new:
                 self._apply_path_goal()                  # Patrol with a route: the plan's goal, not the wander

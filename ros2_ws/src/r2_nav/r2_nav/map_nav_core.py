@@ -32,6 +32,7 @@ ODOM_GOAL = "replaced by an odom goal"
 MAP_GROWING = "not localized yet: the map is still growing"
 CANCELLED = "cancelled: waiting for a new goal"       # nav2 Patrol after /nav/cancel (the navigator holds too)
 CANCEL = {"action": "cancel"}
+NAVIGATOR_GAVE_UP = "gave up: the navigator could not get past"   # nav2: its safety stopped Nav2 for good
 
 
 @dataclass
@@ -204,7 +205,17 @@ class MapNav:
         the plan is one event (the state stays "gave up" until a new goal: that is the same one)."""
         if state != self.nav_prev and state in ("arrived", "gave up") and goal_source == "map":
             self.pending = state
+        if self.backend == "nav2" and state != self.nav_prev and state == "gave up" and goal_source == "nav2":
+            self._nav2_gave_up()
         self.nav_prev = state
+
+    def _nav2_gave_up(self):
+        """The navigator stopped Nav2 for good (blocked give_up_after times): Nav2's goal is cancelled and,
+        like the navigator's latch, nothing is sent again until a new goal, route or mode."""
+        if self.mode == "goto" and self.goal is not None:
+            self.goal, self.dropped = None, NAVIGATOR_GAVE_UP
+        elif self.mode == "patrol":
+            self.held = NAVIGATOR_GAVE_UP + ": waiting for a new route or mode"
 
     def on_action_feedback(self, current):
         """follow_waypoints' feedback: current_waypoint, the index (in the whole route) Nav2 heads for."""

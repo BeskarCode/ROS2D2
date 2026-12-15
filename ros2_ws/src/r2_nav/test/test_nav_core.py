@@ -1215,3 +1215,84 @@ def test_nav2_backup_is_clipped_at_reverse_speed(v):
     n = nav2(); n.set_velocity_request(0.0, v, 0.0)
     d = n.step(0.05, (0, 0, 0), [], clear_ranges(), True)
     assert d.v == pytest.approx(-cfg()["reverse_speed"])
+
+
+# ---------- B14 fix round: Nav2 after a safety stop, and lost on the map ----------
+from r2_nav.nav_core import config_path, nav2_hold_lost  # noqa: E402
+
+BOX = [(0.5, 0.0)]                                      # something 0.5 m ahead: inside R + brake
+
+
+def _nav2_tick(n, t, scan, v=0.2, pose=(0.0, 0.0, 0.0)):
+    n.set_localized(t, True)                            # map_nav keeps saying R2 is localized
+    n.set_velocity_request(t, v, 0.0)                   # Nav2 keeps asking to go ahead
+    return n.step(t + 0.01, pose, scan, clear_ranges(), True)
+
+
+def test_a_nav2_safety_stop_runs_the_ladder_to_its_end_before_nav2_drives_again():
+    n = nav2(memory_s=0.0)                              # memory off: as if it had forgotten the box
+    assert _nav2_tick(n, 0.0, []).v > 0
+    d = _nav2_tick(n, 0.1, BOX)
+    assert d.v == 0 and d.hard_stop
+    out = [_nav2_tick(n, 0.2 + k / 10, []) for k in range(60)]   # the box is no longer seen at all
+    wait_ticks = int(cfg()["recover_wait_s"] * 10)
+    assert all(o.v == 0 and o.hard_stop and o.state == "waiting" for o in out[:wait_ticks - 1])
+    assert any(o.state == "reversing" and o.v == pytest.approx(-cfg()["reverse_speed"]) for o in out)
+    assert out[-1].v > 0 and out[-1].state == "nav2"             # the ladder is over: Nav2 drives again
+
+
+def test_nav2_gives_up_after_give_up_after_blocks_and_holds_until_a_new_goal():
+    n = nav2(memory_s=0.0)
+    t, states = 0.0, []
+    for _ in range(cfg()["give_up_after"] + 1):
+        _nav2_tick(n, t, []); t += 0.1
+        states.append(_nav2_tick(n, t, BOX).state); t += 0.1
+        for _ in range(60):                                       # the ladder runs out
+            _nav2_tick(n, t, []); t += 0.1
+    assert states[-1] == "gave up" and n.gave_up
+    d = _nav2_tick(n, t, [])
+    assert d.v == 0 and d.state == "gave up"                      # the latch holds against Nav2
+    n.allow_plan_goals()                                          # a new map goal, route or mode
+    assert _nav2_tick(n, t + 0.1, []).v > 0
+
+
+def test_nav2_block_count_starts_again_once_r2_got_away():
+    n = nav2(memory_s=0.0)
+    _nav2_tick(n, 0.0, BOX)
+    assert n.tries == 1
+    for k in range(60):
+        _nav2_tick(n, 0.1 + k / 10, [])
+    _nav2_tick(n, 7.0, BOX, pose=(1.0, 0.0, 0.0))                 # blocked again 1 m further on
+    assert n.tries == 1
+
+
+def test_nav2_hold_lost_while_map_nav_is_lost_or_silent():
+    st = lambda s: {"tier": "nav2", "state": s}                   # noqa: E731
+    assert nav2_hold_lost(5.0, st("lost"), 4.9, True)
+    assert nav2_hold_lost(5.0, st("following"), 4.9, False)        # /map_nav/localized false or stale
+    assert nav2_hold_lost(5.0, st("following"), 3.0, True)         # map_nav silent
+    assert nav2_hold_lost(5.0, None, None, True)
+    for s in ("idle", "route done", "fallback", "off", "no path"):
+        assert not nav2_hold_lost(5.0, st(s), 4.9, True)          # an end, or the designed fallback: released
+
+
+def test_a_held_nav2_request_stops_hard_as_localization_lost_and_never_wanders():
+    n = nav2(); n.wandering = True
+    assert _nav2_tick(n, 0.0, []).v > 0
+    n.request_allowed = False
+    n.hold_request()                                              # map_nav lost: Nav2's goal cancelled
+    n.set_localized(0.2, False)
+    n.steer(0.0, False)                                           # the wander's course must not take over
+    d = n.step(0.3, (0.0, 0.0, 0.0), [], clear_ranges(), True)
+    assert d.v == 0 and d.hard_stop and d.state == "localization lost" and n.goal_source == "nav2"
+    n.clear_request()                                             # released (found itself, or fallback)
+    assert n.goal_source != "nav2"
+
+
+def test_the_bench_can_point_every_node_at_its_own_nav_yaml(monkeypatch, tmp_path):
+    f = tmp_path / "nav.yaml"
+    f.write_text("map: {tier: light}\n")
+    monkeypatch.setenv("R2_NAV_CONFIG", str(f))
+    assert config_path("/pkg/nav.yaml") == str(f)
+    monkeypatch.delenv("R2_NAV_CONFIG")
+    assert config_path("/pkg/nav.yaml") in ("/pkg/nav.yaml", os.path.expanduser("~/.config/ros2d2/nav.yaml"))
