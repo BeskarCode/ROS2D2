@@ -248,7 +248,7 @@ A\** en cualquier Pi, *Planner: Nav2* solo en una Pi 5. En una Pi 4 pone *Planne
 Nav2: needs Raspberry Pi 5*. Si el hardware no puede patrullar una ruta, el motivo sale en ámbar.
 Con Nav2 la primera línea pone *following: following Nav2's plan* o *following: following the route
 with Nav2*; un punto de la ruta al que Nav2 no pudo llegar se salta y se nombra (*skipped points 2,
-4*). *Cancel goal* para también el destino de Nav2; en Patrol R2 espera entonces (*cancelled: waiting for a
+4*). *Cancel goal* para también el destino de Nav2; en Patrol con ruta R2 espera entonces (*cancelled: waiting for a
 new goal*) hasta una ruta nueva u otro modo.
 Si los sensores de R2 lo paran ante algo que Nav2 no ve, R2 espera, retrocede un poco y deja que Nav2
 lo intente otra vez; tras *give up after* intentos se para (*gave up: the navigator could not get past*)

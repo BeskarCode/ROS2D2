@@ -743,3 +743,12 @@ def test_a_failing_send_is_logged_once_per_goal():
         node._on_goal_response(node.goal_seq, _Fut(exc=RuntimeError("boom")))
         node.t += 1.1; node._send_unsent()
     assert sum("boom" in line for line in node.log.lines) == 1
+
+
+def test_nav2_cancel_in_patrol_without_a_route_does_not_hold_the_wander():
+    mn = MapNav(CFG, backend="nav2"); mn.on_map(room_grid()); mn.on_mode("patrol", True)
+    mn.on_cancel()                                        # classic Patrol: the wander goes on, as on light
+    out = mn.step(0.0, (-2.0, -1.0, 0.0), "ok")
+    assert not mn.held and out.state == "idle" and out.why == "no route"
+    mn.on_route([(-2.0, 1.0), (2.0, -1.0)])               # a route set later is followed
+    assert mn.step(0.2, (-2.0, -1.0, 0.0), "ok").request["action"] == "follow_waypoints"

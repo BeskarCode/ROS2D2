@@ -174,8 +174,9 @@ class MapNav:
             self.goal = None
             self.dropped = "cancelled"
         self.pending = None
-        if self.backend == "nav2":
-            self.held = CANCELLED    # Nav2's goal goes too, a route included (the navigator refuses Nav2 now)
+        if self.backend == "nav2" and self.patrol.points:
+            self.held = CANCELLED    # Nav2's goal goes too, a route included (the navigator refuses Nav2 now);
+            #                          no route: classic Patrol's wander goes on, as on the light tier
 
     def on_odom_goal(self):
         """A /nav/goal in odom (the console sends one while R2 is not localized): the user's latest
