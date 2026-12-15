@@ -5,7 +5,7 @@ Pure (no rclpy, no launch): the launch turns the plan into Nodes.
 Nav2 never drives the feet. Its chain ends at NAV2_CMD_TOPIC: controller_server and behavior_server
 publish their relative cmd_vel, remapped to NAV2_RAW_TOPIC; collision_monitor reads that and writes
 NAV2_CMD_TOPIC (by its own parameters, no remap); the navigator reads NAV2_CMD_TOPIC and stays the only
-one that publishes /foot/cmd_vel. The map and map -> odom come from slam_toolbox (no map_server, no
+one that drives the feet. The map and map -> odom come from slam_toolbox (no map_server, no
 amcl); the ramps are the navigator's shape() (no velocity_smoother); the default behaviour tree of
 1.3.14 needs no smoother_server, route_server nor docking_server.
 """

@@ -1109,3 +1109,82 @@ def test_another_map_goal_right_after_an_arrival_counts():    # Patrol's next po
     assert "arrived" in nav.step(0.0, (0, 0, 0), [], clear_ranges(), True).events
     nav.set_path_goal(0.1, 2.0, 0.0, 2.0, False)
     assert nav.goal == (2.0, 0.0)
+
+
+# ---------- Nav2 velocity requests: the navigator's safety gate (B13) ----------
+
+from types import SimpleNamespace  # noqa: E402
+
+from r2_nav.nav_core import nav2_request_allowed, twist_of  # noqa: E402
+
+
+def nav2(**over):
+    n = Navigator(cfg(**over), SENSORS); n.set_localized(0.0, True); n.request_allowed = True; return n
+
+
+def test_nav2_request_ignored_when_not_allowed():
+    n = Navigator(cfg(), SENSORS); n.set_localized(0.0, True); n.start_forward(0.0)
+    n.set_velocity_request(0.0, 0.3, 0.5); assert n.goal_source != "nav2" and n.forward_th == 0.0
+
+
+def test_requests_allowed_only_with_a_fresh_nav2_state():
+    st = {"tier": "nav2", "state": "following"}
+    assert nav2_request_allowed(5.0, "goto", True, st, 4.5)
+    assert not nav2_request_allowed(5.0, "goto", True, st, 3.9)                  # /map_nav/state 1.1 s old
+    assert not nav2_request_allowed(5.0, "goto", True, None, None)
+    assert not nav2_request_allowed(5.0, "forward", True, st, 4.9)
+    assert not nav2_request_allowed(5.0, "patrol", False, st, 4.9)
+    assert not nav2_request_allowed(5.0, "goto", True, {"tier": "light", "state": "following"}, 4.9)
+    assert not nav2_request_allowed(5.0, "goto", True, {"tier": "nav2", "state": "lost"}, 4.9)
+
+
+def test_a_path_goal_cannot_take_over_from_nav2():
+    n = nav2(); n.set_velocity_request(0.0, 0.2, 0.0); n.set_path_goal(0.0, 1.0, 0.0, 1.0, False)
+    assert n.goal_source == "nav2"
+
+
+def test_nav2_request_is_stopped_by_something_inside_the_circle():
+    n = nav2(); n.set_velocity_request(0.0, 0.3, 0.0)
+    d = n.step(0.05, (0, 0, 0), [(0.4, 0.0)], clear_ranges(), True); assert d.v == 0 and d.hard_stop
+
+
+def test_nav2_request_is_stopped_by_a_front_sonar():
+    n = nav2(); n.set_velocity_request(0.0, 0.3, 0.0)
+    d = n.step(0.05, (0, 0, 0), [], clear_ranges(sonar_front_left=0.2), True); assert d.v == 0 and d.hard_stop
+
+
+def test_a_pure_spin_needs_room_to_turn():
+    n = nav2(); n.set_velocity_request(0.0, 0.0, 0.5)
+    d = n.step(0.05, (0, 0, 0), [(0.25, 0.25)], clear_ranges(), True); assert d.w == 0 and d.v == 0 and d.hard_stop
+    n.set_velocity_request(0.1, 0.0, 0.5)
+    assert n.step(0.15, (0, 0, 0), [(2.0, 2.0)], clear_ranges(), True).w > 0
+
+
+def test_nav2_backup_without_a_view_behind_does_not_move():
+    n = Navigator(cfg(), {k: v for k, v in SENSORS.items() if k not in ("sonar_rear", "lidar")})
+    n.set_localized(0.0, True); n.request_allowed = True; n.set_velocity_request(0.0, -0.1, 0.0)
+    assert n.step(0.05, (0, 0, 0), None, clear_ranges(), True).v == 0
+
+
+def test_nav2_request_is_clipped_and_goes_stale():
+    n = nav2(); n.set_velocity_request(0.0, 5.0, 9.0)
+    d = n.step(0.05, (0, 0, 0), [], clear_ranges(), True); assert d.v <= 0.35 and abs(d.w) <= math.radians(15) + 1e-9
+    assert n.step(0.4, (0, 0, 0), [], clear_ranges(), True).state == "no request"
+
+
+def test_nav2_with_a_stale_localized_word_stops():
+    n = nav2(); n.set_velocity_request(1.1, 0.2, 0.0)
+    assert n.step(1.15, (0, 0, 0), [], clear_ranges(), True).state == "localization lost"
+
+
+@pytest.mark.parametrize("stamped", [False, True])           # Jazzy Twist, Lyrical TwistStamped
+def test_twist_of_reads_both_message_shapes(stamped):
+    t = SimpleNamespace(linear=SimpleNamespace(x=0.12, y=0.0, z=0.0), angular=SimpleNamespace(x=0.0, y=0.0, z=-0.2))
+    msg = SimpleNamespace(header=SimpleNamespace(frame_id="base_link"), twist=t) if stamped else t
+    assert twist_of(msg) == (0.12, -0.2)
+
+
+def test_nav2_request_stops_on_a_lost_sensor_and_without_auto():
+    n = nav2(); n.set_velocity_request(0.0, 0.2, 0.0)
+    assert n.step(0.05, (0, 0, 0), [], clear_ranges(), True, lost=["tof_front"]).state == "sensor lost"
+    assert n.step(0.1, (0, 0, 0), [], clear_ranges(), False).state == "manual"

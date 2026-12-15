@@ -67,3 +67,13 @@ def test_every_node_has_an_executable_and_only_the_publishers_are_remapped():
     plan = nav2_plan(capabilities("sim"), True)
     assert set(plan["nodes"]) == set(EXECUTABLES)
     assert set(REMAPPED_NODES) == {"controller_server", "behavior_server"}
+
+
+LAUNCH = Path(__file__).parents[1] / "launch"
+
+
+# the navigator subscribes with the type the Nav2 chain publishes (B13)
+def test_the_navigator_and_nav2_read_the_type_from_one_place():
+    for f in ("nav.launch.py", "nav2.launch.py"):
+        assert "twist_stamped(" in (LAUNCH / f).read_text(encoding="utf-8"), f
+    assert "nav2_twist_stamped" in (LAUNCH / "nav.launch.py").read_text(encoding="utf-8")

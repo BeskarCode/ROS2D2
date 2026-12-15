@@ -194,3 +194,23 @@ def test_follow_stops_when_a_sensor_goes_silent():
     marker = {"seen": True, "t": 2.0, "bearing": 0.0, "area": 0.05}
     d = f.step(2.0, marker, [], clear(), lost=["tof_floor"])
     assert d.state == "sensor lost" and d.v == 0 and d.w == 0
+
+
+# ---------- only the navigator and follow drive the feet (B13): a static scan of every package's code and config ----------
+
+from pathlib import Path  # noqa: E402
+
+FEET_ALLOWED = {
+    "r2_nav/r2_nav/navigator_node.py": "the navigator: the only path from Nav2 to the feet",
+    "r2_nav/r2_nav/follow_node.py": "Follow and Come here",
+    "r2_shadow_bridge/r2_shadow_bridge/mega_bridge_node.py": "the bridge subscribes to it",
+    "r2_shadow_bridge/r2_shadow_bridge/foot_calibrate.py": "manual calibration tool: run by hand, in no launch file",
+}
+
+
+def test_only_the_navigator_and_follow_publish_the_feet():
+    src = Path(__file__).resolve().parents[2]                 # ros2_ws/src
+    files = [p for p in src.rglob("*") if p.suffix in (".py", ".yaml") and "test" not in p.relative_to(src).parts]
+    using = {p.relative_to(src).as_posix() for p in files if "/foot/cmd_vel" in p.read_text(encoding="utf-8")}
+    assert using <= set(FEET_ALLOWED)
+    assert not any("foot_calibrate" in p.read_text(encoding="utf-8") for p in src.glob("*/launch/*.py"))

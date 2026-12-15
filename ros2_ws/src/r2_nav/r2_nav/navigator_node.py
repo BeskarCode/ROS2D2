@@ -5,11 +5,15 @@ forward (straight on, searching slowly for a way out when boxed in), and patrol 
 forward's way along the course the wander node gives, at wander.max_speed). Follow a colour has
 its own node. With a map (map_nav), goto and Patrol with a route follow the plan's goals instead:
 only while map_nav says R2 is localized and the plan keeps coming; otherwise a hard stop (goto) or,
-in Patrol, the wander of before.
+in Patrol, the wander of before. On the nav2 tier (Pi 5, sim) Nav2's velocities come here too: they
+drive Go to a point and Patrol only while map_nav says Nav2 is following a plan (nav2_request_allowed),
+through the same safety as everything else; this node stays the only way from Nav2 to the feet.
 
   in   /nav/goal          geometry_msgs/PoseStamped  where to go (frame odom; frame map is map_nav's, ignored here)
   in   /nav/path_goal     std_msgs/String            JSON {x, y, remaining, final} from map_nav: the plan's next goal (odom)
   in   /map_nav/localized std_msgs/Bool              map_nav knows where R2 is on the map (latched, every 0.2 s)
+  in   /map_nav/state     std_msgs/String            nav2 tier only: JSON {tier, state, ...}; Nav2 drives while "following"
+  in   /nav2/cmd_vel      geometry_msgs/Twist        nav2 tier only: the end of Nav2's chain (TwistStamped: nav2_twist_stamped)
   in   /nav/cancel        std_msgs/Empty             forget the goal; the plan's goals wait for a new goal, route or mode
   in   /nav/route         std_msgs/String            map_nav's route (latched): a new one lets the plan's goals in again
   in   /odom              nav_msgs/Odometry          where R2 is (the simulator, later the odometry)
@@ -24,7 +28,8 @@ in Patrol, the wander of before.
   out  /mega/command      std_msgs/String            the sound of each event (S1:$..)
   out  /nav/state         std_msgs/String            JSON for the web console (see nav_core.state_json), at most 10 Hz
 
-Parameters: every key of nav.yaml (sounds as sounds.<event>), changeable live; `config`.
+Parameters: every key of nav.yaml (sounds as sounds.<event>), changeable live; `config`; `nav2_twist_stamped`
+(the launch sets it from nav2_plan.twist_stamped: the type Nav2 publishes on this distro).
 
     ros2 run r2_nav navigator
 """
@@ -35,7 +40,7 @@ import os
 import time
 
 from ament_index_python.packages import get_package_share_directory
-from geometry_msgs.msg import PoseStamped, Twist
+from geometry_msgs.msg import PoseStamped, Twist, TwistStamped
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 from rclpy.node import Node
@@ -45,12 +50,13 @@ from sensor_msgs.msg import LaserScan, Range
 from std_msgs.msg import Bool, Empty, Float32, String
 
 from r2_nav.bridge_units import watch_bridge_units
-from r2_nav.profile import nav_settings
+from r2_nav.nav2_plan import NAV2_CMD_TOPIC
+from r2_nav.profile import nav_settings, nav_tier
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.modes import WANDER_MODES, nav_mode
 from r2_nav.nav_core import (PATH_STALE, REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator,
                              NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_wander, is_lidar,
-                             load_nav, parse_path_goal, state_json, wander_param_error)
+                             load_nav, nav2_request_allowed, parse_path_goal, state_json, twist_of, wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
 from r2_sensors.cdr import deserialize_or, pose_of, range_of
@@ -79,13 +85,13 @@ def read_pose(data):
 STATE_EVERY = 0.1         # s between /nav/state messages (and at once when there is an event)
 
 
-def hardware_settings():
-    """The navigation's settings for this brain (r2_sensors.hardware); the Pi 4's if it cannot tell."""
+def hardware_caps():
+    """This brain's capabilities (r2_sensors.hardware); {} (the Pi 4's settings, light tier) if it cannot tell."""
     try:
         from r2_sensors.hardware import capabilities, detect_profile
-        return nav_settings(capabilities(detect_profile()))
+        return capabilities(detect_profile())
     except Exception:                                  # noqa: BLE001 - unknown hardware: the Pi 4's
-        return nav_settings({})
+        return {}
 
 
 class NavigatorNode(Node):
@@ -112,12 +118,16 @@ class NavigatorNode(Node):
             else:
                 self.declare_parameter(k, v)
         self.cfg = cfg
+        # not a nav.yaml key: the launch sets it (nav2_plan.twist_stamped), the type Nav2 publishes with
+        stamped = self.declare_parameter("nav2_twist_stamped", False).value
         self.add_on_set_parameters_callback(self._on_params)
 
         sensors_default = os.path.join(get_package_share_directory("r2_sensors"), "config", "sensors.yaml")
         self.sensors_reloader = Reloader(lambda: sensors_path(sensors_default))
         self.sensors = self.sensors_reloader.poll() or {}
-        self.hw = hardware_settings()
+        caps = hardware_caps()
+        self.hw = nav_settings(caps)
+        self.tier = nav_tier(caps, forced=cfg["map"]["tier"])
         self.nav = Navigator(cfg, in_use(self.sensors), self.hw)     # ignored sensors (enabled: false) left out
         watch_bridge_units(self, self.nav.units)           # the speed limits follow foot_calibrate
         self.gate = LidarGate(motor_policy(in_use(self.sensors)))   # with_modes: wait for the lidar to spin up
@@ -135,17 +145,24 @@ class NavigatorNode(Node):
         self.path_goal_new = False  # ...not yet handed to the navigator
         self.hold = False
         self.running = None         # (mode the navigator runs, autonomous on) at the last tick
+        self.mn_state = None        # nav2 tier: (time, dict) of the last /map_nav/state
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub_cmd = self.create_publisher(Twist, "/foot/cmd_vel", 10)
         self.pub_sound = self.create_publisher(String, "/mega/command", 10)
         self.pub_state = self.create_publisher(String, "/nav/state", 10)
         self.create_subscription(PoseStamped, "/nav/goal", self._on_goal, 10)
-        self.create_subscription(Empty, "/nav/cancel", lambda _m: self.nav.cancel_by_user(), 10)
+        self.create_subscription(Empty, "/nav/cancel", lambda _m: self.nav.cancel_by_user(), 10)   # also Nav2's request
         self.route_text = None      # the last /nav/route: only a different one is a new route
         self.create_subscription(String, "/nav/route", self._on_route, latched)
         self.create_subscription(String, "/nav/path_goal", self._on_path_goal, 10)
         self.create_subscription(Bool, "/map_nav/localized", lambda m: self.nav.set_localized(self._now(), m.data), latched)
+        if self.tier == "nav2":
+            # the only way from Nav2 to the feet: a type that differs from the chain's matches nothing, so no
+            # request arrives and the navigator stops ("no request"), it never moves
+            self.create_subscription(TwistStamped if stamped else Twist, NAV2_CMD_TOPIC,
+                                     lambda m: self.nav.set_velocity_request(self._now(), *twist_of(m)), 10)
+            self.create_subscription(String, "/map_nav/state", self._on_map_nav_state, 10)
         # /odom comes at 20 Hz: kept raw, deserialized at the 10 Hz tick of a mode that is on
         self.odom_in = Latest(Odometry, lambda data, _t: read_pose(data))
         self.create_subscription(Odometry, "/odom", lambda b: self.odom_in.put(self._now(), b), 10, raw=True)
@@ -180,6 +197,14 @@ class NavigatorNode(Node):
             self.nav.reconfigure(sensors=in_use(sensors))
             self.gate.policy = motor_policy(in_use(sensors))
             self._subscribe_ranges()
+
+    def _on_map_nav_state(self, m):
+        try:
+            s = json.loads(m.data)
+        except ValueError:
+            return
+        if isinstance(s, dict):
+            self.mn_state = (self._now(), s)
 
     def _on_quality(self, m):
         try:
@@ -247,6 +272,7 @@ class NavigatorNode(Node):
         before = self.running
         self.running = (mine, auto)
         self.nav.on_mode_change()                   # boxed-in give-ups start from 0 in every mode
+        self.nav.clear_request()                    # another mode, or autonomous on / off: Nav2's request goes
         self.nav.wandering = mine in WANDER_MODES
         if before is not None and before[0] in ("forward",) + WANDER_MODES and before[1]:
             self.nav.cancel()
@@ -325,6 +351,8 @@ class NavigatorNode(Node):
                 self.out = (0.0, 0.0)
                 self.pub_cmd.publish(Twist())
             self.last = None
+            self.nav.request_allowed = False         # Nav2 drives none of the other modes
+            self.nav.clear_request()
             self.gate.update(self._now(), False)     # back here later: wait for the lidar again
             if self.running is not None and self.running[0] in ("forward",) + WANDER_MODES:
                 self.nav.cancel()
@@ -344,8 +372,17 @@ class NavigatorNode(Node):
         self.gate.update(now, auto)
         if auto and not self.gate.ready(now):
             auto = False                             # the lidar is spinning up: hold still (<= 5 s)
+        mn_t, mn = self.mn_state if self.mn_state is not None else (None, None)
+        allowed = self.tier == "nav2" and nav2_request_allowed(now, mine, auto, mn, mn_t)
+        if self.nav.request_allowed and not allowed:
+            self.nav.clear_request()                     # Nav2 no longer drives: its last request goes
+        elif allowed and not self.nav.request_allowed:
+            self.nav.cancel()                            # Nav2 takes over: no wander course or old goal drives meanwhile
+        self.nav.request_allowed = allowed
         waiting = False
-        if mine == "patrol" and auto and self.path_goal is not None and now - self.path_goal[0] <= PATH_STALE:
+        if mine == "patrol" and allowed:
+            pass                                         # Patrol on Nav2: its requests drive, not the plan nor the wander
+        elif mine == "patrol" and auto and self.path_goal is not None and now - self.path_goal[0] <= PATH_STALE:
             if self.path_goal_new:
                 self._apply_path_goal()                  # Patrol with a route: the plan's goal, not the wander
         elif mine in WANDER_MODES and auto:

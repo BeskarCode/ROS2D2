@@ -110,6 +110,9 @@ PATH_STALE = 1.0         # s: a goal from the map plan (/nav/path_goal) older th
 LOCALIZED_STALE = 1.0    # s: an older /map_nav/localized (map_nav died, its last word latched) counts as lost
 PLAN_CANCELLED = "cancelled: waiting for a new goal"   # why, while a cancel keeps the plan's goals out
 PLAN_REPLACED = "replaced by an odom goal: waiting for a new goal"   # why, while an odom goal keeps them out
+REQUEST_STALE = 0.3      # s: a Nav2 velocity request older than this is none (the bridge's watchdog): hard stop
+MAP_NAV_STALE = 1.0      # s: an older /map_nav/state (map_nav died) lets no Nav2 request through
+NAV2_MODES = ("goto", "patrol")   # the modes Nav2 may drive in (through the navigator)
 REPEAT_ARRIVAL_S = 0.5   # s after reaching a map goal: a plan goal on the same spot is the old one, in flight
 # the Mega bridge's units (m/s and rad/s to foot units): bridge_units.BridgeUnits, kept calibrated by the nodes
 SIDE_SLOW_MIN = 0.3        # things beside the path slow R2 down to this fraction at most
@@ -119,6 +122,21 @@ FLOOR_FAR = 1.4          # above 140% of the floor (or no echo): a step down or 
 REAR_ROOM = 0.15         # m behind the body that must be free (and seen) to back up
 NO_VIEW_AHEAD = "no sensor looks ahead (lidar or front sensor reporting): not moving where it cannot see"
 NO_VIEW_BEHIND = "no sensor looks behind: not backing up where it cannot see"
+
+
+def nav2_request_allowed(now, mode, auto_on, mn_state, mn_t):
+    """May Nav2's velocity requests drive now: autonomous on, Go to a point or Patrol, and map_nav's
+    /map_nav/state (mn_state, received at mn_t) current, on the nav2 tier and following a plan.
+    An old state (a map_nav that died) lets nothing through."""
+    return bool(auto_on and mode in NAV2_MODES and isinstance(mn_state, dict) and mn_t is not None
+                and now - mn_t <= MAP_NAV_STALE
+                and mn_state.get("tier") == "nav2" and mn_state.get("state") == "following")
+
+
+def twist_of(msg):
+    """(v, w) of a Twist (Jazzy's Nav2) or a TwistStamped (Lyrical's): linear.x, angular.z."""
+    t = getattr(msg, "twist", msg)
+    return float(t.linear.x), float(t.angular.z)
 
 
 class NavConfigError(ValueError):
@@ -640,6 +658,8 @@ class Navigator:
         self.path_t = -math.inf        # when the last map goal came
         self.localized_ok = False      # map_nav's last word: localized on the map; none yet = not localized
         self.localized_t = -math.inf
+        self.request_allowed = False   # the node's nav2_request_allowed: Nav2's requests may drive
+        self.request = None            # (time, v, w) of Nav2's last velocity request
         self.plan_blocked = None       # why plan goals are ignored (a cancel, a give-up in goto) until a new goal
         self.map_arrived = None        # (time, (x, y)) of the last map goal reached (a late carrot is not a new goal)
         self.gave_up = None            # the reason, while stopped after giving up
@@ -727,8 +747,9 @@ class Navigator:
         """A goal from the map plan (map_nav, in odom): a carrot on the path, or its end when final.
         The first one (after another kind of goal, or none) starts like set_goal; the next ones only
         move the goal on, keeping the tries and the try's state. remaining_m: path still to go.
-        Ignored after a cancel or a give-up in goto (plan_blocked) until allow_plan_goals or set_goal."""
-        if self.plan_blocked:
+        Ignored after a cancel or a give-up in goto (plan_blocked) until allow_plan_goals or set_goal,
+        and while Nav2 drives (request_allowed)."""
+        if self.plan_blocked or self.request_allowed:
             return
         if self.goal is None and self.map_arrived is not None and now - self.map_arrived[0] < REPEAT_ARRIVAL_S \
                 and math.hypot(x - self.map_arrived[1][0], y - self.map_arrived[1][1]) < self.cfg["goal_tolerance"]:
@@ -738,6 +759,24 @@ class Navigator:
             self.goal_source = "map"
         self.goal = (x, y)
         self.remaining, self.final, self.path_t = remaining_m, bool(final), now
+
+    def set_velocity_request(self, now, v, w):
+        """Nav2's velocity (/nav2/cmd_vel), only while request_allowed: then it drives, through the
+        same safety as the rest (_step_nav2). Otherwise ignored: a stray Nav2 command never takes over
+        Go forward, Free roam or follow."""
+        if not self.request_allowed:
+            return
+        if self.goal_source != "nav2":
+            self.goal, self.forward_th, self.gave_up, self.tries = None, None, None, 0
+            self._reset_try_state()
+            self.goal_source = "nav2"
+        self.request = (now, v, w)
+
+    def clear_request(self):
+        """Forget Nav2's request (no longer allowed, another mode, autonomous off, a cancel): it stops."""
+        self.request = None
+        if self.goal_source == "nav2":
+            self.goal_source = "odom"
 
     def cancel_by_user(self):
         """/nav/cancel: stop, and keep map_nav's plan goals out until the user gives a new goal."""
@@ -807,6 +846,7 @@ class Navigator:
         self.goal = None
         self.forward_th = None
         self.hold = False
+        self.clear_request()
         self._reset_try_state()
 
     def reconfigure(self, cfg=None, sensors=None):
@@ -1039,6 +1079,47 @@ class Navigator:
         d.why = "going forward" if abs(wrap(heading - want)) <= math.radians(12) else "going forward, steering round an obstacle"
         return d
 
+    def _step_nav2(self, now, pose, scan_xy, ranges, stops, d):
+        """Nav2's last velocity request, through the same safety as goto: lost on the map or no fresh
+        request is a hard stop; the speed caps, the safety circle and cone, the sensors' stops, the room
+        to turn and the view behind all apply; it slows down near things as goto does."""
+        cfg = self.cfg
+        if not self.localized_at(now):
+            d.state, d.hard_stop = "localization lost", True
+            d.why = "STOP: lost on the map: not following Nav2 until it finds itself again"
+            return d
+        t, v, w = self.request if self.request is not None else (-math.inf, 0.0, 0.0)
+        if now - t > REQUEST_STALE or not (math.isfinite(v) and math.isfinite(w)):
+            d.state, d.hard_stop = "no request", True
+            d.why = f"STOP: no velocity from Nav2 for {REQUEST_STALE:.1f} s"
+            return d
+        wm, vmax = self._limits()
+        w = max(-wm, min(wm, w))
+        v = max(-vmax, min(vmax, v))
+        pts, too_close, floor_why = self._sense(now, scan_xy, ranges, stops, d, pose)
+        R = cfg["safety_radius"]
+        clear = clearance(pts, 0.0, cfg["half_width"])
+        why = "following Nav2"
+        if v > 0:
+            intruder = inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"])
+            if too_close is not None or intruder is not None or clear < R + self.brake:
+                v, d.hard_stop = 0.0, True
+                if too_close is not None:
+                    why = f"STOP: {too_close}{': ' + floor_why if floor_why else ''} (Nav2 asked to go ahead)"
+                else:
+                    why = "keeping the safety circle clear (Nav2 asked to go ahead)"
+        if w != 0 and not turn_room(pts, cfg["turn_room"]):
+            d.state, d.hard_stop = "stuck", True
+            d.why = "Nav2 asked to turn: no room to turn"
+            return d
+        if v < 0 and not self._rear_free(pts, ranges, stops):
+            v, d.hard_stop = 0.0, True
+            why = "STOP: no free view behind (Nav2 asked to back up)"
+        if v > 0:
+            v = min(v, vmax * max(0.0, min(1.0, (clear - R) / cfg["slow_from"])))
+        d.v, d.w, d.state, d.why = v, w, "nav2", why
+        return d
+
     def step(self, now, pose, scan_xy, ranges, auto_on, speed=0.0, lost=()):
         """See _step. Whatever it decides, it never drives forward with nothing looking ahead nor
         backwards with nothing looking behind: it stops."""
@@ -1076,7 +1157,7 @@ class Navigator:
         if not auto_on:
             d.state, d.why = "manual", "autonomous mode off: the controller drives"
             return d
-        moving = self.forward_th is not None or self.goal is not None
+        moving = self.forward_th is not None or self.goal is not None or self.goal_source == "nav2"
         front = self._front()
         gone = [n for n in lost if n in self.sensors
                 and (is_lidar(self.sensors[n]) or is_floor(self.sensors[n]) or n in front)]
@@ -1088,6 +1169,8 @@ class Navigator:
             d.state, d.hard_stop = "no odom", True
             d.why = "no odometry (/odom): it would not know where it goes"
             return d
+        if self.goal_source == "nav2":
+            return self._step_nav2(now, pose, scan_xy, ranges, stops, d)
         if self.forward_th is None and self.goal is not None and self.goal_source == "map":
             # a goal from the map plan only while map_nav says it knows where R2 is, and plans still come
             if not self.localized_at(now):

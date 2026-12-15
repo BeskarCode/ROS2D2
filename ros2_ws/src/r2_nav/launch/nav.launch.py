@@ -15,6 +15,7 @@ from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from r2_nav.nav2_plan import twist_stamped
 
 
 def _has(package):
@@ -52,7 +53,10 @@ def generate_launch_description():
         # legs) share one process (NAV-11): one Python, rclpy and numpy instead of three, ~70 MB less
         # on the Pi; each node keeps its name. respawn: an error in one of them would stop the three.
         Node(package="r2_nav", executable="nav", arguments=["navigator", "follow", "wander"],
-             parameters=[{"config": LaunchConfiguration("nav_config")}], output="screen",
+             # nav2_twist_stamped: the type Nav2's chain publishes on this distro (nav2.launch.py asks the same)
+             parameters=[{"config": LaunchConfiguration("nav_config"),
+                          "nav2_twist_stamped": twist_stamped(os.environ.get("ROS_DISTRO", "jazzy"))}],
+             output="screen",
              respawn=True, respawn_delay=2.0),
         Node(package="r2_nav", executable="dead_reckoning", name="dead_reckoning", output="screen",
              condition=IfCondition(LaunchConfiguration("dead_reckoning"))),
