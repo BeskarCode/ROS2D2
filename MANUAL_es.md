@@ -250,6 +250,10 @@ Con Nav2 la primera línea pone *following: following Nav2's plan* o *following:
 with Nav2*; un punto de la ruta al que Nav2 no pudo llegar se salta y se nombra (*skipped points 2,
 4*). *Cancel goal* para también el destino de Nav2; en Patrol R2 espera entonces (*cancelled: waiting for a
 new goal*) hasta una ruta nueva u otro modo.
+Si los sensores de R2 lo paran ante algo que Nav2 no ve, R2 espera, retrocede un poco y deja que Nav2
+lo intente otra vez; tras *give up after* intentos se para (*gave up: the navigator could not get past*)
+hasta un destino, una ruta o un modo nuevos. Si se pierde en el mapa, se para (*localization lost*)
+hasta que se encuentra.
 
 ---
 

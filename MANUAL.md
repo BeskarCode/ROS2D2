@@ -244,6 +244,9 @@ With Nav2 the first line reads *following: following Nav2's plan* or *following:
 with Nav2*; a route point Nav2 could not reach is skipped and named (*skipped points 2, 4*). *Cancel goal*
 stops Nav2's goal too; in Patrol R2 then waits (*cancelled: waiting for a new goal*) until a new route
 or another mode.
+If R2's own sensors stop it in front of something Nav2 does not see, R2 waits, backs up a little and
+lets Nav2 try again; after *give up after* tries it stops (*gave up: the navigator could not get past*)
+until a new goal, route or mode. Lost on the map, it stops (*localization lost*) until it finds itself.
 
 ---
 
