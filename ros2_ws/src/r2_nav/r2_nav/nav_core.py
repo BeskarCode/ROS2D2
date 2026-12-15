@@ -140,9 +140,11 @@ def nav2_hold_lost(now, mn_state, mn_t, localized):
     """Nav2 was driving and map_nav no longer lets it: hold a hard stop ("localization lost", as the light
     tier does for a map goal) while R2 is lost on the map or map_nav is silent, instead of handing the
     feet to Patrol's wander. Released when map_nav says the goal ended or falls back on purpose."""
-    if not localized or not isinstance(mn_state, dict) or mn_t is None or now - mn_t > MAP_NAV_STALE:
+    if not isinstance(mn_state, dict) or mn_t is None or now - mn_t > MAP_NAV_STALE:
         return True
-    return mn_state.get("state") not in NAV2_RELEASED and mn_state.get("state") != "following"
+    if mn_state.get("state") in NAV2_RELEASED:
+        return False                     # ended, or fallen back on purpose (still lost: the light tier wanders too)
+    return not localized or mn_state.get("state") != "following"
 
 
 def twist_of(msg):

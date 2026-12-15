@@ -1274,6 +1274,8 @@ def test_nav2_hold_lost_while_map_nav_is_lost_or_silent():
     assert nav2_hold_lost(5.0, None, None, True)
     for s in ("idle", "route done", "fallback", "off", "no path"):
         assert not nav2_hold_lost(5.0, st(s), 4.9, True)          # an end, or the designed fallback: released
+    # map_nav's fallback after fallback_s lost is the light tier's designed wander: released though still lost
+    assert not nav2_hold_lost(5.0, st("fallback"), 4.9, False)
 
 
 def test_a_held_nav2_request_stops_hard_as_localization_lost_and_never_wanders():
