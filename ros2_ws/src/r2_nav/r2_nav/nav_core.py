@@ -472,6 +472,15 @@ def to_circle(s, radius):
     return max(0.0, -pu + math.sqrt(max(0.0, pu * pu - (pp - radius * radius))))
 
 
+def brake_speed(asked, seen):
+    """The speed to brake from (m/s): the faster of the one asked and the one the odometry measures.
+    2026-12-19: asked 0.07 it went 0.16-0.18 (the bridge's least is 0.12), so the stop counted 1 cm
+    of braking where it needed 6 and R2 ended 13 cm from a box. No (or a broken) measure: asked."""
+    if seen is None or not math.isfinite(seen):
+        return abs(asked)
+    return max(abs(asked), abs(seen))
+
+
 def braking(speed, cfg):
     """Metres it takes to stop from `speed` with the deceleration R2 really stops with."""
     return speed * speed / (2 * cfg["brake_decel"])

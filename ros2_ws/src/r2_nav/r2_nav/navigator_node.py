@@ -56,10 +56,10 @@ from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.modes import WANDER_MODES, nav_mode
 from r2_nav.nav_core import (PATH_STALE, REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator,
                              NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_wander, is_lidar,
-                             load_nav, nav2_hold_lost, nav2_request_allowed, parse_path_goal, patrol_map_held, state_json, twist_of, wander_param_error)
+                             brake_speed, load_nav, nav2_hold_lost, nav2_request_allowed, parse_path_goal, patrol_map_held, state_json, twist_of, wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
-from r2_sensors.cdr import deserialize_or, pose_of, range_of
+from r2_sensors.cdr import deserialize_or, pose_of, range_of, speed_of
 from r2_sensors.latest import Latest
 from r2_sensors.config import Reloader, in_use
 from r2_sensors.config import config_path as sensors_path
@@ -80,6 +80,11 @@ def read_pose(data):
         m.pose.pose.position.x, m.pose.pose.position.y, m.pose.pose.orientation.x,
         m.pose.pose.orientation.y, m.pose.pose.orientation.z, m.pose.pose.orientation.w))
     return x, y, math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
+
+
+def read_odom(data):
+    """(x, y, heading, vx) of a raw nav_msgs/Odometry: the pose and how fast it says R2 goes."""
+    return (*read_pose(data), deserialize_or(speed_of, data, Odometry, lambda m: m.twist.twist.linear.x))
 
 
 STATE_EVERY = 0.1         # s between /nav/state messages (and at once when there is an event)
@@ -134,6 +139,7 @@ class NavigatorNode(Node):
         self.gate = LidarGate(motor_policy(in_use(self.sensors)))   # with_modes: wait for the lidar to spin up
 
         self.pose = (0.0, 0.0, 0.0)
+        self.seen_v = None          # m/s the odometry measures (/odom twist): the stop brakes from the faster
         self.odom_t = None          # when /odom last arrived
         self.auto_on = False
         self.mode = None            # /r2/mode; None until it arrives (an old bridge never sends it)
@@ -165,7 +171,7 @@ class NavigatorNode(Node):
                                      lambda m: self.nav.set_velocity_request(self._now(), *twist_of(m)), 10)
             self.create_subscription(String, "/map_nav/state", self._on_map_nav_state, 10)
         # /odom comes at 20 Hz: kept raw, deserialized at the 10 Hz tick of a mode that is on
-        self.odom_in = Latest(Odometry, lambda data, _t: read_pose(data))
+        self.odom_in = Latest(Odometry, lambda data, _t: read_odom(data))
         self.create_subscription(Odometry, "/odom", lambda b: self.odom_in.put(self._now(), b), 10, raw=True)
         # raw: the bytes are deserialized only at a tick that uses the lidar (SensorInputs.snapshot)
         self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data, raw=True)
@@ -248,7 +254,8 @@ class NavigatorNode(Node):
     def _take_odom(self):
         got = self.odom_in.take()
         if got is not None:
-            self.odom_t, self.pose = got
+            self.odom_t, (x, y, th, self.seen_v) = got
+            self.pose = (x, y, th)
 
     def _on_mode(self, m):
         before = nav_mode(self.mode)
@@ -397,7 +404,7 @@ class NavigatorNode(Node):
         # an /odom/quality older than 2 s (or none, as in the simulator): unknown, no extra check
         q = self.quality[1] if self.quality and now - self.quality[0] <= QUALITY_STALE else {}
         self.nav.odom_quality, self.nav.slip = q.get("quality"), bool(q.get("slip", False))
-        d = self.nav.step(now, self.pose if odom_ok else None, scan_xy, ranges, auto, speed=self.out[0], lost=snap.lost)
+        d = self.nav.step(now, self.pose if odom_ok else None, scan_xy, ranges, auto, speed=brake_speed(self.out[0], self.seen_v), lost=snap.lost)
         if waiting and d.state == "idle":
             d.why = "waiting for the wander node"
 

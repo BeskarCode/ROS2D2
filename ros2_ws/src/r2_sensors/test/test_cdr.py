@@ -4,7 +4,7 @@ import struct
 
 import pytest
 
-from r2_sensors.cdr import orientation_of, pose_of, range_of
+from r2_sensors.cdr import orientation_of, pose_of, range_of, speed_of
 
 
 class W:
@@ -79,6 +79,20 @@ def test_pose(frame, child):
     assert pose_of(w.bytes()) == (1.5, -2.25, 0.0, 0.0, 0.38, 0.92)
 
 
+@pytest.mark.parametrize("child", ["base_link", "", "b"])
+def test_speed(child):
+    w = W()
+    w.header("odom")
+    w.string(child)
+    for v in (1.5, -2.25, 0.0, 0.0, 0.0, 0.38, 0.92):     # pose
+        w.put("d", v)
+    for v in range(36):                                   # its covariance
+        w.put("d", 9.0)
+    for v in (0.18, 0.01, 0.0, 0.0, 0.0, -0.3):           # twist: linear x y z, angular x y z
+        w.put("d", v)
+    assert speed_of(w.bytes()) == 0.18
+
+
 def test_not_little_endian_cdr_is_refused():
     with pytest.raises(ValueError):
         range_of(b"\x00\x00\x00\x00" + bytes(40))      # big-endian
@@ -104,3 +118,5 @@ def test_against_rclpy_serialization():
     o.pose.pose.position.x, o.pose.pose.position.y = 1.25, -0.5
     o.pose.pose.orientation.z, o.pose.pose.orientation.w = 0.38, 0.925
     assert pose_of(ser.serialize_message(o)) == pytest.approx((1.25, -0.5, 0.0, 0.0, 0.38, 0.925))
+    o.twist.twist.linear.x = 0.18
+    assert speed_of(ser.serialize_message(o)) == pytest.approx(0.18)

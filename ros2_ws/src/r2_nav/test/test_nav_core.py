@@ -7,7 +7,7 @@ import re
 import pytest
 
 from r2_nav.nav_core import (NavConfigError, Navigator, RangeFilter, choose_heading, clearance,
-                             corridor, parse_nav, stop_distances)
+                             brake_speed, corridor, parse_nav, stop_distances)
 from r2_sensors.config import load_sensors
 
 SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
@@ -1536,3 +1536,21 @@ def test_a_tie_behind_goes_to_the_side_with_more_room():
     mirror = [(x, -y) for x, y in pts]
     b, _ = best_way_out(mirror, 0.52, sees)
     assert b < 0
+
+
+def test_brake_speed_takes_the_faster():
+    assert brake_speed(0.07, 0.18) == pytest.approx(0.18)
+    assert brake_speed(0.2, 0.05) == pytest.approx(0.2)
+    assert brake_speed(0.07, None) == pytest.approx(0.07)
+    assert brake_speed(0.07, float("nan")) == pytest.approx(0.07)
+
+
+def test_measured_speed_grows_the_circle():
+    nav = Navigator(cfg(**PI_CFG), SENSORS)
+    nav.set_goal(2.0, 0.0)
+    pts = [(0.45, 0.0)]       # R 0.43, brake_decel 0.25, INSIDE_MARGIN 0.03: stops inside 0.465 at 0.18 m/s, 0.41 at 0.07
+    d = nav.step(0.0, (0, 0, 0), pts, clear_ranges(), True, speed=brake_speed(0.07, 0.18))
+    assert d.v == 0.0 and "safety circle" in d.why       # measured 2026-12-19: state "turning", why "...keeping the safety circle clear..."
+    nav2 = Navigator(cfg(**PI_CFG), SENSORS)
+    nav2.set_goal(2.0, 0.0)
+    assert nav2.step(0.0, (0, 0, 0), pts, clear_ranges(), True, speed=0.07).v > 0.0   # asked speed alone: it drives on

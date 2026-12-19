@@ -69,6 +69,17 @@ def pose_of(data):
     return x, y, qx, qy, qz, qw
 
 
+_D = struct.Struct("<d")
+_TWIST_AT = (7 + 36) * 8                  # after the pose (7 doubles) and its covariance (36)
+
+
+def speed_of(data):
+    """twist.twist.linear.x of a raw nav_msgs/Odometry: how fast the odometry says R2 goes (m/s)."""
+    b = _body(data)
+    pos = _align(_skip_string(b, _skip_header(b)), 8)
+    return _D.unpack_from(b, pos + _TWIST_AT)[0]
+
+
 def deserialize_or(read, data, msg_type, fallback):
     """read(data), or, if the bytes are not in the expected form, fallback(the deserialized message)."""
     try:
