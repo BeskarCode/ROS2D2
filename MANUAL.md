@@ -42,6 +42,9 @@ The header is the same on every desktop page. After the menu:
   firmware from 2026-12-19 or later: an older one shows "no data". The bars are asked for only while
   the page is in sight.
 
+On a screen narrower than about 1500 px the menu shows its icons only (hover one for its name), so
+the header and its STOP stay on one line.
+
 If R2 stops answering, a window says so and goes away by itself when it is back. **Ctrl+S** saves the page you are on, from
 anywhere on it.
 
@@ -110,7 +113,7 @@ a point is for the simulator: to try the sensors' layout before building it (on 
 encoders, its position drifts).
 
 **PS + L2 starts** (also on the Console, in the Mega card): pick which mode PS + L2 on the foot
-controller starts (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures); the green text says which one
+controller starts: one icon per mode (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures; hover one for its name); the green text says which one
 is on. Only the controller switches a mode on: that keeps someone with the controller in hand
 whenever R2 starts moving by itself. **Stop** switches it off from the page; if the Mega does not answer, the log says so. Picking a mode here is
 the same as giving it PS + L2 in [Modes](#setup--modes): the mode that had PS + L2 gets the picked

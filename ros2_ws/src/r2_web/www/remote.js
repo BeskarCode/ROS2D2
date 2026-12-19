@@ -302,7 +302,7 @@ if (nav) {
   btn.href = '#';
   btn.className = 'r2rbtn';
   btn.title = 'Two virtual PS3 Navs: try things without the real controllers (a real Nav in use always wins)';
-  btn.innerHTML = '<i class="fa-solid fa-gamepad"></i>Remote';
+  btn.innerHTML = '<i class="fa-solid fa-gamepad"></i><span class="lbl">Remote</span>';
   btn.addEventListener('click', (e) => { e.preventDefault(); if (win && !win.hidden) closeAsked(); else open(); });
   nav.append(btn);
 }

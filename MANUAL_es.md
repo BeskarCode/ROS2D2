@@ -44,6 +44,9 @@ La cabecera es la misma en todas las páginas de escritorio. Tras el menú:
   ratón sale el número. La memoria de la Pico necesita su firmware del 2026-12-19 o posterior: con uno
   anterior sale "sin dato". Las barritas solo se piden mientras la página está a la vista.
 
+En una pantalla de menos de unos 1500 px el menú muestra solo sus iconos (al pasar el ratón sale el
+nombre), para que la cabecera y su STOP quepan en una línea.
+
 Si R2 deja de contestar, una ventana lo avisa y se quita sola cuando vuelve. **Ctrl+S** guarda la página
 en la que estás, desde cualquier parte de ella.
 
@@ -113,7 +116,7 @@ el camino que ha hecho R2. R2 solo va allí con el modo automático encendido (G
 sensores antes de montarlos (en el droide, sin encoders en las ruedas, su posición deriva).
 
 **PS + L2 starts** (también en la Console, en la tarjeta del Mega): eliges qué modo arranca PS + L2
-en el mando del foot (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures); el texto en verde dice cuál
+en el mando del foot: un icono por modo (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures; al pasar el ratón sale su nombre); el texto en verde dice cuál
 está en marcha. Encender un modo solo se puede desde el mando: así siempre hay alguien con el mando
 en la mano cuando R2 empieza a moverse solo. **Stop** lo apaga desde la página; si el Mega no responde, el registro lo dice. Elegir un modo aquí
 es lo mismo que darle PS + L2 en [Modes](#setup--modes): el modo que tenía PS + L2 se queda con la
