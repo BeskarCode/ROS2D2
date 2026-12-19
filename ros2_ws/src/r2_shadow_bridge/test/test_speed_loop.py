@@ -218,3 +218,10 @@ def test_once_moving_it_eases_down_gently_and_never_below_its_hold():
     after = us[40:]
     assert min(after) >= int(broke * loop.hold_f) - 1
     assert all(a - b <= 20 * DT + 1 for a, b in zip(after, after[1:]))
+
+
+def test_turn_ask_rolling_correction_is_not_an_in_place_turn():
+    assert turn_ask(0.075, 0.03, 0.12, 0.5, 0.1) == 0.0      # rolls at 0.12: a tiny correction is dropped
+    assert turn_ask(0.075, 0.2, 0.12, 0.5, 0.1) == 0.2       # rolling: as asked
+    assert turn_ask(0.05, 0.03, 0.12, 0.5, 0.1) == 0.5       # standing (below v_min/2): the least that turns
+    assert turn_ask(0.0, -0.1, 0.12, 0.5, 0.1) == -0.5

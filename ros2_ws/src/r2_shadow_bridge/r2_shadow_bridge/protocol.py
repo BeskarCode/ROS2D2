@@ -172,12 +172,14 @@ class SpeedLoop:
 
 
 def turn_ask(v, w, v_min, w_min, w_min_driving):
-    """The turn the turn loop is asked (rad/s). In place (|v| < v_min): at least w_min, the least R2
-    turns steadily from standing (2026-12-19 by hand: 0.5-1.3 rad/s; asked 0.15 it hardly moved).
-    Driving it turns easily: below w_min_driving none, else as asked."""
+    """The turn the turn loop is asked (rad/s). In place (|v| < v_min/2, where SpeedLoop leaves the
+    feet still): at least w_min, the least R2 turns steadily from standing (2026-12-19 by hand:
+    0.5-1.3 rad/s; asked 0.15 it hardly moved). Driving it turns easily: below w_min_driving none,
+    else as asked. Asked between v_min/2 and v_min SpeedLoop rolls at v_min, so that is driving
+    too: before, a small correction there became a 0.5 rad/s swing (review 2026-12-19)."""
     if w == 0:
         return 0.0
-    if abs(v) < v_min:
+    if abs(v) < v_min / 2:
         return w if abs(w) >= w_min else math.copysign(w_min, w)
     return w if abs(w) >= w_min_driving else 0.0
 
