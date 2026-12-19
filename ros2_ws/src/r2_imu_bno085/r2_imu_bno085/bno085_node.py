@@ -133,6 +133,9 @@ class Bno085Node(Node):
         self.next_try = 0.0
         self.bad_logged = 0
         self._stop = threading.Event()
+        # Ctrl-C (or the launch's SIGINT) shuts the context down before destroy_node runs: stop the reader
+        # then, or it publishes into a dead context ("publisher's context is invalid")
+        self.context.on_shutdown(self._stop.set)
         self._reader = None
         self.simulate = self.param("simulate")
         if self.simulate:
@@ -280,9 +283,14 @@ class Bno085Node(Node):
             with self.lock:
                 if self.ser is not ser:
                     continue                     # the port changed while reading: not its bytes
-                for s in self.parser.feed(data):
-                    self.last_at = now
-                    self._publish(s, now)
+                try:
+                    for s in self.parser.feed(data):
+                        self.last_at = now
+                        self._publish(s, now)
+                except Exception:                # noqa: BLE001
+                    if self._stop.is_set() or not self.context.ok():
+                        return                   # shutting down: it was mid-publish when the context went
+                    raise
                 if self.parser.bad > self.bad_logged:
                     self.get_logger().warning(f"{self.parser.bad} frames with a wrong checksum so far "
                                               "(baud rate or wiring?)", throttle_duration_sec=10.0)

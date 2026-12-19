@@ -35,3 +35,18 @@ def test_node_publishes_its_place_on_tf_static():
         assert f"\n    {axis}" in cfg, axis
     deps = (SRC / "package.xml").read_text(encoding="utf-8")
     assert "tf2_msgs" in deps and "geometry_msgs" in deps
+
+
+def test_reader_stops_with_the_context():
+    """SIGINT shuts the context before destroy_node: the reader must stop then, not publish into it."""
+    t = (SRC / "r2_imu_bno085/bno085_node.py").read_text(encoding="utf-8")
+    assert "self.context.on_shutdown(self._stop.set)" in t
+    assert "not self.context.ok()" in t
+
+
+def test_services_send_sigint_to_the_launch_only():
+    """KillMode=control-group sent SIGINT to every node too: two each, KeyboardInterrupt in the log."""
+    setup = SRC.parents[2] / "setup"
+    for name in ("r2d2.service", "r2d2-lidar.service"):
+        t = (setup / name).read_text(encoding="utf-8")
+        assert "KillSignal=SIGINT" in t and "KillMode=mixed" in t, name

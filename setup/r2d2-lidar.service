@@ -23,5 +23,7 @@ EnvironmentFile=-/etc/default/r2d2
 ExecStart=/bin/bash -c 'case " $R2D2_ARGS " in *" sim:=true "*|*" lidar:=sim "*|*" lidar:=off "*) echo "R2D2_ARGS asks for no real lidar: not starting it"; exit 0;; esac; source /opt/ros/@DISTRO@/setup.bash && source @HOME@/r2_ws/install/setup.bash && export ROS_DOMAIN_ID=2 && exec ros2 launch r2_sensors lidar_driver.launch.py'
 Restart=on-failure
 RestartSec=3
+# SIGINT to the launch only (it passes it on once to the driver): see r2d2.service
 KillSignal=SIGINT
+KillMode=mixed
 TimeoutStopSec=10

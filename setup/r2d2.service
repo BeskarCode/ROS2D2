@@ -31,8 +31,12 @@ ExecStart=/bin/bash -c 'source /opt/ros/@DISTRO@/setup.bash && source @HOME@/r2_
 ExecStartPost=+/bin/sh -c '[ -e /dev/r2-lidar ] && [ -f /etc/systemd/system/r2d2-lidar.service ] && systemctl start --no-block r2d2-lidar.service || true'
 Restart=on-failure
 RestartSec=5
-# Let the launch stop all its nodes before systemd kills them
+# Let the launch stop all its nodes before systemd kills them. mixed: the SIGINT goes to the launch
+# only, which passes it on once to each node; control-group sent it to every node as well, so each got
+# two and the second broke its clean shutdown (KeyboardInterrupt tracebacks in the log). After
+# TimeoutStopSec whatever is left is killed, as before.
 KillSignal=SIGINT
+KillMode=mixed
 TimeoutStopSec=15
 
 [Install]
