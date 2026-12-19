@@ -15,7 +15,7 @@ import { createModesTab } from './modes.js';
 import { createMotionTab } from './tab_motion.js';
 import { createSimTab } from './tab_sim.js';
 import { createModePick } from './modepick.js';
-import { setupRoute } from './viewlogic.js';
+import { MANUAL_ANCHOR, setupRoute } from './viewlogic.js';
 import { createMegaLog } from './megalog.js';
 import { showStream, stopStream } from './mjpeg.js';
 import { CAMERA_FPS, capFps } from './cammode.js';
@@ -375,7 +375,6 @@ const TAB_IDS = [['tab-sensors', 'sensors'], ['tab-form', 'cameras'], ['tab-moti
 const TAB_OF = { sensors: 'tab-sensors', imu: 'tab-sensors', cameras: 'tab-form', dome: 'tab-form', motion: 'tab-motion', modes: 'tab-modes', system: 'tab-system', file: 'tab-advanced', sim: 'tab-advanced' };
 const HASH_OF = { sensors: 'sensors', imu: 'sensors/imu', cameras: 'cameras', dome: 'cameras/dome', motion: 'motion', modes: 'modes', system: 'system', file: 'advanced/file', sim: 'advanced/sim' };
 const PANEL_OF = { cameras: 'form' };
-const MANUAL_OF = { imu: 'sensors', dome: 'cameras', file: 'advanced', sim: 'advanced' };
 let dome = null;           // domecard.js, loaded the first time the Dome is opened
 function showTab(name, sub = null) {
   current = name;
@@ -394,7 +393,7 @@ function showTab(name, sub = null) {
   }
   document.querySelectorAll('.subseg button').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
   // the Manual button opens the part of the manual about this tab
-  $('manual').href = `https://github.com/BeskarCode/ROS2D2/blob/main/MANUAL.md#setup--${MANUAL_OF[name] || name}`;
+  $('manual').href = `https://github.com/BeskarCode/ROS2D2/blob/main/MANUAL.md#${MANUAL_ANCHOR(name)}`;
   if (name === 'sensors') sensorsTab.show(); else sensorsTab.hide();
   if (name === 'modes') modesTab.show(); else modesTab.hide();
   if (name === 'system') { systemTab.show(); megaFollow(true); } else { systemTab.hide(); megaFollow(false); }

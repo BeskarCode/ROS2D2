@@ -7,8 +7,9 @@
 [English version](MANUAL.md)
 
 La consola la sirve la Pi que va dentro de R2: abre `http://<pi>:8080` en cualquier navegador de la
-misma red (la dirección de la Pi en la red de casa, o `10.42.0.1` en la WiFi propia de R2). Tiene tres
-páginas, en la barra de arriba: **Console**, **Navigation** y **Setup**. El botón **Manual** (marcado
+misma red (la dirección de la Pi en la red de casa, o `10.42.0.1` en la WiFi propia de R2). Tiene dos
+vistas, en la barra de arriba: **Live**, para mirar a R2 mientras actúan los modos (no manda nada salvo
+STOP), y **Setup**, para configurar y probar cada parte. El botón **Manual** (marcado
 con ↗: sale de la consola) abre este manual (en inglés) en GitHub, en otra pestaña, por la parte de la
 página o pestaña en la que estás. Todos los botones tienen una ayuda: deja el ratón encima; y cada
 tarjeta o pestaña tiene arriba un **How it works** plegado.
@@ -36,7 +37,7 @@ La cabecera es la misma en todas las páginas de escritorio. Tras el menú:
   color cuando algo pide atención: **ámbar** hay que mirarlo (la simulación, la IMU sin nivelar,
   sin scans hace rato), **rojo** no está; **gris oscuro** no se usa (ningún mando emparejado,
   ninguna cámara). Al pasar el ratón por un icono sale su nombre y su estado; un clic abre donde se
-  configura (`setup.html#system`, `#sensors`, `#imu`, `#cameras`, `#modes`); cada pestaña de Setup
+  configura (`setup.html#system`, `#sensors`, `#sensors/imu`, `#cameras`, `#modes`); cada pestaña de Setup
   tiene su propia dirección.
 - **Barritas de carga** de la **Pi** y de la **Pico**, pequeñas y grises, que solo se colorean en su
   zona alta (las mismas zonas que los anillos de Setup → System): la CPU, la RAM usada y la
@@ -53,47 +54,59 @@ en la que estás, desde cualquier parte de ella.
 El **STOP** rojo tras ellas está en todas las páginas de escritorio y nunca pregunta: suelta los
 Navs de la ventana Remote, cancela el objetivo del go-to y apaga el modo automático y el seguimiento
 de caras. Si algo no responde dice qué, en rojo, y pide usar el mando. La cabecera se queda arriba
-aunque bajes por la página, y todas las ventanas (una confirmación, Settings, Details, el Remote) se
+aunque bajes por la página, y todas las ventanas (una confirmación, Details, el Remote) se
 abren debajo de ella, así que el STOP sigue a la vista y se puede pulsar con cualquier ventana abierta.
 
-- [Console](#console)
-- [Navigation](#navigation)
+- [Live](#live)
+- [Navigation](#navigation): cómo conduce R2 solo · [Map and route](#map-and-route)
 - [Mando a distancia](#mando-a-distancia): [Mandos](#mandos) · [Atajos](#atajos)
 - [Móvil](#móvil)
-- [Setup](#setup): [Cameras](#setup--cameras) · [Sensors](#setup--sensors) · [IMU](#setup--imu) · [Modes](#setup--modes) ·
-  [System](#setup--system) · [File](#setup--file)
+- [Setup](#setup): [Sensors](#setup--sensors) · [IMU](#setup--sensors--imu) · [Cameras and dome](#setup--cameras-and-dome) ·
+  [Motion](#setup--motion) · [Modes and controllers](#setup--modes-and-controllers) · [System](#setup--system) ·
+  [Advanced](#setup--advanced)
 
 ---
 
-## Console
+## Live
 
-![La página Console: cámaras, dome y Mega](media/manual/console.png)
+![Live: lo que ve R2, qué hace y por qué, cámaras y avisos](media/manual/console.png)
 
-**Cameras**: lo que ven las cámaras de R2, numeradas de izquierda a derecha. *Identify* pone el
-número de cada cámara sobre su imagen. *Pixelate faces* difumina las caras que encuentra (para fotos
-y vídeos de eventos). Cada imagen es la de la cámara tal cual; solo muestra los recuadros de las caras
-(la imagen del detector de caras) mientras algo usa las caras: el seguimiento, un modo, *Pixelate faces*
-o *Show faces*. Sin ninguno, el detector descansa y sus fps salen como –. Una imagen dice OFFLINE tras
-3 s sin noticias de su cámara. Debajo: cuántas caras ve, la mejor puntuación y dónde está la mejor.
+Live es para mirar a R2 mientras actúan los modos, como complemento de los mandos: no manda nada salvo
+el STOP de la cabecera (todo lo que da órdenes a R2 está en Setup o en los mandos). Dos columnas, que
+en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
 
-**Dome**: R2 en 3D con el dome girado como la Pi cree que está.
+- **What R2 sees**: el suelo visto desde arriba (2D) y R2 en 3D, uno al lado del otro o solo uno
+  (*2D · 3D · Both*, se recuerda en este navegador; con *2D* la vista 3D no se dibuja). Los puntos del
+  lidar, el haz de cada sensor, el círculo libre, el círculo de seguridad, el rumbo que eligió y,
+  mientras R2 está localizado, el mapa de slam_toolbox y la ruta de patrulla (mira
+  [Navigation](#navigation)). *Layers*, plegado: haces de los sensores, rastro, mapa y ruta, que el 3D
+  siga a R2, la habitación 3D y el modelo 3D.
+- **What it does and why**: el estado del navegador en una frase con su motivo (*avoiding: chair
+  ahead*), el rumbo respecto a hacia dónde mira R2 y cuánto sitio libre hay, la velocidad pedida y la
+  que mide de verdad la odometría, y el giro; en Patrol y Free roam, lo que hace la cabeza; en Come
+  here, lo que está haciendo. El modo encendido sale en el título. *Advanced*, plegado: la lectura de
+  cada sensor (la Telemetry de [Navigation](#navigation)), la edad de la odometría, los intentos y los
+  puntos del lidar.
+- **Cameras**: la imagen de cada cámara, numeradas de izquierda a derecha: la imagen tal cual, o la de
+  los recuadros de las caras mientras algo usa las caras (el seguimiento, un modo, Pixelate o Show
+  faces, que se ajustan en Setup → [Cameras and dome](#setup--cameras-and-dome)). Una imagen dice
+  OFFLINE tras 3 s sin noticias de su cámara. En el modo Gestures, el gesto que ve y cuánto lleva
+  aguantado, sobre la imagen de esa cámara. *Hide* las pliega todas: mientras están ocultas no se manda
+  ni imagen ni caras, y la Pi y la WiFi lo agradecen (se recuerda en este navegador). Debajo, el ángulo
+  estimado del dome en un dial, si está girando, y *face tracking on*; *Last faces*, plegado: las
+  últimas caras vistas, cuándo, con qué cámara y dónde.
+- **Warnings**: lo que ha pasado mientras la página estaba abierta, lo más nuevo arriba y con la hora:
+  el navegador parándose, esperando o rindiéndose (con el porqué), un sensor perdido, una parte de la
+  cabecera que pasa a ámbar o rojo, y los avisos del Mega (runaway, impact, gave up, did not confirm,
+  ERR). Lo repetido en menos de 2 s cuenta una vez; se guardan los 50 últimos. *Mega log*, plegado: lo
+  que se manda al Mega (→) y lo que contesta (←), como `tail -f`, con *Pause*, *Clear* y *show
+  replies*. El registro completo está también en Setup → [System](#setup--system).
 
-- La barra de debajo es la velocidad del dome (izquierda / derecha).
-- *Track* enciende o apaga el seguimiento de caras: el dome gira para mirar a la cara más cercana. Con
-  varias personas sigue mirando a la primera, aunque se acerque otra; cuando la pierde espera 2 s con
-  el dome quieto (si vuelve, es la misma), y luego elige la cara más grande que vea y la saluda con un
-  sonido (`sound_new_face` en `dome_tracker.yaml`).
-- *Dome to front* lo vuelve a poner mirando al frente.
-- El dome no tiene sensor de posición: su ángulo se calcula a partir de las órdenes de velocidad.
-  Cronometra una vuelta entera a velocidad 80 y escribe `360 ÷ segundos` en **°/s at speed 80**.
-- *Simulate (no Mega)* prueba el seguimiento sin Mega: las caras se mueven como si la cámara hubiera
-  girado. Mientras está activado, al final de los iconos de la cabecera sale un icono ámbar
-  de **simulated dome**.
-- *Camera view* dibuja hacia dónde mira la cámara.
-
-**Mega**: lo que se manda al Mega (→) y lo que contesta (←). La línea más nueva sale abajo y la
-lista la sigue, como `tail -f`; si subes para leer algo se queda quieta hasta que vuelvas abajo del todo.
-*Pause* para la lista, *Clear* la vacía y *show replies* oculta o muestra las respuestas.
+Los controles del dome, el seguimiento de caras, Pixelate y Show faces están en Setup → [Cameras and
+dome](#setup--cameras-and-dome); el modo que arranca PS + L2, en Setup → [Modes and
+controllers](#setup--modes-and-controllers); el destino por clic, el mapa y la ruta, en Setup →
+[Motion](#setup--motion); el simulador, en Setup → [Advanced](#setup--advanced). La antigua página
+Navigation (`nav.html`) lleva aquí, y `nav.html#settings` a Setup → Motion.
 
 ---
 
@@ -105,21 +118,22 @@ Nav2 (la pila de navegación opcional) corre solo en la Pi 5 y en el simulador. 
 
 Vídeo de todos los modos en el simulador: <https://youtu.be/Smfn6zQICm0>
 
-**Navigation (mapa)**: el suelo alrededor de R2 visto desde arriba. Los puntos del lidar son cian,
+**El mapa** (Live → *What R2 sees*, 2D): el suelo alrededor de R2 visto desde arriba. Los puntos del lidar son cian,
 el haz de cada sensor va en su color, y el círculo verde discontinuo es el hueco libre alrededor de
 R2 (con la distancia, *36 cm free*): llega hasta lo más cercano que vea el lidar **o cualquier sensor**,
 medido desde el centro de R2 (la lectura de cada sensor se mide desde el propio sensor, por eso los
-números no coinciden). **Haz clic en el suelo** para mandar a R2 allí (el destino es
-una bandera verde); *Cancel goal* lo olvida. *Sensor beams* y *trail* muestran u ocultan los haces y
-el camino que ha hecho R2. R2 solo va allí con el modo automático encendido (Go to a point, mira
-[Modes](#setup--modes)). Go to a point es para el simulador: sirve para probar la distribución de los
+números no coinciden). En Setup → [Motion](#setup--motion) → *Map and route* (y en el simulador), **haz clic en
+el suelo** para mandar a R2 allí (el destino es una bandera verde); *Cancel goal* lo olvida. Live solo
+lo enseña; allí, *sensor beams* y *trail* (en *Layers*) muestran u ocultan los haces y el camino que ha
+hecho R2. R2 solo va allí con el modo automático encendido (Go to a point, mira
+[Modes](#setup--modes-and-controllers)). Go to a point es para el simulador: sirve para probar la distribución de los
 sensores antes de montarlos (en el droide, sin encoders en las ruedas, su posición deriva).
 
-**PS + L2 starts** (también en la Console, en la tarjeta del Mega): eliges qué modo arranca PS + L2
+**PS + L2 starts** (en Setup → Modes and controllers, arriba): eliges qué modo arranca PS + L2
 en el mando del foot: un icono por modo (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures; al pasar el ratón sale su nombre); el texto en verde dice cuál
 está en marcha. Encender un modo solo se puede desde el mando: así siempre hay alguien con el mando
 en la mano cuando R2 empieza a moverse solo. **Stop** lo apaga desde la página; si el Mega no responde, el registro lo dice. Elegir un modo aquí
-es lo mismo que darle PS + L2 en [Modes](#setup--modes): el modo que tenía PS + L2 se queda con la
+es lo mismo que darle PS + L2 en [Modes](#setup--modes-and-controllers): el modo que tenía PS + L2 se queda con la
 combinación que tenía el elegido, así que no se pierde ninguna.
 
 **Patrol y Free roam**: R2 pasea despacio a su aire (15 cm/s por defecto), cambiando de rumbo de vez
@@ -175,7 +189,7 @@ para ver su edad). Sin odometría (*/odom*) tampoco se mueve (estado *no odom*);
 estado dice la edad de */odom*, en rojo si falta. En el droide la odometría sale de lo que se manda a
 la Mega más la IMU (el nodo *dead_reckoning*); en el simulador, de la sala simulada.
 
-**Settings**: el botón **Settings** bajo el mapa abre una ventana con todos los ajustes de cómo se mueve R2 solo, cada uno con una explicación escrita bajo su deslizador (nav.yaml; el título muestra un chip **Unsaved changes** mientras un cambio está aplicado pero sin guardar, y el navegador pregunta antes de cerrar la página con él pendiente), por grupos: círculo de
+**Settings**: todos los ajustes de cómo se mueve R2 solo están en Setup → [Motion](#setup--motion), una ficha por grupo, cada uno con una explicación escrita bajo su deslizador (nav.yaml; una ficha muestra **● n unsaved changes** mientras un cambio está aplicado pero sin guardar, y el navegador pregunta antes de cerrar la página con él pendiente), por grupos: círculo de
 seguridad, velocidad (con *slowing down* para las frenadas suaves y *real braking*, la deceleración con
 la que R2 frena de verdad: mídela en el droide), qué hacer cuando se bloquea (Go to a point: cuánto
 espera, cuánto retrocede, cuándo cuenta un intento y cuánto tiempo debe quedar libre el camino), la
@@ -187,7 +201,7 @@ vuelve a casa) y los sensores de distancia. El sonido del saludo y los de mientr
 ser menor de 40 cm (medio cuerpo son 36 cm). El círculo de seguridad tiene que ser más ancho que *half the
 body width* y *room to turn* al menos igual: un cambio que lo rompa se rechaza, y la línea de información de la
 consola dice por qué (por ejemplo `turn_room: must be at least half_width`). Un cambio se aplica al momento (pruébalo en el simulador);
-**Save** lo guarda en `~/.config/ros2d2/nav.yaml` y **Defaults** vuelve a los valores del paquete (pregunta antes; manda el ancho del cuerpo el primero o el
+**Save** lo guarda en `~/.config/ros2d2/nav.yaml` y **Defaults** devuelve el grupo de esa ficha a los valores del paquete (pregunta antes; manda el ancho del cuerpo el primero o el
 último, para que ninguna de esas comprobaciones rechace un paso intermedio).
 Hasta que guardes, R2 usa los de por defecto; un ajuste cambiado respecto al de por defecto sale en
 ámbar.
@@ -200,22 +214,20 @@ gira y avanza cuando un sensor ya mira hacia allí. Para ir marcha atrás necesi
 un lidar que vea detrás, con el camino libre: sin eso no retrocede, se para y gira (el estado dice
 *no sensor looks behind*). Si nada mira al frente, se queda parado.
 
-**Solo en simulación**:
+**Solo en simulación** (Setup → [Advanced](#setup--advanced) → Simulator):
 - **Sala**: carga un salón (sofá, patas de mesa y sillas, una caja baja), un pasillo estrecho con
   puerta, varias salas unidas por puertas o un evento con gente (una con la camiseta del color) y
   vallas. R2 vuelve a su salida; encima puedes seguir añadiendo patas, cajas y personas.
   **Reset room** (pregunta antes) deja la sala como empezó y borra el rastro.
-- **PS + L2** (junto a los botones de modo): el PS + L2 del mando simulado, para arrancar y parar el
+- **PS + L2**: el PS + L2 del mando simulado, para arrancar y parar el
   modo que tenga asignado.
 - **on / off** junto a cada lectura: simula ese sensor desconectado, para ver qué hace R2 sin él
   (no toca sensors.yaml).
 
-**R2 en 3D**: lo mismo en 3D, con la nube de puntos del lidar y los conos de los sensores. Arrastra
-para girar y usa la rueda para acercar. *Follow R2* lo mantiene en el centro; *Show the room* dibuja
-la habitación simulada (solo en simulación, donde también se pueden añadir patas de silla y cajas y
-arrastrarlas).
+**R2 en 3D** (Live, *3D* o *Both*): lo mismo en 3D, con la nube de puntos del lidar y los conos de los sensores. Arrastra
+para girar y usa la rueda para acercar. *3D follows R2* lo mantiene en el centro; *3D room* dibuja la habitación simulada (los dos en *Layers*).
 
-**Telemetry**: la lectura de cada sensor. La barra se llena cuanto más cerca está algo; la marca
+**Telemetry** (Live → *What it does and why* → *Advanced*): la lectura de cada sensor. La barra se llena cuanto más cerca está algo; la marca
 roja es donde R2 se para por ese sensor, y la marca fina la lectura sin filtrar. Un sensor ignorado (mira
 [Sensors](#setup--sensors)) sigue en la lista, en gris y marcado *ignored*, y no se dibuja en el mapa. Debajo: qué hace el
 navegador y por qué, y si el Mega está conectado (sin él no llega nada a los foot).
@@ -228,19 +240,19 @@ conduzcas mirando la pantalla. La navegación de R2 va en la Pi y no se ve afect
 
 ### Map and route
 
-El panel **Map**, bajo el mapa de Navigation, usa el mapa de slam_toolbox. La cabecera del panel dice
+Setup → [Motion](#setup--motion) → **Map and route** usa el mapa de slam_toolbox. La cabecera del panel dice
 qué está haciendo: *off*, *mapping*, o *localize in* y el nombre del mapa.
 
-- **Map**: empieza un mapa nuevo. Lleva a R2 por la habitación (con el mando o con un modo) y el mapa
+- **New map**: empieza un mapa nuevo. Lleva a R2 por la habitación (con el mando o con un modo) y el mapa
   va creciendo bajo la vista del suelo: el suelo libre en claro, las paredes en oscuro y lo que aún no
   ha visto, vacío. Se vuelve a dibujar cada 5 s.
-- **Save as…**: guarda el mapa con un nombre (minúsculas, cifras, `_` y `-`, hasta 32). Con él se
+- **Save map as…**: guarda el mapa con un nombre (minúsculas, cifras, `_` y `-`, hasta 32). Con él se
   guardan la ruta de patrulla y el sitio donde empezó el mapa. Solo mientras mapea.
 - **Localize in ▾**: elige un mapa guardado; R2 empieza donde empezó ese mapa y se encuentra en él.
   Un nombre que no es un mapa guardado se rechaza (*no saved map …*).
 - **Map off**: sin mapa; R2 navega solo con la odometría, como antes.
 
-*Map*, *Localize in* y *Map off* reinician ROS2D2 (pregunta antes; tarda un rato y la página se reconecta
+*New map*, *Localize in* y *Map off* reinician ROS2D2 (pregunta antes; tarda un rato y la página se reconecta
 sola). Mientras cambia, la cabecera dice *switching to …* y estos botones esperan; si el cambio
 falla, dice por qué. Un aviso de la Pi (por ejemplo, que falta la odometría del lidar para mapear) sale como aviso.
 No se reinicia nada mientras conduce un modo automático.
@@ -379,8 +391,14 @@ Es una comodidad, no un candado: lo que mantiene a R2 despacio es el límite de 
 
 ## Setup
 
-Setup tiene cinco pestañas, cada una con su dirección (`setup.html#cameras`, `#sensors`, `#modes`,
-`#system`, `#file`). En la pantalla de un ordenador la página no hace scroll: cada pestaña llena la
+Setup tiene seis pestañas, lo más usado primero: **Sensors** (con la IMU), **Cameras and dome**,
+**Motion**, **Modes and controllers**, **System** y **Advanced** (el fichero de ajustes y el
+simulador). Cada una tiene su dirección (`setup.html#sensors`, `#sensors/imu`, `#cameras`,
+`#cameras/dome`, `#motion`, `#modes`, `#system`, `#advanced/file`, `#advanced/sim`); las antiguas
+(`#imu`, `#file`) siguen valiendo. Una pestaña con dos partes tiene un interruptor arriba (*Sensors ·
+IMU*, *Cameras · Dome*, *File · Simulator*). Motion usa el esquema común de fichas: una lista a la
+izquierda; una ficha por grupo con lo básico a la vista, el resto en **Advanced (n)** y un **?** con su
+ayuda; y la misma barra de acciones al pie: **Defaults**, **● n unsaved changes**, **Save**. En la pantalla de un ordenador la página no hace scroll: cada pestaña llena la
 ventana y sus columnas hacen scroll por dentro. **Save** guarda los ajustes de la pestaña en la Pi (se aplican al
 momento); **Save and restart** solo hace falta para la lista de cámaras, así que solo está en la pestaña Cameras.
 Pregunta antes, y la Pi no se reinicia mientras conduce un modo automático: la página dice entonces
@@ -395,7 +413,7 @@ tarjeta Remote, el interruptor *in use* de un sensor, el USB del lidar), llevan 
 botones de los sensores y los campos tienen tamaño para pulsarlos. A la tarjeta de un sensor se llega
 con Tab; Intro o Espacio la elige.
 
-### Setup → Cameras
+### Setup → Cameras and dome
 
 ![Setup, Cameras](media/manual/setup-cameras.png)
 
@@ -418,6 +436,30 @@ Bajo la imagen de la cámara que usa R2 ven, una línea ensaya su mirada (*stari
 *Identify* pone cada número sobre su imagen: tapa una cámara con la mano para ver qué imagen se pone
 negra. La dirección y el campo de visión se aplican al momento; encender o apagar una cámara o
 cambiar el orden necesita **Save and restart**.
+
+
+**Dome** (el interruptor *Cameras · Dome* de arriba; `setup.html#cameras/dome`): lo que era la tarjeta
+del dome de la Console. Las imágenes de las cámaras, numeradas de izquierda a derecha, con cuántas
+caras ve, la mejor puntuación y dónde está la mejor. *Identify* pone el número de cada cámara sobre su
+imagen. *Pixelate faces* difumina las caras que encuentra (para fotos y vídeos de eventos); *Show faces*
+enseña los recuadros de las caras aunque nada use las caras. Las dos cosas se recuerdan en este
+navegador, y Live también las usa. Las imágenes y el dome en 3D solo se siguen mientras Dome está
+abierto.
+
+**Dome**: R2 en 3D con el dome girado como la Pi cree que está.
+
+- La barra de debajo es la velocidad del dome (izquierda / derecha).
+- *Track* enciende o apaga el seguimiento de caras: el dome gira para mirar a la cara más cercana. Con
+  varias personas sigue mirando a la primera, aunque se acerque otra; cuando la pierde espera 2 s con
+  el dome quieto (si vuelve, es la misma), y luego elige la cara más grande que vea y la saluda con un
+  sonido (`sound_new_face` en `dome_tracker.yaml`).
+- *Dome to front* lo vuelve a poner mirando al frente.
+- El dome no tiene sensor de posición: su ángulo se calcula a partir de las órdenes de velocidad.
+  Cronometra una vuelta entera a velocidad 80 y escribe `360 ÷ segundos` en **°/s at speed 80**.
+- *Simulate (no Mega)* prueba el seguimiento sin Mega: las caras se mueven como si la cámara hubiera
+  girado. Mientras está activado, al final de los iconos de la cabecera sale un icono ámbar
+  de **simulated dome**.
+- *Camera view* dibuja hacia dónde mira la cámara.
 
 ### Setup → Sensors
 
@@ -478,7 +520,7 @@ reiniciar. Si no queda ningún sensor en uso mirando hacia delante, la consola a
 
 **Save** se aplica al momento: ROS mueve los sensores y el recorte del lidar.
 
-### Setup → IMU
+### Setup → Sensors → IMU
 
 ![Setup → IMU con una IMU simulada](media/manual/setup-imu.png)
 
@@ -517,7 +559,28 @@ antes el nodo de la IMU del droide) enseña una IMU de mentira, como en la image
 droide (`sim:=true`) lee la placa real como siempre, así que también se puede ver y nivelar ahí;
 nada de la simulación la usa.
 
-### Setup → Modes
+### Setup → Motion
+
+Todos los ajustes de cómo conduce R2 solo (`nav.yaml`; lo que hace cada uno está en
+[Navigation](#navigation)), una ficha por grupo en la lista de la izquierda, más **Map and route** (mira
+[Map and route](#map-and-route)). Cada ficha enseña lo básico; el resto está en **Advanced (n)**,
+plegado, y su **?** muestra la ayuda:
+
+| Grupo | Básico (a la vista) | Avanzado (plegado) |
+|---|---|---|
+| Safety circle | safety circle, slow down from | circle watched ahead, half the body width, arrived within |
+| Speed | top speed, top turn, acceleration | slowing down, real braking, turn acceleration, drive power cap, turn power cap |
+| Blocked (Go to a point, Patrol) | when blocked, may back up | give up after, wait for the way, back up, backing-up speed, a try after, clear for |
+| Go forward | search turn speed, room to turn | free to leave, search when gap beyond, boxed in under, stuck after, wait before backing up, keep to its side, wait for something that appears |
+| Patrol and Free roam | top speed, Patrol radius | new course every, from, … to, course change, from, … to, stops to look, looks round for, from, … to, says hello to a face from, hello lasts up to, no new hello for, turns away after, back towards the start ± |
+| Sensors | smooth the distance sensors | remember what only the sensors saw |
+
+Un deslizador se aplica al momento (pruébalo en el simulador); **Save** guarda todos los grupos en
+`~/.config/ros2d2/nav.yaml`; **Defaults** devuelve el grupo de esa ficha a los valores del paquete
+(pregunta antes). Un grupo con cambios sin guardar lleva **●** en la lista, y su ficha dice cuántos
+(**● 2 unsaved changes**). `setup.html#motion` la abre.
+
+### Setup → Modes and controllers
 
 ![Setup, Modes](media/manual/setup-modes.png)
 
@@ -531,6 +594,9 @@ caras y no se puede dar a un modo.
 montarlos (sin encoders en las ruedas, en el droide su posición deriva). *Patrol* y *Free roam* son el
 paseo lento mirando a la gente (mira [Navigation](#navigation)); Free roam no tiene combinación hasta
 que le das una.
+
+Arriba, **Foot Nav PS + L2 starts**: el modo que arranca PS + L2 en el mando del foot, un icono por modo
+(al pasar el ratón sale su nombre), y **Stop** (mira [Navigation](#navigation)).
 
 **Remote and phone** (debajo del color): hasta dónde llegan los sticks de los Navs virtuales (de 15 a
 100 %, 20 % por defecto; por debajo de 15 % el stick del foot se quedaría en la zona muerta de ShadowMD), el modo invitado del móvil y el enlace a la vista del móvil. Se guarda en
@@ -691,7 +757,17 @@ al pasar el ratón se ven el rango visto y los límites. **every** elige cada cu
 
   <img src="media/manual/setup-system-camera-firmware.png" alt="Details de una cámara del dome: su firmware y Update firmware" width="560">
 
-### Setup → File
+
+Entre los anillos de la Pico está la **memoria** que usa (con su firmware del 2026-12-19 en adelante;
+con uno anterior sale –, nunca un error). Debajo de los bloques, el **Mega log**: todo lo que se manda
+al Mega (→) y sus respuestas (←), con *Pause* y *Clear*; solo se sigue mientras System está abierto.
+
+### Setup → Advanced
+
+Dos partes, con el interruptor de arriba: **File** (`setup.html#advanced/file`, la antigua `#file`) y
+**Simulator** (`#advanced/sim`).
+
+**File**:
 
 ![Setup, File](media/manual/setup-file.png)
 
@@ -699,3 +775,10 @@ Los ajustes de la última pestaña que usaste, como texto (`sensors.yaml`, `mode
 `cameras.yaml`...). Puedes editarlos aquí o a mano en la Pi (`~/.config/ros2d2/`): las dos cosas
 editan el mismo fichero. **Save** comprueba el fichero antes y no guarda uno roto. La consola muestra toda distancia en cm, cm/s y
 cm/s² (la IMU sigue en m/s²), pero los ficheros guardan metros, como hace ROS.
+
+**Simulator**: solo mientras ROS2D2 corre el simulador (se cambia en [System](#setup--system)); en el
+droide lo dice y no enseña nada más. La sala simulada vista desde arriba, donde un clic en el suelo
+manda a R2 allí y un obstáculo se puede arrastrar, quitar (Supr, o clic derecho) o vestir con el
+color; *Room*, *Reset room*, *Cancel goal*, los objetos que se añaden (pata de silla, caja, persona,
+caja baja), el mando simulado (*Take control*, un toque del stick del foot; *PS + L2*), y la lectura
+de cada sensor con su interruptor **on / off** (mira *Solo en simulación* en [Navigation](#navigation)).

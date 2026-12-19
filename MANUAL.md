@@ -7,8 +7,9 @@
 [Versión en castellano](MANUAL_es.md)
 
 The console is served by the Pi inside R2: open `http://<pi>:8080` in any browser on the same network
-(the Pi's address on your home network, or `10.42.0.1` on R2's own WiFi). It has three pages, in the
-bar at the top: **Console**, **Navigation** and **Setup**. The **Manual** button (marked ↗: it leaves
+(the Pi's address on your home network, or `10.42.0.1` on R2's own WiFi). It has two views, in the
+bar at the top: **Live**, to watch R2 while the modes act (it sends nothing but STOP), and **Setup**,
+to set up and test every part. The **Manual** button (marked ↗: it leaves
 the console) opens this manual on GitHub, in a new tab, at the part about the page (or tab) you are
 on. Every button has a tooltip: hold the mouse over it, and each card or tab has a folded **How it
 works** at its top.
@@ -35,7 +36,7 @@ The header is the same on every desktop page. After the menu:
   something needs you: **amber** look at it (the simulation, the IMU not levelled, no scans lately),
   **red** it is not there; **dark grey** it is not used (no controller paired, no camera). Hover an
   icon for its name and state; a click opens where it is set (`setup.html#system`, `#sensors`,
-  `#imu`, `#cameras`, `#modes`); each Setup tab has its own address.
+  `#sensors/imu`, `#cameras`, `#modes`); each Setup tab has its own address.
 - **Pi** and **Pico** load bars, small and grey, coloured only in their high zones (the same as the
   rings of Setup → System): the Pi's CPU, RAM used and temperature; the Pico's two cores, its
   temperature and the memory it uses. Hover a bar for its number. The Pico's memory needs its
@@ -51,46 +52,58 @@ anywhere on it.
 The red **STOP** after them is on every desktop page and never asks: it lets the Remote
 window's Navs go, cancels the go-to goal and switches the automatic mode and face tracking off. If
 something does not answer it says what, in red, and tells you to use the controller. The header
-stays at the top of the screen as you scroll, and every window (a confirmation, Settings, Details, the
+stays at the top of the screen as you scroll, and every window (a confirmation, Details, the
 Remote) opens below it, so the STOP stays on screen and usable while any window is open.
 
-- [Console](#console)
-- [Navigation](#navigation)
+- [Live](#live)
+- [Navigation](#navigation): how R2 drives on its own · [Map and route](#map-and-route)
 - [Remote control](#remote-control): [Controllers](#controllers) · [Shortcuts](#shortcuts)
 - [Phone](#phone)
-- [Setup](#setup): [Cameras](#setup--cameras) · [Sensors](#setup--sensors) · [IMU](#setup--imu) · [Modes](#setup--modes) ·
-  [System](#setup--system) · [File](#setup--file)
+- [Setup](#setup): [Sensors](#setup--sensors) · [IMU](#setup--sensors--imu) · [Cameras and dome](#setup--cameras-and-dome) ·
+  [Motion](#setup--motion) · [Modes and controllers](#setup--modes-and-controllers) · [System](#setup--system) ·
+  [Advanced](#setup--advanced)
 
 ---
 
-## Console
+## Live
 
-![The Console page: cameras, dome and Mega](media/manual/console.png)
+![Live: what R2 sees, what it does and why, cameras and warnings](media/manual/console.png)
 
-**Cameras**: the pictures of R2's cameras, numbered left to right. *Identify* shows each camera's
-number on its picture. *Pixelate faces* blurs the faces it finds (for photos and videos of events).
-Each picture is the plain camera picture; it shows the face boxes (the face detector's picture) only
-while something uses the faces: tracking, a mode, *Pixelate faces* or *Show faces*. With none of them the
-face detector rests, and its fps shows –. A picture says OFFLINE after 3 s with no news from its camera.
-Below: how many faces it sees, the best score and where the best one is.
+Live is for watching R2 while the modes act, as a companion to the controllers: it sends nothing but
+the header's STOP (everything that commands R2 is in Setup or on the controllers). Two columns,
+stacked on a narrow screen with *What R2 sees* first:
 
-**Dome**: R2 in 3D with the dome turned as the Pi believes it is.
+- **What R2 sees**: the floor from above (2D) and R2 in 3D, side by side or one of them (*2D · 3D ·
+  Both*, remembered in this browser; with *2D* the 3D view is not drawn). The lidar's points, each
+  sensor's beam, the free circle, the safety circle, the heading it chose and, while R2 is localized,
+  slam_toolbox's map and the patrol route (see [Navigation](#navigation)). *Layers*, folded: sensor
+  beams, trail, map and route, 3D follows R2, the 3D room and the 3D model.
+- **What it does and why**: the navigator's state in one sentence with its reason (*avoiding: chair
+  ahead*), the heading against where R2 faces and how much room is free, the speed asked for and the
+  one really measured by the odometry, and the turn; in Patrol and Free roam what the head is doing,
+  in Come here what it is doing. The mode on is in the title. *Advanced*, folded: every sensor's
+  reading (the Telemetry of [Navigation](#navigation)), the age of the odometry, the tries and the
+  lidar's points.
+- **Cameras**: each camera's picture, numbered left to right: the plain picture, or the one with the
+  face boxes while something uses the faces (tracking, a mode, Pixelate or Show faces, set in Setup →
+  [Cameras and dome](#setup--cameras-and-dome)). A picture says OFFLINE after 3 s with no news from its
+  camera. In the Gestures mode, the gesture it sees and how long it has been held, on that camera's
+  picture. *Hide* folds them all: no picture and no face is sent while hidden, which saves the Pi and
+  the WiFi (remembered in this browser). Below, the dome's estimated angle on a dial, whether it is
+  turning, and *face tracking on*; *Last faces*, folded: the last faces seen, when, by which camera and
+  where.
+- **Warnings**: what happened while the page was open, newest first, with the time: the navigator
+  stopping, waiting or giving up (with why), a sensor lost, a part of the header going amber or red,
+  and the Mega's warnings (runaway, impact, gave up, did not confirm, ERR). Repeats within 2 s count
+  once; the last 50 are kept. *Mega log*, folded: what goes to the Mega (→) and what it answers (←),
+  like `tail -f`, with *Pause*, *Clear* and *show replies*. The whole log is also in Setup →
+  [System](#setup--system).
 
-- The bar under it is the dome's speed (left / right).
-- *Track* turns face tracking on or off: the dome turns to look at the nearest face. With several
-  people it keeps looking at the first one, even if someone closer comes in; when it loses that face
-  it waits 2 s with the dome still (the same face coming back is the same one), then picks the
-  biggest face in view and says hello with a sound (`sound_new_face` in `dome_tracker.yaml`).
-- *Dome to front* turns it back to the front.
-- The dome has no position sensor: its angle is estimated from the speed commands. Time a full
-  turn at speed 80 and type `360 ÷ seconds` in **°/s at speed 80**.
-- *Simulate (no Mega)* tries the tracking with no Mega: the faces move as if the camera had turned.
-  While it is on, an amber **simulated dome** icon shows at the end of the header's icons.
-- *Camera view* draws where the camera looks.
-
-**Mega**: what goes to the Mega (→) and what it answers (←). The newest line is at the bottom and
-the list follows it, like `tail -f`; scroll up to read and it stays put until you go back to the bottom.
-*Pause* stops the list, *Clear* empties it, *show replies* hides or shows the answers.
+The dome's controls, face tracking, Pixelate and Show faces are in Setup → [Cameras and
+dome](#setup--cameras-and-dome); the mode PS + L2 starts, in Setup → [Modes and
+controllers](#setup--modes-and-controllers); a goal by a click, the map and the route, in Setup →
+[Motion](#setup--motion); the simulator, in Setup → [Advanced](#setup--advanced). The old Navigation
+page (`nav.html`) leads here, and `nav.html#settings` to Setup → Motion.
 
 ---
 
@@ -102,21 +115,22 @@ Nav2 (the optional navigation stack) runs only on the Pi 5 and in the simulation
 
 Video of every mode in the simulator: <https://youtu.be/Smfn6zQICm0>
 
-**Navigation (map)**: the floor around R2 seen from above. The lidar's points are cyan, each
+**The map** (Live → *What R2 sees*, 2D): the floor around R2 seen from above. The lidar's points are cyan, each
 sensor's beam is drawn in its colour, and the green dashed circle is the free space round R2 (with
 the distance, *36 cm free*): it reaches the nearest thing the lidar **or any distance sensor** sees,
 measured from R2's centre (each sensor's own reading is measured from the sensor, so the numbers
-differ). **Click the floor** to send R2 there (the goal is a green flag);
-*Cancel goal* forgets it. *Sensor beams* and *trail* show or hide the beams and the way R2 has gone.
-R2 only drives there when the automatic mode is on (Go to a point, see [Modes](#setup--modes)). Go to
+differ). In Setup → [Motion](#setup--motion) → *Map and route* (and in the simulator),
+**click the floor** to send R2 there (the goal is a green flag); *Cancel goal* forgets it. Live only
+shows it; there, *sensor beams* and *trail* (under *Layers*) show or hide the beams and the way R2 has gone.
+R2 only drives there when the automatic mode is on (Go to a point, see [Modes](#setup--modes-and-controllers)). Go to
 a point is for the simulator: to try the sensors' layout before building it (on the droid, without wheel
 encoders, its position drifts).
 
-**PS + L2 starts** (also on the Console, in the Mega card): pick which mode PS + L2 on the foot
+**PS + L2 starts** (Setup → Modes and controllers, at the top): pick which mode PS + L2 on the foot
 controller starts: one icon per mode (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures; hover one for its name); the green text says which one
 is on. Only the controller switches a mode on: that keeps someone with the controller in hand
 whenever R2 starts moving by itself. **Stop** switches it off from the page; if the Mega does not answer, the log says so. Picking a mode here is
-the same as giving it PS + L2 in [Modes](#setup--modes): the mode that had PS + L2 gets the picked
+the same as giving it PS + L2 in [Modes](#setup--modes-and-controllers): the mode that had PS + L2 gets the picked
 mode's old combination, so none is lost.
 
 **Patrol and Free roam**: R2 strolls slowly on its own (15 cm/s by default), changing course now and
@@ -172,7 +186,7 @@ lidar stopped) is not taken as "nothing there": R2 stops (state *sensor lost*) a
 in red when it is missing. On the droid the odometry comes from what went to the Mega plus the IMU
 (the *dead_reckoning* node); in the simulator, from the simulated room.
 
-**Settings**: the **Settings** button under the map opens a window with every setting of how R2 moves on its own, each with a short written explanation under its slider (nav.yaml; the title shows an **Unsaved changes** chip while a change is applied but not saved, and the browser asks before the page is closed with it pending), in groups: safety circle, speed
+**Settings**: every setting of how R2 moves on its own is in Setup → [Motion](#setup--motion), one card per group, each with a short written explanation under its slider (nav.yaml; a card shows **● n unsaved changes** while a change is applied but not saved, and the browser asks before the page is closed with it pending), in groups: safety circle, speed
 (with *slowing down* for gentle slow-downs and *real braking*, the deceleration R2 really stops with:
 measure it on the droid), what to do when blocked (Go to a point: how long it waits, how far it
 backs up, when a try counts and how long the way must be clear), Go forward's slow search, **Patrol and
@@ -183,7 +197,7 @@ and the sounds while looking round are in `nav.yaml` (`wander: hello`, `idle_sou
 The safety circle must stay wider than *half the body width* and *room to turn* at least as wide: a change that
 breaks that is refused, and the console's info line says why (for example `turn_room: must be at least half_width`).
 A change applies at once (try it in the simulator); **Save** keeps it in `~/.config/ros2d2/nav.yaml`,
-**Defaults** brings back the package's values (it asks first; it sends the body width first or last, so none of
+**Defaults** brings back the package's values for that card's group (it asks first; it sends the body width first or last, so none of
 those checks refuses a step on the way). Until you save, R2 uses the defaults; a setting you
 changed from its default shows in amber.
 
@@ -195,21 +209,20 @@ rear sensor or a lidar that sees behind, with the way free: without it R2 does n
 and turns instead (the status says *no sensor looks behind*). With nothing looking ahead it stays
 stopped.
 
-**Only in simulation**:
+**Only in simulation** (Setup → [Advanced](#setup--advanced) → Simulator):
 - **Room**: load a living room (sofa, table and chair legs, a low box), a narrow corridor with a
   door, several rooms joined by doors, or an event with people (one wearing the colour) and
   barriers. R2 goes back to its start; you can still add chair legs, boxes and people on top.
   **Reset room** (it asks first) puts the room back as it started and clears the trail.
-- **PS + L2** (next to the mode buttons): the simulated controller's PS + L2, to start and stop the
+- **PS + L2**: the simulated controller's PS + L2, to start and stop the
   mode it is set to.
 - **on / off** next to each reading: simulate that sensor unplugged, to see what R2 does without it
   (sensors.yaml is not touched).
 
-**R2 in 3D**: the same in 3D, with the lidar's point cloud and the sensors' cones. Drag to orbit,
-wheel to zoom. *Follow R2* keeps it in the middle; *Show the room* draws the simulated room (only in
-simulation, where you can also add chair legs and boxes and drag them).
+**R2 in 3D** (Live, *3D* or *Both*): the same in 3D, with the lidar's point cloud and the sensors' cones. Drag to orbit,
+wheel to zoom. *3D follows R2* keeps it in the middle; *3D room* draws the simulated room (both under *Layers*).
 
-**Telemetry**: every sensor's reading. The bar fills as things get closer; the red mark is where R2
+**Telemetry** (Live → *What it does and why* → *Advanced*): every sensor's reading. The bar fills as things get closer; the red mark is where R2
 stops for that sensor, the thin mark the raw reading before filtering. An ignored sensor (see
 [Sensors](#setup--sensors)) stays in the list, greyed and marked *ignored*, and is not drawn on the map. Below: what the navigator is doing and why,
 and whether the Mega is connected (without it nothing reaches the feet).
@@ -222,19 +235,19 @@ then. R2's own navigation runs on the Pi and is not affected.
 
 ### Map and route
 
-The **Map** panel under the Navigation map uses slam_toolbox's map. The header of the panel says what
+Setup → [Motion](#setup--motion) → **Map and route** uses slam_toolbox's map. The header of the panel says what
 it is doing: *off*, *mapping*, or *localize in* and the map's name.
 
-- **Map**: start a new map. Drive R2 round the room (with the controller or a mode) and the map
+- **New map**: start a new map. Drive R2 round the room (with the controller or a mode) and the map
   grows under the floor view: free floor light, walls dark, what it has not seen yet left empty.
   It is drawn again every 5 s.
-- **Save as…**: keep the map under a name (lower-case letters, digits, `_` and `-`, up to 32). The
+- **Save map as…**: keep the map under a name (lower-case letters, digits, `_` and `-`, up to 32). The
   patrol route and where the map started are saved with it. Only while mapping.
 - **Localize in ▾**: pick a saved map; R2 starts where that map started and finds itself on it.
   A name that is not a saved map is refused (*no saved map …*).
 - **Map off**: no map; R2 navigates in odometry only, as before.
 
-*Map*, *Localize in* and *Map off* restart ROS2D2 (it asks first; it takes a while, and the page reconnects by
+*New map*, *Localize in* and *Map off* restart ROS2D2 (it asks first; it takes a while, and the page reconnects by
 itself). While it switches, the header says *switching to …* and these buttons wait; a switch that
 fails says why. A warning from the Pi (for example, no lidar odometry for mapping) shows as a notice.
 Nothing restarts while an automatic mode drives.
@@ -366,8 +379,14 @@ is a convenience, not a lock: the speed limit is what keeps R2 slow.
 
 ## Setup
 
-Setup has five tabs, each with its own address (`setup.html#cameras`, `#sensors`, `#modes`, `#system`,
-`#file`). On a computer screen the page does not scroll: each tab fills the window and its columns
+Setup has six tabs, most used first: **Sensors** (with the IMU), **Cameras and dome**, **Motion**,
+**Modes and controllers**, **System** and **Advanced** (the settings file and the simulator). Each has
+its own address (`setup.html#sensors`, `#sensors/imu`, `#cameras`, `#cameras/dome`, `#motion`,
+`#modes`, `#system`, `#advanced/file`, `#advanced/sim`); the old ones (`#imu`, `#file`) still work. A
+tab with two parts has a switch at its top (*Sensors · IMU*, *Cameras · Dome*, *File · Simulator*).
+Motion uses the common card layout: a list on the left; one card per group with the basics shown, the
+rest under **Advanced (n)** and a **?** for its help; and the same action bar at the foot:
+**Defaults**, **● n unsaved changes**, **Save**. On a computer screen the page does not scroll: each tab fills the window and its columns
 scroll inside. **Save** keeps the tab's settings on the Pi (they apply at once);
 **Save and restart** is only needed for the camera list, so it is only on the Cameras tab. It asks
 first, and the Pi does not restart while an automatic mode drives: the page then says "Saved, but not
@@ -381,7 +400,7 @@ here, the *in use* switch of a sensor, the lidar's USB), say **saves at once** b
 field has a visible label, and on a touch screen the tabs, sensor buttons and fields are big
 enough to tap. A sensor card is reached with Tab; Enter or Space picks it.
 
-### Setup → Cameras
+### Setup → Cameras and dome
 
 ![Setup, Cameras](media/manual/setup-cameras.png)
 
@@ -401,6 +420,28 @@ Under the picture of the camera Come here uses, a line rehearses its stare (*sta
 *Identify* puts each number on its picture: cover a camera with your hand to see which picture goes
 dark. Direction and field of view apply at once; turning a camera on or off or renumbering needs
 **Save and restart**.
+
+
+**Dome** (the *Cameras · Dome* switch at the top; `setup.html#cameras/dome`): what was the Console's
+dome card. The cameras' pictures, numbered left to right, with how many faces it sees, the best score
+and where the best one is. *Identify* shows each camera's number on its picture. *Pixelate faces*
+blurs the faces it finds (for photos and videos of events); *Show faces* shows the face boxes even with
+nothing using the faces. Both are remembered in this browser, and Live uses them too. The pictures and
+the 3D dome are followed only while the Dome is open.
+
+**Dome**: R2 in 3D with the dome turned as the Pi believes it is.
+
+- The bar under it is the dome's speed (left / right).
+- *Track* turns face tracking on or off: the dome turns to look at the nearest face. With several
+  people it keeps looking at the first one, even if someone closer comes in; when it loses that face
+  it waits 2 s with the dome still (the same face coming back is the same one), then picks the
+  biggest face in view and says hello with a sound (`sound_new_face` in `dome_tracker.yaml`).
+- *Dome to front* turns it back to the front.
+- The dome has no position sensor: its angle is estimated from the speed commands. Time a full
+  turn at speed 80 and type `360 ÷ seconds` in **°/s at speed 80**.
+- *Simulate (no Mega)* tries the tracking with no Mega: the faces move as if the camera had turned.
+  While it is on, an amber **simulated dome** icon shows at the end of the header's icons.
+- *Camera view* draws where the camera looks.
 
 ### Setup → Sensors
 
@@ -457,7 +498,7 @@ looking ahead, the console warns you: R2 will not move.
 
 **Save** applies at once: ROS moves the sensors and the lidar's cut.
 
-### Setup → IMU
+### Setup → Sensors → IMU
 
 ![Setup → IMU with a simulated IMU](media/manual/setup-imu.png)
 
@@ -496,7 +537,28 @@ Without the board, `ros2 run r2_imu_bno085 bno085_node --ros-args -r __node:=imu
 (`sim:=true`) reads the real board as always, so it can be seen and levelled there too; nothing in
 the simulation uses it.
 
-### Setup → Modes
+### Setup → Motion
+
+Every setting of how R2 drives on its own (`nav.yaml`; what each does is in
+[Navigation](#navigation)), one card per group in the list on the left, plus **Map and route** (see
+[Map and route](#map-and-route)). Each card shows its basics; the rest are under **Advanced (n)**,
+folded, and its **?** shows the help:
+
+| Group | Basic (shown) | Advanced (folded) |
+|---|---|---|
+| Safety circle | safety circle, slow down from | circle watched ahead, half the body width, arrived within |
+| Speed | top speed, top turn, acceleration | slowing down, real braking, turn acceleration, drive power cap, turn power cap |
+| Blocked (Go to a point, Patrol) | when blocked, may back up | give up after, wait for the way, back up, backing-up speed, a try after, clear for |
+| Go forward | search turn speed, room to turn | free to leave, search when gap beyond, boxed in under, stuck after, wait before backing up, keep to its side, wait for something that appears |
+| Patrol and Free roam | top speed, Patrol radius | new course every, from, … to, course change, from, … to, stops to look, looks round for, from, … to, says hello to a face from, hello lasts up to, no new hello for, turns away after, back towards the start ± |
+| Sensors | smooth the distance sensors | remember what only the sensors saw |
+
+A slider applies at once (try it in the simulator); **Save** keeps every group in
+`~/.config/ros2d2/nav.yaml`; **Defaults** brings that card's group back to the package's values (it
+asks first). A group with changes not saved shows **●** in the list, and its card says how many
+(**● 2 unsaved changes**). `setup.html#motion` opens it.
+
+### Setup → Modes and controllers
 
 ![Setup, Modes](media/manual/setup-modes.png)
 
@@ -509,6 +571,9 @@ cannot be given to a mode.
 *Go to a point* is for the simulator only: to try the sensors' layout before building it (without
 wheel encoders, on the droid its position drifts). *Patrol* and *Free roam* are the slow stroll looking
 at people (see [Navigation](#navigation)); Free roam has no combination until you give it one.
+
+At the top, **Foot Nav PS + L2 starts**: the mode PS + L2 on the foot controller starts, one icon per
+mode (hover one for its name), and **Stop** (see [Navigation](#navigation)).
 
 **Remote and phone** (under the colour): how far the virtual Navs' sticks go (15 to 100 %, 20 % by
 default; below 15 % the foot stick would stay inside ShadowMD's dead zone), the phone's guest mode, and the link to the phone view. Saved as soon as it changes
@@ -659,7 +724,17 @@ it is read (1 to 30 s; the Pico is still asked every 2 s so it keeps sending).
 
   <img src="media/manual/setup-system-camera-firmware.png" alt="A dome camera's Details: its firmware and Update firmware" width="560">
 
-### Setup → File
+
+The Pico's rings include the **memory** it uses (its firmware from 2026-12-19 on; an older one shows
+–, never an error). Under the blocks, the **Mega log**: everything sent to the Mega (→) and its
+answers (←), with *Pause* and *Clear*; it is followed only while System is open.
+
+### Setup → Advanced
+
+Two parts, with the switch at the top: **File** (`setup.html#advanced/file`, the old `#file`) and
+**Simulator** (`#advanced/sim`).
+
+**File**:
 
 ![Setup, File](media/manual/setup-file.png)
 
@@ -667,3 +742,10 @@ The settings of the last tab you used, as text (`sensors.yaml`, `modes.yaml`, `c
 You can edit them here or by hand on the Pi (`~/.config/ros2d2/`): both edit the same file. **Save**
 checks the file first and does not save a broken one. The console shows every distance in cm, cm/s and cm/s²
 (the IMU keeps m/s²), but the files keep metres, as ROS does.
+
+**Simulator**: only while ROS2D2 runs the simulator (switch it in [System](#setup--system)); on the
+droid it says so and shows nothing else. The simulated room from above, where a click on the floor
+sends R2 there and an obstacle can be dragged, removed (Delete, or right-click) or made to wear the
+colour; *Room*, *Reset room*, *Cancel goal*, the objects to add (chair leg, box, person, low box), the
+simulated controller (*Take control*, a touch of the foot stick; *PS + L2*), and each sensor's reading
+with its **on / off** switch (see *Only in simulation* in [Navigation](#navigation)).
