@@ -101,6 +101,31 @@ def foot_tick(fresh, auto_on, drive, turn, stopped):
     return None, True
 
 
+CALIBRATE_MAX_UNITS = 40       # foot_calibrate: ~0.9 m/s on a 40 kg droid, whatever it asks (calib_guard)
+
+
+def foot_source(calibrate, calibrate_fresh, nav, nav_fresh):
+    """What drives the feet on one tick: ((drive, turn), fresh). A calibration run (foot_calibrate on
+    /foot/calibrate_units) wins while its units are fresh, so a mode's own 'still' Twists (the come
+    mode sends them 10 times a second while it waits) do not cut it into jerks."""
+    if calibrate_fresh:
+        return (_clamp(int(calibrate[0]), CALIBRATE_MAX_UNITS), _clamp(int(calibrate[1]), CALIBRATE_MAX_UNITS)), True
+    return nav, nav_fresh
+
+
+def switched_on(seen):
+    """The autonomous mode went off and then on again while we waited: seen is the list of
+    /r2/auto_mode values received (the first one is the latched state). A mode already on when we
+    start does not count: the run starts only when someone presses the combo for it."""
+    off = False
+    for on in seen:
+        if not on:
+            off = True
+        elif off:
+            return True
+    return False
+
+
 _AUTO_LINE = re.compile(r"AUTO (?:ON(?: ([a-z]+))?|OFF ([a-z]+))$")
 _BIND_OK = re.compile(r"BIND OK ([A-Z0-9_]+) ([a-z]+)$")
 _BIND_ERR = re.compile(r"ERR (BIND FULL|unknown combo|unknown mode)$")

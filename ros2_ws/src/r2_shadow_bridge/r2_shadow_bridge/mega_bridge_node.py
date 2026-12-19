@@ -14,6 +14,8 @@ Topics:
                                                   or when it goes stale, one stop and silence
   in   /foot/cmd_vel          geometry_msgs/Twist linear.x m/s, angular.z rad/s; same rules,
                                                   converted with the calibration parameters
+  in   /foot/calibrate_units  std_msgs/Int16MultiArray  [drive, turn] Sabertooth units from foot_calibrate;
+                                                  ahead of /foot/cmd_vel while fresh, capped at 40
   in   /mega/command          std_msgs/String     MD:/S1:/S3: commands (sounds, panels, lights...)
   out  /mega/connected        std_msgs/Bool       serial port open or not
   out  /mega/log              std_msgs/String     every line the Mega prints
@@ -57,12 +59,12 @@ import serial
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from geometry_msgs.msg import Twist
-from std_msgs.msg import Bool, Empty, Int16, String
+from std_msgs.msg import Bool, Empty, Int16, Int16MultiArray, String
 from std_srvs.srv import Trigger
 
 from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
-from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_tick,
+from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick,
                                        is_auto_off_error, is_error, lines_for_mega_line,
                                        pad_line, parse_auto_line, parse_bind_reply, bind_log_line, parse_pad_report,
                                        parse_pad_cut,
@@ -96,6 +98,8 @@ class MegaBridgeNode(Node):
         self.dome_sent_stop = True
         self.foot = (0, 0)           # Sabertooth units
         self.foot_t = None
+        self.calibrate = (0, 0)      # foot_calibrate's units, ahead of /foot/cmd_vel while fresh
+        self.calibrate_t = None
         self.foot_sent_stop = True
         self.auto_on = False
         self.auto_reason = None
@@ -116,6 +120,7 @@ class MegaBridgeNode(Node):
         self.pub_track_reason = self.create_publisher(String, "/r2/track_mode/reason", latched)
         self.create_subscription(Int16, "/dome/speed_cmd", self._on_dome, 10)
         self.create_subscription(Twist, "/foot/cmd_vel", self._on_foot, 10)
+        self.create_subscription(Int16MultiArray, "/foot/calibrate_units", self._on_calibrate, 10)
         self.create_subscription(String, "/mega/command", self._on_command, 10)
         self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._send_bindings(), 10)
         # virtual Navs: only the newest packet of each counts (depth 1), sent by _pad_tick
@@ -364,6 +369,11 @@ class MegaBridgeNode(Node):
                                    self.param("max_linear"), self.param("max_angular"))
         self.foot_t = time.monotonic()
 
+    def _on_calibrate(self, msg):
+        if len(msg.data) == 2:
+            self.calibrate = (int(msg.data[0]), int(msg.data[1]))
+            self.calibrate_t = time.monotonic()
+
     def _on_disable(self, request, response):
         response.success = self._write("ROS:AUTO:0\n")
         response.message = "sent ROS:AUTO:0" if response.success else "Mega not connected"
@@ -416,8 +426,11 @@ class MegaBridgeNode(Node):
         if line:
             self._write(line)
 
-        fresh = self.foot_t is not None and time.monotonic() - self.foot_t < self.param("foot_cmd_timeout")
-        line, self.foot_sent_stop = foot_tick(fresh, self.auto_on, *self.foot, self.foot_sent_stop)
+        timeout = self.param("foot_cmd_timeout")
+        fresh = self.foot_t is not None and time.monotonic() - self.foot_t < timeout
+        cal_fresh = self.calibrate_t is not None and time.monotonic() - self.calibrate_t < timeout
+        foot, fresh = foot_source(self.calibrate, cal_fresh, self.foot, fresh)
+        line, self.foot_sent_stop = foot_tick(fresh, self.auto_on, *foot, self.foot_sent_stop)
         if line:
             self._write(line)
 

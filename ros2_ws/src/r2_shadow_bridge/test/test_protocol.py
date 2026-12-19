@@ -255,3 +255,32 @@ def test_parse_pad_cut():
     assert parse_pad_cut("PAD CUT D\r") == "D"
     assert parse_pad_cut("PAD CUT X") is None
     assert parse_pad_cut("PAD F:real D:none") is None
+
+
+from r2_shadow_bridge.protocol import CALIBRATE_MAX_UNITS, foot_source
+
+
+def test_calibration_units_win_over_the_navigation_while_fresh():
+    # the 'come' mode publishes a still Twist 10 times a second: it must not cut a calibration run
+    assert foot_source((40, 0), True, (0, 0), True) == ((40, 0), True)
+
+
+def test_navigation_back_when_the_calibration_stops():
+    assert foot_source((40, 0), False, (5, 3), True) == ((5, 3), True)
+    assert foot_source((40, 0), False, (5, 3), False) == ((5, 3), False)
+
+
+def test_calibration_units_are_capped():
+    assert foot_source((500, -500), True, (0, 0), False) == ((CALIBRATE_MAX_UNITS, -CALIBRATE_MAX_UNITS), True)
+    assert CALIBRATE_MAX_UNITS == 40
+
+
+from r2_shadow_bridge.protocol import switched_on
+
+
+def test_calibration_starts_only_when_the_mode_is_switched_on():
+    assert not switched_on([True])                 # already on when it started: not by itself
+    assert not switched_on([False])
+    assert switched_on([False, True])
+    assert switched_on([True, False, True])
+    assert not switched_on([])
