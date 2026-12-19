@@ -1,0 +1,66 @@
+// ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+// node --test ros2_ws/src/r2_web/test/*.mjs
+// Live view: what R2 does and why, its motion, and the warnings list (design 2026-12-19, 7.3 and 12.4).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Alerts, motionLine, whyLine } from '../www/livelogic.js';
+
+test('whyLine: the reason, and the heading against where R2 faces, left or right', () => {
+  const r = whyLine({ state: 'avoiding', why: 'chair ahead', heading: Math.PI / 6 }, 0, 1.2);
+  assert.equal(r.text, 'avoiding: chair ahead');
+  assert.equal(r.detail, 'heading 30° left · 120 cm free');
+  assert.equal(whyLine({ state: 'going', why: '', heading: -Math.PI / 2 }, 0, null).detail, 'heading 90° right');
+  assert.equal(whyLine({ state: 'stop', why: 'too close' }, 0, null).detail, '');
+  assert.equal(whyLine({}, 0, null).text, 'no data');
+  // the heading is in odom: R2 already facing it is straight ahead
+  assert.equal(whyLine({ state: 'going', heading: 1 }, 1, null).detail, 'heading ahead');
+});
+
+test('motionLine: asked, the real speed from /odom, and the turn, in cm/s and °/s', () => {
+  assert.equal(motionLine(0.15, 0.18, 0.2), 'asked 15 cm/s · real 18 cm/s · turn +11°/s');
+  assert.equal(motionLine(0, null, -0.1), 'asked 0 cm/s · real — · turn -6°/s');
+});
+
+test('a navigator stopping says so once, with its reason', () => {
+  const a = new Alerts();
+  a.fromNavState({ state: 'going' }, { state: 'stop', why: 'obstacle 30 cm' }, 1000);
+  a.fromNavState({ state: 'stop' }, { state: 'stop', why: 'obstacle 30 cm' }, 1100);    // still stopped: nothing new
+  assert.deepEqual(a.list().map((x) => [x.text, x.level]), [['stop: obstacle 30 cm', 'bad']]);
+  a.fromNavState({ state: 'stop' }, { state: 'going' }, 1200);
+  a.fromNavState({ state: 'going' }, { state: 'waiting', why: 'person' }, 1300);
+  assert.equal(a.list()[0].text, 'waiting: person');
+  assert.equal(a.list()[0].level, 'warn');
+});
+
+test('a sensor that goes lost is a warning, once', () => {
+  const a = new Alerts();
+  a.fromNavState({ state: 'going', lost: [] }, { state: 'going', lost: ['tof_left'] }, 10);
+  a.fromNavState({ state: 'going', lost: ['tof_left'] }, { state: 'going', lost: ['tof_left'] }, 20);
+  assert.deepEqual(a.list().map((x) => x.text), ['sensor lost: tof_left']);
+});
+
+test('a header part going from fine to amber or red is a warning; the first look is not', () => {
+  const a = new Alerts();
+  a.fromItems(null, [{ key: 'pico', state: 'bad', title: 'Pico' }], 5);
+  assert.equal(a.list().length, 0);
+  const prev = [{ key: 'pico', state: 'ok', title: 'Pico' }, { key: 'lidar', state: 'ok', title: 'Lidar' }];
+  a.fromItems(prev, [{ key: 'pico', state: 'bad', title: 'Pico: not answering' }, { key: 'lidar', state: 'ok', title: 'Lidar' }], 6);
+  assert.deepEqual(a.list().map((x) => [x.text, x.level]), [['Pico: not answering', 'bad']]);
+});
+
+test('the Mega\'s warning lines become warnings; ordinary ones do not', () => {
+  const a = new Alerts();
+  for (const [i, l] of ['RUNAWAY: foot stopped', 'impact detected', 'bindings: gave up', 'mode did not confirm', 'ERR bad frame', 'ROS:DOME:40'].entries()) a.fromMegaLine(l, i * 5000);
+  assert.equal(a.list().length, 5);
+  assert.equal(a.list()[0].text, 'Mega: ERR bad frame');
+});
+
+test('the same text within 2 s counts once; the list keeps the newest 50, newest first', () => {
+  const a = new Alerts();
+  a.fromMegaLine('impact', 0); a.fromMegaLine('impact', 1500); a.fromMegaLine('impact', 3600);
+  assert.equal(a.list().length, 2);
+  const b = new Alerts();
+  for (let i = 0; i < 60; i++) b.push({ text: `n${i}`, level: 'warn' }, i * 3000);
+  assert.equal(b.list().length, 50);
+  assert.equal(b.list()[0].text, 'n59');
+});

@@ -8,139 +8,143 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="console.css">
-<style>
-
-  main { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr); gap: var(--gap); padding: var(--gap); }
-  @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
-  .cams { display: flex; gap: 4px; background: var(--black); }
-  .camtile { position: relative; flex: 1; min-width: 0; aspect-ratio: 4 / 3; }
-  .camtile img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  .camtile .num { position: absolute; top: 8px; left: 8px; width: 30px; height: 30px; border-radius: 50%;
-                  background: rgba(13,17,23,.75); border: 2px solid var(--text); color: var(--text);
-                  font: 700 16px/26px system-ui, sans-serif; text-align: center; transition: all .25s; }
-  .camtile.identify .num { width: 120px; height: 120px; font-size: 72px; line-height: 116px;
-                           top: calc(50% - 60px); left: calc(50% - 60px); background: rgba(59,130,246,.85); }
-  .camtile .aim { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--s-sonar);
-                  box-shadow: 0 0 6px var(--s-sonar); display: none; pointer-events: none; }
-  .camtile .aim span { position: absolute; top: 6px; left: 6px; font-size: var(--fs-s); color: var(--s-sonar); white-space: nowrap; }
-  .camtile .offline { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
-                      background: rgba(13,17,23,.8); color: var(--red); font: 700 14px system-ui, sans-serif; letter-spacing: 2px; }
-  .camtile.off .offline { display: flex; }
-  .camtile .nocam { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-                    color: var(--muted); font-size: var(--fs-s); }
-  #view3d { display: block; width: 100%; aspect-ratio: 1 / 1; max-height: 60vh; touch-action: none; }
-  .barlabels { display: flex; justify-content: space-between; padding: 0 14px 10px; font-size: var(--fs-s); color: var(--muted); }
-  .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 14px;
-              border-top: 1px solid var(--line); }
-  .controls.modepick { gap: 6px; }   /* the mode picker (.modepick, console.css) keeps its own gap in this row */
-
-  label { color: var(--muted); font-size: var(--fs-s); display: flex; align-items: center; gap: 6px; }
-  #megalog { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 8px 0; }   /* its lines: .mlog in console.css */
-  #megalog div { padding: 0 14px; }
-  .viewwrap { position: relative; display: flex; flex-direction: column; min-height: 0; }
-  #tune { position: absolute; bottom: 22px; right: 8px; display: none; flex-direction: column; gap: 4px;
-          background: rgba(13,17,23,.85); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
-          font-size: var(--fs-s); color: var(--muted); z-index: var(--z-raised); }
-  #tune code { color: var(--text); user-select: all; }
-  /* ?tune=1: only the 3D view, as big as the window */
-  body.tune main { grid-template-columns: 1fr; }
-  body.tune section.card:not(:has(#view3d)) { display: none; }
-  body.tune #tune { font-size: var(--fs); padding: 12px 14px; }
-  .trow { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  .trow span { display: flex; align-items: center; gap: 6px; }
-  .trow button { width: 34px; height: 30px; padding: 0; font-size: 18px; line-height: 1; }
-  .trow b { min-width: 58px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
-  #loading { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
-             color: var(--muted); font-size: var(--fs); pointer-events: none; }
-  #credit { position: absolute; left: 10px; right: 10px; bottom: 6px; font-size: 10px; color: var(--muted); }
-  #credit a { color: var(--muted); }
-  .setuplink { color: var(--muted); font-size: var(--fs-s); margin-left: auto; text-decoration: none; }
-  .setuplink:hover { color: var(--text); }
-  details.note summary { cursor: pointer; list-style: none; }
-  details.note summary::-webkit-details-marker { display: none; }
-
-  /* Wide screens: everything fits in the window, the picture and the 3D view take what is left */
-  @media (min-width: 701px) {
-    body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-    main { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-    .card { display: flex; flex-direction: column; min-height: 0; }
-    .cams { flex: 1; min-height: 0; }
-    .camtile { aspect-ratio: auto; }
-    .viewwrap { flex: 1; }
-    #view3d { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; max-height: none; }
-  }
-  @media (min-width: 701px) and (max-height: 760px) {
-    .stats.cells .stat { padding: 6px 12px; } .stats.cells .stat .v { font-size: 16px; }
-    .controls { padding: 8px 12px; }
-  }
-</style>
 <script type="importmap">
   { "imports": { "three": "./vendor/three.module.min.js" } }
 </script>
+<style>
+  /* Live: what R2 sees and does on the left (about 60 %), cameras and warnings on the right */
+  main.live { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--gap); padding: var(--gap); }
+  .lcol, .rcol { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 0; }
+  @media (max-width: 1100px) { main.live { grid-template-columns: 1fr; } }
+  @media (min-width: 1101px) {
+    body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    main.live { flex: 1; min-height: 0; }
+    .card { display: flex; flex-direction: column; min-height: 0; }
+    #c-sees { flex: 1; }
+    #c-cams { flex: 1; }
+    #c-alerts { flex: 0 1 auto; max-height: 40%; }
+  }
+  .card h2 .seg button { padding: 2px 10px; font-size: var(--fs-s); }
+  .sees { display: grid; gap: 4px; flex: 1; min-height: 240px; background: var(--canvas); }
+  .sees.v-both { grid-template-columns: 1fr 1fr; }
+  .sees.v-2d .pane3d, .sees.v-3d .pane2d { display: none; }
+  .pane2d { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+  canvas#map { width: 100%; height: auto; max-height: 100%; aspect-ratio: 3 / 2; display: block; object-fit: contain; }
+  .pane3d { position: relative; min-width: 0; min-height: 240px; }
+  .pane3d canvas { display: block; width: 100%; height: 100%; }
+  .pane3d .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+  details.fold { border-top: 1px solid var(--line); }
+  details.fold > summary { cursor: pointer; padding: 6px 12px; color: var(--muted); font-size: var(--fs-s); }
+  details.fold > .toolbar, details.fold > .body { padding: 4px 12px 8px; }
+  .navstate { padding: 10px 12px; font-size: var(--fs); }
+  .navstate .big { font-size: 18px; font-weight: 700; color: var(--muted); }
+  .navstate .big.ok { color: var(--green); } .navstate .big.warn { color: var(--amber); } .navstate .big.bad { color: var(--red); }
+  .navstate .sub { color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .late { margin: 0 12px 8px; padding: 6px 10px; border-radius: 6px; background: rgba(248,81,73,.15); color: var(--red); font-weight: 700; }
+  .readings { display: grid; gap: 5px; }
+  .rd { display: grid; grid-template-columns: 130px 1fr 110px auto; gap: 8px; align-items: center; font-size: var(--fs-s); }
+  .rd.old .fill, .rd.old .raw { visibility: hidden; }
+  .rd .n { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rd .n i { font-style: normal; font-size: 10px; padding: 0 5px; border-radius: 6px; margin-left: 4px; }
+  .rd .n i.sim { background: rgba(59,130,246,.18); color: var(--blue); } .rd .n i.real { background: rgba(63,185,80,.15); color: var(--green); }
+  .rd .track { position: relative; height: 10px; background: var(--canvas); border-radius: 5px; overflow: hidden; }
+  .rd .fill { position: absolute; inset: 0 auto 0 0; border-radius: 5px; }
+  .rd .stop { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--red); }
+  .rd .raw { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: .8; }
+  .rd b { text-align: right; font-variant-numeric: tabular-nums; }
+  .cams { display: flex; flex-wrap: wrap; gap: 4px; background: var(--black); flex: 1; min-height: 0; }
+  .camtile { position: relative; flex: 1 1 200px; min-width: 0; aspect-ratio: 4 / 3; }
+  .camtile img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .camtile .num { position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 50%;
+                  background: rgba(13,17,23,.75); border: 2px solid var(--text); color: var(--text); font: 700 15px/24px system-ui, sans-serif; text-align: center; }
+  .camtile .offline { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+                      background: rgba(13,17,23,.8); color: var(--red); font: 700 14px system-ui, sans-serif; letter-spacing: 2px; }
+  .camtile.off .offline { display: flex; }
+  .camtile .nocam { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: var(--fs-s); }
+  .camtile .gest { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; background: rgba(13,17,23,.85); font-size: var(--fs-s); color: var(--muted); }
+  .camtile .gest .bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; margin-bottom: 3px; }
+  .camtile .gest .bar span { display: block; height: 100%; width: 0; background: var(--muted); transition: width .2s; }
+  .camtile .gest.warn { color: var(--amber); } .camtile .gest.warn .bar span { background: var(--amber); }
+  .camtile .gest.ok { color: var(--green); font-weight: 700; } .camtile .gest.ok .bar span { background: var(--green); }
+  .camtile .gest.bad { color: var(--red); font-weight: 700; }
+  .domerow { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: var(--fs-s); color: var(--muted); border-top: 1px solid var(--line); }
+  .domerow svg { width: 44px; height: 44px; flex: none; }
+  .domerow b { color: var(--text); font-size: var(--fs); font-variant-numeric: tabular-nums; }
+  .list { font-size: var(--fs-s); display: grid; gap: 3px; max-height: 160px; overflow: auto; }
+  .list .t, .alerts .t { color: var(--muted); margin-right: 8px; font-variant-numeric: tabular-nums; }
+  .list .none, .alerts .none { color: var(--muted); }
+  .alerts { padding: 8px 12px; display: grid; gap: 4px; overflow: auto; font-size: var(--fs-s); }
+  .al.warn .x { color: var(--amber); } .al.bad .x { color: var(--red); font-weight: 600; }
+  #megalog { max-height: 220px; overflow-y: auto; padding: 4px 0; }   /* its lines: .mlog in console.css */
+  #megalog div { padding: 0 12px; }
+  label.chk { color: var(--muted); font-size: var(--fs-s); display: inline-flex; align-items: center; gap: 6px; }
+</style>
 </head>
 <body>
-<header data-page="console"></header>
-<main>
-  <section class="card">
-    <h2><span><i class="fa-solid fa-video"></i>Cameras</span><span id="fps">– fps</span></h2>
-    <div class="cams" id="cams"></div>
-    <div class="controls">
-      <label><input type="checkbox" id="pixelate"> <i class="fa-solid fa-user-secret"></i>pixelate faces</label>
-      <label title="the detector's picture with the face boxes, even with nothing using the faces"><input type="checkbox" id="showfaces"> <i class="fa-regular fa-square"></i>show faces</label>
-      <button id="identify" title="Show each camera's number on its own picture, to know which is which"><i class="fa-solid fa-hashtag"></i>Identify</button>
-    </div>
-    <div class="stats cells">
-      <div class="stat"><div class="l"><i class="fa-solid fa-face-smile"></i> Faces</div><div class="v" id="faces">–</div></div>
-      <div class="stat"><div class="l"><i class="fa-solid fa-star-half-stroke"></i> Best score</div><div class="v" id="score">–</div></div>
-      <div class="stat"><div class="l"><i class="fa-solid fa-location-crosshairs"></i> Face position</div><div class="v" id="facex">–</div></div>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2><span><i class="fa-solid fa-robot"></i>Dome <select id="model" aria-label="3D model"></select></span><span id="angle">0°</span></h2>
-    <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works: how the angle is estimated</summary><div>The dome has no position sensor: the angle is estimated from the speed commands.
-      Time a full turn at speed 80 and set °/s to 360 ÷ seconds.<br>
-      Simulate: the real camera does not move, so the faces are shifted by the estimated angle
-      as if it had turned with the dome. The yellow line shows where the virtual dome looks.</div></details>
-    <div class="viewwrap">
-      <canvas id="view3d"></canvas>
-      <div id="loading">loading model…</div>
-      <div id="credit"></div>
-      <div id="tune">
-        <div class="trow" data-k="split" data-step="0.002" data-dec="3">dome cut height <span><button title="Less"><i class="fa-solid fa-minus"></i></button><b id="v-split"></b><button title="More"><i class="fa-solid fa-plus"></i></button></span></div>
-        <div class="trow" data-k="pitch" data-step="0.2" data-dec="1">tilt front/back <span><button title="Less"><i class="fa-solid fa-minus"></i></button><b id="v-pitch"></b>°<button title="More"><i class="fa-solid fa-plus"></i></button></span></div>
-        <div class="trow" data-k="roll" data-step="0.2" data-dec="1">tilt left/right <span><button title="Less"><i class="fa-solid fa-minus"></i></button><b id="v-roll"></b>°<button title="More"><i class="fa-solid fa-plus"></i></button></span></div>
-        <div class="trow" data-k="turn" data-step="15" data-dec="0">preview turn <span><button title="Less"><i class="fa-solid fa-minus"></i></button><b id="v-turn"></b>°<button title="More"><i class="fa-solid fa-plus"></i></button></span></div>
-        <label><input type="checkbox" id="t-plane" checked> show the cut</label>
-        <label><input type="checkbox" id="t-hide"> hide the dome</label>
-        <span><button id="t-undo" title="Ctrl+Z"><i class="fa-solid fa-rotate-left"></i>Undo</button> <button id="t-reset"><i class="fa-solid fa-arrows-rotate"></i>Reset</button></span>
-        <span>values: <code id="t-out"></code></span>
+<header data-page="live"></header>
+<main class="live">
+  <div class="lcol">
+    <section class="card" id="c-sees">
+      <h2><span><i class="fa-solid fa-eye"></i>What R2 sees</span>
+        <span class="seg" id="viewsel" title="The map from above, R2 in 3D, or both"><button data-v="2d">2D</button><button data-v="3d">3D</button><button data-v="both">Both</button></span>
+        <span class="v" id="pose">–</span></h2>
+      <div class="sees v-both" id="sees">
+        <div class="pane2d"><canvas id="map" width="900" height="600" aria-label="R2 from above: the lidar, the sensors, the safety circle and the heading"></canvas></div>
+        <div class="pane3d" id="view3d"><div class="msg">3D view</div></div>
       </div>
-    </div>
-    <div class="speedbar"><div class="fill" id="speedfill"></div><div class="mid"></div></div>
-    <div class="barlabels"><span>◀ left</span><span id="speed">speed 0</span><span>right ▶</span></div>
-    <div class="controls">
-      <button id="track" title="Turn the dome's face tracking on or off: the dome turns to look at the nearest face"><i class="fa-solid fa-crosshairs"></i>Track: ?</button>
-      <button id="zero" title="Turn the dome back to face the front"><i class="fa-solid fa-arrow-rotate-left"></i>Dome to front</button>
-      <label><i class="fa-solid fa-gauge"></i>°/s at speed 80 <input type="number" id="rate" min="1" max="720" step="5"></label>
-      <label><input type="checkbox" id="simulate"> <i class="fa-solid fa-flask"></i>simulate (no Mega)</label>
-      <label><input type="checkbox" id="showfov" checked> <i class="fa-solid fa-eye"></i>camera view</label>
-    </div>
-  </section>
-
-  <section class="card" id="megacard">
-    <h2><span><i class="fa-solid fa-microchip"></i>Mega</span><span id="megastate">no bridge</span></h2>
-    <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works: what the lines mean</summary><div>→ sent to the Mega, ← what it answers. Without a Mega (simulation) the
-      amber lines are what the bridge <em>would</em> send. Repeats are grouped.</div></details>
-    <div class="controls" id="modepick"></div>
-    <div id="megalog" class="mlog"></div>
-    <div class="controls">
-      <button id="megapause" title="Pause the Mega's message log (the messages keep arriving, the list stops scrolling)"><i class="fa-solid fa-pause"></i>Pause</button>
-      <button id="megaclear" title="Empty the Mega's message log"><i class="fa-solid fa-trash-can"></i>Clear</button>
-      <label><input type="checkbox" id="megarx" checked> <i class="fa-solid fa-reply"></i>show replies</label>
-    </div>
-  </section>
+      <details class="fold"><summary><i class="fa-solid fa-layer-group"></i> Layers</summary>
+        <div class="toolbar">
+          <label class="chk"><input type="checkbox" id="rays" checked><i class="fa-solid fa-wifi"></i>sensor beams</label>
+          <label class="chk"><input type="checkbox" id="trail" checked><i class="fa-solid fa-shoe-prints"></i>trail</label>
+          <label class="chk" title="slam_toolbox's map and the patrol route, while R2 is localized (edit them in Setup → Motion)"><input type="checkbox" id="maplayer" checked><i class="fa-solid fa-map"></i>map and route</label>
+          <label class="chk"><input type="checkbox" id="follow" checked><i class="fa-solid fa-crosshairs"></i>3D follows R2</label>
+          <label class="chk"><input type="checkbox" id="room3d" checked><i class="fa-solid fa-border-all"></i>3D room</label>
+          <label class="chk"><i class="fa-solid fa-robot"></i><select id="model3d" aria-label="3D model"></select></label>
+        </div>
+      </details>
+    </section>
+    <section class="card" id="c-does">
+      <h2><span><i class="fa-solid fa-route"></i>What it does and why</span><span class="v"><span id="modename">no mode</span> · <span id="hz">–</span></span></h2>
+      <div class="navstate">
+        <div class="big" id="why">no data</div>
+        <div class="sub" id="detail"></div>
+        <div class="sub" id="motion"></div>
+        <div class="sub" id="modeline"></div>
+      </div>
+      <div class="late" id="late" hidden></div>
+      <details class="fold" id="advanced"><summary><i class="fa-solid fa-satellite-dish"></i> Advanced: each sensor, odometry and telemetry</summary>
+        <div class="body"><div class="readings" id="readings"></div><div class="navstate"><div class="sub" id="odomline"></div></div></div>
+      </details>
+    </section>
+  </div>
+  <div class="rcol">
+    <section class="card" id="c-cams">
+      <h2><span><i class="fa-solid fa-video"></i>Cameras</span><span class="v"><span id="fps">– fps</span>
+        <button id="camfold" title="Hide the cameras: no picture and no face is sent while hidden (saves the Pi's CPU and the WiFi)"></button></span></h2>
+      <div class="cams" id="cams"></div>
+      <div class="domerow" title="The dome's angle, estimated from its speed commands (+ = right)">
+        <svg viewBox="-22 -22 44 44" aria-hidden="true"><circle r="19" fill="none" stroke="var(--line)" stroke-width="3"/>
+          <path d="M0 -21 L3 -16 L-3 -16 Z" fill="var(--muted)"/>
+          <g id="domeneedle"><line x1="0" y1="0" x2="0" y2="-15" stroke="var(--blue)" stroke-width="3" stroke-linecap="round"/></g></svg>
+        <span><i class="fa-solid fa-robot"></i> Dome <b id="domeang">+0°</b></span><span id="domespeed">still</span><span id="domefaces"></span>
+      </div>
+      <details class="fold"><summary><i class="fa-solid fa-face-smile"></i> Last faces <span id="facesnow"></span></summary>
+        <div class="body list" id="lastfaces"></div></details>
+    </section>
+    <section class="card" id="c-alerts">
+      <h2><span><i class="fa-solid fa-triangle-exclamation"></i>Warnings</span><span class="v" id="alertn">none</span></h2>
+      <div class="alerts" id="alerts"></div>
+      <details class="fold"><summary><i class="fa-solid fa-microchip"></i> Mega log · <span id="megastate">no bridge</span></summary>
+        <div class="mlog" id="megalog"></div>
+        <div class="toolbar">
+          <button id="megapause" title="Pause the Mega's message log (the messages keep arriving, the list stops scrolling)"><i class="fa-solid fa-pause"></i>Pause</button>
+          <button id="megaclear" title="Empty the Mega's message log"><i class="fa-solid fa-trash-can"></i>Clear</button>
+          <label class="chk"><input type="checkbox" id="megarx" checked> <i class="fa-solid fa-reply"></i>show replies</label>
+        </div>
+      </details>
+    </section>
+  </div>
 </main>
-<script type="module" src="app.js"></script>
+<script type="module" src="live.js"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ import { createStopButton } from './stopbutton.js';
 import { toast } from './savekey.js';
 import { HARDWARE_URL, parseHardware, setHardware } from './hardware.js';
 import { headerParts, scanAgeOf } from './statuspills.js';
-import { headerView } from './headerlogic.js';
+import { headerView, itemStates } from './headerlogic.js';
 import { trackHeader } from './panel.js';
 
 const st = { run: null, hw: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false,
@@ -19,6 +19,10 @@ const st = { run: null, hw: null, ros: null, mega: null, pico: null, picoAt: nul
 let system = null;               // api/system?telemetry=1: the Pi's CPU, RAM and temperature for the bars
 let box = null, heartAt = 0, started = false;
 const runWatchers = [];
+const itemWatchers = [];
+
+/** Each part's state as the header shows it (headerlogic.itemStates), on every refresh: Live's warnings. */
+export function onItems(fn) { itemWatchers.push(fn); }
 
 /** A page's way to know "the real droid or the simulation" ('real' | 'sim'): called now if known, and on every change. */
 export function onRun(fn) {
@@ -121,6 +125,7 @@ function render() {
     return el;
   }));
   box.replaceChildren(...modes, icons, bars('Pi', v.pi), bars('Pico', v.pico));
+  if (itemWatchers.length) { const items = itemStates(st, now); for (const fn of itemWatchers) fn(items, now); }
 }
 
 function start() {

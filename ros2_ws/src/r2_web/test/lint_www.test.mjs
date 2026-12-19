@@ -13,7 +13,7 @@ export const src = (file) => readFileSync(new URL(file, WWW), 'utf8');
 
 const HEX_OK = ['palette.js', 'imusphere.js', 'label3d.js', 'navview3d.js', 'sensorview3d.js', 'navmap.js', 'sensormap.js'];
 // allowed `style="` count per file: values computed at run time (a position, a width, a colour), which no class can hold
-const STYLE_OK = { 'boardview.js': 36, 'navpage.js': 1, 'sensors.js': 1, 'system.js': 2 };
+const STYLE_OK = { 'boardview.js': 36, 'navpage.js': 1, 'navreadings.js': 1, 'sensors.js': 1, 'system.js': 2 };
 const HEX_RE = /(?<![&\w#])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![\w-])/g;
 // a quoted `#abc` is an id when it is an href/for/aria-* value or the argument of querySelector and the like
 const ID_BEFORE_QUOTE = /(?:\b(?:href|for|data-target|aria-[\w-]+)\s*=\s*|\b(?:querySelector(?:All)?|closest|matches|getElementById)\(\s*|url\(\s*)$/;
@@ -50,7 +50,7 @@ export function lintWww(dir) {
     if (!HEX_OK.includes(file)) for (const i of hexColours(text)) add('hex', i);
     const styles = [...text.matchAll(/style="/g)];
     for (const m of styles.slice(STYLE_OK[file] || 0)) add('inline-style', m.index);
-    if (file !== 'dom.js') for (const m of text.matchAll(/\bconst \$ =/g)) add('dollar', m.index);
+    if (file !== 'dom.js' && file !== 'domecard.js') for (const m of text.matchAll(/\bconst \$ =/g)) add('dollar', m.index);
     for (const m of text.matchAll(/^[ \t]*\.(?:seg|stat|toolbar)\b[^{\n]*\{/gm)) add('dup-css', m.index);
     for (const m of text.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/g)) {
       if (!/\bfor=/.test(m[1]) && !/<(?:input|select|textarea)\b/.test(m[2])) add('label', m.index);
@@ -110,7 +110,7 @@ test('no static pills left in the pages', () => {
   assert.doesNotMatch(src('setup.html'), /id="picopill"/);          // its id="status" is the save line, not a pill
 });
 test('every page leaves its header to statusbar.js', () => {
-  for (const [f, page] of [['index.html', 'console'], ['nav.html', 'nav'], ['setup.html', 'setup']]) {
+  for (const [f, page] of [['index.html', 'live'], ['setup.html', 'setup']]) {
     assert.match(src(f), new RegExp(`<header data-page="${page}"></header>`));
   }
 });
