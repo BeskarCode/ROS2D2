@@ -130,8 +130,9 @@ equal ways round something, *keep to its side* (Go forward and Go to a point) ma
 already took instead of swapping from side to side; 0 turns that off.
 
 **Safety circle**: the red dashed circle round R2 (*safety circle* in Settings). R2 does not drive on
-while something is inside it ahead (within *circle watched ahead*, 60° each side by default): it
-turns away until it is clear. Something beside or behind (a wall it runs along) does not stop it.
+while something is inside it ahead (within *circle watched ahead*, 90° each side by default: the
+whole front half, which driving forward brings closer): it turns away until it is clear. Something
+behind does not stop it.
 To pass between things it needs a corridor *half the body width* (36 cm) to each side of its centre;
 the circle must stay wider than that. The speeds it works out are turned into foot units with the
 Mega bridge's calibration (*foot_calibrate*), so after a calibration the limits match the feet.

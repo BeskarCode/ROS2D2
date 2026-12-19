@@ -25,7 +25,7 @@ nav.yaml (the web console's Navigation page edits it):
     on_blocked: turn          # turn | reverse | wait
     allow_reverse: true
     give_up_after: 3          # tries; then it stops until it gets a new goal
-    safety_cone_deg: 60       # something inside the circle within this angle of ahead stops it
+    safety_cone_deg: 90       # something inside the circle within this angle of ahead stops it (90: the whole front half)
     search_turn: 0.5          # Go forward, boxed in: turns on the spot at this fraction of max_turn
     search_free: 0.3          # m beyond the circle that must be free ahead to leave that way
     search_wide_deg: 60       # a way out further off to a side than this is searched for slowly
@@ -58,7 +58,7 @@ DEFAULTS = {
     "decel": 0.25, "brake_decel": 0.25, "turn_accel_deg": 20, "max_drive_power": 40, "max_turn_power": 30,
     "goal_tolerance": 0.25, "sensors_may_stop_earlier": True, "filter": True, "on_blocked": "turn",
     "allow_reverse": True, "give_up_after": 3,
-    "safety_cone_deg": 60, "search_turn": 0.5, "search_free": 0.3, "search_wide_deg": 60, "search_near": 0.1,
+    "safety_cone_deg": 90, "search_turn": 0.5, "search_free": 0.3, "search_wide_deg": 60, "search_near": 0.1,
     "forward_stuck_s": 8, "wait_max_s": 4.0, "reverse_max": 0.30, "stuck_after_s": 12.0, "free_s": 0.8,
     "recover_wait_s": 1.5, "reaction_s": None, "heading_switch_cost": 0.15, "sudden_wait_s": 1.0,
     "memory_s": 6.0, "half_width": 0.36, "reverse_speed": 0.15, "turn_room": 0.4,
@@ -599,7 +599,7 @@ def clearance(points, heading, half_width=HALF_WIDTH):
 INSIDE_MARGIN = 0.03      # m: just inside the circle (a wall it runs along at the edge) does not count
 
 
-def inside_ahead(points, radius, cone_deg=60):
+def inside_ahead(points, radius, cone_deg=90):
     """The nearest point inside the safety circle and within cone_deg of ahead, or None. Driving
     forward would bring it closer; one behind or beside (a wall it runs along) does not stop R2."""
     p = as_points(points)

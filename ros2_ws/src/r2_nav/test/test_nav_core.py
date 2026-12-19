@@ -499,7 +499,7 @@ def test_forward_searches_with_something_inside_the_circle_ahead():
 def test_new_settings_have_defaults_and_ranges():
     c = parse_nav("")
     assert (c["safety_cone_deg"], c["search_turn"], c["search_free"], c["search_wide_deg"],
-            c["search_near"], c["forward_stuck_s"]) == (60, 0.5, 0.3, 60, 0.1, 8)
+            c["search_near"], c["forward_stuck_s"]) == (90, 0.5, 0.3, 60, 0.1, 8)
     assert parse_nav("search_turn: 0.8\n")["search_turn"] == 0.8
     with pytest.raises(NavConfigError, match="safety_cone_deg"):
         parse_nav("safety_cone_deg: 120\n")
@@ -1439,3 +1439,14 @@ def test_patrol_map_held_needs_nav2_patrol_a_fresh_state_and_held_true():
     assert not patrol_map_held(5.0, "nav2", "patrol", dict(st, held=False), 4.9)
     assert not patrol_map_held(5.0, "nav2", "patrol", dict(st, held="yes"), 4.9)
     assert not patrol_map_held(5.0, "nav2", "patrol", None, None)
+
+
+def test_anything_inside_the_safety_circle_in_front_stops_it():
+    # 2026-12-19: points inside the circle 60-90 deg to a side did not stop R2. Driving forward
+    # brings every point of the front half closer: the whole front half is watched
+    from r2_nav.nav_core import inside_ahead
+    cone = parse_nav("")["safety_cone_deg"]
+    a = math.radians(75)
+    assert inside_ahead([(0.4 * math.cos(a), 0.4 * math.sin(a))], 0.55, cone) is not None
+    assert inside_ahead([(0.4 * math.cos(a), -0.4 * math.sin(a))], 0.55, cone) is not None
+    assert inside_ahead([(-0.3, 0.2)], 0.55, cone) is None          # behind: going forward leaves it

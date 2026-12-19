@@ -132,9 +132,9 @@ algo, *keep to its side* (Go forward y Go to a point) hace que siga por el que y
 de cambiar de lado una y otra vez; con 0 se desactiva.
 
 **Círculo de seguridad**: el círculo rojo discontinuo alrededor de R2 (*safety circle* en Settings).
-R2 no avanza mientras haya algo dentro de él por delante (dentro de *circle watched ahead*, 60° a
-cada lado por defecto): gira hacia el otro lado hasta que queda libre. Lo que tiene al lado o detrás
-(una pared por la que va pegado) no lo para. Para pasar entre cosas necesita un pasillo de *half the
+R2 no avanza mientras haya algo dentro de él por delante (dentro de *circle watched ahead*, 90° a
+cada lado por defecto: toda la mitad delantera, que al avanzar se acerca): gira hacia el otro lado
+hasta que queda libre. Lo que tiene detrás no lo para. Para pasar entre cosas necesita un pasillo de *half the
 body width* (36 cm) a cada lado de su centro; el círculo tiene que ser más ancho que eso. Las
 velocidades se pasan a unidades de los pies con la calibración del bridge del Mega (*foot_calibrate*),
 así que tras calibrar los límites coinciden con los pies. Cuanto más rápido va, más crece el círculo por delante,

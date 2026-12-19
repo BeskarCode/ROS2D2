@@ -17,7 +17,7 @@ memory_s: 6.0           # s it remembers what only a sonar / ToF saw (a low box 
 on_blocked: turn        # turn | reverse | wait
 allow_reverse: true
 give_up_after: 3        # tries; then it stops until it gets a new goal
-safety_cone_deg: 60     # deg each side of ahead: something inside the circle there stops it
+safety_cone_deg: 90     # deg each side of ahead: something inside the circle there stops it (90 = all the front half)
 half_width: 0.36        # m from the centre to the side of the feet: the corridor it needs (< safety_radius)
 search_turn: 0.5        # Go forward, boxed in: turns on the spot at this fraction of max_turn_deg
 search_free: 0.3        # m beyond the circle that must be free ahead to leave that way
