@@ -15,7 +15,8 @@ Topics:
   in   /foot/cmd_vel          geometry_msgs/Twist linear.x m/s, angular.z rad/s; same rules,
                                                   converted with the calibration parameters
   in   /imu/impact            std_msgs/Float32    R2 hit something (the IMU): the autonomous mode off at once
-  in   /odom_rf2o             nav_msgs/Odometry   the lidar's odometry: faster than asked = runaway, mode off
+  in   /odom_rf2o             nav_msgs/Odometry   the lidar's odometry: the drive's speed loop; faster than asked = runaway
+  in   /imu/data              sensor_msgs/Imu     its turn rate: the turn's speed loop
   in   /foot/calibrate_units  std_msgs/Int16MultiArray  [drive, turn] Sabertooth units from foot_calibrate;
                                                   ahead of /foot/cmd_vel while fresh, capped at 40
   in   /mega/command          std_msgs/String     MD:/S1:/S3: commands (sounds, panels, lights...)
@@ -63,6 +64,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
+from sensor_msgs.msg import Imu
 from std_msgs.msg import Bool, Empty, Float32, Int16, Int16MultiArray, String
 from std_srvs.srv import Trigger
 
@@ -70,7 +72,7 @@ from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
-                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, SpeedLoop, SpeedWatch, parse_pad_report,
+                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, SpeedLoop, SpeedWatch, turn_ask, parse_pad_report,
                                        parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units)
 
@@ -90,6 +92,8 @@ class MegaBridgeNode(Node):
         # Feet: no encoders, so these come from measuring the droid (foot_calibrate)
         p("drive_units_per_mps", 50.0)
         p("auto_max_units", 35)      # the most drive an automatic mode may use (the speed loop's ceiling)
+        p("auto_max_turn_units", 30)  # the most turn an automatic mode may use
+        p("auto_min_turn", 0.15)     # rad/s: the least turn R2 does steadily (a slower search turns at this)
         p("turn_units_per_radps", 30.0)
         p("max_linear", 0.4)         # m/s; the Mega has its own, harder limit
         p("max_angular", 0.6)        # rad/s
@@ -108,6 +112,10 @@ class MegaBridgeNode(Node):
         self.speed_watch = SpeedWatch()
         self.asked_mps = 0.0         # the navigation's last forward speed (m/s)
         self.loop = SpeedLoop(max_units=self.param("auto_max_units"))   # the navigation's speed, measured by the lidar
+        self.turn_loop = SpeedLoop(max_units=self.param("auto_max_turn_units"), moving=0.05,
+                                   min_speed=self.param("auto_min_turn"))   # turn by the IMU's gyro
+        self.asked_w = 0.0
+        self.gyro, self.gyro_t = 0.0, None
         self.loop_said = None        # the last thing the loop logged (stuck / no odometry), once each
         self.bind_watch = BindWatch()    # the combos again until the Mega confirms them
         self.foot_sent_stop = True
@@ -133,6 +141,7 @@ class MegaBridgeNode(Node):
         self.create_subscription(Int16MultiArray, "/foot/calibrate_units", self._on_calibrate, 10)
         self.create_subscription(Float32, "/imu/impact", self._on_impact, 10)
         self.create_subscription(Odometry, "/odom_rf2o", self._on_odom, 10)
+        self.create_subscription(Imu, "/imu/data", self._on_imu, 10)
         self.create_subscription(String, "/mega/command", self._on_command, 10)
         self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._send_bindings(), 10)
         # virtual Navs: only the newest packet of each counts (depth 1), sent by _pad_tick
@@ -379,6 +388,7 @@ class MegaBridgeNode(Node):
 
     def _on_foot(self, msg):
         self.asked_mps = msg.linear.x if math.isfinite(msg.linear.x) else 0.0
+        self.asked_w = msg.angular.z if math.isfinite(msg.angular.z) else 0.0
         self.foot = twist_to_units(msg.linear.x, msg.angular.z,
                                    self.param("drive_units_per_mps"), self.param("turn_units_per_radps"),
                                    self.param("max_linear"), self.param("max_angular"))
@@ -408,6 +418,9 @@ class MegaBridgeNode(Node):
         off = self._stop_auto()
         self.get_logger().error(f"impact ({msg.data:.1f} m/s²): R2 hit something"
                                 + (", autonomous mode off" if off else ""))
+
+    def _on_imu(self, msg):
+        self.gyro, self.gyro_t = msg.angular_velocity.z, time.monotonic()
 
     def _on_odom(self, msg):
         p, q = msg.pose.pose.position, msg.pose.pose.orientation
@@ -492,9 +505,23 @@ class MegaBridgeNode(Node):
                 if self.loop.stuck:
                     self._loop_log(f"not moving at {self.loop.max_units} units for {self.loop.stuck_s:.0f} s: "
                                    "the feet stay still until the navigation stops")
+                elif self.loop.wrong_way:
+                    self._loop_log("R2 drives the other way to the one asked (a sign wrong round?): the feet stay still")
                 elif drive:
                     self.loop_said = None
-            foot = (drive, foot[1])
+            now = time.monotonic()
+            w_want = turn_ask(want, self.asked_w if (fresh and self.auto_on) else 0.0,
+                              self.loop.min_speed, self.turn_loop.min_speed)
+            if w_want and (self.gyro_t is None or now - self.gyro_t > 0.3):
+                self._loop_log("no IMU turn rate (/imu/data): R2 does not turn")
+                turn = self.turn_loop.step(now, 0.0, 0.0)
+            else:
+                turn = self.turn_loop.step(now, w_want, self.gyro)
+                if self.turn_loop.wrong_way:
+                    self._loop_log("R2 turns the other way to the one asked (IMU or Sabertooth sign?): it does not turn")
+                elif self.turn_loop.stuck:
+                    self._loop_log(f"not turning at {self.turn_loop.max_units} units: it does not turn until asked again")
+            foot = (drive, turn)
         line, self.foot_sent_stop = foot_tick(fresh, self.auto_on, *foot, self.foot_sent_stop)
         if line:
             self._write(line)

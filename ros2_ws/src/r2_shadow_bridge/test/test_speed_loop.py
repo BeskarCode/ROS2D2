@@ -135,3 +135,30 @@ def test_standing_again_means_the_next_break_away_eases_again():
     u = loop.u
     loop.step(t, 0.16, 0.2)                             # breaks away again
     assert loop.u <= u * loop.ease + 1.0
+
+
+def test_moving_the_wrong_way_stops_it():
+    # a sign the wrong way round (drive inverted, IMU yaw inverted...): never push on
+    loop = SpeedLoop()
+    t, us = 0.0, []
+    for i in range(40):
+        us.append(loop.step(t, 0.2, 0.0 if i < 20 else -0.1))
+        t += DT
+    assert us[-1] == 0 and loop.wrong_way
+
+
+def test_the_turn_uses_the_same_loop_with_its_own_moving_threshold():
+    loop = SpeedLoop(max_units=30, moving=0.05, min_speed=0.15)
+    assert loop.MOVING == 0.05
+    assert loop.step(0.0, 0.1, 0.0) == 0                 # below its least turn: standing
+
+
+from r2_shadow_bridge.protocol import turn_ask
+
+
+def test_turn_ask_turns_in_place_at_least_at_the_least_turn():
+    assert turn_ask(0.0, 0.08, 0.12, 0.15) == 0.15         # searching slowly in place: the least R2 turns
+    assert turn_ask(0.0, -0.08, 0.12, 0.15) == -0.15
+    assert turn_ask(0.2, 0.08, 0.12, 0.15) == 0.0          # a small correction while driving: none
+    assert turn_ask(0.2, 0.3, 0.12, 0.15) == 0.3
+    assert turn_ask(0.0, 0.0, 0.12, 0.15) == 0.0

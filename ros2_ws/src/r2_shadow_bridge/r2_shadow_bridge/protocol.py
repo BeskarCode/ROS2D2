@@ -100,14 +100,17 @@ class SpeedLoop:
     MOVING = 0.03                  # m/s: below this R2 is standing (rf2o drifts ~0.01 still)
 
     def __init__(self, max_units=35, up_per_s=12.0, gain_up=20.0, gain_down=100.0, ease=0.7, stuck_s=3.0,
-                 min_speed=0.12):
+                 min_speed=0.12, moving=0.03, wrong_s=0.5):
         self.max_units, self.up_per_s, self.ease, self.min_speed = max_units, up_per_s, ease, min_speed
+        self.MOVING, self.wrong_s = moving, wrong_s
+        self.wrong_at, self.wrong_way = None, False
         self.gain_up, self.gain_down, self.stuck_s = gain_up, gain_down, stuck_s
         self.u, self.t, self.sign, self.at_max = 0.0, None, 0, None
         self.stuck = self.moving = False
 
     def reset(self):
         self.u, self.sign, self.at_max, self.stuck, self.moving = 0.0, 0, None, False, False
+        self.wrong_at, self.wrong_way = None, False
 
     def step(self, t, asked, measured):
         dt = 0.0 if self.t is None else min(0.5, max(0.0, t - self.t))
@@ -120,9 +123,16 @@ class SpeedLoop:
             self.sign = sign
             if sign == 0:
                 return 0
-        if self.stuck:
+        if self.stuck or self.wrong_way:
             return 0
         want, v = abs(asked), measured * sign          # both along the way it is asked to go
+        if v <= -self.MOVING:                          # going the other way: a sign wrong round, never push on
+            self.wrong_at = t if self.wrong_at is None else self.wrong_at
+            if t - self.wrong_at >= self.wrong_s:
+                self.wrong_way, self.u = True, 0.0
+                return 0
+        else:
+            self.wrong_at = None
         if v >= self.MOVING and not self.moving:
             self.moving, self.u = True, self.u * self.ease     # it broke away: ease off, as a thumb does
         elif v < self.MOVING:
@@ -142,6 +152,14 @@ class SpeedLoop:
         else:
             self.at_max = None
         return int(round(sign * self.u))
+
+
+def turn_ask(v, w, v_min, w_min):
+    """The turn the turn loop is asked (rad/s). Turning in place (no drive, |v| < v_min) slower than R2
+    can turn: the least it turns, so a slow search still turns. A small correction while driving: none."""
+    if w == 0 or abs(w) >= w_min:
+        return w
+    return math.copysign(w_min, w) if abs(v) < v_min else 0.0
 
 
 class SpeedWatch:
