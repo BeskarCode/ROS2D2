@@ -608,17 +608,31 @@ SEARCH_RELAX = math.pi    # rad turned: then the first way out will do (what it 
 
 def best_way_out(points, half_width, sees, step_deg=10):
     """(bearing, clearance) of the most open way among the bearings a sensor sees, all round
-    (ties: the nearest to ahead), or (None, 0.0) if it sees none."""
+    (ties: the nearest to ahead, then the side with more room all told), or (None, 0.0) if it sees
+    none. The last tie: -170 and +170 equally open behind it went to the first in the list, the
+    right, towards what was on its right (2026-12-19 review)."""
     bearings = [math.radians(a) for a in range(-180 + step_deg, 181, step_deg)]
     seen = [b for b in bearings if sees(b)]
     if not seen:
         return None, 0.0
     c = clearances(points, seen, half_width)
-    k = max(range(len(seen)), key=lambda i: (round(float(c[i]), 2), -abs(seen[i])))
+    sides = lambda b: 1e-9 < abs(b) < math.pi - 1e-9          # ahead and straight behind: no side
+    room = {sgn: sum(float(c[i]) for i in range(len(seen)) if sides(seen[i]) and math.copysign(1, seen[i]) == sgn)
+            for sgn in (-1.0, 1.0)}
+    side = lambda b: room[math.copysign(1, b)] if sides(b) else 0.0
+    k = max(range(len(seen)), key=lambda i: (round(float(c[i]), 2), -abs(seen[i]), side(seen[i])))
     return seen[k], float(c[k])
 
 
 INSIDE_MARGIN = 0.03      # m: just inside the circle (a wall it runs along at the edge) does not count
+
+
+def corridor(cfg):
+    """Half the width of the way a heading needs (m): as wide as what later stops R2, not only its
+    feet. inside_ahead stops it at safety_radius - INSIDE_MARGIN and turn_room wants that much
+    beside it; measured with half_width alone a post 0.36-0.40 m off the way counted as free, R2
+    drove until it had it beside it and ended "boxed in" (review of 2026-12-19)."""
+    return max(cfg.get("half_width", HALF_WIDTH), cfg.get("turn_room", 0.0), cfg["safety_radius"] - INSIDE_MARGIN)
 
 
 def inside_ahead(points, radius, cone_deg=90):
@@ -652,7 +666,7 @@ def choose_heading(points, goal_bearing, cfg, allowed=None, goal_dist=None, prev
         margin = min(margin, goal_dist + cfg["safety_radius"])
     best = None
     offsets = [o for o in range(-90, 91, 10) if allowed is None or allowed(math.radians(o))]
-    clear = clearances(points, [math.radians(o) for o in offsets], cfg.get("half_width", HALF_WIDTH))   # one pass
+    clear = clearances(points, [math.radians(o) for o in offsets], corridor(cfg))   # one pass
     for o, c in zip(offsets, clear):
         h = math.radians(o)
         c = float(c)
@@ -1178,7 +1192,7 @@ class Navigator:
             else:
                 # the most open way it sees all round, not only +-60 deg (2026-12-19: it turned into
                 # the harder way); it then wants that much room ahead before it leaves
-                best, best_clear = best_way_out(pts, cfg["half_width"], self._sees)
+                best, best_clear = best_way_out(pts, corridor(cfg), self._sees)
                 if best is None:
                     self.search_dir = 1 if clearance(pts, math.radians(60), cfg["half_width"]) >= clearance(pts, math.radians(-60), cfg["half_width"]) else -1
                 else:

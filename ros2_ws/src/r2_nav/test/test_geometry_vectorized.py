@@ -43,7 +43,8 @@ def old_choose_heading(points, goal_bearing, cfg, allowed=None):
         h = math.radians(o)
         if allowed is not None and not allowed(h):
             continue
-        c = old_clearance(points, h)
+        # the corridor: as wide as what stops R2 (2026-12-19 review)
+        c = old_clearance(points, h, max(cfg.get("half_width", HALF_WIDTH), cfg.get("turn_room", 0.0), cfg["safety_radius"] - INSIDE_MARGIN))
         cost = abs(wrap(h - goal_bearing)) / math.pi + (max(0.0, margin - c) * 2.5) + abs(o) / 900
         cost += 0.5 * (2.5 - min(c, 2.5)) / 2.5          # no goal: the freer way wins (2026-12-19)
         if best is None or cost < best[2]:

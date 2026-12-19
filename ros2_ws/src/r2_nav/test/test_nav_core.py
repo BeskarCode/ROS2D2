@@ -7,7 +7,7 @@ import re
 import pytest
 
 from r2_nav.nav_core import (NavConfigError, Navigator, RangeFilter, choose_heading, clearance,
-                             parse_nav, stop_distances)
+                             corridor, parse_nav, stop_distances)
 from r2_sensors.config import load_sensors
 
 SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
@@ -848,10 +848,13 @@ def test_half_width_from_the_config_changes_the_corridor():
     pts = [(1.0, 0.33)]
     assert clearance(pts, 0.0, half_width=0.30) == 3.0 and clearance(pts, 0.0, half_width=0.36) == pytest.approx(1.0)
     assert parse_nav("half_width: 0.30")["half_width"] == 0.30
-    # the navigator steers by it: a post 0.33 m to the side is in the way only for the wider body
-    wide, narrow = Navigator(cfg(), SENSORS), Navigator(cfg(half_width=0.30), SENSORS)
-    assert choose_heading(pts, 0.0, narrow.cfg) == (0.0, 3.0)                 # straight on, past it
-    assert choose_heading(pts, 0.0, wide.cfg)[0] != 0.0                       # round it
+    # the navigator steers by the corridor (half_width, or the stop circle when that is wider): a post
+    # 0.33 m to the side is inside the stop (0.52), so it goes round it even with a narrow body
+    assert choose_heading(pts, 0.0, cfg(half_width=0.30))[0] != 0.0
+    # a body wider than the stop counts: a post 0.56 m to the side is in the way only for it
+    post = [(1.0, 0.56)]
+    assert choose_heading(post, 0.0, cfg()) == (0.0, 3.0)                     # straight on, past it
+    assert choose_heading(post, 0.0, cfg(half_width=0.60))[0] != 0.0          # round it
 
 
 def test_geometry_defaults_and_ranges():
@@ -1504,3 +1507,32 @@ def test_go_forward_heads_for_the_freer_way_not_only_away_from_the_circle():
     assert math.degrees(h) >= 20                                   # left, towards the open side
     h2, _ = choose_heading([], 0.0, c)
     assert h2 == 0.0                                               # nothing anywhere: straight on
+
+
+# ---------- 2026-12-19 review: what the droid did on the day ----------
+
+# the owner's ~/.config/ros2d2/nav.yaml on 2026-12-19
+PI_CFG = dict(safety_radius=0.43, slow_from=0.4, max_speed=0.25, max_turn_deg=30, turn_room=0.4, half_width=0.36)
+
+
+def test_corridor_is_what_stops_it():
+    assert corridor(cfg(**PI_CFG)) == pytest.approx(0.40)
+
+
+def test_a_post_just_inside_the_stop_circle_is_not_free():
+    post = [(1.0, -0.38 + dy) for dy in (-0.01, 0.0, 0.01)]
+    h, c = choose_heading(post, 0.0, cfg(**PI_CFG))
+    assert not (h == 0.0 and c == pytest.approx(3.0))      # straight on is not 3 m free past that post
+
+
+def test_a_tie_behind_goes_to_the_side_with_more_room():
+    # with the wider corridor only the bearings behind were open: -170 and +170 tied, the first in
+    # the list won and R2 turned right, towards what was on its right (the owner saw that on the day)
+    from r2_nav.nav_core import best_way_out
+    pts = [(0.45, y / 20) for y in range(-12, 13)] + [(0.2 + k / 10, -0.5) for k in range(10)]
+    sees = lambda b: abs(math.degrees(b)) <= 100 or abs(math.degrees(b)) >= 170
+    b, _ = best_way_out(pts, 0.52, sees)
+    assert b > 0                                              # left, the side with more room
+    mirror = [(x, -y) for x, y in pts]
+    b, _ = best_way_out(mirror, 0.52, sees)
+    assert b < 0
