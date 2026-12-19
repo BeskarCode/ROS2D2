@@ -24,3 +24,14 @@ def test_node_offers_the_services_and_status():
 def test_package_depends_on_std_srvs_and_yaml():
     t = (SRC / "package.xml").read_text(encoding="utf-8")
     assert "std_srvs" in t and "python3-yaml" in t
+
+
+def test_node_publishes_its_place_on_tf_static():
+    t = (SRC / "r2_imu_bno085/bno085_node.py").read_text(encoding="utf-8")
+    assert '"/tf_static"' in t and "TRANSIENT_LOCAL" in t and '"base_link"' in t
+    assert "rotation.w = 1.0" in t          # /imu/data is already in R2's axes: no rotation in the TF
+    cfg = (SRC / "config/imu.yaml").read_text(encoding="utf-8")
+    for axis in ("x:", "y:", "z:"):
+        assert f"\n    {axis}" in cfg, axis
+    deps = (SRC / "package.xml").read_text(encoding="utf-8")
+    assert "tf2_msgs" in deps and "geometry_msgs" in deps

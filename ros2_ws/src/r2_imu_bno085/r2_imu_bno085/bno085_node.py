@@ -33,12 +33,15 @@ import select
 import threading
 import time
 
+from geometry_msgs.msg import TransformStamped
 from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 from rclpy.node import Node
 from rclpy.parameter import Parameter
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Imu
 from std_msgs.msg import Float32, String
 from std_srvs.srv import Trigger
+from tf2_msgs.msg import TFMessage
 
 from r2_imu_bno085.calib import Mount, check_setting, level_from, load_user, save_user
 from r2_imu_bno085.imustate import Stats, publish_every, sim_sample, status
@@ -74,6 +77,9 @@ class Bno085Node(Node):
         p("publish_hz", 50.0, ParameterDescriptor(
             description="/imu/data a second (a divisor of rate_hz: 50 = every other frame)"))
         p("frame_id", "imu_link")
+        for axis in ("x", "y", "z"):
+            p(axis, 0.30 if axis == "z" else 0.0, ParameterDescriptor(
+                description=f"Where the board sits on R2 (base_link, metres): {axis}"))
         p("zero_yaw", True, ParameterDescriptor(description="Heading 0 = where R2 points when the node starts"))
         p("invert_yaw", False, ParameterDescriptor(description="If turning left makes heading go down"))
         p("in_use", True, ParameterDescriptor(description="false: read and report, but publish no /imu/data"))
@@ -108,6 +114,7 @@ class Bno085Node(Node):
         self.pub_imu = self.create_publisher(Imu, "/imu/data", 10)
         self.pub_tilt = self.create_publisher(Float32, "/imu/tilt", 10)
         self.pub_status = self.create_publisher(String, "/imu/status", 10)
+        self._publish_tf()
         self.create_service(Trigger, "/imu/level_here", self._level_here)
         self.create_service(Trigger, "/imu/heading_zero", self._heading_zero)
         self.create_service(Trigger, "/imu/forget_calibration", self._forget)
@@ -139,6 +146,21 @@ class Bno085Node(Node):
 
     def param(self, name):
         return self.get_parameter(name).value
+
+    def _publish_tf(self):
+        """base_link -> imu_link once, latched on /tf_static (as r2_sensors' sensor_tf does for the
+        distance sensors). No rotation: /imu/data is already in R2's axes."""
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
+                             reliability=ReliabilityPolicy.RELIABLE)
+        self.pub_tf = self.create_publisher(TFMessage, "/tf_static", latched)
+        t = TransformStamped()
+        t.header.stamp = self.get_clock().now().to_msg()
+        t.header.frame_id, t.child_frame_id = "base_link", self.frame_id
+        t.transform.translation.x = float(self.param("x"))
+        t.transform.translation.y = float(self.param("y"))
+        t.transform.translation.z = float(self.param("z"))
+        t.transform.rotation.w = 1.0
+        self.pub_tf.publish(TFMessage(transforms=[t]))
 
     # ---- settings: checked, applied and saved ----
     def _on_params(self, params):

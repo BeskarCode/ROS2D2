@@ -9,6 +9,12 @@ imu:
     baud: 115200
     rate_hz: 100.0
     frame_id: imu_link
+    # Where the board sits on R2, on /tf_static (base_link -> imu_link), metres from the floor under the
+    # body centre as in sensors.yaml: x forward, y left, z up. No rotation: /imu/data is already turned
+    # to R2's axes (levelling + front), so imu_link is parallel to base_link. A first guess: measure it.
+    x: 0.0
+    y: 0.0
+    z: 0.30
     zero_yaw: true          # yaw 0 = where R2 points when the node starts
     invert_yaw: false       # set true if turning R2 left makes yaw go down
     tilt_warn_deg: 20.0
