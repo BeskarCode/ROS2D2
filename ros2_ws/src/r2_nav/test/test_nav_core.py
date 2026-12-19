@@ -1480,3 +1480,15 @@ def test_it_does_not_leave_the_search_by_the_first_narrow_gap():
     assert nav.searching and d.state == "searching"
     d = run(nav, 3, pose=(0.0, 0.0, -1.6), scan=[], t0=2.0)[-1]      # facing the open way: off it goes
     assert not nav.searching
+
+
+def test_go_forward_heads_for_the_freer_way_not_only_away_from_the_circle():
+    # 2026-12-19: something 1.2 m ahead counted as "free" (beyond circle + slow_from), so it kept
+    # its course towards it while 30 deg left was open far away
+    c = cfg()
+    pts = [(1.2, y / 20) for y in range(-8, 9)] + [(1.6 * math.cos(a), 1.6 * math.sin(a))
+                                                   for a in [math.radians(-d) for d in range(30, 91, 3)]]
+    h, _ = choose_heading(pts, 0.0, c)
+    assert math.degrees(h) >= 20                                   # left, towards the open side
+    h2, _ = choose_heading([], 0.0, c)
+    assert h2 == 0.0                                               # nothing anywhere: straight on

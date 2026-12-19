@@ -628,6 +628,10 @@ def inside_ahead(points, radius, cone_deg=90):
     return (float(x[i]), float(y[i]), float(d[i]))
 
 
+OPEN_LOOK = 2.5      # m: free further than this counts the same (Go forward and wandering)
+OPEN_WEIGHT = 0.5    # 2.5 m free 30 deg off beats 1.2 m straight on (2026-12-19: it drove at the harder way)
+
+
 def choose_heading(points, goal_bearing, cfg, allowed=None, goal_dist=None, prev=None):
     """The heading (-90..+90 deg, 10 deg steps) that best mixes 'towards the goal' and 'free'.
     allowed(heading) -> bool leaves out the headings no sensor looks along (0.0, 0.0 if none is).
@@ -647,6 +651,8 @@ def choose_heading(points, goal_bearing, cfg, allowed=None, goal_dist=None, prev
         h = math.radians(o)
         c = float(c)
         cost = abs(wrap(h - goal_bearing)) / math.pi + (max(0.0, margin - c) * 2.5) + abs(o) / 900
+        if goal_dist is None:      # no point to reach (Go forward, wandering): the freer way wins
+            cost += OPEN_WEIGHT * (OPEN_LOOK - min(c, OPEN_LOOK)) / OPEN_LOOK
         if switch:
             cost += switch * abs(wrap(h - prev)) / math.pi
         if best is None or cost < best[2]:

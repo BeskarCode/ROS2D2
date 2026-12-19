@@ -45,6 +45,7 @@ def old_choose_heading(points, goal_bearing, cfg, allowed=None):
             continue
         c = old_clearance(points, h)
         cost = abs(wrap(h - goal_bearing)) / math.pi + (max(0.0, margin - c) * 2.5) + abs(o) / 900
+        cost += 0.5 * (2.5 - min(c, 2.5)) / 2.5          # no goal: the freer way wins (2026-12-19)
         if best is None or cost < best[2]:
             best = (h, c, cost)
     return (0.0, 0.0) if best is None else (best[0], best[1])
