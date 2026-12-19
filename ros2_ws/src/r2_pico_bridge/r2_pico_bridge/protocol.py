@@ -30,10 +30,11 @@ Pico -> Pi:
   HB <ms> <states>            every second; states '-' = no CFG yet, else one letter per
                               sensor: O answers, N not answering
   R <i>:<mm> <i>:<mm> ...     every 50 ms, new readings; mm -1 = answers, nothing in range
-  T c0=% c1=% bus=% disp=% wait=<ms> temp=<tenths °C> up=<s> rps=<n>,<n>,...
+  T c0=% c1=% bus=% disp=% wait=<ms> temp=<tenths °C> up=<s> [mem=%] rps=<n>,<n>,...
                               with TM 1, every second: each core's load, the I2C bus held (and
                               by the display), the longest a VL53L0X waited for it, the chip's
-                              temperature, seconds up, readings per second of each sensor
+                              temperature, seconds up, % of the heap in use (firmware after
+                              2026-12-19; older ones leave it out), readings per second of each sensor
   DS <off|logo|all|VL1..US5|IMU>  what the display shows, when it changes (and after HELLO)
   LED <10 digits 0/1>         with MIR 1: each connector LED's level, VL1..US5, then the Pico's
                               own green LED (an early 0.3.0 sends only the 9)
@@ -58,7 +59,7 @@ _DS = re.compile(r"^DS (off|logo|all|VL[1-4]|US[1-5]|IMU)$")
 _ACK = re.compile(r"^(UI|DISP|ID|MIR|PRESS) (OK|ERR)(?: (.+))?$")
 _LED = re.compile(r"^LED ([01]{9,10})$")      # 10th: the Pico's own LED (0.3.0 builds after it)
 _BTN = re.compile(r"^BTN (short|long)$")
-_TM = re.compile(r"^T c0=(\d+) c1=(\d+) bus=(\d+) disp=(\d+) wait=(\d+) temp=(-?\d+) up=(\d+) rps=((?:\d+(?:,\d+)*)?)$")
+_TM = re.compile(r"^T c0=(\d+) c1=(\d+) bus=(\d+) disp=(\d+) wait=(\d+) temp=(-?\d+) up=(\d+)(?: mem=(\d+))? rps=((?:\d+(?:,\d+)*)?)$")
 
 
 def cfg_line(sensors):
@@ -141,7 +142,8 @@ def parse(line):
         g = m.groups()
         return ("tm", {"c0": int(g[0]), "c1": int(g[1]), "bus": int(g[2]), "disp": int(g[3]),
                        "wait_ms": int(g[4]), "temp_c": int(g[5]) / 10, "up_s": int(g[6]),
-                       "rps": [int(x) for x in g[7].split(",")] if g[7] else []})
+                       "mem": int(g[7]) if g[7] is not None else None,
+                       "rps": [int(x) for x in g[8].split(",")] if g[8] else []})
     m = re.match(r"^CFG OK (\d+)$", line)
     if m:
         return ("cfg_ok", int(m.group(1)))

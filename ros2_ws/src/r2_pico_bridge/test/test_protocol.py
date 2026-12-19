@@ -53,11 +53,18 @@ def test_parse_heartbeat_with_no_sensors():
 def test_parse_telemetry():
     assert parse("T c0=12 c1=48 bus=51 disp=46 wait=37 temp=312 up=3600 rps=20,20,0") == ("tm", {
         "c0": 12, "c1": 48, "bus": 51, "disp": 46, "wait_ms": 37, "temp_c": 31.2, "up_s": 3600,
-        "rps": [20, 20, 0]})
+        "rps": [20, 20, 0], "mem": None})
     assert parse("T c0=1 c1=2 bus=3 disp=0 wait=0 temp=-5 up=7 rps=")[1]["rps"] == []
     assert parse("T c0=1 c1=2 bus=3 disp=0 wait=0 temp=-5 up=7 rps=")[1]["temp_c"] == -0.5
     assert parse("T c0=x c1=2 bus=3 disp=0 wait=0 temp=1 up=7 rps=") is None
     assert parse("T c0=1 c1=2") is None
+
+
+def test_telemetry_with_and_without_mem():
+    old = parse("T c0=12 c1=48 bus=51 disp=46 wait=37 temp=312 up=3600 rps=20,20,0")
+    new = parse("T c0=12 c1=48 bus=51 disp=46 wait=37 temp=312 up=3600 mem=42 rps=20,20,0")
+    assert old[1]["mem"] is None and new[1]["mem"] == 42
+    assert {k: v for k, v in new[1].items() if k != "mem"} == {k: v for k, v in old[1].items() if k != "mem"}
 
 
 def test_parse_acks_of_the_board_settings():

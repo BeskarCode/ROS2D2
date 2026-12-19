@@ -120,7 +120,7 @@ class FakePico:
                 if self.mir:
                     self._send(f"LED {self.LEDS}")
                 if self.tm:
-                    self._send(f"T c0=12 c1=40 bus=30 disp=25 wait=3 temp=310 up={int(now - t0)} rps=20,20")
+                    self._send(f"T c0=12 c1=40 bus=30 disp=25 wait=3 temp=310 up={int(now - t0)} mem=37 rps=20,20")
             if now >= next_r and self.n:
                 next_r = now + self.r_period
                 items = [f"{i}:{mm}" for i, mm in sorted(self.readings.items())
