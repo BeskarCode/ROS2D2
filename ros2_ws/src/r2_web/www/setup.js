@@ -5,7 +5,7 @@ import { $ } from './dom.js';
 import { getJson, postJson, poll } from './api.js';
 import './statusbar.js';
 import './remote.js';
-import { call, connect, setParam, subscribe } from './rosbridge.js';
+import { call, connect, scope, setParam, subscribe } from './rosbridge.js';
 import { stareView } from './comepreview.js';
 import { gestureView } from './gestureview.js';
 import { createSensorsTab } from './sensors.js';
@@ -16,6 +16,7 @@ import { createMotionTab } from './tab_motion.js';
 import { createSimTab } from './tab_sim.js';
 import { createModePick } from './modepick.js';
 import { setupRoute } from './viewlogic.js';
+import { createMegaLog } from './megalog.js';
 import { showStream, stopStream } from './mjpeg.js';
 import { CAMERA_FPS, capFps } from './cammode.js';
 import { onSaveKey, toast } from './savekey.js';
@@ -278,6 +279,19 @@ const imuTab = createImuTab();
 const modesTab = createModesTab({ status, onDirty: (on) => (on ? unsaved.mark('modes') : unsaved.clear('modes')) });
 const motionTab = createMotionTab({ unsaved });
 const simTab = createSimTab();
+// System -> Mega log: the whole log, followed only while System is on screen
+const megaLog = createMegaLog($('sys-megalog'), { pause: $('sys-megapause'), clear: $('sys-megaclear') });
+const megaBus = scope('sysmega');
+function megaFollow(on) {
+  if (!on) { megaBus.unsubscribeAll(); return; }
+  if (megaBus.count()) return;
+  megaBus.subscribe('/mega/connected', 'std_msgs/msg/Bool', (m) => { $('sys-megastate').textContent = m.data ? 'connected' : 'not connected'; });
+  megaBus.subscribe('/mega/tx', 'std_msgs/msg/String', (m) => {
+    if (m.data.startsWith('(not sent) ')) megaLog.add(m.data.slice(11) + '   (not sent)', 'unsent');
+    else megaLog.add(m.data, /^(S1|S3|MD):/.test(m.data) ? 'sound' : 'tx');
+  });
+  megaBus.subscribe('/mega/log', 'std_msgs/msg/String', (m) => megaLog.add(m.data, 'rx'));
+}
 // the mode PS + L2 on the foot controller starts, which one is on, and Stop (modepick.js)
 createModePick($('modepick'), { log: (t) => status(t, '') });
 
@@ -383,7 +397,7 @@ function showTab(name, sub = null) {
   $('manual').href = `https://github.com/BeskarCode/ROS2D2/blob/main/MANUAL.md#setup--${MANUAL_OF[name] || name}`;
   if (name === 'sensors') sensorsTab.show(); else sensorsTab.hide();
   if (name === 'modes') modesTab.show(); else modesTab.hide();
-  if (name === 'system') systemTab.show(); else systemTab.hide();
+  if (name === 'system') { systemTab.show(); megaFollow(true); } else { systemTab.hide(); megaFollow(false); }
   if (name === 'imu') imuTab.show(); else imuTab.hide();
   if (name === 'motion') motionTab.show(sub); else motionTab.hide();
   if (name === 'sim') simTab.show(); else simTab.hide();

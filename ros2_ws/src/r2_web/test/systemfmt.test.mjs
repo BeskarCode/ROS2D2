@@ -181,3 +181,18 @@ test('WiFi channel test: a row per measured channel, the one being tried and the
   assert.match(tuneText({ running: false, error: 'none of R2\'s devices', results: {} }), /none of R2/);
   assert.deepEqual(tuneRows(null), []);
 });
+
+test('System -> Pico shows its memory ring; an older firmware (no mem=) shows no data, never an error', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = readFileSync(new URL('../www/system.js', import.meta.url), 'utf8');
+  assert.match(s, /ring\('pico-mem', 'memory', tm\.mem == null \? '–' : pct\(tm\.mem\), tm\.mem \?\? null, USED_RAM/);
+  assert.match(s, /ring\('pico-mem', 'memory', '–', null, USED_RAM/);
+});
+
+test('System holds the Mega\'s whole log, followed only while System is on screen', async () => {
+  const { readFileSync } = await import('node:fs');
+  const h = readFileSync(new URL('../www/setup.html', import.meta.url), 'utf8');
+  const j = readFileSync(new URL('../www/setup.js', import.meta.url), 'utf8');
+  assert.match(h, /id="sys-megalog"/);
+  assert.match(j, /if \(name === 'system'\) \{ systemTab\.show\(\); megaFollow\(true\); \} else \{ systemTab\.hide\(\); megaFollow\(false\); \}/);
+});

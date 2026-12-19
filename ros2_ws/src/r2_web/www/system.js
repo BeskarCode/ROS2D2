@@ -373,14 +373,18 @@ export function createSystemTab() {
   function picoRings(tm) {
     if (!tm) {
       return ring('pico-c0', 'core 0 · measuring', '–', null, CPU_ZONES, 0, 100, '') + ring('pico-c1', 'core 1 · display', '–', null, CPU_ZONES, 0, 100, '') +
-        ring('pico-bus', 'I2C bus', '–', null, CPU_ZONES, 0, 100, '') + ring('pico-temp', 'chip temperature', '–', null, PICO_TEMP_ZONES, 10, 90, '');
+        ring('pico-bus', 'I2C bus', '–', null, CPU_ZONES, 0, 100, '') + ring('pico-temp', 'chip temperature', '–', null, PICO_TEMP_ZONES, 10, 90, '') +
+        ring('pico-mem', 'memory', '–', null, USED_RAM, 0, 100, '');
     }
     return (
       ring('pico-c0', 'core 0 · measuring', pct(tm.c0), tm.c0, CPU_ZONES, 0, 100, ' %') +
       ring('pico-c1', 'core 1 · display', pct(tm.c1), tm.c1, CPU_ZONES, 0, 100, ' %') +
       ring('pico-bus', 'I2C bus', pct(tm.bus), tm.bus, CPU_ZONES, 0, 100, ' %',
         `display ${pct(tm.disp)}`, `a VL53L0X waited up to ${tm.wait_ms} ms for the bus`) +
-      ring('pico-temp', 'chip temperature', `${tm.temp_c.toFixed(0)} °C`, tm.temp_c, PICO_TEMP_ZONES, 10, 90, ' °C'));
+      ring('pico-temp', 'chip temperature', `${tm.temp_c.toFixed(0)} °C`, tm.temp_c, PICO_TEMP_ZONES, 10, 90, ' °C') +
+      // the heap used (fw 0.5+: mem=); an older firmware does not say: no data, never an error
+      ring('pico-mem', 'memory', tm.mem == null ? '–' : pct(tm.mem), tm.mem ?? null, USED_RAM, 0, 100, ' % used',
+        tm.mem == null ? 'update the firmware to see it' : ''));
   }
   subscribe('/pico/state', 'std_msgs/msg/String', (m) => {
     try { pico = JSON.parse(m.data); picoAt = Date.now(); } catch { return; }   // a frame that is not JSON is not ours: ignored
