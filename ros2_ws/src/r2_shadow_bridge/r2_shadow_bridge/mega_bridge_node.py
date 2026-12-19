@@ -67,7 +67,7 @@ from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
-                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, parse_pad_report,
+                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, StartRamp, parse_pad_report,
                                        parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units)
 
@@ -86,6 +86,8 @@ class MegaBridgeNode(Node):
         p("command_prefixes", ["MD:", "S1:", "S3:"])
         # Feet: no encoders, so these come from measuring the droid (foot_calibrate)
         p("drive_units_per_mps", 50.0)
+        p("drive_start_units", 20)   # the least that moves R2 (carpet, 2026-12-19); 0 = no floor
+        p("drive_ramp_per_s", 25.0)  # how fast the drive goes up, as a thumb on the stick
         p("turn_units_per_radps", 30.0)
         p("max_linear", 0.4)         # m/s; the Mega has its own, harder limit
         p("max_angular", 0.6)        # rad/s
@@ -101,6 +103,7 @@ class MegaBridgeNode(Node):
         self.foot_t = None
         self.calibrate = (0, 0)      # foot_calibrate's units, ahead of /foot/cmd_vel while fresh
         self.calibrate_t = None
+        self.ramp = StartRamp(self.param("drive_start_units"), self.param("drive_ramp_per_s"))
         self.bind_watch = BindWatch()    # the combos again until the Mega confirms them
         self.foot_sent_stop = True
         self.auto_on = False
@@ -449,6 +452,9 @@ class MegaBridgeNode(Node):
         fresh = self.foot_t is not None and time.monotonic() - self.foot_t < timeout
         cal_fresh = self.calibrate_t is not None and time.monotonic() - self.calibrate_t < timeout
         foot, fresh = foot_source(self.calibrate, cal_fresh, self.foot, fresh)
+        if not cal_fresh:            # the navigation's drive starts as a thumb on the stick; calibration is exact
+            drive = foot[0] if (fresh and self.auto_on) else 0
+            foot = (self.ramp.step(time.monotonic(), drive), foot[1])
         line, self.foot_sent_stop = foot_tick(fresh, self.auto_on, *foot, self.foot_sent_stop)
         if line:
             self._write(line)

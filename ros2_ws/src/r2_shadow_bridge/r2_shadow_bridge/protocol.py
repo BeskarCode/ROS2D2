@@ -86,6 +86,31 @@ def twist_to_units(linear, angular, drive_per_mps, turn_per_radps, max_linear, m
     return _clamp(int(drive), 127), _clamp(int(turn), 127)
 
 
+class StartRamp:
+    """The feet's drive, as a thumb on the stick: it goes up little by little (per_s units a second)
+    up to what was asked, and never stays below start_units, the least that moves R2 (40 kg on carpet:
+    12 only hums, about 20 moves, 2026-12-19); the navigation's slow speeds would only hum. Slowing
+    down and stopping are at once: obstacles rule. start_units 0 = no floor."""
+
+    def __init__(self, start_units, per_s):
+        self.start, self.per_s = abs(int(start_units)), float(per_s)
+        self.out, self.t = 0.0, None
+
+    def step(self, t, target):
+        dt = 0.0 if self.t is None else max(0.0, t - self.t)
+        self.t = t
+        if target == 0 or (self.out and (target > 0) != (self.out > 0)):
+            self.out = 0.0                     # a stop, or the other way: from zero again
+            if target == 0:
+                return 0
+        sign = 1 if target > 0 else -1
+        goal = max(self.start, abs(target))
+        now = abs(self.out)
+        now = goal if now >= goal else min(goal, now + self.per_s * dt)
+        self.out = sign * now
+        return int(round(self.out))
+
+
 def foot_tick(fresh, auto_on, drive, turn, stopped):
     """What to send for the feet on one bridge tick: (line or None, stopped).
 
