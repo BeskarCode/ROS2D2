@@ -1,6 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-// The header of every desktop page, the same everywhere: the ROS2D2 logo, the section links, the status
-// pills (statuspills.js decides what they say), the STOP and the Astromech Spain logo. Each page has an
+// The header of every desktop page, the same everywhere: the ROS2D2 logo, the section links, the mode
+// pills, each part of the droid as a quiet icon (grey while fine, amber or red when not), the Pi's and
+// the Pico's load bars (headerlogic.js decides all of it), the STOP and the Astromech Spain logo. Each page has an
 // empty <header data-page="console|nav|setup"> and imports this first: it builds the header while the
 // module loads (so remote.js and the page find nav.modes and #manual) and keeps the pills up to date.
 import { getJson, poll } from './api.js';
@@ -9,10 +10,13 @@ import { STOP_CANCEL, stopAll } from './stopall.js';
 import { createStopButton } from './stopbutton.js';
 import { toast } from './savekey.js';
 import { HARDWARE_URL, parseHardware, setHardware } from './hardware.js';
-import { headerParts, scanAgeOf, statusPills } from './statuspills.js';
+import { headerParts, scanAgeOf } from './statuspills.js';
+import { headerView } from './headerlogic.js';
 import { trackHeader } from './panel.js';
 
-const st = { run: null, hw: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false };
+const st = { run: null, hw: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false,
+  imu: null, imuAt: null, gesture: '' };
+let system = null;               // api/system?telemetry=1: the Pi's CPU, RAM and temperature for the bars
 let box = null, heartAt = 0, started = false;
 const runWatchers = [];
 
@@ -72,18 +76,48 @@ function buildHeader(header) {
   header.replaceChildren(brand, nav, box, stop, logo);
 }
 
+function bars(label, list) {
+  const g = document.createElement('span');
+  g.className = 'loadbars';
+  g.title = label;
+  const name = document.createElement('small');
+  name.textContent = label;
+  g.append(name);
+  for (const b of list) {
+    const el = document.createElement('span');
+    el.className = `loadbar ${b.cls}`;
+    el.title = b.title;
+    el.style.setProperty('--fill', String(b.fill));
+    g.append(el);
+  }
+  return g;
+}
+
 function render() {
   if (!box) return;
   const now = Date.now();
   st.ros = heartAt ? now - heartAt < 3000 : st.ros;
-  box.replaceChildren(...statusPills(st, now).map((p) => {
-    const el = document.createElement(p.href ? 'a' : 'span');
-    el.className = `pill ${p.cls}`;
-    el.title = p.title;
-    if (p.href) el.href = p.href;
-    el.append(icon(p.icon), document.createTextNode(p.text));     // text goes in as text
+  const v = headerView(st, system, now);
+  const modes = v.modes.map((m) => {
+    const el = document.createElement('a');
+    el.className = 'pill ok';
+    el.href = 'setup.html#modes';
+    el.title = m.title;
+    el.append(icon(m.key === 'track' ? 'fa-face-smile' : 'fa-gamepad'), document.createTextNode(m.text));   // text goes in as text
+    return el;
+  });
+  const icons = document.createElement('span');
+  icons.className = 'sticons';
+  icons.append(...v.icons.map((i) => {
+    const el = document.createElement(i.href ? 'a' : 'span');
+    el.className = `sticon ${i.cls}`;
+    el.title = i.title;
+    el.setAttribute('aria-label', i.title);
+    if (i.href) el.href = i.href;
+    el.append(icon(i.icon));
     return el;
   }));
+  box.replaceChildren(...modes, icons, bars('Pi', v.pi), bars('Pico', v.pico));
 }
 
 function start() {
@@ -106,12 +140,22 @@ function start() {
     try { st.pico = JSON.parse(m.data); st.picoAt = Date.now(); } catch { /* a frame that is not JSON is not ours */ }
   }, 1000);
   subscribe('/r2/auto_mode', 'std_msgs/msg/Bool', (m) => { st.auto = m.data; render(); });
-  subscribe('/r2/mode', 'std_msgs/msg/String', (m) => { st.mode = m.data; render(); });
+  subscribe('/r2/mode', 'std_msgs/msg/String', (m) => { if (m.data !== st.mode) st.gesture = ''; st.mode = m.data; render(); });
   subscribe('/mega/pads', 'std_msgs/msg/String', (m) => {
     try { st.pads = JSON.parse(m.data); } catch { return; }   // a frame that is not JSON is not ours: ignored
     render();
   });
   subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => { st.track = m.data; render(); });
+  subscribe('/imu/status', 'std_msgs/msg/String', (m) => {
+    try { st.imu = JSON.parse(m.data); st.imuAt = Date.now(); } catch { /* a frame that is not JSON is not ours */ }
+  }, 500);
+  subscribe('/gestures/state', 'std_msgs/msg/String', (m) => {    // only sent while Gestures is on
+    try { st.gesture = JSON.parse(m.data).state || ''; } catch { /* not ours */ }
+  }, 1000);
+  // the load bars, only while the page is seen: the Pi's from api/system, the Pico's telemetry asked
+  // for every 2 s (the bridge stops it 5 s after the last ask)
+  poll(() => getJson('api/system?telemetry=1').then(({ data }) => { if (data) { system = data; render(); } }), 5000);
+  poll(() => publish('/pico/telemetry_request', 'std_msgs/msg/Bool', { data: true }), 2000);
   getJson('api/cameras?detect=0').then(({ data: c }) => {       // no answer: no camera pills, as before
     for (const name of Object.keys(c?.cameras || {})) {
       st.cams[name] = 0;
@@ -131,7 +175,7 @@ function start() {
   poll(() => askHw(), 10000);
   poll(() => getJson('api/system/mode').then(({ data: m }) => { if (m) { const was = st.run; st.run = m.mode || null; render(); if (st.run !== was) runWatchers.forEach((f) => f(st.run)); } }), 10000);
   // nothing heard after a while is "nothing there", not "not known yet"
-  setTimeout(() => { for (const k of ['picoAt', 'scanAt']) if (st[k] == null) st[k] = 0; render(); }, 8000);
+  setTimeout(() => { for (const k of ['picoAt', 'scanAt', 'imuAt']) if (st[k] == null) st[k] = 0; render(); }, 8000);
 }
 
 start();

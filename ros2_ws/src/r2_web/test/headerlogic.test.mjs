@@ -106,3 +106,23 @@ test('modePills: one automatic mode at most, plus face tracking', () => {
 test('the phone keeps its nine pills, the same as before', () => {
   assert.deepEqual(statusPills(all, now).map((x) => x.key), ['run', 'hw', 'ros', 'mega', 'navs', 'pico', 'lidar', 'cam', 'mode']);
 });
+
+import { headerView } from '../www/headerlogic.js';
+
+test('headerView: what statusbar.js draws comes from here, titles and all', () => {
+  const st = { ...all, auto: true, mode: 'forward', pico: { ...all.pico, telemetry: { c0: 12, c1: 48, temp_c: 31.2, mem: null } } };
+  const v = headerView(st, { cpu: [95], mem: { total: 100, available: 50 }, temp_c: 50 }, now);
+  assert.deepEqual(v.modes.map((m) => m.text), ['Go forward']);
+  const icons = byKey(v.icons);
+  assert.equal(icons.pico.cls, 'st-fine');
+  assert.equal(icons.pico.href, 'setup.html#system');            // today's pages until phase 2
+  assert.match(icons.pico.title, /^Pico: 0\.3\.0/);
+  const bars = byKey([...v.pi, ...v.pico]);
+  assert.equal(bars['pi-cpu'].cls, 'bar-bad');
+  assert.equal(bars['pi-cpu'].title, 'Pi CPU: 95 %');
+  assert.equal(bars['pi-cpu'].fill, 0.95);
+  assert.equal(bars['pico-mem'].title, 'Pico memory used: no data (Pico firmware older than 2026-12-19)');
+  assert.equal(bars['pico-mem'].fill, 0);
+  assert.equal(bars['pico-temp'].title, 'Pico temperature: 31 °C');
+  assert.ok(bars['pico-temp'].fill > 0 && bars['pico-temp'].fill < 1);
+});

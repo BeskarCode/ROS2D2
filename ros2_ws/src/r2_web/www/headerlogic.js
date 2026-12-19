@@ -5,7 +5,7 @@
 // two never disagree. Tested with node --test.
 import { MODE_LABELS } from './modesform.js';
 import { statusPills } from './statuspills.js';
-import { CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, USED_RAM, zone } from './systemfmt.js';
+import { CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, USED_RAM, ringFill, zone } from './systemfmt.js';
 
 const IMU_STALE_MS = 3000;        // as imulogic.js: no /imu/status this long = no IMU node
 
@@ -102,4 +102,27 @@ export function modePills(s) {
   }
   if (s.track) out.push({ key: 'track', text: 'Face tracking', title: 'The dome follows faces' });
   return out;
+}
+
+// how full each bar is drawn: the same spans as the System rings
+const SPAN = { 'pi-temp': [30, 90], 'pico-temp': [10, 90] };
+
+function barView(b) {
+  const [lo, hi] = SPAN[b.key] || [0, 100];
+  const text = b.value == null
+    ? (b.key === 'pico-mem' ? 'no data (Pico firmware older than 2026-12-19)' : 'no data')
+    : `${Math.round(b.value)} ${b.unit}`;
+  return { key: b.key, cls: `bar-${b.state}`, fill: ringFill(b.value, lo, hi), title: `${b.label}: ${text}` };
+}
+
+/** Everything statusbar.js draws in the header, from its state (st), api/system and the time:
+ *  { modes, icons: [{key, icon, cls, title, href}], pi: bars, pico: bars }, bars as {key, cls, fill 0..1, title}. */
+export function headerView(st, system, now) {
+  const bars = loadBars(system, st.pico?.telemetry).map(barView);
+  return {
+    modes: modePills(st),
+    icons: itemStates(st, now).map((i) => ({ key: i.key, icon: i.icon, cls: `st-${iconClass(i.state)}`, title: i.title, href: legacyHref(i.href) })),
+    pi: bars.filter((b) => b.key.startsWith('pi-')),
+    pico: bars.filter((b) => b.key.startsWith('pico-')),
+  };
 }

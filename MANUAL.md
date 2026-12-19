@@ -25,16 +25,27 @@ pretends to be a page is still held to that list, and there is no password, so u
 or newer: an older one is not started (the console then does not connect); update it with
 `sudo apt-get install --only-upgrade ros-${ROS_DISTRO}-rosbridge-suite`.
 
-The pills next to the menu are the same on every page and say how things are: **REAL DROID** or **SIMULATION**, the computer R2 runs on (**Pi 4**, **Pi 5 8 GB** or **Simulation**), **ROS** (the
-console's link to ROS), the **Mega**, the **Navs** (which controller the Mega has on each slot, foot
-and dome: `real`, `virtual` from the Remote window or the phone, or `none`), the **Pico** board (its firmware version), the **Lidar**, the
-**Camera** (or how many of the cameras answer) and the **Mode** on (an automatic one, or face
-tracking). Green is fine, amber means look, red means it is not there. A click on the Pico, Lidar,
-Camera or Mode pill opens its Setup tab; each Setup tab has its own address (`setup.html#system`…). If R2 stops answering, a
-window says so and goes away by itself when it is back. **Ctrl+S** saves the page you are on, from
+The header is the same on every desktop page. After the menu:
+- **The mode pills**: the automatic mode on (one at most; Gestures adds *come here* while it brings
+  R2 to someone) and **Face tracking** when it is on. Nothing on: no pill.
+- **A row of small icons**, one per part: real droid or simulation, the computer R2 runs on (Pi 4,
+  Pi 5 8 GB or Simulation), ROS (the console's link to ROS), the Mega, the Pico board, the Lidar, the
+  IMU, the cameras, the foot controller and the dome controller (a real PS3 Nav, or the virtual one
+  of the Remote window or the phone). They stay **grey while all is well** and take colour only when
+  something needs you: **amber** look at it (the simulation, the IMU not levelled, no scans lately),
+  **red** it is not there; **dark grey** it is not used (no controller paired, no camera). Hover an
+  icon for its name and state; a click opens where it is set (`setup.html#system`, `#sensors`,
+  `#imu`, `#cameras`, `#modes`); each Setup tab has its own address.
+- **Pi** and **Pico** load bars, small and grey, coloured only in their high zones (the same as the
+  rings of Setup → System): the Pi's CPU, RAM used and temperature; the Pico's two cores, its
+  temperature and the memory it uses. Hover a bar for its number. The Pico's memory needs its
+  firmware from 2026-12-19 or later: an older one shows "no data". The bars are asked for only while
+  the page is in sight.
+
+If R2 stops answering, a window says so and goes away by itself when it is back. **Ctrl+S** saves the page you are on, from
 anywhere on it.
 
-The red **STOP** after the pills is on every desktop page and never asks: it lets the Remote
+The red **STOP** after them is on every desktop page and never asks: it lets the Remote
 window's Navs go, cancels the go-to goal and switches the automatic mode and face tracking off. If
 something does not answer it says what, in red, and tells you to use the controller. The header
 stays at the top of the screen as you scroll, and every window (a confirmation, Settings, Details, the
@@ -71,7 +82,7 @@ Below: how many faces it sees, the best score and where the best one is.
 - The dome has no position sensor: its angle is estimated from the speed commands. Time a full
   turn at speed 80 and type `360 ÷ seconds` in **°/s at speed 80**.
 - *Simulate (no Mega)* tries the tracking with no Mega: the faces move as if the camera had turned.
-  While it is on, an amber **simulated dome** pill shows at the end of the header's pills.
+  While it is on, an amber **simulated dome** icon shows at the end of the header's icons.
 - *Camera view* draws where the camera looks.
 
 **Mega**: what goes to the Mega (→) and what it answers (←). The newest line is at the bottom and
@@ -82,7 +93,7 @@ the list follows it, like `tail -f`; scroll up to read and it stays put until yo
 
 ## Navigation
 
-Nav2 (the optional navigation stack) runs only on the Pi 5 and in the simulation. There it plans and follows the goals on the map and the patrol route instead of the built-in A\*, and its speeds still go through R2's own safety: Nav2 cannot drive R2 past anything its sensors see. Everything else works the same on every Pi, and the header pill shows which computer R2 runs on.
+Nav2 (the optional navigation stack) runs only on the Pi 5 and in the simulation. There it plans and follows the goals on the map and the patrol route instead of the built-in A\*, and its speeds still go through R2's own safety: Nav2 cannot drive R2 past anything its sensors see. Everything else works the same on every Pi, and a header icon shows which computer R2 runs on.
 
 ![The Navigation page: map, R2 in 3D and readings](media/console-navigation-modes.gif)
 

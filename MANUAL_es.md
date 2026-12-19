@@ -25,17 +25,29 @@ propia de R2 (`10.42.0.1`) o una red de confianza. rosbridge tiene que
 ser la 2.7.0 o posterior: una anterior no se arranca (y la consola no conecta); se actualiza con
 `sudo apt-get install --only-upgrade ros-${ROS_DISTRO}-rosbridge-suite`.
 
-Las píldoras junto al menú son las mismas en todas las páginas y dicen cómo están las cosas: **REAL DROID** o **SIMULATION**, el ordenador en el que corre R2 (**Pi 4**, **Pi 5 8 GB** o **Simulation**), **ROS**
-(el enlace de la consola con ROS), el **Mega**, los **Navs** (qué mando tiene el Mega en cada hueco,
-foot y dome: `real`, `virtual` desde la ventana Remote o el móvil, o `none` si no hay), la placa de la **Pico** (con su versión de firmware),
-el **Lidar**, la **Camera** (o cuántas de las cámaras contestan) y el **Mode** encendido (uno
-automático o el seguimiento de caras). Verde está bien, ámbar hay que mirarlo, rojo es que no está.
-Un clic en la píldora de Pico, Lidar, Camera o Mode abre su pestaña de Setup; cada pestaña de Setup
-tiene su propia dirección (`setup.html#system`…). Si
-R2 deja de contestar, una ventana lo avisa y se quita sola cuando vuelve. **Ctrl+S** guarda la página
+La cabecera es la misma en todas las páginas de escritorio. Tras el menú:
+- **Las píldoras de modo**: el modo automático encendido (uno como mucho; Gestures añade *come here*
+  mientras lleva a R2 hasta alguien) y **Face tracking** cuando está activo. Si no hay nada, no hay
+  píldora.
+- **Una fila de iconos pequeños**, uno por parte: droide real o simulación, el ordenador en el que
+  corre R2 (Pi 4, Pi 5 8 GB o Simulation), ROS (el enlace de la consola con ROS), el Mega, la placa
+  de la Pico, el Lidar, la IMU, las cámaras, el mando del foot y el del dome (un PS3 Nav real o el
+  virtual de la ventana Remote o del móvil). Están **en gris mientras todo va bien** y solo toman
+  color cuando algo pide atención: **ámbar** hay que mirarlo (la simulación, la IMU sin nivelar,
+  sin scans hace rato), **rojo** no está; **gris oscuro** no se usa (ningún mando emparejado,
+  ninguna cámara). Al pasar el ratón por un icono sale su nombre y su estado; un clic abre donde se
+  configura (`setup.html#system`, `#sensors`, `#imu`, `#cameras`, `#modes`); cada pestaña de Setup
+  tiene su propia dirección.
+- **Barritas de carga** de la **Pi** y de la **Pico**, pequeñas y grises, que solo se colorean en su
+  zona alta (las mismas zonas que los anillos de Setup → System): la CPU, la RAM usada y la
+  temperatura de la Pi; los dos núcleos, la temperatura y la memoria usada de la Pico. Al pasar el
+  ratón sale el número. La memoria de la Pico necesita su firmware del 2026-12-19 o posterior: con uno
+  anterior sale "sin dato". Las barritas solo se piden mientras la página está a la vista.
+
+Si R2 deja de contestar, una ventana lo avisa y se quita sola cuando vuelve. **Ctrl+S** guarda la página
 en la que estás, desde cualquier parte de ella.
 
-El **STOP** rojo tras las píldoras está en todas las páginas de escritorio y nunca pregunta: suelta los
+El **STOP** rojo tras ellas está en todas las páginas de escritorio y nunca pregunta: suelta los
 Navs de la ventana Remote, cancela el objetivo del go-to y apaga el modo automático y el seguimiento
 de caras. Si algo no responde dice qué, en rojo, y pide usar el mando. La cabecera se queda arriba
 aunque bajes por la página, y todas las ventanas (una confirmación, Settings, Details, el Remote) se
@@ -72,8 +84,8 @@ o *Show faces*. Sin ninguno, el detector descansa y sus fps salen como –. Una 
 - El dome no tiene sensor de posición: su ángulo se calcula a partir de las órdenes de velocidad.
   Cronometra una vuelta entera a velocidad 80 y escribe `360 ÷ segundos` en **°/s at speed 80**.
 - *Simulate (no Mega)* prueba el seguimiento sin Mega: las caras se mueven como si la cámara hubiera
-  girado. Mientras está activado, al final de las píldoras de la cabecera sale una píldora ámbar
-  **simulated dome**.
+  girado. Mientras está activado, al final de los iconos de la cabecera sale un icono ámbar
+  de **simulated dome**.
 - *Camera view* dibuja hacia dónde mira la cámara.
 
 **Mega**: lo que se manda al Mega (→) y lo que contesta (←). La línea más nueva sale abajo y la
@@ -84,7 +96,7 @@ lista la sigue, como `tail -f`; si subes para leer algo se queda quieta hasta qu
 
 ## Navigation
 
-Nav2 (la pila de navegación opcional) corre solo en la Pi 5 y en el simulador. Allí planifica y sigue los destinos en el mapa y la ruta de patrulla en lugar del A\* integrado, y sus velocidades siguen pasando por la seguridad propia de R2: Nav2 no puede llevar a R2 más allá de nada que vean sus sensores. Todo lo demás funciona igual en cualquier Pi, y la píldora de la cabecera te dice en qué ordenador corre R2.
+Nav2 (la pila de navegación opcional) corre solo en la Pi 5 y en el simulador. Allí planifica y sigue los destinos en el mapa y la ruta de patrulla en lugar del A\* integrado, y sus velocidades siguen pasando por la seguridad propia de R2: Nav2 no puede llevar a R2 más allá de nada que vean sus sensores. Todo lo demás funciona igual en cualquier Pi, y un icono de la cabecera te dice en qué ordenador corre R2.
 
 ![La página Navigation: mapa, R2 en 3D y lecturas](media/console-navigation-modes.gif)
 

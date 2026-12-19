@@ -60,6 +60,23 @@ a.pill { text-decoration: none; }
 .pill.ok { background: rgba(63,185,80,.15); color: var(--green); }
 .pill.warn { background: rgba(210,153,34,.15); color: var(--amber); }
 .pill.bad { background: rgba(248,81,73,.15); color: var(--red); }
+/* each part of the droid as a quiet icon: grey while fine, colour only when something is wrong
+   (headerlogic.js); the Pi's and the Pico's load as small bars, coloured only in their high zones */
+header { --st-fine: #5d6573; --st-off: #30363d; --bar-bg: #222831; }
+.sticons { display: inline-flex; gap: 2px; align-items: center; }
+.sticon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--r-s);
+          color: var(--st-fine); text-decoration: none; font-size: 14px; }
+.sticon:hover { background: var(--line); color: var(--text); }
+.sticon i { margin: 0; }
+.sticon.st-warn { color: var(--amber); }
+.sticon.st-bad { color: var(--red); }
+.sticon.st-off { color: var(--st-off); }
+.loadbars { display: inline-flex; gap: 2px; align-items: flex-end; height: 16px; }
+.loadbars small { color: var(--st-fine); font-size: 10px; margin-right: 2px; align-self: center; }
+.loadbar { position: relative; width: 5px; height: 16px; border-radius: 1px; background: var(--bar-bg); overflow: hidden; }
+.loadbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill, 0) * 100%); background: var(--st-fine); }
+.loadbar.bar-warn::after { background: var(--amber); }
+.loadbar.bar-bad::after { background: var(--red); }
 
 /* ---- icons beside text ---- */
 .pill i, button i, .card h2 i, h2 i, h3 i, label i { margin-right: 6px; }
