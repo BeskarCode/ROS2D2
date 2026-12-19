@@ -421,3 +421,27 @@ def test_a_stop_asked_gives_r2_a_second_to_brake_before_it_counts_as_a_runaway()
         hit = w.runaway(t, 0.0)
         t += 0.05
     assert hit
+
+
+B = {"FOOT_PS_L2": "forward", "FOOT_DOWN_PS": "gestures"}   # sorted: FOOT_DOWN_PS goes first
+
+
+def test_a_refused_combo_is_not_sent_again():
+    w = BindWatch(retry_s=2.0, tries=8)
+    w.sent(0.0, B, fresh=True)
+    w.reply(("CLEAR",)); w.reply(("ERR", "unknown mode")); w.reply(("OK", "FOOT_PS_L2", "forward"))
+    assert w.rejected == {"FOOT_DOWN_PS"} and not w.pending and not w.due(10.0)
+
+
+def test_a_second_boot_retries_again():
+    w = BindWatch(retry_s=2.0, tries=2)
+    w.sent(0.0, B, fresh=True); w.sent(2.0, B)
+    assert w.gave_up()
+    w.sent(100.0, B, fresh=True)                         # the Mega booted again
+    assert not w.gave_up() and w.due(102.0)
+
+
+def test_lost_replies_are_retried():
+    w = BindWatch(retry_s=2.0, tries=8)
+    w.sent(0.0, B, fresh=True)                           # nothing came back
+    assert w.due(2.0)

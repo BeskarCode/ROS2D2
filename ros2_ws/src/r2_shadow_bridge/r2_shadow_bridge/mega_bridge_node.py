@@ -146,7 +146,7 @@ class MegaBridgeNode(Node):
         self.create_subscription(Odometry, "/odom_rf2o", self._on_odom, 10)
         self.create_subscription(Imu, "/imu/data", self._on_imu, 10)
         self.create_subscription(String, "/mega/command", self._on_command, 10)
-        self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._send_bindings(), 10)
+        self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._send_bindings(fresh=True), 10)
         # virtual Navs: only the newest packet of each counts (depth 1), sent by _pad_tick
         self.pad_pending = {"F": None, "D": None}
         self.remote = load_remote(USER_REMOTE)
@@ -197,7 +197,7 @@ class MegaBridgeNode(Node):
         self._set_track(False, "boot")
         self._write("ROS:AUTO:?\n")
         self._write("ROS:TRACK:?\n")
-        self._send_bindings()
+        self._send_bindings(fresh=True)
         self._set_pads(F="none", D="none", supported=None, mega=True)
         self.pad_asked_at = time.monotonic()
         self._write("ROS:PAD:?\n")
@@ -276,9 +276,8 @@ class MegaBridgeNode(Node):
 
     def _on_line(self, line):
         self.pub_log.publish(String(data=line))
-        if lines_for_mega_line(line, {}) and self._load_modes():   # the Mega just booted
-            for out in lines_for_mega_line(line, self.bindings):
-                self._write(out)
+        if lines_for_mega_line(line, {}):   # the Mega just booted: the combos again, counted afresh
+            self._send_bindings(fresh=True)
         bind = parse_bind_reply(line)
         if bind is not None:
             self.bind_watch.reply(bind)
@@ -371,12 +370,14 @@ class MegaBridgeNode(Node):
         self.modes, self.bindings = modes, binds
         return True
 
-    def _send_bindings(self):
+    def _send_bindings(self, fresh=False):
+        """The combos to the Mega, watched until it confirms them. fresh: a new start (the Mega booted,
+        the port opened, modes reloaded): the tries count again and refused combos get another chance."""
         if not self._load_modes():
             return
         for line in bind_lines(self.bindings):
             self._write(line)
-        self.bind_watch.sent(time.monotonic(), self.bindings)
+        self.bind_watch.sent(time.monotonic(), self.bindings, fresh=fresh)
 
     def _mode_sound(self, key, mode):
         cmd = (self.modes or {}).get(mode, {}).get(key, "")
@@ -493,7 +494,9 @@ class MegaBridgeNode(Node):
         if self.bind_watch.due(time.monotonic()):
             self._send_bindings()
             if self.bind_watch.gave_up():
-                self.get_logger().error(f"the Mega did not confirm the combos {sorted(self.bind_watch.pending)}")
+                refused = (f"; it refused {sorted(self.bind_watch.rejected)}: update the Mega firmware"
+                           if self.bind_watch.rejected else "")
+                self.get_logger().error(f"the Mega did not confirm the combos {sorted(self.bind_watch.pending)}{refused}")
         fresh = self.dome_t is not None and time.monotonic() - self.dome_t < self.param("cmd_timeout")
         line, self.dome_sent_stop = dome_tick(fresh and dome_allowed(self.track_on, self.auto_on), self.dome_speed,
                                               self.dome_sent_stop, self.param("max_dome_speed"))

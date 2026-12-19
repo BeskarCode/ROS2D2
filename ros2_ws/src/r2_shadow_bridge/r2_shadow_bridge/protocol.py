@@ -356,15 +356,38 @@ class BindWatch:
     def __init__(self, retry_s=2.0, tries=8):
         self.retry_s, self.tries = retry_s, tries
         self.pending, self.at, self.count = set(), None, 0
+        self.rejected = set()        # combos the Mega refused (ERR): not sent again until it boots again
+        self.order, self.cursor = [], 0
 
-    def sent(self, now, bindings):
-        self.pending = set(bindings)
+    def sent(self, now, bindings, fresh=False):
+        """The bindings went out now. fresh: a new start (the Mega booted, the port opened, modes
+        reloaded): the tries count again from 0 and a refused combo gets another chance (2026-12-19
+        review: the count never went back to 0, so after 8 sends it never retried again)."""
+        if fresh:
+            self.count, self.rejected = 0, set()
+        self.order = sorted(bindings)               # the Mega answers in bind_lines' order
+        self.cursor = 0
+        self.pending = set(bindings) - self.rejected
         self.at = now
         self.count += 1
 
     def reply(self, bind):
-        if bind and bind[0] == "OK":
+        """A parse_bind_reply answer. "ERR unknown mode" does not name the combo: it is the one in
+        bind_lines' order after the last OK; before, it stayed pending for ever and the whole list
+        went out 8 times."""
+        if not bind:
+            return
+        if bind[0] == "CLEAR":
+            self.cursor = 0
+        elif bind[0] == "OK":
             self.pending.discard(bind[1])
+            if bind[1] in self.order:
+                self.cursor = self.order.index(bind[1]) + 1
+        elif bind[0] == "ERR" and self.cursor < len(self.order):
+            combo = self.order[self.cursor]
+            self.rejected.add(combo)
+            self.pending.discard(combo)
+            self.cursor += 1
 
     def gave_up(self):
         return bool(self.pending) and self.count >= self.tries
