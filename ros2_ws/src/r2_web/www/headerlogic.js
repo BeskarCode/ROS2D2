@@ -12,16 +12,9 @@ const IMU_STALE_MS = 3000;        // as imulogic.js: no /imu/status this long = 
 // the pills' colour as a state: '' is "not known yet"
 const STATE_OF = { ok: 'ok', warn: 'warn', bad: 'bad', '': 'unknown' };
 
-// where each part is set (the one-page console's places, design 2026-12-19 section 8)
-const HREF = { run: '#config/system', hw: '#config/system', mega: '#config/system', pico: '#config/system',
-  lidar: '#config/sensors', imu: '#config/sensors/imu', cam: '#config/cameras', padF: '#config/modes', padD: '#config/modes' };
-
-// until the one-page console exists (phase 2), the same places on today's pages
-const LEGACY = { '#config/system': 'setup.html#system', '#config/sensors': 'setup.html#sensors',
-  '#config/sensors/imu': 'setup.html#imu', '#config/cameras': 'setup.html#cameras', '#config/modes': 'setup.html#modes' };
-
-/** A new place (#config/...) as the page of today that has it; anything else as it is. */
-export const legacyHref = (href) => LEGACY[href] ?? href;
+// where each part is set: its Setup tab (viewlogic.js)
+const HREF = { run: 'setup.html#system', hw: 'setup.html#system', mega: 'setup.html#system', pico: 'setup.html#system',
+  lidar: 'setup.html#sensors', imu: 'setup.html#sensors/imu', cam: 'setup.html#cameras', padF: 'setup.html#modes', padD: 'setup.html#modes' };
 
 const item = (key, icon, state, title, href = HREF[key]) => ({ key, icon, state, title, href });
 
@@ -121,7 +114,7 @@ export function headerView(st, system, now) {
   const bars = loadBars(system, st.pico?.telemetry).map(barView);
   return {
     modes: modePills(st),
-    icons: itemStates(st, now).map((i) => ({ key: i.key, icon: i.icon, cls: `st-${iconClass(i.state)}`, title: i.title, href: legacyHref(i.href) })),
+    icons: itemStates(st, now).map((i) => ({ key: i.key, icon: i.icon, cls: `st-${iconClass(i.state)}`, title: i.title, href: i.href })),
     pi: bars.filter((b) => b.key.startsWith('pi-')),
     pico: bars.filter((b) => b.key.startsWith('pico-')),
   };

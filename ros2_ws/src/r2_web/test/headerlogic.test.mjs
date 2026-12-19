@@ -2,7 +2,7 @@
 // node --test ros2_ws/src/r2_web/test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { iconClass, itemStates, legacyHref, loadBars, modePills } from '../www/headerlogic.js';
+import { iconClass, itemStates, loadBars, modePills } from '../www/headerlogic.js';
 import { statusPills } from '../www/statuspills.js';
 
 const now = 100000;
@@ -17,9 +17,9 @@ test('itemStates: the parts in order, each with an icon, a title and where to se
   assert.deepEqual(items.map((x) => x.key), ['run', 'hw', 'ros', 'mega', 'pico', 'lidar', 'imu', 'cam', 'padF', 'padD']);
   for (const x of items) assert.ok(x.icon.startsWith('fa-') && x.title, x.key);
   const k = byKey(items);
-  assert.equal(k.pico.href, '#config/system');
-  assert.equal(k.imu.href, '#config/sensors/imu');
-  assert.equal(k.cam.href, '#config/cameras');
+  assert.equal(k.pico.href, 'setup.html#system');
+  assert.equal(k.imu.href, 'setup.html#sensors/imu');
+  assert.equal(k.cam.href, 'setup.html#cameras');
 });
 
 test('itemStates: all fine → every state ok and every icon quiet grey', () => {
@@ -65,13 +65,13 @@ test('the simulation is amber, a simulated dome too; no camera at all is off', (
   assert.equal(byKey(itemStates({ ...all, run: 'real' }, now)).run.state, 'ok');
 });
 
-test('legacyHref: until the one-page console, the new places open the pages of today', () => {
-  assert.equal(legacyHref('#config/system'), 'setup.html#system');
-  assert.equal(legacyHref('#config/sensors'), 'setup.html#sensors');
-  assert.equal(legacyHref('#config/sensors/imu'), 'setup.html#imu');
-  assert.equal(legacyHref('#config/cameras'), 'setup.html#cameras');
-  assert.equal(legacyHref('#config/modes'), 'setup.html#modes');
-  assert.equal(legacyHref(undefined), undefined);
+test('each icon opens the Setup tab where that part is set', () => {
+  const href = Object.fromEntries(itemStates({}, 0).map((x) => [x.key, x.href]));
+  assert.equal(href.pico, 'setup.html#system');
+  assert.equal(href.lidar, 'setup.html#sensors');
+  assert.equal(href.imu, 'setup.html#sensors/imu');
+  assert.equal(href.cam, 'setup.html#cameras');
+  assert.equal(href.padF, 'setup.html#modes');
 });
 
 test('loadBars: the Pico without mem (older firmware) → no data, never an error', () => {

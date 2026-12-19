@@ -86,19 +86,20 @@ test('the same header on every page, the current one marked', () => {
   for (const p of ['console', 'nav', 'setup']) {
     const h = headerParts(p);
     assert.deepEqual(h.logo, { src: 'ros2d2-logo.png', alt: 'ROS2D2', href: './' });
-    assert.deepEqual(h.links.map((l) => l.text), ['Console', 'Navigation', 'Setup', 'Manual']);
+    assert.deepEqual(h.links.map((l) => l.text), ['Live', 'Setup', 'Manual']);
     assert.equal(h.links.filter((l) => l.on).length, 1);
   }
 });
 
 test('the header keeps the Astromech Spain logo and the Manual opens the part about the page', () => {
   const manual = (p) => headerParts(p).links.find((l) => l.text === 'Manual');
-  assert.match(manual('console').href, /MANUAL\.md#console$/);
-  assert.match(manual('nav').href, /MANUAL\.md#navigation$/);
+  assert.match(manual('live').href, /MANUAL\.md#live$/);
+  assert.match(manual('console').href, /MANUAL\.md#live$/);      // the old page names are Live
+  assert.match(manual('nav').href, /MANUAL\.md#live$/);
   assert.match(manual('setup').href, /MANUAL\.md#setup$/);       // setup.js turns it into #setup--<tab>
   assert.equal(manual('setup').id, 'manual');
   assert.equal(manual('setup').external, true);
-  assert.equal(headerParts('nav').links.find((l) => l.on).text, 'Navigation');
+  assert.equal(headerParts('nav').links.find((l) => l.on).text, 'Live');
   assert.equal(headerParts('setup').astromech.src, 'astromech-spain-logo.png');
 });
 

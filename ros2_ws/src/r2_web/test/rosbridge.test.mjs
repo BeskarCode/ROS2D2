@@ -129,3 +129,33 @@ test('setParam with a kind: a whole double still goes as a double', () => {
   rb.setParam('/dome_tracker', 'deg_per_s_at_80', 90);                       // no kind: as today
   assert.deepEqual(lastCall(w).args.parameters[0].value, { type: 2, integer_value: 90 });
 });
+
+// ---- scope(owner): a view or tab follows its topics and lets them all go at once
+test('a scope lets go of its own topics and no one else\'s', () => {
+  const a = rb.scope('live'), b = rb.scope('setup');
+  const fa = () => {}, fb = () => {};
+  a.subscribe('/scoped/one', 'std_msgs/msg/String', fa);
+  a.subscribe('/scoped/shared', 'std_msgs/msg/String', fa);
+  b.subscribe('/scoped/shared', 'std_msgs/msg/String', fb);
+  assert.equal(a.count(), 2);
+  a.unsubscribeAll();
+  assert.equal(a.count(), 0);
+  const last = (t) => subOps(sockets.at(-1), t).at(-1);
+  assert.equal(last('/scoped/one').op, 'unsubscribe');
+  assert.equal(last('/scoped/shared').op, 'subscribe');     // b still wants it
+  const got = [];
+  b.unsubscribeAll();
+  assert.equal(last('/scoped/shared').op, 'unsubscribe');
+  sockets.at(-1).publish('/scoped/shared', { data: 'x' });
+  assert.deepEqual(got, []);
+});
+
+test('mounting, unmounting and mounting again does not double the callbacks', () => {
+  const s = rb.scope('tab');
+  const seen = [];
+  const mount = () => s.subscribe('/scoped/again', 'std_msgs/msg/String', (m) => seen.push(m.data));
+  mount(); s.unsubscribeAll(); mount();
+  sockets.at(-1).publish('/scoped/again', { data: 'once' });
+  assert.deepEqual(seen, ['once']);
+  s.unsubscribeAll();
+});

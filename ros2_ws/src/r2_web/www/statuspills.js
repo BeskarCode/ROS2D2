@@ -57,21 +57,21 @@ export function statusPills(s, now) {
 
 const MANUAL = 'https://github.com/BeskarCode/ROS2D2/blob/main/MANUAL.md';
 const PAGES = [
-  { page: 'console', href: './', text: 'Console', icon: 'fa-gauge-high', manual: 'console' },
-  { page: 'nav', href: 'nav.html', text: 'Navigation', icon: 'fa-route', manual: 'navigation' },
-  { page: 'setup', href: 'setup.html', text: 'Setup', icon: 'fa-gear', manual: 'setup' },
+  { page: 'live', href: './', text: 'Live', icon: 'fa-eye', manual: 'live', title: 'Live: what R2 sees and does, its cameras and its warnings (only STOP sends anything)' },
+  { page: 'setup', href: 'setup.html', text: 'Setup', icon: 'fa-gear', manual: 'setup', title: 'Setup: sensors, cameras and dome, motion, modes, system and advanced' },
 ];
+const ALIASES = { console: 'live', nav: 'live' };     // the old page names
 
 /** The header every desktop page shows (statusbar.js builds it): the ROS2D2 logo, the section links
  *  with the current one marked, the Manual at the part about this page, and the Astromech Spain logo.
- *  page: 'console' | 'nav' | 'setup'. */
+ *  page: 'live' | 'setup' (the old 'console' and 'nav' are Live). */
 export function headerParts(page) {
-  const here = PAGES.find((p) => p.page === page) || PAGES[0];
+  const here = PAGES.find((p) => p.page === (ALIASES[page] || page)) || PAGES[0];
   return {
     logo: { src: 'ros2d2-logo.png', alt: 'ROS2D2', href: './' },
     astromech: { src: 'astromech-spain-logo.png', alt: 'Astromech Spain — Be happy and build droids' },
     links: [
-      ...PAGES.map((p) => ({ href: p.href, text: p.text, icon: p.icon, on: p === here })),
+      ...PAGES.map((p) => ({ href: p.href, text: p.text, icon: p.icon, on: p === here, title: p.title })),
       { href: `${MANUAL}#${here.manual}`, text: 'Manual', icon: 'fa-book', on: false, id: 'manual', external: true,
         title: 'The user manual on GitHub: what each part of this page does (opens a new tab)' },
     ],

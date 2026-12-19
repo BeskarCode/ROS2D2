@@ -145,3 +145,15 @@ export function publish(topic, type, msg, { latch } = {}) {
   advertise(topic, type, { latch });
   send({ op: 'publish', topic, msg });
 }
+
+/** One view's or tab's subscriptions, to let them all go at once when it leaves the screen (the Pi
+ *  only sends what is on screen). Another scope following the same topic keeps it. */
+export function scope(owner) {
+  let mine = [];
+  return {
+    owner,
+    subscribe(topic, type, cb, throttleMs = 0) { subscribe(topic, type, cb, throttleMs); mine.push([topic, cb]); },
+    unsubscribeAll() { const was = mine; mine = []; for (const [t, cb] of was) unsubscribe(t, cb); },
+    count: () => mine.length,
+  };
+}
