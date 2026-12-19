@@ -58,3 +58,33 @@ def test_sim_sample_is_still_on_average():
 
 def test_sim_sample_yaw_wraps():
     assert -180.0 <= sim_sample(20.0, 2000).yaw < 180.0 and sim_sample(20.0, 2000).index == 2000 % 256
+
+
+from r2_imu_bno085.imustate import Impact
+
+
+def test_a_knock_sideways_or_ahead_is_an_impact():
+    imp = Impact(threshold=6.0)
+    assert imp.step(0.00, (0.5, 0.2, 0.0)) is None          # driving: small
+    assert imp.step(0.01, (-7.0, 1.0, 0.0)) == pytest.approx((49 + 1) ** 0.5)   # hit ahead (it slows hard)
+
+
+def test_up_and_down_is_not_an_impact():
+    # a bump in the floor or the droid rocking on its feet: vertical, not something in the way
+    assert Impact(threshold=6.0).step(0.0, (0.5, 0.5, 12.0)) is None
+
+
+def test_one_impact_per_knock():
+    imp = Impact(threshold=6.0, hold_s=1.0)
+    assert imp.step(0.00, (8.0, 0.0, 0.0)) is not None
+    assert imp.step(0.05, (9.0, 0.0, 0.0)) is None             # the same knock ringing on
+    assert imp.step(1.10, (8.0, 0.0, 0.0)) is not None
+
+
+def test_threshold_zero_switches_it_off():
+    assert Impact(threshold=0.0).step(0.0, (50.0, 0.0, 0.0)) is None
+
+
+def test_stats_frame_gives_the_linear_acceleration():
+    lin = Stats().frame(0.0, 0.0, 0.0, (3.0, 0.0, 9.80665))
+    assert lin[0] == pytest.approx(3.0) and lin[2] == pytest.approx(0.0, abs=1e-9)

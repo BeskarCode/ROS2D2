@@ -27,9 +27,11 @@ class Stats:
             q.popleft()
 
     def frame(self, t, r2_pitch, r2_roll, accel_r2):
+        """Count a frame; returns its acceleration without gravity (R2's axes, m/s²)."""
         lin = linear_accel(r2_pitch, r2_roll, accel_r2)
         self._frames.append((t, math.sqrt(sum(v * v for v in lin))))
         self._trim(self._frames, t)
+        return lin
 
     def raw(self, t, roll, pitch):
         self._raw.append((t, roll, pitch))
@@ -46,6 +48,26 @@ class Stats:
     def last_second(self, now):
         self._trim(self._raw, now)
         return [(r, p) for _, r, p in self._raw]
+
+
+class Impact:
+    """R2 hit something: a sudden acceleration ahead/back or sideways (without gravity) above
+    threshold m/s². Up and down does not count (a bump in the floor, R2 rocking on its feet). One
+    report per knock: hold_s after one, the knock ringing on is not another. threshold 0 = off."""
+
+    def __init__(self, threshold, hold_s=1.0):
+        self.threshold, self.hold_s = threshold, hold_s
+        self._last = None
+
+    def step(self, t, lin):
+        """The horizontal acceleration when this frame is a new impact, else None."""
+        if self.threshold <= 0:
+            return None
+        h = math.hypot(lin[0], lin[1])
+        if h < self.threshold or (self._last is not None and t - self._last < self.hold_s):
+            return None
+        self._last = t
+        return h
 
 
 def _r2(v):

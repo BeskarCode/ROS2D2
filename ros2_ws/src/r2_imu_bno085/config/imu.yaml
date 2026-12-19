@@ -18,5 +18,6 @@ imu:
     zero_yaw: true          # yaw 0 = where R2 points when the node starts
     invert_yaw: false       # set true if turning R2 left makes yaw go down
     tilt_warn_deg: 20.0
+    impact_ms2: 6.0         # a knock ahead/back or sideways above this (m/s², no gravity) = R2 hit something: stop. 0 = off
     stale_sec: 0.5
     simulate: false         # true: no board, a pretend IMU (the bringup sets it with sim:=true)

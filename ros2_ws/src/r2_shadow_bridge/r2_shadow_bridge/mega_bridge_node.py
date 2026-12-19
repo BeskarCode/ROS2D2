@@ -14,6 +14,7 @@ Topics:
                                                   or when it goes stale, one stop and silence
   in   /foot/cmd_vel          geometry_msgs/Twist linear.x m/s, angular.z rad/s; same rules,
                                                   converted with the calibration parameters
+  in   /imu/impact            std_msgs/Float32    R2 hit something (the IMU): the autonomous mode off at once
   in   /foot/calibrate_units  std_msgs/Int16MultiArray  [drive, turn] Sabertooth units from foot_calibrate;
                                                   ahead of /foot/cmd_vel while fresh, capped at 40
   in   /mega/command          std_msgs/String     MD:/S1:/S3: commands (sounds, panels, lights...)
@@ -59,16 +60,19 @@ import serial
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from geometry_msgs.msg import Twist
-from std_msgs.msg import Bool, Empty, Int16, Int16MultiArray, String
+from std_msgs.msg import Bool, Empty, Float32, Int16, Int16MultiArray, String
 from std_srvs.srv import Trigger
 
 from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
-from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick,
+from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
                                        pad_line, parse_auto_line, parse_bind_reply, bind_log_line, parse_pad_report,
                                        parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units)
+
+
+REBIND_AFTER_S = 6.0         # the combos are sent on opening the port and again this much later
 
 
 class MegaBridgeNode(Node):
@@ -100,6 +104,7 @@ class MegaBridgeNode(Node):
         self.foot_t = None
         self.calibrate = (0, 0)      # foot_calibrate's units, ahead of /foot/cmd_vel while fresh
         self.calibrate_t = None
+        self.rebind_at = None        # send the combos again once the Mega has really booted
         self.foot_sent_stop = True
         self.auto_on = False
         self.auto_reason = None
@@ -121,6 +126,7 @@ class MegaBridgeNode(Node):
         self.create_subscription(Int16, "/dome/speed_cmd", self._on_dome, 10)
         self.create_subscription(Twist, "/foot/cmd_vel", self._on_foot, 10)
         self.create_subscription(Int16MultiArray, "/foot/calibrate_units", self._on_calibrate, 10)
+        self.create_subscription(Float32, "/imu/impact", self._on_impact, 10)
         self.create_subscription(String, "/mega/command", self._on_command, 10)
         self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._send_bindings(), 10)
         # virtual Navs: only the newest packet of each counts (depth 1), sent by _pad_tick
@@ -174,6 +180,9 @@ class MegaBridgeNode(Node):
         self._write("ROS:AUTO:?\n")
         self._write("ROS:TRACK:?\n")
         self._send_bindings()
+        # 2026-12-19: after a restart the Mega (USB host shield, Bluetooth) was not ready 3 s after the
+        # port opened and lost the combos: PS + L2 did nothing until they were sent again. Again later.
+        self.rebind_at = time.monotonic() + REBIND_AFTER_S
         self._set_pads(F="none", D="none", supported=None, mega=True)
         self.pad_asked_at = time.monotonic()
         self._write("ROS:PAD:?\n")
@@ -374,6 +383,16 @@ class MegaBridgeNode(Node):
             self.calibrate = (int(msg.data[0]), int(msg.data[1]))
             self.calibrate_t = time.monotonic()
 
+    def _on_impact(self, msg):
+        """R2 hit something (the IMU felt the knock): stop. Obstacles rule above everything."""
+        self.foot, self.foot_t = (0, 0), None
+        self.calibrate, self.calibrate_t = (0, 0), None
+        lines = impact_lines(self.auto_on)
+        for line in lines:
+            self._write(line)
+        self.get_logger().error(f"impact ({msg.data:.1f} m/s²): R2 hit something"
+                                + (", autonomous mode off" if lines else ""))
+
     def _on_disable(self, request, response):
         response.success = self._write("ROS:AUTO:0\n")
         response.message = "sent ROS:AUTO:0" if response.success else "Mega not connected"
@@ -420,6 +439,9 @@ class MegaBridgeNode(Node):
             self.get_logger().warning(f"Mega not connected, dropped: {cmd}")
 
     def _tick(self):
+        if self.rebind_at is not None and time.monotonic() >= self.rebind_at:
+            self.rebind_at = None
+            self._send_bindings()
         fresh = self.dome_t is not None and time.monotonic() - self.dome_t < self.param("cmd_timeout")
         line, self.dome_sent_stop = dome_tick(fresh and dome_allowed(self.track_on, self.auto_on), self.dome_speed,
                                               self.dome_sent_stop, self.param("max_dome_speed"))

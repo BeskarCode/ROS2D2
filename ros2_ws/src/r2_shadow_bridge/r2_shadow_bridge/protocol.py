@@ -126,6 +126,12 @@ def switched_on(seen):
     return False
 
 
+def impact_lines(auto_on):
+    """What to send when the IMU reports an impact (/imu/impact): the autonomous mode off, so the Mega
+    stops the feet at once and leaves them to the stick. Nothing when it is off already."""
+    return ["ROS:AUTO:0\n"] if auto_on else []
+
+
 _AUTO_LINE = re.compile(r"AUTO (?:ON(?: ([a-z]+))?|OFF ([a-z]+))$")
 _BIND_OK = re.compile(r"BIND OK ([A-Z0-9_]+) ([a-z]+)$")
 _BIND_ERR = re.compile(r"ERR (BIND FULL|unknown combo|unknown mode)$")

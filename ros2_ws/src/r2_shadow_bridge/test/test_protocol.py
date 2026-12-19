@@ -284,3 +284,12 @@ def test_calibration_starts_only_when_the_mode_is_switched_on():
     assert switched_on([False, True])
     assert switched_on([True, False, True])
     assert not switched_on([])
+
+
+from r2_shadow_bridge.protocol import impact_lines
+
+
+def test_an_impact_switches_the_autonomous_mode_off():
+    # the Mega stops the feet the moment the mode goes off; with it off the feet are the stick's
+    assert impact_lines(True) == ["ROS:AUTO:0\n"]
+    assert impact_lines(False) == []

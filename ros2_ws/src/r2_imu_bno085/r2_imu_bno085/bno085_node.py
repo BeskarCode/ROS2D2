@@ -7,6 +7,8 @@ Topics:
                                        publish_hz a second (50: every other frame; nobody reads it
                                        faster than 20 Hz). The tilt, bump and status use every frame.
   out  /imu/tilt    std_msgs/Float32   degrees from level, 10 times a second
+  out  /imu/impact  std_msgs/Float32   R2 hit something: the knock's horizontal acceleration (m/s²), once
+                                       per knock, above impact_ms2 (the Mega bridge stops the feet)
   out  /imu/status  std_msgs/String    JSON twice a second for the console (Setup → IMU)
 Services (std_srvs/Trigger, the message is the console's toast):
   /imu/level_here          R2 still on a flat floor: its tilt now is 0 (saved)
@@ -44,7 +46,7 @@ from std_srvs.srv import Trigger
 from tf2_msgs.msg import TFMessage
 
 from r2_imu_bno085.calib import Mount, check_setting, level_from, load_user, save_user
-from r2_imu_bno085.imustate import Stats, publish_every, sim_sample, status
+from r2_imu_bno085.imustate import Impact, Stats, publish_every, sim_sample, status
 from r2_imu_bno085.rvc import FRAME_LEN, RvcParser, quaternion, tilt_deg, yaw_rate
 
 # Rough noise, as variances for the message (to tune on the droid)
@@ -88,6 +90,8 @@ class Bno085Node(Node):
         p("simulate", False, ParameterDescriptor(description="No board: a pretend IMU, to try the console"))
         p("user_file", "~/.config/ros2d2/imu.yaml")
         p("tilt_warn_deg", 20.0)
+        p("impact_ms2", 6.0, ParameterDescriptor(
+            description="A knock ahead/back or sideways above this (m/s², no gravity) is an impact: 0 = off"))
         p("stale_sec", 0.5, ParameterDescriptor(description="No frame this long = warn"))
         p("reconnect_sec", 5.0)
 
@@ -99,6 +103,7 @@ class Bno085Node(Node):
         self.frame_id = self.param("frame_id")
         self.zero_yaw = self.param("zero_yaw")
         self.tilt_warn = self.param("tilt_warn_deg")
+        self.impact = Impact(self.param("impact_ms2"))
         self.stale_sec = self.param("stale_sec")
         self.reconnect_sec = self.param("reconnect_sec")
 
@@ -113,6 +118,7 @@ class Bno085Node(Node):
 
         self.pub_imu = self.create_publisher(Imu, "/imu/data", 10)
         self.pub_tilt = self.create_publisher(Float32, "/imu/tilt", 10)
+        self.pub_impact = self.create_publisher(Float32, "/imu/impact", 10)
         self.pub_status = self.create_publisher(String, "/imu/status", 10)
         self._publish_tf()
         self.create_service(Trigger, "/imu/level_here", self._level_here)
@@ -325,7 +331,12 @@ class Bno085Node(Node):
         sign = -1.0 if self.cfg["invert_yaw"] else 1.0
         yaw = sign * _wrap(y - self.yaw0)
         accel = self.mount.vec(s.accel)
-        self.stats.frame(now, pitch, roll, accel)
+        lin = self.stats.frame(now, pitch, roll, accel)
+        if self.cfg["in_use"] and not self.simulate:
+            knock = self.impact.step(now, lin)
+            if knock is not None:
+                self.pub_impact.publish(Float32(data=float(knock)))
+                self.get_logger().warning(f"impact: {knock:.1f} m/s² sideways/ahead: R2 hit something")
 
         msg = self._imu_msg()
         rate = msg.angular_velocity
