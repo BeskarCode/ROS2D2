@@ -45,6 +45,11 @@ int main() {
   formatTm(out, sizeof out, w, 0, 0, 0, 1);
   check(strncmp(out, "T c0=0 c1=0 bus=0", 17) == 0, out);
 
+  n = formatTm(out, sizeof out, w, 1000000, 312, 3600, 3, 42);
+  check(strcmp(out, "T c0=12 c1=48 bus=51 disp=46 wait=37 temp=312 up=3600 mem=42 rps=20,20,0") == 0, out);
+  n = formatTm(out, sizeof out, w, 1000000, 312, 3600, 3, -1);
+  check(strcmp(out, "T c0=12 c1=48 bus=51 disp=46 wait=37 temp=312 up=3600 rps=20,20,0") == 0, "no mem: as before");
+
   if (failures) return 1;
   printf("telemetry: all good\n");
   return 0;

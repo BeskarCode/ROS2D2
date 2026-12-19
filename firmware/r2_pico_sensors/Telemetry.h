@@ -23,16 +23,20 @@ inline int tmPct(uint32_t part, uint32_t window_us) {
   return window_us ? (int)((part * 100ULL + window_us / 2) / window_us) : 0;
 }
 
-// "T c0=<%> c1=<%> bus=<%> disp=<%> wait=<ms> temp=<tenths °C> up=<s> rps=<n>,<n>,..."
-// The cores' load leaves out their waits for the bus. Returns the length written.
+// "T c0=<%> c1=<%> bus=<%> disp=<%> wait=<ms> temp=<tenths °C> up=<s> [mem=<%>] rps=<n>,<n>,..."
+// The cores' load leaves out their waits for the bus. mem: % of the heap in use, left out when
+// mem_pct is -1; it goes before rps so a short buffer cuts the rps list, never mem. Returns the
+// length written.
 inline int formatTm(char* out, size_t n, const TmWindow& w, uint32_t window_us, int temp_dc,
-                    uint32_t up_s, int nSensors) {
+                    uint32_t up_s, int nSensors, int mem_pct = -1) {
   uint32_t c0 = w.busy0_us > w.wait0_us ? w.busy0_us - w.wait0_us : 0;
   uint32_t c1 = w.busy1_us > w.wait1_us ? w.busy1_us - w.wait1_us : 0;
-  int len = snprintf(out, n, "T c0=%d c1=%d bus=%d disp=%d wait=%lu temp=%d up=%lu rps=",
+  int len = snprintf(out, n, "T c0=%d c1=%d bus=%d disp=%d wait=%lu temp=%d up=%lu",
                      tmPct(c0, window_us), tmPct(c1, window_us), tmPct(w.bus_us, window_us),
                      tmPct(w.disp_us, window_us), (unsigned long)((w.wait_max_us + 500) / 1000),
                      temp_dc, (unsigned long)up_s);
+  if (mem_pct >= 0 && len >= 0 && (size_t)len < n) len += snprintf(out + len, n - len, " mem=%d", mem_pct);
+  if (len >= 0 && (size_t)len < n) len += snprintf(out + len, n - len, " rps=");
   for (int i = 0; i < nSensors && len >= 0 && (size_t)len < n; i++) {
     uint32_t rps = window_us ? (uint32_t)((w.reads[i] * 1000000ULL + window_us / 2) / window_us) : 0;
     len += snprintf(out + len, n - len, i ? ",%lu" : "%lu", (unsigned long)rps);

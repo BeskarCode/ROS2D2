@@ -170,9 +170,10 @@ void readSerial() {
 // TM: the last second's telemetry (Telemetry.h), right after the heartbeat
 void sendTelemetry(uint32_t now) {
   uint32_t now_us = micros();
-  char out[40 + MAX_SENSORS * 6];
+  char out[50 + MAX_SENSORS * 6];
   formatTm(out, sizeof out, tele::w, now_us - tele::windowStart, (int)(analogReadTemp() * 10),
-           now / 1000, configured ? nSensors : 0);
+           now / 1000, configured ? nSensors : 0,
+           (int)(100ULL * rp2040.getUsedHeap() / rp2040.getTotalHeap()));
   tele::start(now_us);
   Serial.println(out);
 }
