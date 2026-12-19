@@ -324,3 +324,9 @@ test('Adjust waits for Save: the Pi measures with the saved settings (upside dow
   assert.match(adjustBlocked(true), /Save/);
   assert.equal(adjustBlocked(false), null);
 });
+
+import { proposalText } from '../www/sensormath.js';
+test('proposalText says what Adjust found and what to do next', () => {
+  assert.equal(proposalText({ yaw_deg: 92, blind_sectors: [[-167, -8]] }),
+    'Proposal: points to 92°, blind -167° to -8°. Check it on the map and press Save.');
+});

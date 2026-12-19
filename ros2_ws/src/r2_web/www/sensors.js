@@ -13,7 +13,7 @@ import { createSensorMap } from './sensormap.js';
 import { piClock, rangesOf, stampOf } from './piclock.js';   // piClock.late: how long a message took to get here
 import { createSensorView3d } from './sensorview3d.js';
 import { OFF_COLOUR, isConnected, liveName, sensorBadge } from './picostate.js';
-import { LIDAR_MOTOR, LIDAR_POINTS, adjustBlocked, applyAutoAlign, lastFrontInUse, lidarInfoText, lidarModes, lidarYamlValue, PALETTE, sensorColour } from './sensormath.js';
+import { LIDAR_MOTOR, LIDAR_POINTS, adjustBlocked, applyAutoAlign, proposalText, lastFrontInUse, lidarInfoText, lidarModes, lidarYamlValue, PALETTE, sensorColour } from './sensormath.js';
 import { CONNECTORS, PICO_GPIO, R2, TYPES, beamDefaults, connectorOf, connectorPins, coverage, freeConnector, defaultName, isLidar, nearestPoint, rayCounts, sensorHits, sees, sideText, uniqueName } from './sensormath.js';
 
 const OBJECTS = {
@@ -668,11 +668,16 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       lines: ['Nothing within 50 cm of R2? Up close the lidar must see only R2\'s own body.',
         'If it hangs upside down, "mounted upside down" must be ticked and saved first: the measure cannot tell.'] });
     if (!go) return;
+    const btn = lidarCard()?.querySelector('.lalign');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Measuring…'; }
+    status('Adjust: measuring R2 with the last 20 lidar turns…', 'warn');
     const r = await call('/lidar/auto_align', 'std_srvs/srv/Trigger', {});
-    if (!r) return toast('No answer from the lidar (scan_crop): is it running?', 'bad', 5000);
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i>Adjust'; }
+    if (!r) { status('Adjust: no answer from the lidar.', 'bad'); return toast('No answer from the lidar (scan_crop): is it running?', 'bad', 5000); }
     let p;
     try { p = JSON.parse(r.message); } catch { return toast(r.message || 'The lidar gave no proposal', 'bad', 5000); }
     if (!r.success || !p.ok) {
+      status(`Adjust: ${p.why || r.message}`, 'bad');
       const again = await confirmDialog({ title: 'Not adjusted', icon: 'fa-triangle-exclamation', ok: 'Try again',
         lines: [p.why || r.message] });
       if (again) autoAlign(s);
@@ -681,8 +686,8 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
     const card = sensors.find((t) => t.name === s.name) || s;   // the list may have been reloaded meanwhile
     Object.assign(card, applyAutoAlign(card, p));
     renderList(); touched();
-    const [[a, b]] = p.blind_sectors;
-    status(`Proposal: points to ${p.yaw_deg}°, blind ${a}° to ${b}°. Check it on the map and press Save.`, 'warn');
+    status(proposalText(p), 'warn');
+    toast(proposalText(p), 'ok', 8000);
   }
   function wireLidar(el, s) {
     el.querySelector('.lpts').addEventListener('input', (e) => { s.points_colour = e.target.value.toLowerCase(); touched(); });

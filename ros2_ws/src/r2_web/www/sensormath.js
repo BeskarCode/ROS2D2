@@ -285,6 +285,12 @@ export function adjustBlocked(dirty) {
   return dirty ? 'Save your changes first: the lidar measures with the saved settings (upside down mirrors its scan).' : null;
 }
 
+/** What Adjust proposes, in words, and what to do next. */
+export function proposalText(p) {
+  const [[a, b]] = p.blind_sectors;
+  return `Proposal: points to ${p.yaw_deg}°, blind ${a}° to ${b}°. Check it on the map and press Save.`;
+}
+
 /** The lidar's card after Adjust (/lidar/auto_align): the proposal's yaw_deg, fov_deg and blind_sectors,
  *  everything else as it was (upside down too: the measure cannot tell it). A new object. */
 export function applyAutoAlign(s, p) {
