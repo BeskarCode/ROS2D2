@@ -25,7 +25,7 @@ SERVICES = (
     "/imu/forget_calibration", "/imu/set_parameters", "/dome_tracker/get_parameters",
     "/dome_tracker/set_parameters", "/cameras/*/face_detector/get_parameters",
     "/cameras/*/face_detector/set_parameters", "/cameras/*/camera/set_parameters", "/navigator/set_parameters",
-    "/wander/set_parameters", "/rosapi/nodes",
+    "/wander/set_parameters", "/rosapi/nodes", "/lidar/auto_align",
 )
 # patterns that match nothing: an empty list would not stop advertising actions in rosbridge 2.7.1
 NO_PARAMS = ("/r2_web/no_params",)
