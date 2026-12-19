@@ -196,8 +196,8 @@ wheel to zoom. *Follow R2* keeps it in the middle; *Show the room* draws the sim
 simulation, where you can also add chair legs and boxes and drag them).
 
 **Telemetry**: every sensor's reading. The bar fills as things get closer; the red mark is where R2
-stops for that sensor, the thin mark the raw reading before filtering. Only the sensors in use are
-listed: the ignored ones (see [Sensors](#setup--sensors)) are not shown. Below: what the navigator is doing and why,
+stops for that sensor, the thin mark the raw reading before filtering. An ignored sensor (see
+[Sensors](#setup--sensors)) stays in the list, greyed and marked *ignored*, and is not drawn on the map. Below: what the navigator is doing and why,
 and whether the Mega is connected (without it nothing reaches the feet).
 
 The telemetry is only valid while it is current. Each reading is timed by when the Pi measured it,

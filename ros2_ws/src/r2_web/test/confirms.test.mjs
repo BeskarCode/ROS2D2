@@ -20,3 +20,9 @@ test('the pages ask before acting', () => {
   assert.match(src('navpage.js'), /confirmDialog\(CONFIRM\.slam\)/);
   assert.match(src('setup.js'), /Saved, but not restarted: /);
 });
+
+test('Navigation: the map draws only the sensors in use, the list keeps the ignored ones marked', () => {
+  assert.match(src('navpage.js'), /sensors: inUseSensors\(P\.sensors\)/);
+  assert.match(src('navpage.js'), /sensorHits\(inUseSensors\(P\.sensors\)/);
+  assert.match(src('navpage.js'), /s\.enabled === false \? 'ignored'/);
+});

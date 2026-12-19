@@ -54,7 +54,7 @@ const P = page;
 // ---------- settings from the web server (sensors.yaml, nav.yaml) ----------
 async function loadFiles() {
   const sens = (await getJson('api/sensors')).data;
-  if (sens) P.sensors = inUseSensors(sens.sensors);   // the ignored ones are not shown; no answer = restarting: keep what we had
+  if (sens) P.sensors = sens.sensors || {};      // all: the list marks the ignored ones; the map draws only those in use. No answer = restarting: keep what we had
   const api = (await getJson('api/nav')).data;
   if (api) {
     P.nav = api.nav || {};
@@ -405,12 +405,12 @@ function telemetry() {
     const max = Math.min(s.range_max, 3);
     const frac = (v) => (v == null || !Number.isFinite(v) ? 0 : 1 - Math.min(v, max) / max);
     const reporting = lidar ? d !== undefined : n in filtered;
-    const ignored = (st.ignored || []).includes(n);
+    const ignored = (st.ignored || []).includes(n) || (s && s.enabled === false);
     el.style.opacity = ignored ? 0.45 : '';
     // a sensor that reported and went silent stops R2: say so, in red, with how long ago it last spoke
     const gone = lost.includes(n), age = sources[n];
     const b = el.querySelector('b');
-    b.textContent = old ? 'not current' : (ignored ? 'ignored · ' : '') + (gone ? `LOST · ${age == null ? '?' : age.toFixed(1)} s`
+    b.textContent = s.enabled === false ? 'ignored' : old ? 'not current' : (ignored ? 'ignored · ' : '') + (gone ? `LOST · ${age == null ? '?' : age.toFixed(1)} s`
       : !reporting ? 'not responding' : s.pitch_deg > 30 ? 'floor ok'
       : d == null || !Number.isFinite(d) ? 'clear' : formatCm(d));
     b.style.color = gone || old ? 'var(--red)' : '';
@@ -468,7 +468,7 @@ const lidarNear = () => (scanCurrent() ? P.near : null);
 // the free circle: the nearest thing the lidar or any distance sensor sees, from R2's centre
 const nearNow = () => {
   const ln = lidarNear();
-  return nearestPoint([...(ln ? [[ln.x, ln.y]] : []), ...(stateCurrent() ? sensorHits(P.sensors, P.state.filtered) : [])]);
+  return nearestPoint([...(ln ? [[ln.x, ln.y]] : []), ...(stateCurrent() ? sensorHits(inUseSensors(P.sensors), P.state.filtered) : [])]);
 };
 const freeNow = () => (nearNow() ? nearNow().r : null);
 function interpolatedPose() {
@@ -480,7 +480,7 @@ function interpolatedPose() {
 }
 export function frameState() {
   return {
-    world: P.world, pose: interpolatedPose(), scan: scanCurrent() ? P.scan : [], free: freeNow(), near: nearNow(), sensors: P.sensors,
+    world: P.world, pose: interpolatedPose(), scan: scanCurrent() ? P.scan : [], free: freeNow(), near: nearNow(), sensors: inUseSensors(P.sensors),
     readings: stateCurrent() ? P.state.filtered || {} : {},
     stops: P.state.stops || {}, radius: P.nav.safety_radius, goal: P.state.goal, heading: P.state.heading, wander: wanderNow(),
     state: P.state.state, v: P.state.v, selected: P.selected, trail: P.trail,
