@@ -214,8 +214,13 @@ class SpeedWatch:
         (t0, x0, y0, _), (t1, x1, y1, _) = self.poses[0], self.poses[-1]
         return math.hypot(x1 - x0, y1 - y0) / (t1 - t0)
 
+    BRAKE_S = 1.0
+
     def runaway(self, t, asked):
-        """asked: the speed the navigation asks now (m/s, 0 when stopped)."""
+        """asked: the speed the navigation asks now (m/s, 0 when stopped). What it asked over the last
+        BRAKE_S counts too: a 40 kg R2 needs a moment to brake (0.17 m/s just after a stop was no runaway)."""
+        self.asked = [(ta, a) for (ta, a) in getattr(self, "asked", []) if ta > t - self.BRAKE_S] + [(t, abs(asked))]
+        asked = max(a for _, a in self.asked)
         v = self.speed()
         if v is None or (self.poses and t - self.poses[-1][0] > self.window_s):
             self.since = None

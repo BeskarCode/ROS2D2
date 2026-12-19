@@ -405,3 +405,19 @@ def test_a_loop_that_gives_up_turns_the_mode_off_with_a_sound():   # wiring, rea
     src = Path(__file__).parents[1].joinpath("r2_shadow_bridge/mega_bridge_node.py").read_text(encoding="utf-8")
     assert 'p("stop_sound", "S1:$11")' in src and "self._stop_sound()" in src
     assert "def _loop_gave_up(" in src and "self._loop_gave_up(" in src
+
+
+def test_a_stop_asked_gives_r2_a_second_to_brake_before_it_counts_as_a_runaway():
+    # 2026-12-19 21:13: the navigation asked 0 (an obstacle) at 0.20 m/s; braking, R2 was still at
+    # 0.17 and the watch called it a runaway
+    w = SpeedWatch()
+    t = 0.0
+    for i in range(30):
+        w.pose(t, 0.2 * t, 0.0)
+        assert not w.runaway(t, 0.2 if t < 0.8 else 0.0), t
+        t += 0.05
+    for i in range(30):                                     # still at 0.2 well after the stop: runaway
+        w.pose(t, 0.2 * t, 0.0)
+        hit = w.runaway(t, 0.0)
+        t += 0.05
+    assert hit
