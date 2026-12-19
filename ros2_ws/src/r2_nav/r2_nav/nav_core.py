@@ -1317,6 +1317,8 @@ class Navigator:
         """See _step. Whatever it decides, it never drives forward with nothing looking ahead nor
         backwards with nothing looking behind: it stops."""
         self._sees = lambda b: sees(self.sensors, b, scan_xy is not None, ranges)   # noqa: E731
+        if pose is not None and not all(math.isfinite(v) for v in pose):
+            pose = None          # a NaN pose is no odometry: it stops (it threw from the obstacle memory before)
         d = self._step(now, pose, scan_xy, ranges, auto_on, speed, lost)
         for blind, why in ((d.v > 0 and not self._sees(0.0), NO_VIEW_AHEAD), (d.v < 0 and not self._sees(math.pi), NO_VIEW_BEHIND)):
             if blind:

@@ -126,3 +126,8 @@ def test_slip_when_the_imu_does_not_see_the_commanded_turn():
     s = SlipDetector()
     assert not s.update(0.0, 0.3, 0.0) and not s.update(0.5, 0.3, 0.0) and s.update(1.05, 0.3, 0.01)
     assert not SlipDetector().update(5.0, 0.3, None)
+
+
+def test_laser_step_nan_is_rejected():
+    assert not laser_step_ok((float("nan"), 0.0, 0.0), 0.1, 0.05, imu_turn=None)
+    assert not laser_step_ok((0.0, 0.0, float("inf")), 0.1, 0.05, imu_turn=None)

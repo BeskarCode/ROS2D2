@@ -43,7 +43,11 @@ def wrap(a):
 
 
 def laser_step_ok(step, cmd_v, dt, imu_turn):
-    """False for a laser odometry step (ahead, left, turned) that jumps or turns against the IMU."""
+    """False for a laser odometry step (ahead, left, turned) that jumps or turns against the IMU,
+    or that is not a number (NaN / inf: it passed every comparison below and left the dead
+    reckoning NaN for good, 2026-12-19 review)."""
+    if not all(math.isfinite(v) for v in step):
+        return False
     if math.hypot(step[0], step[1]) > max(LASER_JUMP_K * abs(cmd_v), LASER_MAX_IDLE_MPS) * dt + 0.005:
         return False
     if (imu_turn is not None and abs(step[2]) > LASER_TURN_MIN and abs(imu_turn) > LASER_TURN_MIN

@@ -1554,3 +1554,11 @@ def test_measured_speed_grows_the_circle():
     nav2 = Navigator(cfg(**PI_CFG), SENSORS)
     nav2.set_goal(2.0, 0.0)
     assert nav2.step(0.0, (0, 0, 0), pts, clear_ranges(), True, speed=0.07).v > 0.0   # asked speed alone: it drives on
+
+
+def test_nan_pose_is_no_odometry():
+    nav = Navigator(cfg(), SENSORS)
+    nav.set_goal(2.0, 0.0)
+    d_nan = nav.step(0.0, (float("nan"), 0.0, 0.0), [], clear_ranges(), True)
+    d_none = Navigator(cfg(), SENSORS); d_none.set_goal(2.0, 0.0)
+    assert d_nan.state == d_none.step(0.0, None, [], clear_ranges(), True).state == "no odom" and d_nan.v == 0.0
