@@ -22,6 +22,7 @@ test('the pages ask before acting', () => {
 });
 
 test('Navigation: the map draws only the sensors in use, the list keeps the ignored ones marked', () => {
+  const src = (f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8');
   assert.match(src('navpage.js'), /sensors: inUseSensors\(P\.sensors\)/);
   assert.match(src('navpage.js'), /sensorHits\(inUseSensors\(P\.sensors\)/);
   assert.match(src('navpage.js'), /s\.enabled === false \? 'ignored'/);
