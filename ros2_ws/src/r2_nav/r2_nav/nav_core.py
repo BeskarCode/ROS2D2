@@ -432,6 +432,14 @@ def is_lidar(s):
     return s["type"] == "rplidar_c1"
 
 
+def lidar_blind(s):
+    """The lidar's blind sectors as R2 sees them (from, counter-clockwise, to; degrees round its yaw).
+    They are written in the lidar's own degrees; upside down its scan is mirrored, so are they (as
+    r2_sensors' scan_sectors). Missed, the droid's hanging lidar was 'blind ahead' (2026-12-19)."""
+    secs = s.get("blind_sectors", []) or []
+    return [(-b, -a) for a, b in secs] if s.get("inverted") else [(a, b) for a, b in secs]
+
+
 TYPE_FOV = {"rplidar_c1": 200.0, "vl53l0x": 25.0, "hcsr04": 30.0}   # deg, as r2_sensors.config
 
 
@@ -445,7 +453,7 @@ def sees(sensors, bearing, scan_on, ranges):
         rel = math.degrees(wrap(bearing - math.radians(s.get("yaw_deg", 0.0))))
         if abs(rel) > (s.get("fov_deg") or TYPE_FOV.get(s["type"], 25.0)) / 2 + 1e-6:
             continue
-        if is_lidar(s) and any((rel - a) % 360 <= (b - a) % 360 for a, b in s.get("blind_sectors", [])):
+        if is_lidar(s) and any((rel - a) % 360 <= (b - a) % 360 for a, b in lidar_blind(s)):
             continue
         return True
     return False
