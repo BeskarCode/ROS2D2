@@ -86,6 +86,57 @@ def twist_to_units(linear, angular, drive_per_mps, turn_per_radps, max_linear, m
     return _clamp(int(drive), 127), _clamp(int(turn), 127)
 
 
+class SpeedLoop:
+    """The feet's drive from the speed the lidar measures (rf2o), as a thumb on the stick: R2 has no
+    wheel encoders and the Sabertooth's units are power, not speed (2026-12-19: 20 units ran up to
+    0.47 m/s on the hard floor, 12 only hummed on carpet). Still: up up_per_s a second until it moves.
+    The moment it moves it eases to ease of that (getting a 40 kg droid going takes more than keeping
+    it going; the lidar sees it late). Moving: up slowly while too slow, down fast while too fast. Never above max_units; at max_units
+    and still not moving for stuck_s: stuck, 0 until the navigation asks a stop. 0 asked = 0 at once.
+    asked and measured in m/s along R2's front (negative = backwards); returns the drive units."""
+
+    MOVING = 0.03                  # m/s: below this R2 is standing (rf2o drifts ~0.01 still)
+
+    def __init__(self, max_units=35, up_per_s=12.0, gain_up=20.0, gain_down=100.0, ease=0.7, stuck_s=3.0):
+        self.max_units, self.up_per_s, self.ease = max_units, up_per_s, ease
+        self.gain_up, self.gain_down, self.stuck_s = gain_up, gain_down, stuck_s
+        self.u, self.t, self.sign, self.at_max = 0.0, None, 0, None
+        self.stuck = self.moving = False
+
+    def reset(self):
+        self.u, self.sign, self.at_max, self.stuck, self.moving = 0.0, 0, None, False, False
+
+    def step(self, t, asked, measured):
+        dt = 0.0 if self.t is None else min(0.5, max(0.0, t - self.t))
+        self.t = t
+        sign = (asked > 0) - (asked < 0)
+        if sign == 0 or sign != self.sign:
+            self.reset()
+            self.sign = sign
+            if sign == 0:
+                return 0
+        if self.stuck:
+            return 0
+        want, v = abs(asked), measured * sign          # both along the way it is asked to go
+        if v >= self.MOVING and not self.moving:
+            self.moving, self.u = True, self.u * self.ease     # it broke away: ease off, as a thumb does
+        if v < self.MOVING:
+            du = self.up_per_s * dt                    # standing: push a little more, like a thumb
+        elif v < want:
+            du = min(self.up_per_s * dt, self.gain_up * (want - v) * dt)
+        else:
+            du = -self.gain_down * (v - want) * dt     # too fast: ease off, quicker than it went up
+        self.u = min(float(self.max_units), max(0.0, self.u + du))
+        if self.u >= self.max_units and v < self.MOVING:
+            self.at_max = t if self.at_max is None else self.at_max
+            if t - self.at_max >= self.stuck_s:
+                self.stuck, self.u = True, 0.0
+                return 0
+        else:
+            self.at_max = None
+        return int(round(sign * self.u))
+
+
 class SpeedWatch:
     """R2 going faster than asked, measured by the lidar (rf2o: how the still things round it come
     closer): a runaway, stop. 2026-12-19 R2 went up to 0.47 m/s while the navigation asked 0.05-0.16:
@@ -98,15 +149,27 @@ class SpeedWatch:
         self.poses = []
         self.since = None
 
-    def pose(self, t, x, y):
-        self.poses.append((t, x, y))
-        while self.poses and self.poses[0][0] < t - self.window_s:
+    def pose(self, t, x, y, yaw=0.0):
+        self.poses.append((t, x, y, yaw))
+        while self.poses and self.poses[0][0] < t - max(self.window_s, 0.3):
             self.poses.pop(0)
+
+    def along(self, window_s):
+        """Speed along R2's front over the last window_s (m/s, negative = backwards), or None."""
+        last = self.poses[-1] if self.poses else None
+        if last is None:
+            return None
+        old = [p for p in self.poses if p[0] >= last[0] - window_s - 1e-9]
+        t0, x0, y0, _ = old[0]
+        if last[0] - t0 < window_s / 2:
+            return None
+        yaw = last[3]
+        return ((last[1] - x0) * math.cos(yaw) + (last[2] - y0) * math.sin(yaw)) / (last[0] - t0)
 
     def speed(self):
         if len(self.poses) < 2 or self.poses[-1][0] - self.poses[0][0] < self.window_s / 2:
             return None
-        (t0, x0, y0), (t1, x1, y1) = self.poses[0], self.poses[-1]
+        (t0, x0, y0, _), (t1, x1, y1, _) = self.poses[0], self.poses[-1]
         return math.hypot(x1 - x0, y1 - y0) / (t1 - t0)
 
     def runaway(self, t, asked):
@@ -121,31 +184,6 @@ class SpeedWatch:
         if self.since is None:
             self.since = t
         return t - self.since >= self.hold_s
-
-
-class StartRamp:
-    """The feet's drive, as a thumb on the stick: it goes up little by little (per_s units a second)
-    up to what was asked, and never stays below start_units, the least that moves R2 (40 kg on carpet:
-    12 only hums, about 20 moves, 2026-12-19); the navigation's slow speeds would only hum. Slowing
-    down and stopping are at once: obstacles rule. start_units 0 = no floor."""
-
-    def __init__(self, start_units, per_s):
-        self.start, self.per_s = abs(int(start_units)), float(per_s)
-        self.out, self.t = 0.0, None
-
-    def step(self, t, target):
-        dt = 0.0 if self.t is None else max(0.0, t - self.t)
-        self.t = t
-        if target == 0 or (self.out and (target > 0) != (self.out > 0)):
-            self.out = 0.0                     # a stop, or the other way: from zero again
-            if target == 0:
-                return 0
-        sign = 1 if target > 0 else -1
-        goal = max(self.start, abs(target))
-        now = abs(self.out)
-        now = goal if now >= goal else min(goal, now + self.per_s * dt)
-        self.out = sign * now
-        return int(round(self.out))
 
 
 def foot_tick(fresh, auto_on, drive, turn, stopped):

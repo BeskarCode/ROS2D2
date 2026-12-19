@@ -70,7 +70,7 @@ from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
-                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, SpeedWatch, StartRamp, parse_pad_report,
+                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, SpeedLoop, SpeedWatch, parse_pad_report,
                                        parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units)
 
@@ -89,8 +89,7 @@ class MegaBridgeNode(Node):
         p("command_prefixes", ["MD:", "S1:", "S3:"])
         # Feet: no encoders, so these come from measuring the droid (foot_calibrate)
         p("drive_units_per_mps", 50.0)
-        p("drive_start_units", 0)    # 0 = no floor. 20 ran away (0.47 m/s on the floor while the navigation asked 0.05, 2026-12-19)
-        p("drive_ramp_per_s", 25.0)  # how fast the drive goes up, as a thumb on the stick
+        p("auto_max_units", 35)      # the most drive an automatic mode may use (the speed loop's ceiling)
         p("turn_units_per_radps", 30.0)
         p("max_linear", 0.4)         # m/s; the Mega has its own, harder limit
         p("max_angular", 0.6)        # rad/s
@@ -108,7 +107,8 @@ class MegaBridgeNode(Node):
         self.calibrate_t = None
         self.speed_watch = SpeedWatch()
         self.asked_mps = 0.0         # the navigation's last forward speed (m/s)
-        self.ramp = StartRamp(self.param("drive_start_units"), self.param("drive_ramp_per_s"))
+        self.loop = SpeedLoop(max_units=self.param("auto_max_units"))   # the navigation's speed, measured by the lidar
+        self.loop_said = None        # the last thing the loop logged (stuck / no odometry), once each
         self.bind_watch = BindWatch()    # the combos again until the Mega confirms them
         self.foot_sent_stop = True
         self.auto_on = False
@@ -389,6 +389,11 @@ class MegaBridgeNode(Node):
             self.calibrate = (int(msg.data[0]), int(msg.data[1]))
             self.calibrate_t = time.monotonic()
 
+    def _loop_log(self, text):
+        if text != self.loop_said:
+            self.loop_said = text
+            self.get_logger().error(text)
+
     def _stop_auto(self):
         """Feet to zero and the autonomous mode off (if it was on): True when a ROS:AUTO:0 went."""
         self.foot, self.foot_t = (0, 0), None
@@ -405,8 +410,9 @@ class MegaBridgeNode(Node):
                                 + (", autonomous mode off" if off else ""))
 
     def _on_odom(self, msg):
-        p = msg.pose.pose.position
-        self.speed_watch.pose(time.monotonic(), p.x, p.y)
+        p, q = msg.pose.pose.position, msg.pose.pose.orientation
+        yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+        self.speed_watch.pose(time.monotonic(), p.x, p.y, yaw)
 
     def _on_disable(self, request, response):
         response.success = self._write("ROS:AUTO:0\n")
@@ -475,9 +481,20 @@ class MegaBridgeNode(Node):
             self.get_logger().error(f"runaway: R2 at {v:.2f} m/s, asked {asked:.2f} (the lidar's odometry): "
                                     "autonomous mode off")
             return
-        if not cal_fresh:            # the navigation's drive starts as a thumb on the stick; calibration is exact
-            drive = foot[0] if (fresh and self.auto_on) else 0
-            foot = (self.ramp.step(time.monotonic(), drive), foot[1])
+        if not cal_fresh:            # the navigation's speed, held by what the lidar measures; calibration is exact
+            want = self.asked_mps if (fresh and self.auto_on) else 0.0
+            measured = self.speed_watch.along(0.3)
+            if want and (measured is None or time.monotonic() - self.speed_watch.poses[-1][0] > 0.5):
+                self._loop_log("no lidar odometry (/odom_rf2o): the feet stay still")
+                drive = self.loop.step(time.monotonic(), 0.0, 0.0)
+            else:
+                drive = self.loop.step(time.monotonic(), want, measured or 0.0)
+                if self.loop.stuck:
+                    self._loop_log(f"not moving at {self.loop.max_units} units for {self.loop.stuck_s:.0f} s: "
+                                   "the feet stay still until the navigation stops")
+                elif drive:
+                    self.loop_said = None
+            foot = (drive, foot[1])
         line, self.foot_sent_stop = foot_tick(fresh, self.auto_on, *foot, self.foot_sent_stop)
         if line:
             self._write(line)

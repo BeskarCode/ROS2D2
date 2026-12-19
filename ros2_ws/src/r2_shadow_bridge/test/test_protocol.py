@@ -323,53 +323,11 @@ def test_nothing_to_bind_nothing_to_wait_for():
     assert not w.due(5.0)
 
 
-from r2_shadow_bridge.protocol import StartRamp
-
-
-def _run(ramp, target, t0, s, dt=0.05):
-    out, t = [], t0
-    while t < t0 + s - 1e-9:
-        out.append(ramp.step(t, target))
-        t += dt
-    return out
-
-
-def test_the_start_is_progressive_like_a_thumb_on_the_stick():
-    r = StartRamp(start_units=20, per_s=25)
-    out = _run(r, 8, 0.0, 1.2)                       # the navigation asks 0.165 m/s = 8 units
-    assert out[0] <= 2 and all(b >= a for a, b in zip(out, out[1:]))
-    assert out[-1] == 20                             # never stays humming below what moves R2
-
-
-def test_a_faster_request_goes_on_up_to_it():
-    r = StartRamp(start_units=20, per_s=25)
-    out = _run(r, 30, 0.0, 2.0)
-    assert out[-1] == 30 and max(out) == 30
-
-
-def test_stopping_is_at_once():
-    r = StartRamp(start_units=20, per_s=25)
-    _run(r, 30, 0.0, 2.0)
-    assert r.step(2.0, 0) == 0                       # obstacles rule: no ramp down
-
-
-def test_slowing_down_is_at_once_and_backwards_starts_again_from_zero():
-    r = StartRamp(start_units=20, per_s=25)
-    _run(r, 30, 0.0, 2.0)
-    assert r.step(2.0, 22) == 22
-    assert r.step(2.05, -10) <= 0 and r.step(2.05, -10) > -5
-
-
-def test_start_zero_switches_the_floor_off():
-    r = StartRamp(start_units=0, per_s=25)
-    assert _run(r, 8, 0.0, 1.0)[-1] == 8
-
-
-def test_the_bridge_ramps_the_navigation_not_the_calibration():   # wiring, read as text
+def test_the_bridge_drives_the_navigation_by_measured_speed_not_the_calibration():   # wiring, read as text
     from pathlib import Path
     src = Path(__file__).parents[1].joinpath("r2_shadow_bridge/mega_bridge_node.py").read_text(encoding="utf-8")
-    assert 'p("drive_start_units", 0)' in src and 'p("drive_ramp_per_s", 25.0)' in src
-    assert "if not cal_fresh:" in src and "self.ramp.step(" in src
+    assert 'p("auto_max_units", 35)' in src and "if not cal_fresh:" in src and "self.loop.step(" in src
+    assert "no lidar odometry" in src           # no measure, no drive: the loop would push to its ceiling
 
 
 from r2_shadow_bridge.protocol import SpeedWatch
@@ -420,3 +378,16 @@ def test_the_bridge_watches_the_speed_with_the_lidar_odometry():   # wiring, rea
     from pathlib import Path
     src = Path(__file__).parents[1].joinpath("r2_shadow_bridge/mega_bridge_node.py").read_text(encoding="utf-8")
     assert '"/odom_rf2o"' in src and "self.speed_watch.runaway(" in src and "self._stop_auto(" in src
+
+
+def test_speed_along_the_front_has_a_sign():
+    import math as m
+    w = SpeedWatch()
+    for i in range(6):                                   # facing 90 deg (left), going that way
+        w.pose(i * 0.1, 0.0, 0.05 * i, m.pi / 2)
+    assert abs(w.along(0.3) - 0.5) < 1e-6
+    w2 = SpeedWatch()
+    for i in range(6):                                   # facing ahead, going backwards
+        w2.pose(i * 0.1, -0.02 * i, 0.0, 0.0)
+    assert abs(w2.along(0.3) + 0.2) < 1e-6
+    assert SpeedWatch().along(0.3) is None

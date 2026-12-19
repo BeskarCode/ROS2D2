@@ -1,0 +1,104 @@
+"""SpeedLoop against a pretend R2: 40 kg, power (not speed) from the Sabertooth, a least force that
+moves it (static friction), and inertia. Two floors: carpet and the hard floor of 2026-12-19."""
+from r2_shadow_bridge.protocol import SpeedLoop
+
+DT = 0.05
+
+
+class Droid:
+    """Units -> speed with inertia; below `breakaway` units it does not start moving."""
+
+    def __init__(self, breakaway, per_unit, tau=0.8, friction_units=None):
+        self.breakaway, self.per_unit, self.tau = breakaway, per_unit, tau
+        self.friction = breakaway * 0.6 if friction_units is None else friction_units
+        self.v = 0.0
+
+    def step(self, units, dt=DT):
+        if self.v == 0.0 and units < self.breakaway:
+            return 0.0
+        target = max(0.0, (units - self.friction) * self.per_unit)
+        self.v += (target - self.v) * min(1.0, dt / self.tau)
+        if self.v < 0.005 and units < self.breakaway:
+            self.v = 0.0
+        return self.v
+
+
+CARPET = dict(breakaway=20, per_unit=0.035)
+HARD_FLOOR = dict(breakaway=14, per_unit=0.05)       # 20 units ran up to 0.47 m/s
+
+
+def run(loop, droid, asked, s, t0=0.0):
+    t, vs, us = t0, [], []
+    while t < t0 + s - 1e-9:
+        u = loop.step(t, asked, droid.v)
+        us.append(u)
+        vs.append(droid.step(u))
+        t += DT
+    return vs, us
+
+
+def test_it_reaches_the_asked_speed_on_both_floors_without_running_away():
+    for floor in (CARPET, HARD_FLOOR):
+        loop, droid = SpeedLoop(), Droid(**floor)
+        vs, us = run(loop, droid, 0.16, 8.0)
+        assert abs(sum(vs[-20:]) / 20 - 0.16) < 0.04, floor       # there, the last second
+        assert max(vs) < 0.16 + 0.12, floor                        # never far above it
+        assert max(us) <= loop.max_units
+
+
+def test_the_start_is_progressive():
+    loop, droid = SpeedLoop(), Droid(**CARPET)
+    _, us = run(loop, droid, 0.16, 1.0)
+    assert us[0] <= 2 and all(b - a <= 1.0 for a, b in zip(us, us[1:]))   # ~10-20 units a second up
+
+
+def test_a_stop_is_at_once():
+    loop, droid = SpeedLoop(), Droid(**HARD_FLOOR)
+    run(loop, droid, 0.16, 5.0)
+    assert loop.step(5.0, 0.0, droid.v) == 0
+
+
+def test_too_fast_comes_down_quickly():
+    loop, droid = SpeedLoop(), Droid(**HARD_FLOOR)
+    run(loop, droid, 0.3, 5.0)
+    vs, _ = run(loop, droid, 0.1, 3.0, t0=5.0)
+    assert vs[-1] < 0.18
+
+
+def test_never_above_the_ceiling_and_stuck_gives_up():
+    loop = SpeedLoop(max_units=35, stuck_s=3.0)
+    droid = Droid(breakaway=99, per_unit=0.05)            # against a wall: never moves
+    _, us = run(loop, droid, 0.16, 8.0)
+    assert max(us) <= 35 and us[-1] == 0 and loop.stuck
+
+
+def test_backwards_is_negative_units():
+    loop = SpeedLoop()
+    us = [loop.step(i * DT, -0.15, 0.0) for i in range(20)]
+    assert us[-1] < 0 and min(us) >= -loop.max_units
+
+
+def run_lagged(loop, droid, asked, s, lag_s=0.3, noise=0.02, seed=1):
+    """The lidar's speed comes late (rf2o at 10 Hz over a window) and jittery."""
+    import random
+    rnd = random.Random(seed)
+    hist, t, vs, us = [], 0.0, [], []
+    while t < s - 1e-9:
+        old = [v for (tt, v) in hist if tt <= t - lag_s]
+        seen = (old[-1] if old else 0.0) + rnd.uniform(-noise, noise)
+        u = loop.step(t, asked, seen)
+        v = droid.step(u)
+        hist.append((t, v))
+        us.append(u)
+        vs.append(v)
+        t += DT
+    return vs, us
+
+
+def test_late_and_jittery_measure_still_settles_without_running_away():
+    for floor in (CARPET, HARD_FLOOR):
+        loop, droid = SpeedLoop(), Droid(**floor)
+        vs, us = run_lagged(loop, droid, 0.16, 12.0)
+        last = vs[-60:]
+        assert abs(sum(last) / len(last) - 0.16) < 0.05, floor
+        assert max(vs) < 0.16 + 0.06, (floor, max(vs))          # 2026-12-19 it went 0.47
