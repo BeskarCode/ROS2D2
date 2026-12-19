@@ -102,3 +102,36 @@ def test_late_and_jittery_measure_still_settles_without_running_away():
         last = vs[-60:]
         assert abs(sum(last) / len(last) - 0.16) < 0.05, floor
         assert max(vs) < 0.16 + 0.06, (floor, max(vs))          # 2026-12-19 it went 0.47
+
+
+def test_slower_than_r2_can_go_is_standing_still():
+    # 2026-12-19: near an obstacle the navigation asked 0.03-0.09 m/s; R2 broke away at ~0.2,
+    # slowed to a stop and lunged again (0.42 m/s, the runaway watch stopped it)
+    for floor in (CARPET, HARD_FLOOR):
+        loop, droid = SpeedLoop(), Droid(**floor)
+        vs, us = run_lagged(loop, droid, 0.08, 6.0)
+        assert max(us) == 0 and max(vs) == 0.0
+
+
+def test_every_break_away_eases_off_not_only_the_first():
+    loop, droid = SpeedLoop(), Droid(**HARD_FLOOR)
+    run_lagged(loop, droid, 0.16, 6.0)
+    droid.v = 0.0                                        # stopped by something (a bump, a hand)
+    t = 6.0
+    seen = []
+    for i in range(80):
+        u = loop.step(t, 0.16, droid.v)
+        seen.append(droid.step(u))
+        t += DT
+    assert max(seen) < 0.16 + 0.08, max(seen)
+
+
+def test_standing_again_means_the_next_break_away_eases_again():
+    loop = SpeedLoop()
+    t = 0.0
+    for v in [0.0] * 30 + [0.2] * 10 + [0.0] * 5:
+        loop.step(t, 0.16, v)
+        t += DT
+    u = loop.u
+    loop.step(t, 0.16, 0.2)                             # breaks away again
+    assert loop.u <= u * loop.ease + 1.0

@@ -91,14 +91,17 @@ class SpeedLoop:
     wheel encoders and the Sabertooth's units are power, not speed (2026-12-19: 20 units ran up to
     0.47 m/s on the hard floor, 12 only hummed on carpet). Still: up up_per_s a second until it moves.
     The moment it moves it eases to ease of that (getting a 40 kg droid going takes more than keeping
-    it going; the lidar sees it late). Moving: up slowly while too slow, down fast while too fast. Never above max_units; at max_units
+    it going; the lidar sees it late). Moving: up slowly while too slow, down fast while too fast. Asked below min_speed
+    (slower than R2 goes steadily, ~0.2 once it breaks away) is standing: it lunged and stopped by turns
+    otherwise (2026-12-19). Never above max_units; at max_units
     and still not moving for stuck_s: stuck, 0 until the navigation asks a stop. 0 asked = 0 at once.
     asked and measured in m/s along R2's front (negative = backwards); returns the drive units."""
 
     MOVING = 0.03                  # m/s: below this R2 is standing (rf2o drifts ~0.01 still)
 
-    def __init__(self, max_units=35, up_per_s=12.0, gain_up=20.0, gain_down=100.0, ease=0.7, stuck_s=3.0):
-        self.max_units, self.up_per_s, self.ease = max_units, up_per_s, ease
+    def __init__(self, max_units=35, up_per_s=12.0, gain_up=20.0, gain_down=100.0, ease=0.7, stuck_s=3.0,
+                 min_speed=0.12):
+        self.max_units, self.up_per_s, self.ease, self.min_speed = max_units, up_per_s, ease, min_speed
         self.gain_up, self.gain_down, self.stuck_s = gain_up, gain_down, stuck_s
         self.u, self.t, self.sign, self.at_max = 0.0, None, 0, None
         self.stuck = self.moving = False
@@ -109,6 +112,8 @@ class SpeedLoop:
     def step(self, t, asked, measured):
         dt = 0.0 if self.t is None else min(0.5, max(0.0, t - self.t))
         self.t = t
+        if abs(asked) < self.min_speed:
+            asked = 0.0                                # slower than R2 can go: standing, not lunging
         sign = (asked > 0) - (asked < 0)
         if sign == 0 or sign != self.sign:
             self.reset()
@@ -120,6 +125,8 @@ class SpeedLoop:
         want, v = abs(asked), measured * sign          # both along the way it is asked to go
         if v >= self.MOVING and not self.moving:
             self.moving, self.u = True, self.u * self.ease     # it broke away: ease off, as a thumb does
+        elif v < self.MOVING:
+            self.moving = False                                # standing again: the next break-away eases too
         if v < self.MOVING:
             du = self.up_per_s * dt                    # standing: push a little more, like a thumb
         elif v < want:
