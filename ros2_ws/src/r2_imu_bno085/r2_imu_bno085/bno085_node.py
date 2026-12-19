@@ -90,7 +90,7 @@ class Bno085Node(Node):
         p("simulate", False, ParameterDescriptor(description="No board: a pretend IMU, to try the console"))
         p("user_file", "~/.config/ros2d2/imu.yaml")
         p("tilt_warn_deg", 20.0)
-        p("impact_ms2", 6.0, ParameterDescriptor(
+        p("impact_ms2", 9.0, ParameterDescriptor(
             description="A knock ahead/back or sideways above this (m/s², no gravity) is an impact: 0 = off"))
         p("stale_sec", 0.5, ParameterDescriptor(description="No frame this long = warn"))
         p("reconnect_sec", 5.0)
