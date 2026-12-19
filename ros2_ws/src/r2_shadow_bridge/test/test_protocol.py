@@ -368,5 +368,5 @@ def test_start_zero_switches_the_floor_off():
 def test_the_bridge_ramps_the_navigation_not_the_calibration():   # wiring, read as text
     from pathlib import Path
     src = Path(__file__).parents[1].joinpath("r2_shadow_bridge/mega_bridge_node.py").read_text(encoding="utf-8")
-    assert 'p("drive_start_units", 20)' in src and 'p("drive_ramp_per_s", 25.0)' in src
+    assert 'p("drive_start_units", 0)' in src and 'p("drive_ramp_per_s", 25.0)' in src
     assert "if not cal_fresh:" in src and "self.ramp.step(" in src

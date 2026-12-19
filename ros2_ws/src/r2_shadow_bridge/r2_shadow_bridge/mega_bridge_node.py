@@ -86,7 +86,7 @@ class MegaBridgeNode(Node):
         p("command_prefixes", ["MD:", "S1:", "S3:"])
         # Feet: no encoders, so these come from measuring the droid (foot_calibrate)
         p("drive_units_per_mps", 50.0)
-        p("drive_start_units", 20)   # the least that moves R2 (carpet, 2026-12-19); 0 = no floor
+        p("drive_start_units", 0)    # 0 = no floor. 20 ran away (0.47 m/s on the floor while the navigation asked 0.05, 2026-12-19)
         p("drive_ramp_per_s", 25.0)  # how fast the drive goes up, as a thumb on the stick
         p("turn_units_per_radps", 30.0)
         p("max_linear", 0.4)         # m/s; the Mega has its own, harder limit
