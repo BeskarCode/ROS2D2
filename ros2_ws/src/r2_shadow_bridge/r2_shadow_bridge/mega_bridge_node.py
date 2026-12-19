@@ -93,7 +93,7 @@ class MegaBridgeNode(Node):
         p("drive_units_per_mps", 50.0)
         p("auto_max_units", 35)      # the most drive an automatic mode may use (the speed loop's ceiling)
         p("stop_sound", "S1:$11")    # played when the Pi stops a mode (blocked, runaway, impact): as it starts
-        p("auto_max_turn_units", 30)  # the most turn an automatic mode may use
+        p("auto_max_turn_units", 40)  # the most turn an automatic mode may use (30 could not turn it in place)
         p("auto_min_turn", 0.15)     # rad/s: the least turn R2 does steadily (a slower search turns at this)
         p("turn_units_per_radps", 30.0)
         p("max_linear", 0.4)         # m/s; the Mega has its own, harder limit
@@ -113,7 +113,7 @@ class MegaBridgeNode(Node):
         self.speed_watch = SpeedWatch()
         self.asked_mps = 0.0         # the navigation's last forward speed (m/s)
         self.loop = SpeedLoop(max_units=self.param("auto_max_units"))   # the navigation's speed, measured by the lidar
-        self.turn_loop = SpeedLoop(max_units=self.param("auto_max_turn_units"), moving=0.05,
+        self.turn_loop = SpeedLoop(max_units=self.param("auto_max_turn_units"), moving=0.05, up_per_s=20.0,
                                    min_speed=self.param("auto_min_turn"))   # turn by the IMU's gyro
         self.asked_w = 0.0
         self.gyro, self.gyro_t = 0.0, None
