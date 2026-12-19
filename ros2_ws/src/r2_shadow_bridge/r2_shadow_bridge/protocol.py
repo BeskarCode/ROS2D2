@@ -101,7 +101,7 @@ class SpeedLoop:
     MOVING = 0.03                  # m/s: below this R2 is standing (rf2o drifts ~0.01 still)
 
     def __init__(self, max_units=35, up_per_s=12.0, gain_up=40.0, gain_down=200.0, ease=0.85, stuck_s=3.0,
-                 min_speed=0.12, moving=0.03, wrong_s=0.5, lead_s=0.5):
+                 min_speed=0.12, moving=0.03, wrong_s=0.5, lead_s=0.5, hold=0.4, down_per_s=20.0):
         self.max_units, self.up_per_s, self.ease, self.min_speed = max_units, up_per_s, ease, min_speed
         self.MOVING, self.wrong_s = moving, wrong_s
         self.wrong_at, self.wrong_way = None, False
@@ -109,10 +109,11 @@ class SpeedLoop:
         self.u, self.t, self.sign, self.at_max = 0.0, None, 0, None
         self.stuck = self.moving = False
         self.lead_s, self.prev, self.accel = lead_s, None, 0.0
+        self.hold_f, self.down_per_s, self.hold = hold, down_per_s, 0.0
 
     def reset(self):
         self.u, self.sign, self.at_max, self.stuck, self.moving = 0.0, 0, None, False, False
-        self.prev, self.accel = None, 0.0
+        self.prev, self.accel, self.hold = None, 0.0, 0.0
         self.wrong_at, self.wrong_way = None, False
 
     def step(self, t, asked, measured):
@@ -146,16 +147,20 @@ class SpeedLoop:
         else:
             self.wrong_at = None
         if v >= self.MOVING and not self.moving:
+            self.hold = self.u * self.hold_f                   # moving, it never needs less than this
             self.moving, self.u = True, self.u * self.ease     # it broke away: ease off, as a thumb does
         elif v < self.MOVING:
-            self.moving = False                                # standing again: the next break-away eases too
+            self.moving, self.hold = False, 0.0                # standing again: the next break-away eases too
         if v < self.MOVING:
             du = self.up_per_s * dt                    # standing: push a little more, like a thumb
         elif ahead < want:
             du = min(self.up_per_s * dt, self.gain_up * (want - ahead) * dt)
         else:
             du = -self.gain_down * (ahead - want) * dt     # too fast (or soon): ease off, quicker than it went up
-        self.u = min(float(self.max_units), max(0.0, self.u + du))
+            du = max(du, -self.down_per_s * dt)            # but gently: the Sabertooth brakes, R2 stopped dead
+
+        floor = self.hold if self.moving else 0.0          # moving: never below hold of the break-away (it
+        self.u = min(float(self.max_units), max(floor, self.u + du))   # stopped dead and lunged again)
         if self.u >= self.max_units and v < self.MOVING:
             self.at_max = t if self.at_max is None else self.at_max
             if t - self.at_max >= self.stuck_s:

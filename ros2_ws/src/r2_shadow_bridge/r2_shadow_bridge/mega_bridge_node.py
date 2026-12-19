@@ -92,6 +92,7 @@ class MegaBridgeNode(Node):
         # Feet: no encoders, so these come from measuring the droid (foot_calibrate)
         p("drive_units_per_mps", 50.0)
         p("auto_max_units", 35)      # the most drive an automatic mode may use (the speed loop's ceiling)
+        p("stop_sound", "S1:$11")    # played when the Pi stops a mode (blocked, runaway, impact): as it starts
         p("auto_max_turn_units", 30)  # the most turn an automatic mode may use
         p("auto_min_turn", 0.15)     # rad/s: the least turn R2 does steadily (a slower search turns at this)
         p("turn_units_per_radps", 30.0)
@@ -405,6 +406,18 @@ class MegaBridgeNode(Node):
             self.loop_said = text
             self.get_logger().error(text)
 
+    def _loop_gave_up(self, why):
+        """A speed loop gave up: the mode off (it sat in the mode doing nothing otherwise)."""
+        self.loop.reset()
+        self.turn_loop.reset()
+        off = self._stop_auto()
+        self.get_logger().error(why + (": autonomous mode off" if off else ""))
+
+    def _stop_sound(self):
+        cmd = self.param("stop_sound")
+        if cmd and command_allowed(cmd, self.param("command_prefixes")):
+            self._write(cmd + "\n")
+
     def _stop_auto(self):
         """Feet to zero and the autonomous mode off (if it was on): True when a ROS:AUTO:0 went."""
         self.foot, self.foot_t = (0, 0), None
@@ -412,6 +425,8 @@ class MegaBridgeNode(Node):
         lines = impact_lines(self.auto_on)
         for line in lines:
             self._write(line)
+        if lines:
+            self._stop_sound()
         return bool(lines)
 
     def _on_impact(self, msg):
@@ -504,10 +519,9 @@ class MegaBridgeNode(Node):
             else:
                 drive = self.loop.step(time.monotonic(), want, measured or 0.0)
                 if self.loop.stuck:
-                    self._loop_log(f"not moving at {self.loop.max_units} units for {self.loop.stuck_s:.0f} s: "
-                                   "the feet stay still until the navigation stops")
+                    return self._loop_gave_up(f"not moving at {self.loop.max_units} units for {self.loop.stuck_s:.0f} s")
                 elif self.loop.wrong_way:
-                    self._loop_log("R2 drives the other way to the one asked (a sign wrong round?): the feet stay still")
+                    return self._loop_gave_up("R2 drives the other way to the one asked (a sign wrong round?)")
                 elif drive:
                     self.loop_said = None
             now = time.monotonic()
@@ -519,9 +533,10 @@ class MegaBridgeNode(Node):
             else:
                 turn = self.turn_loop.step(now, w_want, self.gyro)
                 if self.turn_loop.wrong_way:
-                    self._loop_log("R2 turns the other way to the one asked (IMU or Sabertooth sign?): it does not turn")
+                    return self._loop_gave_up("R2 turns the other way to the one asked (IMU invert_yaw or Sabertooth sign?)")
                 elif self.turn_loop.stuck:
-                    self._loop_log(f"not turning at {self.turn_loop.max_units} units: it does not turn until asked again")
+                    return self._loop_gave_up(f"not turning at {self.turn_loop.max_units} units for "
+                                              f"{self.turn_loop.stuck_s:.0f} s")
             foot = (drive, turn)
             if self.auto_on and now - self.loop_log_t >= 0.2:     # what the loops did, to read back after a run
                 self.loop_log_t = now

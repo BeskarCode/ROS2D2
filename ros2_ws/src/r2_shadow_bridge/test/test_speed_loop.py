@@ -202,3 +202,17 @@ def test_it_sees_the_droid_speeding_up_and_eases_before_it_runs_away():
     for floor in (REAL_DROID, HARD_FLOOR, CARPET):
         out = run_profile(SpeedLoop(), Droid(**floor), nav, 10.0)
         assert max(v - want for (_, want, v) in out) < 0.10, floor      # it went 0.46 asking 0.16
+
+
+def test_once_moving_it_eases_down_gently_and_never_below_its_hold():
+    # 2026-12-19 21:00 on the droid: at 0.29 asking 0.25 the loop went 22 -> 0 units in 0.7 s,
+    # R2 stopped dead (the Sabertooth brakes) and lunged again: "va a golpes"
+    loop = SpeedLoop()
+    t, us = 0.0, []
+    for v in [0.0] * 40 + [0.05, 0.1, 0.2, 0.3] + [0.35] * 30:
+        us.append(loop.step(t, 0.2, v))
+        t += DT
+    broke = us[39]
+    after = us[40:]
+    assert min(after) >= int(broke * loop.hold_f) - 1
+    assert all(a - b <= 20 * DT + 1 for a, b in zip(after, after[1:]))
