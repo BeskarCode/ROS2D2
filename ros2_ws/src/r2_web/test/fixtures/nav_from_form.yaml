@@ -12,7 +12,6 @@ turn_accel_deg: 20
 max_drive_power: 40
 max_turn_power: 30
 goal_tolerance: 0.25
-sensors_may_stop_earlier: true
 filter: true
 memory_s: 6.0
 on_blocked: turn

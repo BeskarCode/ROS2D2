@@ -61,13 +61,12 @@ export const GROUPS = [
   ['Sensors', 'fa-satellite-dish', [
     { key: 'filter', label: 'smooth the distance sensors', bool: true },
     { key: 'memory_s', label: 'remember what only the sensors saw', min: 0, max: 15, step: 0.5, unit: 's', help: 'things only a sonar or ToF saw are kept this long once beside R2 (0 = off)' },
-    { key: 'sensors_may_stop_earlier', label: "a sensor's own stop distance wins", bool: true },
   ]],
 ];
 
 export const FIELDS = GROUPS.flatMap(([, , f]) => f);
 export const ORDER = ['safety_radius', 'safety_cone_deg', 'half_width', 'slow_from', 'max_speed', 'max_turn_deg', 'accel', 'decel', 'brake_decel',
-  'turn_accel_deg', 'max_drive_power', 'max_turn_power', 'goal_tolerance', 'sensors_may_stop_earlier', 'filter', 'memory_s', 'on_blocked',
+  'turn_accel_deg', 'max_drive_power', 'max_turn_power', 'goal_tolerance', 'filter', 'memory_s', 'on_blocked',
   'allow_reverse', 'give_up_after', 'wait_max_s', 'reverse_max', 'reverse_speed', 'stuck_after_s', 'free_s', 'search_turn', 'search_free',
   'search_wide_deg', 'search_near', 'forward_stuck_s', 'recover_wait_s',
   'heading_switch_cost', 'sudden_wait_s', 'turn_room'];
