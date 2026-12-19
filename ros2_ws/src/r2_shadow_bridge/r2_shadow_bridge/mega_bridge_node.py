@@ -94,7 +94,8 @@ class MegaBridgeNode(Node):
         p("auto_max_units", 35)      # the most drive an automatic mode may use (the speed loop's ceiling)
         p("stop_sound", "S1:$11")    # played when the Pi stops a mode (blocked, runaway, impact): as it starts
         p("auto_max_turn_units", 40)  # the most turn an automatic mode may use (30 could not turn it in place)
-        p("auto_min_turn", 0.15)     # rad/s: the least turn R2 does steadily (a slower search turns at this)
+        p("auto_min_turn", 0.5)      # rad/s: the least turn in place (from standing R2 hardly moves slower)
+        p("auto_min_turn_driving", 0.1)  # rad/s: while driving, smaller corrections are dropped
         p("turn_units_per_radps", 30.0)
         p("max_linear", 0.4)         # m/s; the Mega has its own, harder limit
         p("max_angular", 0.6)        # rad/s
@@ -114,7 +115,7 @@ class MegaBridgeNode(Node):
         self.asked_mps = 0.0         # the navigation's last forward speed (m/s)
         self.loop = SpeedLoop(max_units=self.param("auto_max_units"))   # the navigation's speed, measured by the lidar
         self.turn_loop = SpeedLoop(max_units=self.param("auto_max_turn_units"), moving=0.05, up_per_s=20.0,
-                                   min_speed=self.param("auto_min_turn"))   # turn by the IMU's gyro
+                                   min_speed=0.0)   # turn by the IMU's gyro; turn_ask sets the least turn
         self.asked_w = 0.0
         self.gyro, self.gyro_t = 0.0, None
         self.loop_log_t = 0.0
@@ -526,7 +527,7 @@ class MegaBridgeNode(Node):
                     self.loop_said = None
             now = time.monotonic()
             w_want = turn_ask(want, self.asked_w if (fresh and self.auto_on) else 0.0,
-                              self.loop.min_speed, self.turn_loop.min_speed)
+                              self.loop.min_speed, self.param("auto_min_turn"), self.param("auto_min_turn_driving"))
             if w_want and (self.gyro_t is None or now - self.gyro_t > 0.3):
                 self._loop_log("no IMU turn rate (/imu/data): R2 does not turn")
                 turn = self.turn_loop.step(now, 0.0, 0.0)

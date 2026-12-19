@@ -171,12 +171,15 @@ class SpeedLoop:
         return int(round(sign * self.u))
 
 
-def turn_ask(v, w, v_min, w_min):
-    """The turn the turn loop is asked (rad/s). Turning in place (no drive, |v| < v_min) slower than R2
-    can turn: the least it turns, so a slow search still turns. A small correction while driving: none."""
-    if w == 0 or abs(w) >= w_min:
-        return w
-    return math.copysign(w_min, w) if abs(v) < v_min else 0.0
+def turn_ask(v, w, v_min, w_min, w_min_driving):
+    """The turn the turn loop is asked (rad/s). In place (|v| < v_min): at least w_min, the least R2
+    turns steadily from standing (2026-12-19 by hand: 0.5-1.3 rad/s; asked 0.15 it hardly moved).
+    Driving it turns easily: below w_min_driving none, else as asked."""
+    if w == 0:
+        return 0.0
+    if abs(v) < v_min:
+        return w if abs(w) >= w_min else math.copysign(w_min, w)
+    return w if abs(w) >= w_min_driving else 0.0
 
 
 class SpeedWatch:

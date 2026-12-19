@@ -397,7 +397,7 @@ def test_the_bridge_turns_by_the_imu_gyro():   # wiring, read as text
     from pathlib import Path
     src = Path(__file__).parents[1].joinpath("r2_shadow_bridge/mega_bridge_node.py").read_text(encoding="utf-8")
     assert '"/imu/data"' in src and "self.turn_loop.step(" in src and "turn_ask(" in src
-    assert 'p("auto_max_turn_units", 40)' in src and "no IMU turn rate" in src and "the other way" in src
+    assert 'p("auto_max_turn_units", 40)' in src and 'p("auto_min_turn", 0.5)' in src and 'p("auto_min_turn_driving", 0.1)' in src and "no IMU turn rate" in src and "the other way" in src
 
 
 def test_a_loop_that_gives_up_turns_the_mode_off_with_a_sound():   # wiring, read as text

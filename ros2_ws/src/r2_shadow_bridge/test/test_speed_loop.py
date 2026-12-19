@@ -170,11 +170,13 @@ from r2_shadow_bridge.protocol import turn_ask
 
 
 def test_turn_ask_turns_in_place_at_least_at_the_least_turn():
-    assert turn_ask(0.0, 0.08, 0.12, 0.15) == 0.15         # searching slowly in place: the least R2 turns
-    assert turn_ask(0.0, -0.08, 0.12, 0.15) == -0.15
-    assert turn_ask(0.2, 0.08, 0.12, 0.15) == 0.0          # a small correction while driving: none
-    assert turn_ask(0.2, 0.3, 0.12, 0.15) == 0.3
-    assert turn_ask(0.0, 0.0, 0.12, 0.15) == 0.0
+    # 2026-12-19 driving by hand: in place R2 turns at 0.5-1.3 rad/s; asked 0.15 it hardly moved.
+    # Rolling it turns easily at 0.2-0.6: small corrections while driving go through.
+    assert turn_ask(0.0, 0.08, 0.12, 0.5, 0.1) == 0.5         # searching slowly in place: the least R2 turns
+    assert turn_ask(0.0, -0.3, 0.12, 0.5, 0.1) == -0.5
+    assert turn_ask(0.2, 0.05, 0.12, 0.5, 0.1) == 0.0         # a tiny correction while driving: none
+    assert turn_ask(0.2, 0.2, 0.12, 0.5, 0.1) == 0.2          # a real one: as asked
+    assert turn_ask(0.0, 0.0, 0.12, 0.5, 0.1) == 0.0
 
 
 # fitted to the droid's log 2026-12-19 20:48: breaks away at ~26 units, then 20-23 units run it
