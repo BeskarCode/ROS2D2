@@ -147,10 +147,17 @@ export function sees(s, x, y, size = 0, heightTop = Infinity) {
   const dx = x - s.x, dy = y - s.y;
   const d = Math.max(0, Math.hypot(dx, dy) - size / 2);
   if (d > reach(s)) return null;
-  const half = s.fov_deg / 2 + (size ? deg(Math.atan2(size / 2, Math.max(d, 1e-3))) : 0);
-  if (Math.abs(norm(deg(Math.atan2(dy, dx)) - s.yaw_deg)) > half) return null;
-  for (let k = 0.15; k < 1; k += 0.05) {
-    if (Math.hypot(dx * k, dy * k) > 0.04 && inRobot(s.x + dx * k, s.y + dy * k)) return null;
+  const pad = size ? deg(Math.atan2(size / 2, Math.max(d, 1e-3))) : 0;
+  if (isLidar(s)) {
+    // the lidar: what it really sees (field of view minus blind sectors); R2's body in its way is
+    // what its blind sectors say, it often sits inside R2's outline (under the skirt)
+    const a = deg(Math.atan2(dy, dx));
+    if (!visibleArcs(s).some(({ start, width }) => (((a - start + pad) % 360) + 360) % 360 <= width + 2 * pad)) return null;
+  } else {
+    if (Math.abs(norm(deg(Math.atan2(dy, dx)) - s.yaw_deg)) > s.fov_deg / 2 + pad) return null;
+    for (let k = 0.15; k < 1; k += 0.05) {
+      if (Math.hypot(dx * k, dy * k) > 0.04 && inRobot(s.x + dx * k, s.y + dy * k)) return null;
+    }
   }
   if (heightTop !== Infinity) {
     const lowest = s.z - d * Math.tan(rad(s.pitch_deg + vHalf(s)));

@@ -294,3 +294,15 @@ test('visibleArcs: a blind sector in the middle splits the view in two', () => {
 test('visibleArcs: everything hidden leaves nothing', () => {
   assert.deepEqual(visibleArcs({ yaw_deg: 0, fov_deg: 90, blind_sectors: [[-60, 60]] }), []);
 });
+
+test('a lidar under R2 covers what it sees and nothing behind its blind sector (this droid, 2026-12-19)', () => {
+  // hanging upside down at the front, its 0 deg 93 deg left; R2 hides 12..162 of its mirrored view
+  const l = lidar({ x: 0.17, z: 0.24, yaw_deg: 93, fov_deg: 360, inverted: true, blind_sectors: [[-167, -7]] });
+  assert.notEqual(sees(l, 0.8, 0), null);        // ahead
+  assert.notEqual(sees(l, 0.4, 0.5), null);      // ahead left
+  assert.notEqual(sees(l, 0.4, -0.5), null);     // ahead right
+  assert.equal(sees(l, -0.6, 0), null);          // behind
+  assert.equal(sees(l, -0.4, 0.4), null);        // behind left
+  const c = coverage([l]);
+  assert.ok(c.gaps.every(([x]) => x < 0.17 + 0.05), 'no gaps ahead of the lidar');
+});
