@@ -14,7 +14,7 @@ import { piClock, rangesOf, stampOf } from './piclock.js';   // piClock.late: ho
 import { createSensorView3d } from './sensorview3d.js';
 import { OFF_COLOUR, isConnected, liveName, sensorBadge } from './picostate.js';
 import { LIDAR_MOTOR, LIDAR_POINTS, adjustBlocked, applyAutoAlign, proposalText, lastFrontInUse, lidarInfoText, lidarModes, lidarYamlValue, PALETTE, sensorColour } from './sensormath.js';
-import { CONNECTORS, PICO_GPIO, R2, TYPES, beamDefaults, connectorOf, connectorPins, coverage, freeConnector, defaultName, isLidar, nearestPoint, rayCounts, sensorHits, sees, sideText, uniqueName } from './sensormath.js';
+import { CONNECTORS, PICO_GPIO, R2, TYPES, beamDefaults, circleStop, connectorOf, connectorPins, coverage, freeConnector, defaultName, isLidar, nearestPoint, rayCounts, sensorHits, sees, sideText, stopText, uniqueName } from './sensormath.js';
 
 const OBJECTS = {
   none: { label: 'none', none: true },
@@ -366,7 +366,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
     fov_deg: (v) => `${Math.round(v)}°`,
     range_max: formatCm,
     z: formatCmHalf,
-    stop_distance: (v) => (v ? formatCm(v) : 'never'),
+    stop_distance: (v, s) => stopText(v, circleStop(s, safetyR), safetyR),
   };
   function pinSelect(s, pin, used) {
     const opts = PICO_GPIO.map((g) => `<option value="${g}"${s.pico[pin] === g ? ' selected' : ''}>GP${g}</option>`).join('');
@@ -435,7 +435,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
           ${slider(s, 'fov_deg', `<i class="fa-solid fa-eye"></i>${isLidar(s) ? 'not hidden by R2' : 'field of view'}`, T.fov[0], T.fov[1], 1, FMT.fov_deg)}
           ${slider(s, 'range_max', '<i class="fa-solid fa-ruler"></i>range', T.range[0], T.range[1], 0.05, FMT.range_max)}
           ${slider(s, 'z', '<i class="fa-solid fa-arrows-up-down"></i>height', 0.03, 1.0, 0.005, FMT.z)}
-          ${isLidar(s) ? '' : slider(s, 'stop_distance', '<i class="fa-solid fa-hand"></i>stop when closer', 0, Math.min(0.8, s.range_max - 0.01), 0.01, FMT.stop_distance)}
+          ${isLidar(s) ? '' : slider(s, 'stop_distance', '<span title="R2 stops for this sensor at the larger of its own distance and the safety circle; the lidar always uses the circle"><i class="fa-solid fa-hand"></i>stop when closer</span>', 0, Math.min(0.8, s.range_max - 0.01), 0.01, (v) => FMT.stop_distance(v, s))}
           ${isLidar(s) ? `<div class="row"><span class="lbl"><i class="fa-brands fa-usb"></i>port</span><span class="sub port"></span></div>
             ${lidarRows(s)}`
             : connectorRow(s, used)}
@@ -485,7 +485,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       el.querySelectorAll('input[type=range]').forEach((inp) => inp.addEventListener('input', () => {
         const k = inp.dataset.k;
         s[k] = r3(Number(inp.value) * Number(inp.dataset.scale));
-        inp.parentElement.querySelector('b').textContent = FMT[k](s[k]);
+        inp.parentElement.querySelector('b').textContent = FMT[k](s[k], s);
         const num = inp.parentElement.querySelector('input.num');
         if (num && document.activeElement !== num) num.value = inp.value;
         if (k === 'yaw_deg' || k === 'pitch_deg') {

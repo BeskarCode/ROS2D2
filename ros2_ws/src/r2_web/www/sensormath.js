@@ -87,6 +87,27 @@ export function inRobot(x, y) {
  */
 export const freeText = (r) => `${formatCm(r)} free`;
 
+/** Metres from the sensor, along its beam, to the navigation's safety circle (0 if the beam never
+ *  crosses it: the sensor is outside and looks away). The same sum as nav_core.to_circle. */
+export function circleStop(s, radius) {
+  const yaw = ((s.yaw_deg ?? 0) * Math.PI) / 180;
+  const pu = s.x * Math.cos(yaw) + s.y * Math.sin(yaw);
+  const pp = s.x * s.x + s.y * s.y;
+  return Math.max(0, -pu + Math.sqrt(Math.max(0, pu * pu - (pp - radius * radius))));
+}
+
+/** The sensor card's "stop when closer" text: R2 stops for a sensor at the larger of its own
+ *  distance and the safety circle (nav_core.stop_distances, 2026-12-19). radius 0 = the circle is
+ *  not known (api/nav failed): the old text, with no made-up circle. */
+export function stopText(stop, circle, radius) {
+  const own = stop ? formatCm(stop) : 'never';
+  if (!radius) return own;
+  if (!circle) return `${own} (its beam does not cross the circle)`;
+  if (stop > circle) return `${own} (the circle is at ${formatCm(circle)})`;
+  const at = `at the circle, ${formatCm(circle)}`;
+  return stop ? `${at} (its own ${own} is less)` : at;
+}
+
 export function freeRadius(points) {
   const n = nearestPoint(points);
   return n ? n.r : null;

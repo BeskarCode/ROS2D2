@@ -337,3 +337,21 @@ test('Navigation shows only the sensors in use: the ignored ones (enabled: false
   assert.deepEqual(Object.keys(inUseSensors(all)), ['lidar', 'sonar_front']);
   assert.deepEqual(inUseSensors(undefined), {});
 });
+
+import { circleStop, stopText } from '../www/sensormath.js';
+
+test('circleStop: where the safety circle falls along the beam, as nav_core.to_circle', () => {
+  near(circleStop({ x: 0.23, y: 0, yaw_deg: 0 }, 0.55), 0.32, 0.005);        // tof_front
+  near(circleStop({ x: 0.215, y: 0.11, yaw_deg: 15 }, 0.55), 0.3115, 0.005); // sonar_front_left
+  near(circleStop({ x: 0.3, y: 0, yaw_deg: 0 }, 0.2), 0);                     // already outside, looking away: never crosses it
+});
+
+test('stopText: the margin that really counts', () => {
+  assert.equal(stopText(0, 0.32, 0.55), 'at the circle, 32 cm');
+  assert.equal(stopText(0.05, 0.32, 0.55), 'at the circle, 32 cm (its own 5 cm is less)');
+  assert.equal(stopText(0.35, 0.3115, 0.55), '35 cm (the circle is at 31 cm)');
+  assert.equal(stopText(0.25, 0, 0.55), '25 cm (its beam does not cross the circle)');
+  assert.equal(stopText(0, 0, 0.55), 'never (its beam does not cross the circle)');
+  assert.equal(stopText(0.3, 0.32, 0), '30 cm');                              // circle unknown: old text
+  assert.equal(stopText(0, 0.32, 0), 'never');
+});
