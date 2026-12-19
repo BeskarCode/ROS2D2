@@ -333,7 +333,7 @@ class Bno085Node(Node):
         accel = self.mount.vec(s.accel)
         lin = self.stats.frame(now, pitch, roll, accel)
         if self.cfg["in_use"] and not self.simulate:
-            knock = self.impact.step(now, lin)
+            knock = self.impact.step(now, accel)       # gravity in: Impact compares with the last 0.5 s
             if knock is not None:
                 self.pub_impact.publish(Float32(data=float(knock)))
                 self.get_logger().warning(f"impact: {knock:.1f} m/s² sideways/ahead: R2 hit something")

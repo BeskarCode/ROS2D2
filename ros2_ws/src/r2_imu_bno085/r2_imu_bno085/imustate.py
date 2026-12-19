@@ -51,20 +51,34 @@ class Stats:
 
 
 class Impact:
-    """R2 hit something: a sudden acceleration ahead/back or sideways (without gravity) above
-    threshold m/s². Up and down does not count (a bump in the floor, R2 rocking on its feet). One
-    report per knock: hold_s after one, the knock ringing on is not another. threshold 0 = off."""
+    """R2 hit something: a sudden change of acceleration ahead/back or sideways above threshold m/s².
+    Measured against what R2 felt over the last BASE_S (an average that follows slow changes), not
+    with gravity taken away from the chip's angles: on this droid those and its accelerometer disagree
+    by ~20°, and gravity leaked 6.6 m/s² sideways standing still (2026-12-19). Up and down does not
+    count (a bump in the floor, R2 rocking on its feet). One report per knock: hold_s after one, the
+    knock ringing on is not another. threshold 0 = off. `a`: acceleration in R2's axes, gravity in."""
+
+    BASE_S = 0.5
 
     def __init__(self, threshold, hold_s=1.0):
         self.threshold, self.hold_s = threshold, hold_s
         self._last = None
+        self._base = None
+        self._t = None
 
-    def step(self, t, lin):
-        """The horizontal acceleration when this frame is a new impact, else None."""
-        if self.threshold <= 0:
+    def step(self, t, a):
+        """The horizontal change of acceleration when this frame is a new impact, else None."""
+        if self._base is None:
+            self._base, self._t = list(a[:2]), t
             return None
-        h = math.hypot(lin[0], lin[1])
-        if h < self.threshold or (self._last is not None and t - self._last < self.hold_s):
+        dx, dy = a[0] - self._base[0], a[1] - self._base[1]
+        k = min(1.0, max(0.0, t - self._t) / self.BASE_S)
+        self._t = t
+        h = math.hypot(dx, dy)
+        new = self.threshold > 0 and h >= self.threshold and (self._last is None or t - self._last >= self.hold_s)
+        self._base[0] += k * dx           # what R2 feels follows, a lasting change included
+        self._base[1] += k * dy
+        if not new:
             return None
         self._last = t
         return h

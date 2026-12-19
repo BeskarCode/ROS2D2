@@ -63,28 +63,73 @@ def test_sim_sample_yaw_wraps():
 from r2_imu_bno085.imustate import Impact
 
 
+STILL_TILTED = (0.3, 6.6, 7.0)     # standing still, with gravity leaking 6.6 m/s² sideways (2026-12-19)
+
+
+def _settle(imp, a, t0=0.0, s=2.0):
+    """Feed `a` at 100 Hz for s seconds: what R2 felt before the knock."""
+    t = t0
+    while t < t0 + s:
+        assert imp.step(t, a) is None
+        t += 0.01
+    return t
+
+
+def test_standing_still_tilted_is_no_impact():
+    # the chip's angles and its accelerometer disagree by ~20°: gravity leaks sideways, steadily
+    _settle(Impact(threshold=6.0), STILL_TILTED)
+
+
 def test_a_knock_sideways_or_ahead_is_an_impact():
     imp = Impact(threshold=6.0)
-    assert imp.step(0.00, (0.5, 0.2, 0.0)) is None          # driving: small
-    assert imp.step(0.01, (-7.0, 1.0, 0.0)) == pytest.approx((49 + 1) ** 0.5)   # hit ahead (it slows hard)
+    t = _settle(imp, (0.5, 0.2, 9.8))                                        # driving: small
+    assert imp.step(t, (-6.5, 1.2, 9.8)) == pytest.approx((7 ** 2 + 1) ** 0.5, abs=0.2)   # hit ahead
+
+
+def test_a_knock_while_tilted_still_counts():
+    imp = Impact(threshold=6.0)
+    t = _settle(imp, STILL_TILTED)
+    assert imp.step(t, (STILL_TILTED[0] + 7.0, STILL_TILTED[1], 7.0)) is not None
 
 
 def test_up_and_down_is_not_an_impact():
     # a bump in the floor or the droid rocking on its feet: vertical, not something in the way
-    assert Impact(threshold=6.0).step(0.0, (0.5, 0.5, 12.0)) is None
+    imp = Impact(threshold=6.0)
+    t = _settle(imp, (0.0, 0.0, 9.8))
+    assert imp.step(t, (0.5, 0.5, 22.0)) is None
 
 
 def test_one_impact_per_knock():
     imp = Impact(threshold=6.0, hold_s=1.0)
-    assert imp.step(0.00, (8.0, 0.0, 0.0)) is not None
-    assert imp.step(0.05, (9.0, 0.0, 0.0)) is None             # the same knock ringing on
-    assert imp.step(1.10, (8.0, 0.0, 0.0)) is not None
+    t = _settle(imp, (0.0, 0.0, 9.8))
+    assert imp.step(t, (8.0, 0.0, 9.8)) is not None
+    assert imp.step(t + 0.05, (9.0, 0.0, 9.8)) is None          # the same knock ringing on
+    t = _settle(imp, (0.0, 0.0, 9.8), t + 0.1, 1.5)
+    assert imp.step(t, (8.0, 0.0, 9.8)) is not None
+
+
+def test_a_slow_change_is_no_impact():
+    # driving onto a ramp: the tilt (and the gravity leak) changes over a second, not at once
+    imp = Impact(threshold=6.0)
+    t = _settle(imp, (0.0, 0.0, 9.8))
+    for i in range(100):
+        assert imp.step(t + i * 0.01, (0.07 * i, 0.0, 9.8)) is None
 
 
 def test_threshold_zero_switches_it_off():
-    assert Impact(threshold=0.0).step(0.0, (50.0, 0.0, 0.0)) is None
+    imp = Impact(threshold=0.0)
+    imp.step(0.0, (0.0, 0.0, 9.8))
+    assert imp.step(0.01, (50.0, 0.0, 9.8)) is None
 
 
 def test_stats_frame_gives_the_linear_acceleration():
     lin = Stats().frame(0.0, 0.0, 0.0, (3.0, 0.0, 9.80665))
     assert lin[0] == pytest.approx(3.0) and lin[2] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_a_change_that_stays_is_one_impact_not_one_a_second():
+    imp = Impact(threshold=6.0, hold_s=1.0)
+    t = _settle(imp, (0.0, 0.0, 9.8))
+    assert imp.step(t, (7.0, 0.0, 7.0)) is not None             # knocked onto a tilt, and stays there
+    hits = sum(imp.step(t + 0.01 * i, (7.0, 0.0, 7.0)) is not None for i in range(1, 500))
+    assert hits == 0
