@@ -54,8 +54,7 @@ test('every window opens through openPanel', () => {
   assert.match(src('system.js'), /openPanel\(\$\('dlg-cam'\)/);
   assert.match(src('system.js'), /openPanel\(\$\(b\.dataset\.dlg\)/);
   assert.match(src('system.js'), /openPanel\(\$\('dlg-pico'\)/);              // also while flashing
-  assert.match(src('navpage.js'), /openPanel\(\$\('settings'\)/);
-  assert.doesNotMatch(src('navpage.js'), /key === 'Escape' && \$\('settings'\)/);   // one Esc handler for all, in panel.js
+  assert.doesNotMatch(src('tab_motion.js'), /showModal\(|key === 'Escape'/);   // the nav settings are cards now; one Esc handler for all, in panel.js
 });
 
 test('panel.js places from the real header, also on resize, and shows a backdrop below the header only', () => {

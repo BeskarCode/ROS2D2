@@ -12,6 +12,10 @@ import { createSensorsTab } from './sensors.js';
 import { createSystemTab } from './system.js';
 import { createImuTab } from './imu.js';
 import { createModesTab } from './modes.js';
+import { createMotionTab } from './tab_motion.js';
+import { createSimTab } from './tab_sim.js';
+import { createModePick } from './modepick.js';
+import { setupRoute } from './viewlogic.js';
 import { showStream, stopStream } from './mjpeg.js';
 import { CAMERA_FPS, capFps } from './cammode.js';
 import { onSaveKey, toast } from './savekey.js';
@@ -272,6 +276,10 @@ const sensorsTab = createSensorsTab({ status, onDirty: (on) => (on ? unsaved.mar
 const systemTab = createSystemTab();
 const imuTab = createImuTab();
 const modesTab = createModesTab({ status, onDirty: (on) => (on ? unsaved.mark('modes') : unsaved.clear('modes')) });
+const motionTab = createMotionTab({ unsaved });
+const simTab = createSimTab();
+// the mode PS + L2 on the foot controller starts, which one is on, and Stop (modepick.js)
+createModePick($('modepick'), { log: (t) => status(t, '') });
 
 async function save(restart) {
   if (restart && !(await confirmDialog(CONFIRM.restart))) return;     // cancel saves nothing
@@ -345,36 +353,43 @@ function restartFailed() {
   status('ROS2D2 did not come back in 2 minutes: look at it on the Pi (journalctl -u r2d2).', 'bad');
 }
 
-// Tabs: Cameras, Sensors, IMU, Modes, System, and File (the text of whichever of Cameras, Sensors
-// and Modes was open last; IMU and System have no file: the IMU node keeps its own settings)
-let current = 'cameras';   // the tab on screen (Ctrl+S saves it)
-const TAB_IDS = [['tab-form', 'cameras'], ['tab-sensors', 'sensors'], ['tab-imu', 'imu'], ['tab-modes', 'modes'], ['tab-system', 'system'], ['tab-file', 'file']];
-function showTab(name) {
+// Tabs: Sensors (and the IMU), Cameras and dome, Motion, Modes and controllers, System, Advanced (File:
+// the text of whichever of Cameras, Sensors and Modes was open last; and the Simulator). Each name below
+// is one panel; a tab with two holds two of them (viewlogic.js: setup.html#sensors/imu ...).
+let current = 'cameras';   // the panel on screen (Ctrl+S saves it)
+const TAB_IDS = [['tab-sensors', 'sensors'], ['tab-form', 'cameras'], ['tab-motion', 'motion'], ['tab-modes', 'modes'], ['tab-system', 'system'], ['tab-advanced', 'file']];
+const TAB_OF = { sensors: 'tab-sensors', imu: 'tab-sensors', cameras: 'tab-form', dome: 'tab-form', motion: 'tab-motion', modes: 'tab-modes', system: 'tab-system', file: 'tab-advanced', sim: 'tab-advanced' };
+const HASH_OF = { sensors: 'sensors', imu: 'sensors/imu', cameras: 'cameras', dome: 'cameras/dome', motion: 'motion', modes: 'modes', system: 'system', file: 'advanced/file', sim: 'advanced/sim' };
+const PANEL_OF = { cameras: 'form' };
+const MANUAL_OF = { imu: 'sensors', dome: 'cameras', file: 'advanced', sim: 'advanced' };
+let dome = null;           // domecard.js, loaded the first time the Dome is opened
+function showTab(name, sub = null) {
   current = name;
   // the address says the tab: a reload, a shared link or Back opens this same one
-  if (location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
-  if (name !== 'file' && name !== 'system' && name !== 'imu') section = name;
-  $('form').hidden = name !== 'cameras';
-  $('sensors').hidden = name !== 'sensors';
-  $('imu').hidden = name !== 'imu';
-  $('modes').hidden = name !== 'modes';
-  $('file').hidden = name !== 'file';
-  $('system').hidden = name !== 'system';
-  $('save').hidden = name === 'system' || name === 'imu';
+  if (location.hash !== `#${HASH_OF[name]}`) history.replaceState(null, '', `#${HASH_OF[name]}`);
+  if (['cameras', 'sensors', 'modes'].includes(name)) section = name;
+  for (const n of Object.keys(TAB_OF)) $(PANEL_OF[n] || n).hidden = n !== name;
+  $('save').hidden = !['cameras', 'sensors', 'modes', 'file'].includes(name);
   $('restart').hidden = name !== 'cameras';
-  for (const [tab, id] of TAB_IDS) {
-    const on = id === name, btn = $(tab);
+  $('status').hidden = $('save').hidden;
+  for (const [tab] of TAB_IDS) {
+    const on = tab === TAB_OF[name], btn = $(tab);
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-selected', String(on));
     btn.tabIndex = on ? 0 : -1;       // one stop in the Tab order; the arrows move between tabs
   }
-  $('identify').hidden = name !== 'cameras';
+  document.querySelectorAll('.subseg button').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
   // the Manual button opens the part of the manual about this tab
-  $('manual').href = `https://github.com/BeskarCode/ROS2D2/blob/main/MANUAL.md#setup--${name}`;
+  $('manual').href = `https://github.com/BeskarCode/ROS2D2/blob/main/MANUAL.md#setup--${MANUAL_OF[name] || name}`;
   if (name === 'sensors') sensorsTab.show(); else sensorsTab.hide();
   if (name === 'modes') modesTab.show(); else modesTab.hide();
   if (name === 'system') systemTab.show(); else systemTab.hide();
   if (name === 'imu') imuTab.show(); else imuTab.hide();
+  if (name === 'motion') motionTab.show(sub); else motionTab.hide();
+  if (name === 'sim') simTab.show(); else simTab.hide();
+  if (name === 'dome') {
+    if (dome) dome.show(); else import('./domecard.js').then((m) => { dome = m; if (current === 'dome') m.show(); else m.hide(); });
+  } else if (dome) dome.hide();
   if (name !== 'file') return;
   if (section === 'sensors') {
     $('yaml').value = sensorsTab.fileText();
@@ -397,6 +412,8 @@ $('save').addEventListener('click', async () => {
 });
 // Ctrl+S: what Save would do, and the status line it leaves, in a message seen from anywhere
 onSaveKey(async () => {
+  if (current === 'motion') return motionTab.save();
+  if (current === 'dome' || current === 'sim') return { ok: null, text: 'Nothing to save here: these apply at once' };
   if (current === 'system') return { ok: null, text: 'Nothing to save here: the board settings save as you change them' };
   if (current === 'imu') return { ok: null, text: 'Nothing to save here: the IMU settings save as you change them' };
   if ($('save').disabled) return { ok: false, text: 'Cannot save now (an automatic mode or a restart is running)' };
@@ -407,15 +424,11 @@ onSaveKey(async () => {
   return { ok, text: text || (ok ? 'Saved' : 'Not saved') };
 });
 $('restart').addEventListener('click', () => save(true));
-$('tab-form').addEventListener('click', () => showTab('cameras'));
-$('tab-sensors').addEventListener('click', () => showTab('sensors'));
-$('tab-imu').addEventListener('click', () => showTab('imu'));
-$('tab-modes').addEventListener('click', () => showTab('modes'));
-$('tab-file').addEventListener('click', () => showTab('file'));
-$('tab-system').addEventListener('click', () => showTab('system'));
+for (const [tab, name] of TAB_IDS) $(tab).addEventListener('click', () => showTab(name));
+document.querySelectorAll('.subseg button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.go)));
 // Left/Right (and Home/End) move between the tabs, as in any tab list
-$('tab-form').parentElement.addEventListener('keydown', (e) => {
-  const at = TAB_IDS.findIndex(([, id]) => id === current);
+$('tab-sensors').parentElement.addEventListener('keydown', (e) => {
+  const at = TAB_IDS.findIndex(([tab]) => tab === TAB_OF[current]);
   const to = { ArrowRight: (at + 1) % TAB_IDS.length, ArrowLeft: (at + TAB_IDS.length - 1) % TAB_IDS.length, Home: 0, End: TAB_IDS.length - 1 }[e.key];
   if (to === undefined) return;
   e.preventDefault();
@@ -457,10 +470,16 @@ poll(async () => {
 connect(load);
 sensorsTab.load();   // from the web server: works without rosbridge
 modesTab.load();
-// setup.html#cameras, #sensors, #modes, #system or #file opens that tab (the status pills link here)
-const TABS = ['cameras', 'sensors', 'imu', 'modes', 'system', 'file'];
-const tabFromHash = () => { const t = location.hash.slice(1); if (TABS.includes(t) && t !== current) showTab(t); };
-tabFromHash();
+// setup.html#<tab>[/<section>] opens it (the header's icons link here; old addresses like #imu or #file too)
+function panelOf(hash) {
+  const { tab, section: sec } = setupRoute(hash);
+  if (tab === 'sensors') return [sec === 'imu' ? 'imu' : 'sensors'];
+  if (tab === 'cameras') return [sec === 'dome' ? 'dome' : 'cameras'];
+  if (tab === 'advanced') return [sec === 'sim' ? 'sim' : 'file'];
+  return [tab, sec];
+}
+const tabFromHash = () => { const [n, sub] = panelOf(location.hash); if (n !== current || sub) showTab(n, sub); };
+showTab(panelOf(location.hash)[0], panelOf(location.hash)[1]);
 addEventListener('hashchange', tabFromHash);
 
 // ---------- Come here's stare, rehearsed (/come/preview): under the picture of the camera it uses ----------

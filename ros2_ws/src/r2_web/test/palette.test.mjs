@@ -13,7 +13,7 @@ test('the state colours are the CSS tokens', () => {
 test('one source for the sensor colours', async () => {
   const { TYPES } = await import('../www/sensormath.js');
   for (const [t, c] of Object.entries(SENSOR_COLOURS)) assert.equal(TYPES[t].colour, c);
-  for (const f of ['navmap.js', 'navpage.js', 'navview3d.js', 'app.js', 'setup.js'])
+  for (const f of ['navmap.js', 'navreadings.js', 'navview3d.js', 'domecard.js', 'setup.js'])
     assert.match(src(f), /from '\.\/palette\.js'/, f);
   assert.doesNotMatch(src('navmap.js') + src('navview3d.js'), /'#f85149'|'#39c5cf'/);
 });

@@ -1,127 +1,18 @@
 <!doctype html>
 <!-- ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com) -->
+<!-- The Navigation page is gone (2026-12-20): watching R2 is in Live, its settings, the map and the
+     route in Setup -> Motion, the simulator in Setup -> Advanced. Old bookmarks land there. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ROS2D2 Navigation</title>
 <link rel="icon" type="image/png" href="favicon.png">
-<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-<script type="importmap">
-  { "imports": { "three": "./vendor/three.module.min.js" } }
+<script type="module">
+  import { legacyRedirect } from './viewlogic.js';
+  location.replace(legacyRedirect(location.pathname, location.hash) || './');
 </script>
-<link rel="stylesheet" href="console.css">
-<style>
-  html, body { height:100%; }
-  body { display:flex; flex-direction:column; overflow:hidden; }
-  main { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(300px,.75fr); gap:var(--gap); padding:var(--gap); }
-  @media (max-width:1100px) { body { overflow:auto; display:block; } main { grid-template-columns:1fr; } }
-  .card { display:flex; flex-direction:column; min-height:0; }
-  .card h2 { flex:none; }
-  #c-nav { overflow:auto; }
-  canvas#map { width:100%; height:auto; aspect-ratio:3 / 2; display:block; margin:0 auto; background:var(--canvas);
-               cursor:crosshair; flex:none; touch-action:none; }
-  #view3d { position:relative; width:100%; flex:1; min-height:240px; background:var(--canvas); }
-  #view3d canvas { display:block; width:100%; height:100%; }
-  #view3d .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); }
-  .hint { color:var(--muted); font-size: var(--fs-s); padding:4px 12px; }
-  .readings { padding:8px 12px; display:grid; gap:5px; flex:none; }
-  .late { margin:8px 12px 0; padding:6px 10px; border-radius:6px; background:rgba(248,81,73,.15); color:var(--red); font-weight:700; font-size: var(--fs); }
-  .rd.old .fill, .rd.old .raw { visibility:hidden; }
-  .rd { display:grid; grid-template-columns:130px 1fr 64px; gap:8px; align-items:center; font-size: var(--fs-s); }
-  .rd .n { color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .rd .n i { font-style:normal; font-size:10px; padding:0 5px; border-radius:6px; margin-left:4px; }
-  .rd .n i.sim { background:rgba(59,130,246,.18); color:var(--blue); } .rd .n i.real { background:rgba(63,185,80,.15); color:var(--green); }
-  .rd .track { position:relative; height:10px; background:var(--canvas); border-radius:5px; overflow:hidden; }
-  .rd .fill { position:absolute; inset:0 auto 0 0; border-radius:5px; }
-  .rd .stop { position:absolute; top:-2px; bottom:-2px; width:2px; background:var(--red); }
-  .rd .raw { position:absolute; top:0; bottom:0; width:2px; background:var(--text); opacity:.8; }
-  .rd b { text-align:right; font-variant-numeric:tabular-nums; }
-  .navstate { padding:8px 12px; border-top:1px solid var(--line); font-size: var(--fs); flex:none; }
-  .navstate .big { font-size:16px; font-weight:700; }
-  .navstate .sub { color:var(--muted); margin-top:4px; }
-  #log { padding:8px 12px; flex:1; min-height:80px; overflow:auto; background:var(--canvas); }   /* its lines: .mlog in console.css */
-  #settings { right:12px; left:auto; margin:0; height:fit-content; }   /* on the right; panel.js puts it under the header (its STOP stays clickable) */
-  #settings .st { margin:0 0 6px; color:var(--muted); font-size: var(--fs-s); }
-  #settings .st.warn { color: var(--amber); }
-  #settings .groups { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px 18px; }
-  #settings h4 { margin:6px 0 4px; font-size: var(--fs-s); color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
-  #settings .f { display:grid; grid-template-columns:150px 1fr 74px; gap:2px 8px; align-items:center; font-size: var(--fs-s); margin:8px 0; }
-  #settings .f label { color:var(--text); }
-  #settings .f.changed label { color:var(--amber); }
-  #settings .f input[type=range] { width:100%; accent-color:var(--blue); }
-  #settings .f b { font-variant-numeric:tabular-nums; text-align:right; font-weight:600; }
-  #settings .f .help { grid-column:1 / -1; color:var(--muted); font-size:12px; }
-  #settings .acts { display:flex; gap:8px; align-items:center; padding-top:10px; }
-  .rd { grid-template-columns:130px 1fr 64px auto; }
-  .rd .sw { padding:1px 6px; font-size: var(--fs-s); }
-  .rd .sw.off { color:var(--red); border-color:var(--red); }
-  h2.topline { border-top: 1px solid var(--line); }
-  .hint.flush { padding: 0; }
-  .hint.warn { color: var(--amber); }
-</style>
 </head>
 <body>
-<header data-page="nav"></header>
-<main id="main">
-  <section class="card" id="c-nav">
-    <h2><span><i class="fa-solid fa-route"></i>Navigation</span><span class="v" id="pose">–</span></h2>
-    <canvas id="map" width="900" height="600"></canvas>
-    <div class="hint" id="maphint">Click the floor to send R2 there.</div>
-    <div class="toolbar">
-      <button id="cancel" title="Forget the goal: R2 stops heading there"><i class="fa-solid fa-xmark"></i>Cancel goal</button>
-      <span class="simonly"><button id="stickbtn" title="Simulated touch of the foot stick: the controller takes over"><i class="fa-solid fa-gamepad"></i>Take control</button></span>
-      <span class="simonly"><button id="reset" title="Put the simulated room back as it was"><i class="fa-solid fa-rotate-left"></i>Reset room</button>
-      <button id="addpost" title="Add a chair leg (4 cm) to the simulated room: drag it where you want"><i class="fa-solid fa-chair"></i>chair leg</button><button id="addbox" title="Add a box to the simulated room: drag it where you want"><i class="fa-solid fa-box"></i>box</button>
-      <button id="addperson" title="A person wearing the colour, for Follow a colour"><i class="fa-solid fa-person"></i>person</button><button id="shirt" disabled title="The selected obstacle wears the colour (or stops wearing it)"><i class="fa-solid fa-shirt"></i>shirt</button>
-      <button id="addlow" title="Add a low box (10 cm, under the lidar's plane) to the simulated room"><i class="fa-solid fa-box-open"></i>low box</button><button id="del" disabled title="Delete the selected object from the simulated room"><i class="fa-solid fa-trash"></i>delete</button></span>
-      <label class="chk"><input type="checkbox" id="rays" checked><i class="fa-solid fa-wifi"></i>sensor beams</label>
-      <label class="chk"><input type="checkbox" id="trail" checked><i class="fa-solid fa-shoe-prints"></i>trail</label>
-    </div>
-    <div class="toolbar" id="modepick"></div>
-    <div class="toolbar" id="simbar">
-      <span class="simonly"><label class="chk" title="Load a room: R2 goes back to its start"><i class="fa-solid fa-house"></i><select id="room"></select></label></span>
-    </div>
-    <div class="toolbar">
-      <button id="open-settings" title="How R2 drives, avoids things and patrols: every setting, with its explanation"><i class="fa-solid fa-sliders"></i>Settings</button>
-      <span class="badge warn" id="unsaved" hidden>Unsaved changes</span>
-    </div>
-    <h2 class="topline"><span><i class="fa-solid fa-map"></i>Map</span><span class="v" id="mapslam">–</span></h2>
-    <div class="toolbar">
-      <button id="map-on" title="Start a new map: slam_toolbox maps while R2 drives round (ROS2D2 restarts)"><i class="fa-solid fa-map"></i>Map</button>
-      <button id="map-save" title="Keep this map, its route and where it started under a name"><i class="fa-solid fa-floppy-disk"></i>Save as…</button>
-      <label class="chk" title="Localize R2 on a saved map (ROS2D2 restarts)"><i class="fa-solid fa-location-dot"></i><select id="map-loc" aria-label="Localize in a saved map"><option value="">Localize in ▾</option></select></label>
-      <button id="map-off" title="No map: R2 navigates in odometry only (ROS2D2 restarts)"><i class="fa-solid fa-power-off"></i>Map off</button>
-    </div>
-    <div class="toolbar">
-      <span class="seg" title="What a click on the floor does"><button id="click-goal" class="on" title="A click sends R2 there (on the map while it is localized)"><i class="fa-solid fa-location-crosshairs"></i>Goal</button><button id="click-route" title="A click adds a point to the patrol route on the map"><i class="fa-solid fa-route"></i>Route point</button></span>
-      <button id="clearroute" title="Forget the patrol route"><i class="fa-solid fa-eraser"></i>Clear route</button>
-      <span class="hint flush" id="routeinfo"></span>
-    </div>
-    <div class="hint" id="mapstatus">map: no data</div>
-    <div class="hint" id="maptier"></div>
-    <div class="hint warn" id="maprefusal" hidden></div>
-    <dialog class="r2modal" id="settings" aria-labelledby="settings-title">
-      <h3><i class="fa-solid fa-sliders"></i><span id="settings-title">Navigation settings</span><button type="button" class="r2modal-x" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></h3>
-      <div class="body"></div>
-    </dialog>
-  </section>
-
-  <section class="card" id="c-3d">
-    <h2><span><i class="fa-solid fa-cube"></i>R2 in 3D</span><span class="v">lidar point cloud + sensor cones</span></h2>
-    <div id="view3d"><div class="msg">3D view</div></div>
-    <div class="toolbar" id="bar3d"></div>
-  </section>
-
-  <section class="card" id="c-tele">
-    <h2><span><i class="fa-solid fa-satellite-dish"></i>Telemetry</span><span class="v" id="hz">–</span></h2>
-    <div class="late" id="late" hidden></div>
-    <div class="readings" id="readings"></div>
-    <div class="navstate" id="navstate"></div>
-    <h2 class="topline"><span><i class="fa-solid fa-microchip"></i>Mega</span><span class="v" id="megahint">–</span></h2>
-    <div class="mlog" id="log"></div>
-  </section>
-</main>
-<script type="module" src="navpage.js"></script>
+<p>Navigation is now in <a href="./">Live</a> (watching R2) and in <a href="setup.html#motion">Setup → Motion</a> (its settings, the map and the route).</p>
 </body>
 </html>

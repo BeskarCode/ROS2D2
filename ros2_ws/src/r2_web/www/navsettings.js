@@ -3,6 +3,17 @@
 // settings shown on the page, by group, and nav.yaml written back as text.
 // Keys, ranges and defaults are r2_nav/nav_core.py's (DEFAULTS, RANGES).
 
+/** Setup -> Motion: what each group shows at once (basic: what is changed while setting R2 up or after a
+ *  test); the rest is folded under "Advanced (n)". Design 2026-12-19 7.5, by the groups as they are. */
+export const BASIC = {
+  'Safety circle': ['safety_radius', 'slow_from'],
+  Speed: ['max_speed', 'max_turn_deg', 'accel'],
+  'Blocked (Go to a point, Patrol)': ['on_blocked', 'allow_reverse'],
+  'Go forward': ['turn_room', 'search_turn'],
+  'Patrol and Free roam': ['wander.max_speed', 'wander.radius'],
+  Sensors: ['filter'],
+};
+
 export const GROUPS = [
   ['Safety circle', 'fa-circle-exclamation', [
     { key: 'safety_radius', label: 'safety circle', min: 0.4, max: 1.5, step: 0.01, unit: 'm', help: 'cm from the body centre: R2 keeps things ahead outside it (at least 40 cm: half the body is 36 cm)' },

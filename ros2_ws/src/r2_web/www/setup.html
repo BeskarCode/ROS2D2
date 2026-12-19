@@ -423,22 +423,97 @@
   .grid6 { display: grid; gap: 6px; }
   .bg-green { background: var(--green); } .bg-red { background: var(--red); } .bg-blue { background: var(--blue); }
   .c-green { color: var(--green); } .c-red { color: var(--red); } .c-blue { color: var(--blue); }
+
+  /* sub-sections of a tab (Sensors · IMU, Cameras · Dome, File · Simulator) */
+  .subseg { margin-right: 8px; }
+  .modepick-row { padding: 0 0 12px; }
+  /* Cameras and dome -> Dome: the Console's cards that were (pictures, the 3D dome) */
+  .domegrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); }
+  @media (max-width: 1000px) { .domegrid { grid-template-columns: 1fr; } }
+  .domegrid .card { display: flex; flex-direction: column; }
+  .dcams { display: flex; gap: 4px; background: var(--black); }
+  .camtile { position: relative; flex: 1; min-width: 0; aspect-ratio: 4 / 3; }
+  .camtile img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .camtile .num { position: absolute; top: 8px; left: 8px; width: 30px; height: 30px; border-radius: 50%; background: rgba(13,17,23,.75);
+                  border: 2px solid var(--text); color: var(--text); font: 700 16px/26px system-ui, sans-serif; text-align: center; transition: all .25s; }
+  .camtile.identify .num { width: 120px; height: 120px; font-size: 72px; line-height: 116px; top: calc(50% - 60px); left: calc(50% - 60px); background: rgba(59,130,246,.85); }
+  .camtile .aim { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--s-sonar); box-shadow: 0 0 6px var(--s-sonar); display: none; pointer-events: none; }
+  .camtile .aim span { position: absolute; top: 6px; left: 6px; font-size: var(--fs-s); color: var(--s-sonar); white-space: nowrap; }
+  .camtile .offline { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(13,17,23,.8); color: var(--red); font: 700 14px system-ui, sans-serif; letter-spacing: 2px; }
+  .camtile.off .offline { display: flex; }
+  .camtile .nocam { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: var(--fs-s); }
+  .domegrid .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line); }
+  .domegrid label { color: var(--muted); font-size: var(--fs-s); display: flex; align-items: center; gap: 6px; }
+  .viewwrap { position: relative; min-height: 380px; }
+  #d-view3d { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .barlabels { display: flex; justify-content: space-between; padding: 0 14px 10px; font-size: var(--fs-s); color: var(--muted); }
+  #d-tune { position: absolute; bottom: 22px; right: 8px; display: none; flex-direction: column; gap: 4px; background: rgba(13,17,23,.85); border: 1px solid var(--line);
+            border-radius: 6px; padding: 8px 10px; font-size: var(--fs-s); color: var(--muted); z-index: var(--z-raised); }
+  #d-tune code { color: var(--text); user-select: all; }
+  .trow { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .trow span { display: flex; align-items: center; gap: 6px; }
+  .trow button { width: 34px; height: 30px; padding: 0; font-size: 18px; line-height: 1; }
+  .trow b { min-width: 58px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
+  #d-loading { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: var(--muted); font-size: var(--fs); pointer-events: none; }
+  #d-credit { position: absolute; left: 10px; right: 10px; bottom: 6px; font-size: 10px; color: var(--muted); }
+  #d-credit a { color: var(--muted); }
+  /* Setup's one card layout (configshell.js): the list on the left, the card on the right */
+  .cfg { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--gap); align-items: start; }
+  @media (max-width: 800px) { .cfg { grid-template-columns: 1fr; } }
+  .cfglist { display: grid; gap: 2px; }
+  .cfgitem { display: flex; gap: 8px; align-items: center; text-align: left; justify-content: flex-start; background: transparent; border-color: transparent; }
+  .cfgitem.on { background: var(--panel); border-color: var(--line); color: var(--text); }
+  .cfgitem.dirty span::after { content: ' ●'; color: var(--amber); }
+  .cfgcard { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+  .cfgcard h3 { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; font-size: 16px; }
+  .cfghelp { margin-left: auto; background: transparent; border: none; color: var(--muted); padding: 2px 6px; }
+  .cfgsum { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-s); }
+  .cfgadv { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+  .cfgadv > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-s); padding: 4px 0; }
+  .cfgbar { display: flex; gap: 8px; align-items: center; justify-content: flex-end; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+  .cfgcard .f { display: grid; grid-template-columns: 180px 1fr 80px; gap: 2px 8px; align-items: center; font-size: var(--fs-s); margin: 8px 0; }
+  .cfgcard .f.changed label { color: var(--amber); }
+  .cfgcard .f input[type=range] { width: 100%; accent-color: var(--blue); }
+  .cfgcard .f b { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
+  .cfgcard .f .help { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+  .cfgcard canvas { width: 100%; max-width: 900px; height: auto; aspect-ratio: 3 / 2; display: block; background: var(--canvas); cursor: crosshair; touch-action: none; }
+  .cfgcard .hint { color: var(--muted); font-size: var(--fs-s); padding: 4px 0; }
+  .cfgcard .hint.warn { color: var(--amber); }
+  .hint.flush { padding: 0; }
+  /* Advanced -> Simulator */
+  .simgrid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: var(--gap); }
+  @media (max-width: 1000px) { .simgrid { grid-template-columns: 1fr; } }
+  #sim-map { width: 100%; height: auto; aspect-ratio: 3 / 2; display: block; background: var(--canvas); cursor: crosshair; touch-action: none; }
+  #adv-sim .hint { color: var(--muted); font-size: var(--fs-s); padding: 4px 0; }
+  .readings { display: grid; gap: 5px; }
+  .rd { display: grid; grid-template-columns: 130px 1fr 110px auto; gap: 8px; align-items: center; font-size: var(--fs-s); }
+  .rd.old .fill, .rd.old .raw { visibility: hidden; }
+  .rd .n { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rd .n i { font-style: normal; font-size: 10px; padding: 0 5px; border-radius: 6px; margin-left: 4px; }
+  .rd .n i.sim { background: rgba(59,130,246,.18); color: var(--blue); } .rd .n i.real { background: rgba(63,185,80,.15); color: var(--green); }
+  .rd .track { position: relative; height: 10px; background: var(--canvas); border-radius: 5px; overflow: hidden; }
+  .rd .fill { position: absolute; inset: 0 auto 0 0; border-radius: 5px; }
+  .rd .stop { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--red); }
+  .rd .raw { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: .8; }
+  .rd b { text-align: right; font-variant-numeric: tabular-nums; }
+  .rd .sw { padding: 1px 6px; font-size: var(--fs-s); }
+  .rd .sw.off { color: var(--red); border-color: var(--red); }
 </style>
 </head>
 <body>
 <header data-page="setup"></header>
 <main>
   <div class="tabs" role="tablist" aria-label="Setup sections">
-    <button id="tab-form" class="on" role="tab" aria-controls="form" aria-selected="true" title="Cameras: which cameras R2 uses, their order, size, turn and where they point"><i class="fa-solid fa-video"></i>Cameras</button>
-    <button id="tab-sensors" role="tab" aria-controls="sensors" aria-selected="false" title="Sensors: where each sensor sits, what it covers, the lidar's settings, and ignoring a sensor"><i class="fa-solid fa-satellite-dish"></i>Sensors</button>
-    <button id="tab-imu" role="tab" aria-controls="imu" aria-selected="false" title="IMU: the BNO085's settings, levelling and what it measures live"><i class="fa-solid fa-compass"></i>IMU</button>
-    <button id="tab-modes" role="tab" aria-controls="modes" aria-selected="false" title="Modes: the controller buttons that start each automatic mode and its settings"><i class="fa-solid fa-gamepad"></i>Modes</button>
-    <button id="tab-system" role="tab" aria-controls="system" aria-selected="false" title="System: the Pi and the Pico board, their versions, telemetry, board settings and firmware"><i class="fa-solid fa-gauge-high"></i>System</button>
-    <button id="tab-file" role="tab" aria-controls="file" aria-selected="false" title="File: the settings file as text, to read or edit by hand"><i class="fa-solid fa-file-code"></i>File</button>
+    <button id="tab-sensors" role="tab" aria-controls="sensors" aria-selected="false" title="Sensors: where each sensor sits, what it covers, the lidar's settings, ignoring a sensor, and the IMU"><i class="fa-solid fa-satellite-dish"></i>Sensors</button>
+    <button id="tab-form" class="on" role="tab" aria-controls="form" aria-selected="true" title="Cameras and dome: which cameras R2 uses, their order, size, turn and where they point; the dome, face tracking and faces"><i class="fa-solid fa-video"></i>Cameras and dome</button>
+    <button id="tab-motion" role="tab" aria-controls="motion" aria-selected="false" title="Motion: how R2 drives, avoids things and patrols, and the map and the patrol route"><i class="fa-solid fa-route"></i>Motion</button>
+    <button id="tab-modes" role="tab" aria-controls="modes" aria-selected="false" title="Modes and controllers: the mode PS + L2 starts, the controller buttons that start each automatic mode and its settings"><i class="fa-solid fa-gamepad"></i>Modes and controllers</button>
+    <button id="tab-system" role="tab" aria-controls="system" aria-selected="false" title="System: the Pi and the Pico board, their versions, telemetry, board settings and firmware, and the Mega's log"><i class="fa-solid fa-gauge-high"></i>System</button>
+    <button id="tab-advanced" role="tab" aria-controls="file" aria-selected="false" title="Advanced: the settings file as text, and the simulator"><i class="fa-solid fa-ellipsis"></i>Advanced</button>
   </div>
 
   <section id="form" role="tabpanel" aria-labelledby="tab-form">
-    <div class="tabtools"><button id="identify" title="Show each camera's number on its own picture, to know which is which"><i class="fa-solid fa-hashtag"></i>Identify</button>
+    <div class="tabtools"><span class="seg subseg"><button data-go="cameras" title="The cameras: order, size, turn, where they point"><i class="fa-solid fa-video"></i>Cameras</button><button data-go="dome" title="The dome: its 3D model, face tracking, faces"><i class="fa-solid fa-robot"></i>Dome</button></span><button id="identify" title="Show each camera's number on its own picture, to know which is which"><i class="fa-solid fa-hashtag"></i>Identify</button>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">Every camera plugged into the Pi is listed. Numbers go left to right, like monitors:
       press <b>Identify</b> and cover a camera with your hand to see which picture goes dark.
       Direction and field of view apply at once; turning a camera on or off, or renumbering, needs
@@ -456,6 +531,7 @@
   </section>
 
   <section id="sensors" role="tabpanel" aria-labelledby="tab-sensors" hidden>
+    <div class="tabtools"><span class="seg subseg"><button data-go="sensors" title="The distance sensors and the lidar"><i class="fa-solid fa-satellite-dish"></i>Sensors</button><button data-go="imu" title="The IMU (BNO085)"><i class="fa-solid fa-compass"></i>IMU</button></span></div>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">R2 seen from above, front up, to scale (rings every 50 cm). Drag a sensor on the map to move it;
       click it in the list to set where it points, how wide it sees and how far. <b>Red dots</b> are places near R2
       that no sensor covers. Pick a <b>test object</b> (top right) and drag it: the sensors that would see it light up,
@@ -505,8 +581,8 @@
     </div>
   </section>
 
-  <section id="imu" role="tabpanel" aria-labelledby="tab-imu" hidden>
-    <div class="tabtools">
+  <section id="imu" role="tabpanel" aria-labelledby="tab-sensors" hidden>
+    <div class="tabtools"><span class="seg subseg"><button data-go="sensors" title="The distance sensors and the lidar"><i class="fa-solid fa-satellite-dish"></i>Sensors</button><button data-go="imu" title="The IMU (BNO085)"><i class="fa-solid fa-compass"></i>IMU</button></span>
     <label class="systog" title="Read the IMU live (only while on and this tab is open)">
       <input type="checkbox" id="imu-telemetry"><i class="fa-solid fa-chart-line"></i>Telemetry
       <span class="knob"></span><span class="state"></span></label>
@@ -585,6 +661,7 @@
   </section>
 
   <section id="modes" role="tabpanel" aria-labelledby="tab-modes" hidden>
+    <div class="controls modepick-row" id="modepick"></div>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">Each mode starts with a combination on the controller; pressing it again switches the mode off.
       A combination given to a mode <b>no longer plays its MarcDuino action</b>. Dome PS + L2 is face tracking and cannot be
       given to a mode. For <b>Come here</b>, stare at the dome camera until R2 turns and comes to you; its settings are in its card. For <b>Follow a colour</b>, wear something of a clear colour, click on it in the picture and check
@@ -742,10 +819,101 @@
     </dialog>
   </section>
 
-  <section id="file" role="tabpanel" aria-labelledby="tab-file" hidden>
+  <section id="file" role="tabpanel" aria-labelledby="tab-advanced" hidden>
+    <div class="tabtools"><span class="seg subseg"><button data-go="file" title="The settings file as text"><i class="fa-solid fa-file-code"></i>File</button><button data-go="sim" title="The simulated room (only while ROS2D2 runs the simulator)"><i class="fa-solid fa-flask"></i>Simulator</button></span></div>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">The settings of the last tab as text: <code id="filename"></code>. You can also edit this file by hand on the Pi;
       both ways edit the same file.</p></details>
     <textarea id="yaml" spellcheck="false"></textarea>
+  </section>
+
+  <section id="dome" role="tabpanel" aria-labelledby="tab-form" hidden>
+    <div class="tabtools"><span class="seg subseg"><button data-go="cameras" title="The cameras: order, size, turn, where they point"><i class="fa-solid fa-video"></i>Cameras</button><button data-go="dome" title="The dome: its 3D model, face tracking, faces"><i class="fa-solid fa-robot"></i>Dome</button></span></div>
+    <div class="domegrid">
+    <section class="card">
+      <h2><span><i class="fa-solid fa-video"></i>Cameras</span><span id="d-fps">– fps</span></h2>
+      <div class="dcams" id="d-cams"></div>
+      <div class="controls">
+        <label title="Pixelate the faces in every picture (remembered in this browser, put back after a restart)"><input type="checkbox" id="d-pixelate"> <i class="fa-solid fa-user-secret"></i>pixelate faces</label>
+        <label title="The detector's picture with the face boxes, even with nothing using the faces (this browser; Live too)"><input type="checkbox" id="d-showfaces"> <i class="fa-regular fa-square"></i>show faces</label>
+        <button id="d-identify" title="Show each camera's number on its own picture, to know which is which"><i class="fa-solid fa-hashtag"></i>Identify</button>
+      </div>
+      <div class="stats cells">
+        <div class="stat"><div class="l"><i class="fa-solid fa-face-smile"></i> Faces</div><div class="v" id="d-faces">–</div></div>
+        <div class="stat"><div class="l"><i class="fa-solid fa-star-half-stroke"></i> Best score</div><div class="v" id="d-score">–</div></div>
+        <div class="stat"><div class="l"><i class="fa-solid fa-location-crosshairs"></i> Face position</div><div class="v" id="d-facex">–</div></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2><span><i class="fa-solid fa-robot"></i>Dome <select id="d-model" aria-label="3D model"></select></span><span id="d-angle">0°</span></h2>
+      <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works: how the angle is estimated</summary><div>The dome has no position sensor: the angle is estimated from the speed commands.
+        Time a full turn at speed 80 and set °/s to 360 ÷ seconds.<br>
+        Simulate: the real camera does not move, so the faces are shifted by the estimated angle
+        as if it had turned with the dome. The yellow line shows where the virtual dome looks.</div></details>
+      <div class="viewwrap">
+        <canvas id="d-view3d"></canvas>
+        <div id="d-loading">loading model…</div>
+        <div id="d-credit"></div>
+        <div id="d-tune">
+          <div class="trow" data-k="split" data-step="0.002" data-dec="3">dome cut height <span><button title="Less"><i class="fa-solid fa-minus"></i></button><b id="d-v-split"></b><button title="More"><i class="fa-solid fa-plus"></i></button></span></div>
+          <div class="trow" data-k="pitch" data-step="0.2" data-dec="1">tilt front/back <span><button title="Less"><i class="fa-solid fa-minus"></i></button><b id="d-v-pitch"></b>°<button title="More"><i class="fa-solid fa-plus"></i></button></span></div>
+          <div class="trow" data-k="roll" data-step="0.2" data-dec="1">tilt left/right <span><button title="Less"><i class="fa-solid fa-minus"></i></button><b id="d-v-roll"></b>°<button title="More"><i class="fa-solid fa-plus"></i></button></span></div>
+          <div class="trow" data-k="turn" data-step="15" data-dec="0">preview turn <span><button title="Less"><i class="fa-solid fa-minus"></i></button><b id="d-v-turn"></b>°<button title="More"><i class="fa-solid fa-plus"></i></button></span></div>
+          <label><input type="checkbox" id="d-t-plane" checked> show the cut</label>
+          <label><input type="checkbox" id="d-t-hide"> hide the dome</label>
+          <span><button id="d-t-undo" title="Ctrl+Z"><i class="fa-solid fa-rotate-left"></i>Undo</button> <button id="d-t-reset"><i class="fa-solid fa-arrows-rotate"></i>Reset</button></span>
+          <span>values: <code id="d-t-out"></code></span>
+        </div>
+      </div>
+      <div class="speedbar"><div class="fill" id="d-speedfill"></div><div class="mid"></div></div>
+      <div class="barlabels"><span>◀ left</span><span id="d-speed">speed 0</span><span>right ▶</span></div>
+      <div class="controls">
+        <button id="d-track" title="Turn the dome's face tracking on or off: the dome turns to look at the nearest face"><i class="fa-solid fa-crosshairs"></i>Track: ?</button>
+        <button id="d-zero" title="Turn the dome back to face the front"><i class="fa-solid fa-arrow-rotate-left"></i>Dome to front</button>
+        <label><i class="fa-solid fa-gauge"></i>°/s at speed 80 <input type="number" id="d-rate" min="1" max="720" step="5"></label>
+        <label><input type="checkbox" id="d-simulate"> <i class="fa-solid fa-flask"></i>simulate (no Mega)</label>
+        <label><input type="checkbox" id="d-showfov" checked> <i class="fa-solid fa-eye"></i>camera view</label>
+      </div>
+    </section>
+    </div>
+  </section>
+
+  <section id="motion" role="tabpanel" aria-labelledby="tab-motion" hidden>
+    <div class="cfg"><nav class="cfglist" aria-label="Motion settings"></nav><div class="cfgside"></div></div>
+  </section>
+
+  <section id="sim" role="tabpanel" aria-labelledby="tab-advanced" hidden>
+    <div class="tabtools"><span class="seg subseg"><button data-go="file" title="The settings file as text"><i class="fa-solid fa-file-code"></i>File</button><button data-go="sim" title="The simulated room (only while ROS2D2 runs the simulator)"><i class="fa-solid fa-flask"></i>Simulator</button></span></div>
+    <div id="adv-sim">
+      <p class="status warn" id="sim-off"><i class="fa-solid fa-flask"></i>The simulator is not running: switch ROS2D2 to the simulation in Setup → System (real or sim), and its room shows here.</p>
+      <div class="simgrid" id="sim-on" hidden>
+        <div>
+          <canvas id="sim-map" width="900" height="600" aria-label="The simulated room: drag an obstacle, click the floor to send R2 there"></canvas>
+          <div class="hint">Click the floor to send R2 there. Drag an obstacle to move it; click it and press Delete (or right-click it) to remove it.</div>
+        </div>
+        <div class="grid8">
+          <div class="toolbar">
+            <label class="chk" title="Load a room: R2 goes back to its start"><i class="fa-solid fa-house"></i><select id="sim-room" aria-label="Room"></select></label>
+            <button id="sim-reset" title="Put the simulated room back as it was"><i class="fa-solid fa-rotate-left"></i>Reset room</button>
+            <button id="sim-cancel" title="Forget the goal: R2 stops heading there"><i class="fa-solid fa-xmark"></i>Cancel goal</button>
+          </div>
+          <div class="toolbar">
+            <button id="sim-post" title="Add a chair leg (4 cm) to the room: drag it where you want"><i class="fa-solid fa-chair"></i>chair leg</button>
+            <button id="sim-box" title="Add a box to the room"><i class="fa-solid fa-box"></i>box</button>
+            <button id="sim-person" title="A person wearing the colour, for Follow a colour"><i class="fa-solid fa-person"></i>person</button>
+            <button id="sim-low" title="Add a low box (10 cm, under the lidar's plane)"><i class="fa-solid fa-box-open"></i>low box</button>
+            <button id="sim-shirt" title="The selected one wears (or stops wearing) the colour Follow a colour looks for"><i class="fa-solid fa-shirt"></i>colour</button>
+            <button id="sim-del" title="Take the selected one out of the room (or press Delete)"><i class="fa-solid fa-trash-can"></i>remove</button>
+          </div>
+          <div class="toolbar">
+            <button id="sim-stick" title="Simulated touch of the foot stick: the controller takes over"><i class="fa-solid fa-gamepad"></i>Take control</button>
+            <button id="sim-press" title="The simulated controller's PS + L2: starts or stops the mode picked in Modes and controllers"><i class="fa-solid fa-gamepad"></i>PS + L2</button>
+            <label class="chk"><input type="checkbox" id="sim-rays" checked><i class="fa-solid fa-wifi"></i>sensor beams</label>
+            <label class="chk"><input type="checkbox" id="sim-trail" checked><i class="fa-solid fa-shoe-prints"></i>trail</label>
+          </div>
+          <div class="readings" id="sim-readings"></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <div class="savebar">

@@ -7,10 +7,10 @@ import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8');
 const section = (html, id) => { const a = html.indexOf(`<section id="${id}"`); return html.slice(a, html.indexOf('</section>', a)); };
 
-test('the IMU tab sits between Sensors and Modes, with an icon', () => {
+test('the IMU is a part of the Sensors tab, with its icon (Sensors · IMU)', () => {
   const h = read('setup.html');
-  assert.ok(h.indexOf('id="tab-sensors"') < h.indexOf('id="tab-imu"') && h.indexOf('id="tab-imu"') < h.indexOf('id="tab-modes"'));
-  assert.match(h, /id="tab-imu"[^>]*title="[^"]+"><i class="fa-solid fa-compass"><\/i>IMU/);
+  assert.match(h, /<section id="imu" role="tabpanel" aria-labelledby="tab-sensors"/);
+  assert.match(h, /data-go="imu" title="[^"]+"><i class="fa-solid fa-compass"><\/i>IMU/);
 });
 
 test('the tab uses the shared pieces', () => {
@@ -21,7 +21,7 @@ test('the tab uses the shared pieces', () => {
 
 test('setup.js knows the imu tab', () => {
   const j = read('setup.js');
-  assert.match(j, /TABS = \[[^\]]*'imu'/);
+  assert.match(j, /TAB_OF = \{[^}]*imu: 'tab-sensors'/);
   assert.ok(j.includes('imuTab.show()') && j.includes('imuTab.hide()'));
 });
 

@@ -1,18 +1,22 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-// ROS2D2 web console: talks to ROS through the page's shared rosbridge socket (rosbridge.js).
-import { $ } from './dom.js';
+// Setup -> Cameras and dome: the dome card that was on the Console (the cameras' pictures, the 3D dome
+// turning with the estimated angle, its cut and tilt, face tracking, Dome to front, °/s, simulate) and
+// Pixelate / Show faces. Loaded when the tab opens (setup.js); hide() lets every topic go, show() asks again.
 import { setStatus } from './statusbar.js';
-import './remote.js';
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { onSaveKey } from './savekey.js';
 import { RoomEnvironment } from './vendor/environments/RoomEnvironment.js';
 import { MODELS, loadModel } from './models.js';
 import { applyPixelRatio, renderSettings } from './hardware.js';
 import { easeDome } from './domeanim.js';
-import { createModePick } from './modepick.js';
 import { CAMERA_COLOURS, hexNumber } from './palette.js';
-import { advertise, call, connect, publish, setParam, subscribe, unsubscribe } from './rosbridge.js';
+import { advertise, call, connect, publish, scope, setParam, unsubscribe } from './rosbridge.js';
+
+// its own ids (d-...): setup.html has a #cams, an #identify and a #view3d of its own
+// (its own $, the one exception to dom.js: every id here starts with d-)
+const $ = (id) => document.getElementById('d-' + id);
+const bus = scope('dome');
+const subscribe = bus.subscribe;
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
 import { INFO_THROTTLE_MS, tileOffline, fpsText, tileTopic } from './camtile.js';
 
@@ -112,13 +116,31 @@ $('identify').addEventListener('click', () => {
 // rosbridge.js asks for them again after a reconnect and lets them go while the page is hidden.
 let trackOn = null;
 
-subscribe('/dome/speed_cmd', 'std_msgs/msg/Int16', onSpeed);
-subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => setTrack(m.data));
-subscribe('/mega/tx', 'std_msgs/msg/String', onTx);
-subscribe('/mega/log', 'std_msgs/msg/String', (m) => { if ($('megarx').checked) addLine(m.data, 'rx'); });
-subscribe('/mega/connected', 'std_msgs/msg/Bool', onConnected);
-subscribe('/dome/angle_estimate', 'std_msgs/msg/Float32', (m) => { angleDeg = m.data; });
-subscribe('/r2/mode', 'std_msgs/msg/String', (m) => showMode(m.data));
+function follow() {
+  subscribe('/dome/speed_cmd', 'std_msgs/msg/Int16', onSpeed);
+  subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => setTrack(m.data));
+  subscribe('/mega/connected', 'std_msgs/msg/Bool', onConnected);
+  subscribe('/dome/angle_estimate', 'std_msgs/msg/Float32', (m) => { angleDeg = m.data; });
+  subscribe('/r2/mode', 'std_msgs/msg/String', (m) => showMode(m.data));
+}
+follow();
+let running = true;
+
+/** The tab left the screen: every topic and picture let go, nothing drawn. */
+export function hide() {
+  if (!running) return;
+  running = false;
+  bus.unsubscribeAll();
+  for (const c of cams) { stopStream(c.tile.querySelector('img')); c.topic = null; }
+}
+/** The tab is back: the topics asked for again, the cameras read again (their pictures reopen). */
+export function show() {
+  if (running) return;
+  running = true;
+  needsRender = true;
+  follow();
+  readParams();
+}
 
 // On every (re)connection: advertise what this page publishes, and read the tracker's settings
 function onRosOpen() {
@@ -267,59 +289,13 @@ $('track').addEventListener('click', () => {
   setTrack(next);
 });
 
-// ---------- Mega: what is sent and what it answers ----------
+// ---------- Mega: connected or not (the Track button); its log is on Live and in Setup -> System ----------
 let megaConnected = null;     // null = no bridge running (simulation)
-let paused = false;
-const MAX_LINES = 300;
-
 function onConnected(m) {
   megaConnected = m.data;
-  $('megastate').textContent = m.data ? 'connected' : 'not connected';
   $('track').title = m.data ? 'Turn on with PS + L2 on the dome Nav; here you can only stop it' : '';
 }
-
-function onTx(m) {
-  if (m.data.startsWith('(not sent) ')) addLine(m.data.slice(11), 'unsent');
-  else addLine(m.data, 'tx');
-}
-
-// Like tail -f: the newest line at the bottom, and the log follows it while you are at the bottom;
-// scroll up to read and it stays where you are until you go back down.
-function addLine(text, cls) {
-  if (paused) return;
-  const log = $('megalog');
-  const follow = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
-  const last = log.lastElementChild;
-  // 15 identical ROS:DOME: lines a second: group repeats on one line with a counter
-  if (last && last.dataset.text === text && last.dataset.cls === cls) {
-    const n = Number(last.dataset.n) + 1;
-    last.dataset.n = n;
-    last.querySelector('.n').textContent = '×' + n;
-    last.querySelector('.t').textContent = clock();
-  } else {
-    const div = document.createElement('div');
-    div.className = cls;
-    div.dataset.text = text; div.dataset.cls = cls; div.dataset.n = 1;
-    div.innerHTML = '<span class="t"></span><span class="x"></span><span class="n"></span>';
-    div.querySelector('.t').textContent = clock();
-    div.querySelector('.x').textContent = text;
-    log.append(div);
-    while (log.childElementCount > MAX_LINES) log.firstElementChild.remove();
-  }
-  if (follow) log.scrollTop = log.scrollHeight;
-}
-
-function clock() {
-  const d = new Date();
-  return d.toLocaleTimeString('en-GB') + '.' + String(d.getMilliseconds()).padStart(3, '0').slice(0, 1);
-}
-
-$('megapause').addEventListener('click', () => {
-  paused = !paused;
-  $('megapause').innerHTML = paused ? '<i class="fa-solid fa-play"></i>Resume' : '<i class="fa-solid fa-pause"></i>Pause';
-  $('megapause').classList.toggle('on', paused);
-});
-$('megaclear').addEventListener('click', () => { $('megalog').textContent = ''; });
+const addLine = () => {};
 
 // ---------- dome speed and angle (estimated by the tracker node) ----------
 let angleDeg = 0;
@@ -557,6 +533,7 @@ function placeAim() {
 let shown = 0;
 let angleShown = null;
 function frame() {
+  if (!running) { requestAnimationFrame(frame); return; }
   // + = right. Ease towards the latest estimate: it arrives ~15 times a second
   const eased = easeDome(shown, angleDeg);
   if (eased.shown !== shown) needsRender = true;   // includes the last snap to the target
@@ -582,9 +559,3 @@ function frame() {
 }
 requestAnimationFrame(frame);
 connect(onRosOpen);
-
-// ---------- the mode PS + L2 starts, and Stop (modepick.js is shared with Navigation; same socket) ----------
-createModePick($('modepick'), { log: (t) => addLine(t, 'info') });
-
-// Ctrl+S: this page keeps nothing to save (its settings apply at once); say so instead of the browser's dialog
-onSaveKey(async () => ({ ok: null, text: 'Nothing to save on this page: its settings apply at once' }));

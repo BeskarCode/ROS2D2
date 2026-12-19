@@ -65,12 +65,12 @@ test('mapToCanvas: a cell of the grid on the canvas, through the map -> odom tra
 });
 test('a route holds at most 50 points', () => assert.equal(ROUTE_MAX, 50));
 test('the map panel talks through rosbridge.js only', () => {
-  const src = ['navpage.js', 'navmap.js', 'maplogic.js'].map((f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8')).join('\n');
+  const src = ['navdata.js', 'tab_motion.js', 'navmap.js', 'maplogic.js'].map((f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8')).join('\n');
   assert.doesNotMatch(src, /new WebSocket|:9090/);
 });
-test('the page: /map every 5 s, map goals, the route and the slam switch behind its confirmation', () => {
-  const src = readFileSync(new URL('../www/navpage.js', import.meta.url), 'utf8');
-  assert.match(src, /subscribe\('\/map', 'nav_msgs\/msg\/OccupancyGrid', \(m\) => \{[\s\S]*?\n\}, 5000\);/);
+test('Live and Setup -> Motion: /map every 5 s, map goals, the route and the slam switch behind its confirmation', () => {
+  const src = ['navdata.js', 'tab_motion.js'].map((f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8')).join('\n');
+  assert.match(src, /subscribe\('\/map', 'nav_msgs\/msg\/OccupancyGrid', \(m\) => \{[\s\S]*?\n  \}, 5000\);/);
   assert.match(src, /frame_id: frame/);
   assert.match(src, /publish\('\/nav\/route', 'std_msgs\/msg\/String'/);
   assert.match(src, /publish\('\/map_nav\/cmd', 'std_msgs\/msg\/String'/);

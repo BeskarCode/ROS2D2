@@ -13,7 +13,7 @@ export const src = (file) => readFileSync(new URL(file, WWW), 'utf8');
 
 const HEX_OK = ['palette.js', 'imusphere.js', 'label3d.js', 'navview3d.js', 'sensorview3d.js', 'navmap.js', 'sensormap.js'];
 // allowed `style="` count per file: values computed at run time (a position, a width, a colour), which no class can hold
-const STYLE_OK = { 'boardview.js': 36, 'navpage.js': 1, 'navreadings.js': 1, 'sensors.js': 1, 'system.js': 2 };
+const STYLE_OK = { 'boardview.js': 36, 'navreadings.js': 1, 'sensors.js': 1, 'system.js': 2 };
 const HEX_RE = /(?<![&\w#])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![\w-])/g;
 // a quoted `#abc` is an id when it is an href/for/aria-* value or the argument of querySelector and the like
 const ID_BEFORE_QUOTE = /(?:\b(?:href|for|data-target|aria-[\w-]+)\s*=\s*|\b(?:querySelector(?:All)?|closest|matches|getElementById)\(\s*|url\(\s*)$/;
@@ -106,7 +106,7 @@ test('the hidden attribute beats every component display rule', () => {
   assert.match(src('console.css'), /^\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/m);
 });
 test('no static pills left in the pages', () => {
-  for (const f of ['index.html', 'nav.html']) assert.doesNotMatch(src(f), /id="(conn|status|modepill|picopill|automode|navpill|megapill|simpill)"/);
+  for (const f of ['index.html']) assert.doesNotMatch(src(f), /id="(conn|status|modepill|picopill|automode|navpill|megapill|simpill)"/);
   assert.doesNotMatch(src('setup.html'), /id="picopill"/);          // its id="status" is the save line, not a pill
 });
 test('every page leaves its header to statusbar.js', () => {

@@ -15,15 +15,15 @@ test('the four confirmations', () => {
 test('the pages ask before acting', () => {
   const src = (f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8');
   assert.match(src('setup.js'), /confirmDialog\(CONFIRM\.restart\)/);
-  assert.match(src('navpage.js'), /confirmDialog\(CONFIRM\.navDefaults\)/);
-  assert.match(src('navpage.js'), /confirmDialog\(CONFIRM\.resetRoom\)/);
-  assert.match(src('navpage.js'), /confirmDialog\(CONFIRM\.slam\)/);
+  assert.match(src('tab_motion.js'), /confirmDialog\(CONFIRM\.navDefaults\)/);
+  assert.match(src('tab_sim.js'), /confirmDialog\(CONFIRM\.resetRoom\)/);
+  assert.match(src('tab_motion.js'), /confirmDialog\(CONFIRM\.slam\)/);
   assert.match(src('setup.js'), /Saved, but not restarted: /);
 });
 
 test('Navigation: the map draws only the sensors in use, the list keeps the ignored ones marked', () => {
   const src = (f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8');
-  assert.match(src('navpage.js'), /sensors: inUseSensors\(P\.sensors\)/);
-  assert.match(src('navpage.js'), /sensorHits\(inUseSensors\(P\.sensors\)/);
-  assert.match(src('navpage.js'), /s\.enabled === false \? 'ignored'/);
+  assert.match(src('navdata.js'), /sensors: inUseSensors\(P\.sensors\)/);
+  assert.match(src('navdata.js'), /sensorHits\(inUseSensors\(P\.sensors\)/);
+  assert.match(src('navreadings.js'), /s\.enabled === false \? 'ignored'/);
 });

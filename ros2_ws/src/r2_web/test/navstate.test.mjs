@@ -23,9 +23,9 @@ test('no free distance: the line leaves it out; unknown or missing state', () =>
   assert.equal(u.why, '');
 });
 
-test('the settings window is not modal: it opens under the real header (panel.js), the header STOP stays clickable', async () => {
+test('the navigation settings are cards in Setup -> Motion, no modal window: the header STOP stays clickable', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../www/navpage.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../www/tab_motion.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /showModal\(/);
-  assert.match(src, /openPanel\(\$\('settings'\)/);
+  assert.match(src, /renderCard\(/);
 });

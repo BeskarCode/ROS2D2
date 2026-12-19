@@ -1,0 +1,294 @@
+// ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+// Setup -> Motion: how R2 drives, avoids things and patrols (nav.yaml), one card per group with the
+// basics shown and the rest under "Advanced (n)", applied live to the navigator as you move a slider
+// and kept with Save; and "Map and route": slam_toolbox's map (new, save, localize in, off), a goal by
+// a click on the floor and the patrol route on the map. (It was the Navigation page's Settings window
+// and Map panel, navpage.js, 2026-12-20.)
+import { getJson, poll, postJson } from './api.js';
+import { call, publish } from './rosbridge.js';
+import { formatCm, fromUi, toUi, uiScale } from './units.js';
+import { BASIC, FIELDS, GROUPS, changedKeys, getK, liveOrder, liveParam, setK, toNavYaml } from './navsettings.js';
+import { splitBasic } from './configlogic.js';
+import { renderCard, renderList } from './configshell.js';
+import { createNavMap } from './navmap.js';
+import { P, frameState, loadFiles, mapNavNow, mapTfNow, onNav, start, stop } from './navdata.js';
+import { confirmDialog, promptDialog } from './dialog.js';
+import { CONFIRM } from './confirms.js';
+import { toast } from './savekey.js';
+import { onHardware } from './hardware.js';
+import { ROUTE_MAX, mapActions, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
+
+const HELP = {
+  'Safety circle': 'R2 keeps everything ahead outside the safety circle and slows down as things come near it. A sensor\'s own stop distance can only stop it earlier, never later.',
+  Speed: 'How fast R2 drives and turns, and how gently it speeds up and slows down (it weighs about 40 kg).',
+  'Blocked (Go to a point, Patrol)': 'What R2 does when something blocks its way to a point: wait, back up, or give up.',
+  'Go forward': 'Go forward drives straight on; when blocked it searches for the freest way, only where a sensor looks.',
+  'Patrol and Free roam': 'Patrol and Free roam: how far from the start, how often it turns or pauses, and greeting people.',
+  Sensors: 'How the distance sensors are filtered and how long R2 remembers something it saw.',
+};
+const MAP_ID = 'map';
+
+export function createMotionTab({ unsaved, log = () => {} }) {
+  const root = document.getElementById('motion');
+  const list = root.querySelector('.cfglist'), side = root.querySelector('.cfgside');
+  let selected = 'Safety circle', shown = false, built = false;
+  const cards = new Map();      // id -> { root, setUnsaved, refresh }
+
+  // ---------- settings: applied live, Save keeps them ----------
+  // the wander settings are doubles on the ROS side (a pair: a double array)
+  const isInt = (k) => !k.startsWith('wander.') && Number.isInteger(P.navDefaults[k]) && FIELDS.find((f) => f.key === k)?.step >= 1;
+  function paramValue(k, v) {
+    if (typeof v === 'boolean') return { type: 1, bool_value: v };
+    if (typeof v === 'string') return { type: 4, string_value: v };
+    if (Array.isArray(v)) return { type: 8, double_array_value: v.map(Number) };
+    return isInt(k) ? { type: 2, integer_value: Math.round(v) } : { type: 3, double_value: v };
+  }
+  // a field's key -> the parameter it sets, on the navigator and (Patrol and Free roam) on the wander node too
+  async function applyLive(key) {
+    const { name, value } = liveParam(P.nav, key);
+    const nodes = name.startsWith('wander.') ? ['/navigator', '/wander'] : ['/navigator'];
+    for (const n of nodes) {
+      const r = await call(`${n}/set_parameters`, 'rcl_interfaces/srv/SetParameters', { parameters: [{ name, value: paramValue(name, value) }] });
+      const res = r && r.results && r.results[0];
+      if (res && !res.successful) toast(`${name}: ${res.reason}`, 'warn', 6000);
+    }
+  }
+  function fmt(f, v) {
+    if (f.bool) return v ? 'on' : 'off';
+    if (f.options) return v;
+    return `${Math.round(toUi(f, v) * 100) / 100} ${uiScale(f.unit).unit || ''}`.trim();
+  }
+  const changedHere = new Set();      // keys moved since the last save
+  function field(f) {
+    const row = document.createElement('div');
+    row.className = 'f';
+    row.dataset.k = f.key;
+    const id = `nav-${f.key}`;
+    const ctl = f.bool ? `<input type="checkbox" id="${id}" data-k="${f.key}">`
+      : f.options ? `<select id="${id}" data-k="${f.key}">${f.options.map((o) => `<option>${o}</option>`).join('')}</select>`
+      : `<input type="range" id="${id}" data-k="${f.key}" min="${toUi(f, f.min)}" max="${toUi(f, f.max)}" step="${toUi(f, f.step)}">`;
+    row.innerHTML = `<label for="${id}"></label>${ctl}<b></b><small class="help"></small>`;
+    row.querySelector('label').textContent = f.label;
+    row.querySelector('.help').textContent = f.help || '';
+    const inp = row.querySelector('[data-k]');
+    const show = () => { row.querySelector('b').textContent = fmt(f, getK(P.nav, f.key)); };
+    const load = () => { if (f.bool) inp.checked = !!getK(P.nav, f.key); else inp.value = f.options ? getK(P.nav, f.key) : toUi(f, getK(P.nav, f.key)); show(); };
+    load();
+    inp.addEventListener(f.bool || f.options ? 'change' : 'input', () => {
+      setK(P.nav, f.key, f.bool ? inp.checked : f.options ? inp.value : fromUi(f, Number(inp.value)));
+      changedHere.add(f.key);
+      unsaved.mark('motion');
+      show(); marks();
+    });
+    inp.addEventListener('change', () => applyLive(f.key));
+    row.load = load;
+    return row;
+  }
+  function marks() {
+    const ch = changedKeys(P.nav, P.navDefaults);
+    root.querySelectorAll('.f').forEach((el) => el.classList.toggle('changed', ch.includes(el.dataset.k)));
+    for (const c of cards.values()) c.setUnsaved(c.keys ? c.keys.filter((k) => changedHere.has(k)).length : 0);
+    for (const b of list.querySelectorAll('.cfgitem')) {
+      const g = GROUPS.find(([t]) => t === b.dataset.id);
+      b.classList.toggle('dirty', !!g && g[2].some((f) => changedHere.has(f.key)));
+    }
+  }
+  async function saveNav() {
+    if (!P.nav || !Object.keys(P.nav).length) return { ok: null, text: 'The nav settings have not loaded yet' };
+    const r = await postJson('api/nav', { yaml: toNavYaml(P.nav) });
+    if (r.ok) { unsaved.clear('motion'); changedHere.clear(); P.navSaved = true; log(`· settings saved: ${r.data.file}`); }
+    marks();
+    return r.ok ? { ok: true, text: `Nav settings saved in ${r.data.file}` } : { ok: false, text: r.error };
+  }
+  async function defaults(keys) {
+    if (!(await confirmDialog(CONFIRM.navDefaults))) return;
+    const order = liveOrder(P.nav, P.navDefaults).filter((k) => keys.includes(k));   // no step in between breaks the body-width checks
+    for (const k of keys) { setK(P.nav, k, getK(P.navDefaults, k)); changedHere.add(k); }
+    unsaved.mark('motion');
+    for (const el of root.querySelectorAll('.f')) if (keys.includes(el.dataset.k)) el.load();
+    marks();
+    for (const k of order) await applyLive(k);          // one at a time, in that order
+  }
+  const saveAction = { onClick: async () => { const r = await saveNav(); toast(r.text, r.ok ? 'ok' : r.ok === null ? 'warn' : 'bad'); }, title: 'Keep the navigation settings in ~/.config/ros2d2/nav.yaml' };
+
+  function groupCard([title, ic, fields]) {
+    const { basic, advanced } = splitBasic(fields, BASIC[title] || []);
+    const c = renderCard({ title, icon: ic, help: HELP[title], summary: P.navError ? `nav.yaml: ${P.navError}` : null,
+      basic: basic.map(field), advanced: advanced.map(field),
+      actions: { defaults: { onClick: () => defaults(fields.map((f) => f.key)), title: 'This group back to the package\'s defaults (applied now; Save to keep it)' }, save: saveAction } });
+    c.keys = fields.map((f) => f.key);
+    return c;
+  }
+
+  // ---------- Map and route ----------
+  let mapView = null;
+  const MP = { slam: null, slamPending: null, slamError: '', hw: null, clickRoute: false };
+  const $m = (id) => root.querySelector(`#${id}`);
+  function mapCard() {
+    const tools = document.createElement('div');
+    tools.innerHTML = `
+      <canvas id="mo-map" width="900" height="600" aria-label="R2 from above: click the floor to send it there"></canvas>
+      <div class="hint" id="mo-hint">Click the floor to send R2 there (on the map while R2 is localized, otherwise in the odometry frame).</div>
+      <div class="toolbar">
+        <span class="seg" title="What a click on the floor does"><button id="mo-click-goal" class="on" title="A click sends R2 there"><i class="fa-solid fa-location-crosshairs"></i>Goal</button><button id="mo-click-route" title="A click adds a point to the patrol route (R2 localized on the map)"><i class="fa-solid fa-route"></i>Route point</button></span>
+        <button id="mo-cancel" title="Forget the goal: R2 stops heading there"><i class="fa-solid fa-xmark"></i>Cancel goal</button>
+        <button id="mo-clearroute" title="Forget the patrol route"><i class="fa-solid fa-eraser"></i>Clear route</button>
+        <span class="hint flush" id="mo-routeinfo"></span>
+      </div>
+      <div class="toolbar">
+        <button id="mo-map-on" title="Start a new map: slam_toolbox maps while R2 drives round (ROS2D2 restarts)"><i class="fa-solid fa-map"></i>New map</button>
+        <button id="mo-map-save" title="Keep this map, its route and where it started under a name"><i class="fa-solid fa-floppy-disk"></i>Save map as…</button>
+        <label class="chk" title="Localize R2 on a saved map (ROS2D2 restarts)"><i class="fa-solid fa-location-dot"></i><select id="mo-map-loc" aria-label="Localize in a saved map"></select></label>
+        <button id="mo-map-off" title="No map: R2 navigates in odometry only (ROS2D2 restarts)"><i class="fa-solid fa-power-off"></i>Map off</button>
+        <span class="hint flush" id="mo-mapslam">–</span>
+      </div>
+      <div class="hint" id="mo-mapstatus">map: no data</div>
+      <div class="hint" id="mo-maptier"></div>
+      <div class="hint warn" id="mo-maprefusal" hidden></div>`;
+    const c = renderCard({ title: 'Map and route', icon: 'fa-map', summary: 'slam_toolbox\'s map, a goal by a click on the floor, and the patrol route on the map.',
+      help: 'New map: R2 maps while you drive it round. Save it under a name; later, Localize in it and R2 knows where it is: a click sends it there on the map, and Route point builds the patrol route Patrol follows. New map, Localize and Map off restart ROS2D2.',
+      basic: [tools] });
+    return c;
+  }
+  function wireMap() {
+    mapView = createNavMap($m('mo-map'), { onGoal: onFloor, onSelect() {}, onMove() {}, onRemove() {} });
+    $m('mo-click-goal').onclick = () => setClick(false);
+    $m('mo-click-route').onclick = () => setClick(true);
+    $m('mo-cancel').onclick = () => { publish('/nav/cancel', 'std_msgs/msg/Empty', {}); log('· goal cancelled'); toast('Goal cancelled', 'ok'); };
+    $m('mo-clearroute').onclick = () => { P.route = []; sendRoute(); log('· patrol route cleared'); };
+    $m('mo-map-on').onclick = () => switchSlam('mapping');
+    $m('mo-map-off').onclick = () => switchSlam('off');
+    $m('mo-map-loc').onchange = () => { const name = $m('mo-map-loc').value; $m('mo-map-loc').value = ''; if (name) switchSlam('localize', name); };
+    $m('mo-map-save').onclick = async () => {
+      const name = await promptDialog({ title: 'Save the map as', icon: 'fa-floppy-disk', ok: 'Save', max: 32,
+        value: (slamNow(mapNavNow()) || {}).map || '', lines: ['Lower-case letters, digits, _ and -, up to 32. The route and where the map started are saved with it.'] });
+      if (!name) return;
+      publish('/map_nav/cmd', 'std_msgs/msg/String', { data: JSON.stringify({ op: 'save', name }) });
+      toast(`Saving the map as ${name}`, 'ok');
+    };
+    showRoute();
+  }
+  // a click is in odom (the canvas); while R2 is localized the goal goes on the map (map_nav plans it)
+  function sendGoal(x, y) {
+    const st = mapNavNow(), tf = mapTfNow(), frame = st && st.loc === 'ok' && tf ? 'map' : 'odom';
+    const [gx, gy] = frame === 'map' ? odomToMap(tf, x, y) : [x, y];
+    publish('/nav/goal', 'geometry_msgs/msg/PoseStamped',
+      { header: { frame_id: frame }, pose: { position: { x: gx, y: gy, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } });
+    toast(`Goal x ${formatCm(gx)}, y ${formatCm(gy)} (${frame})`, 'ok');
+  }
+  function onFloor(x, y) {
+    if (!MP.clickRoute) return sendGoal(x, y);
+    const tf = mapTfNow();
+    if (!mapActions(mapNavNow(), slamNow(mapNavNow())).canRoute || !tf) return toast('Route points need R2 localized on the map', 'warn');
+    if (P.route.length >= ROUTE_MAX) return toast(`A route holds at most ${ROUTE_MAX} points`, 'warn');
+    P.route = [...P.route, odomToMap(tf, x, y)];
+    sendRoute();
+  }
+  function setClick(route) {
+    MP.clickRoute = route;
+    $m('mo-click-goal').classList.toggle('on', !route);
+    $m('mo-click-route').classList.toggle('on', route);
+  }
+  // latched, like map_nav's own copy: the navigator and map_nav take it even if they start later
+  function sendRoute() {
+    P.routeAt = performance.now();
+    publish('/nav/route', 'std_msgs/msg/String', { data: routeCommand(P.route) }, { latch: true });
+    showRoute();
+  }
+  function showRoute() {
+    const n = P.route.length, box = $m('mo-routeinfo');
+    if (box) box.textContent = n ? `patrol route: ${n} point${n > 1 ? 's' : ''}` : 'no patrol route';
+  }
+  // what runs now: map_nav's own slam and map while it talks (api/system/slam says what R2D2_ARGS asks for)
+  function slamNow(st) { return st && typeof st.slam === 'string' ? { ...(MP.slam || {}), slam: st.slam, map: st.map || '' } : MP.slam; }
+  const SWITCH_MAX_MS = 120000;
+  function switchDone(st) {
+    const p = MP.slamPending;
+    if (!p) return true;
+    const ran = st ? st.slam === p.slam && (p.slam !== 'localize' || st.map === p.map) : p.slam === 'off' && MP.slam && MP.slam.slam === 'off';
+    if (ran || performance.now() - p.at > SWITCH_MAX_MS) MP.slamPending = null;
+    return !MP.slamPending;
+  }
+  function showMap() {
+    if (!mapView) return;
+    const st = mapNavNow(), sl = slamNow(st), a = mapActions(st, sl), slam = sl && sl.slam, idle = switchDone(st), p = MP.slamPending;
+    $m('mo-mapslam').textContent = !idle ? `switching to ${p.slam}${p.map ? ` ${p.map}` : ''}…` : !sl ? '–' : slam === 'localize' ? `localize in ${sl.map}` : slam;
+    $m('mo-map-on').disabled = !idle || !a.canMap;
+    $m('mo-map-save').disabled = !a.canSave;
+    $m('mo-map-loc').disabled = !idle || !a.canLocalize;
+    $m('mo-map-off').disabled = !idle || !sl || slam === 'off';
+    $m('mo-click-route').disabled = !a.canRoute && !MP.clickRoute;
+    $m('mo-mapstatus').textContent = st ? statusLine(st) : slam === 'off' ? 'map off: R2 navigates in odometry only' : statusLine(null);
+    $m('mo-maptier').textContent = tierLine(st, MP.hw);
+    const refusal = st && st.refusal;
+    $m('mo-maprefusal').hidden = !refusal;
+    $m('mo-maprefusal').textContent = refusal || '';
+    const sel = $m('mo-map-loc'), maps = (MP.slam && MP.slam.maps) || [];
+    if (sel.dataset.maps !== maps.join('\n') || !sel.options.length) {
+      sel.dataset.maps = maps.join('\n');
+      sel.replaceChildren(new Option(maps.length ? 'Localize in ▾' : 'Localize in ▾ (no saved map)', ''), ...maps.map((n) => new Option(n, n)));
+    }
+  }
+  async function loadSlam() {
+    if (!shown || selected !== MAP_ID) return;
+    const r = await getJson('api/system/slam');
+    if (r.data && typeof r.data.slam === 'string') MP.slam = r.data;
+    const err = (r.data && typeof r.data.error === 'string' && r.data.error) || '';
+    if (err && err !== MP.slamError) { toast(`Map switch failed: ${err}`, 'bad', 10000); MP.slamPending = null; }
+    if (r.data) MP.slamError = err;
+    showMap();
+  }
+  // mapping, localizing and off restart ROS2D2 (r2-mode): asked first; the page reconnects by itself
+  async function switchSlam(slam, map = '') {
+    if (!(await confirmDialog(CONFIRM.slam))) return;
+    const r = await postJson('api/system/slam', { slam, map });
+    if (!r.ok) { toast(r.error, 'bad'); return; }
+    if (r.data.warning) toast(r.data.warning, 'warn', 8000);
+    else toast(r.data.unchanged ? 'Already so: nothing to restart' : 'ROS2D2 restarts…', 'ok');
+    if (!r.data.unchanged) { MP.slamPending = { slam, map, at: performance.now() }; MP.slamError = ''; }
+    loadSlam();
+  }
+  poll(loadSlam, 5000);
+  setInterval(() => { if (shown && selected === MAP_ID) showMap(); }, 1000);
+  onHardware((hw) => { MP.hw = hw; showMap(); });
+  onNav((kind) => { if (kind === 'mapnav') { showRoute(); showMap(); } });
+  (function frame() {
+    if (shown && selected === MAP_ID && mapView && !document.hidden) mapView.draw(frameState({ showMap: true }));
+    requestAnimationFrame(frame);
+  })();
+
+  // ---------- the list and the cards ----------
+  const ITEMS = [...GROUPS.map(([t, ic]) => ({ id: t, icon: ic, text: t })), { id: MAP_ID, icon: 'fa-map', text: 'Map and route' }];
+  function select(id) {
+    selected = ITEMS.some((i) => i.id === id) ? id : ITEMS[0].id;
+    renderList(list, ITEMS, selected, select);
+    if (!cards.has(selected)) {
+      const c = selected === MAP_ID ? mapCard() : groupCard(GROUPS.find(([t]) => t === selected));
+      cards.set(selected, c);
+      side.append(c.root);
+      if (selected === MAP_ID) wireMap();
+    }
+    for (const [id, c] of cards) c.root.hidden = id !== selected;
+    marks();
+    if (selected === MAP_ID) loadSlam();
+  }
+  function build() {
+    for (const c of cards.values()) c.root.remove();
+    cards.clear();
+    mapView = null;
+    built = true;
+    select(selected);
+  }
+  onNav((kind) => { if (kind === 'files' && !unsaved.keys().includes('motion')) build(); });
+
+  return {
+    show(section) {
+      if (!shown) { shown = true; start(); }
+      if (!built) loadFiles();
+      if (section === 'map') selected = MAP_ID;
+      if (built) select(selected);
+    },
+    hide() { if (shown) { shown = false; stop(); } },
+    save: saveNav,
+  };
+}
