@@ -34,11 +34,14 @@ export const losesAction = (combo) => combo != null && combo !== AUTO_COMBO;
 
 // The combos `mode` can choose: the ones another mode already has come back with `taken_by`
 // set (shown, not choosable); face tracking never comes back.
-export function comboChoices(cfg, mode, combos = COMBOS) {
+// shadow: the combos ShadowMD Lite already uses ({combo: what it does}, shortcuts.js MD_ACTIONS): never
+// offered, so a mode steps on none; the mode's own one stays (marked with what it steps on) to be changed.
+export function comboChoices(cfg, mode, combos = COMBOS, shadow = {}) {
   const owner = {};
   for (const m of MODES) if (m !== mode && cfg[m] && cfg[m].combo) owner[cfg[m].combo] = m;
-  return combos.filter((c) => c !== FACE_TRACKING)
-    .map((name) => ({ name, label: comboLabel(name), taken_by: owner[name] || null }));
+  const own = cfg[mode] ? cfg[mode].combo : null;
+  return combos.filter((c) => c !== FACE_TRACKING && (!shadow[c] || c === own))
+    .map((name) => ({ name, label: comboLabel(name), taken_by: owner[name] || null, shadow: shadow[name] || null }));
 }
 
 // The order the settings are written in; anything else in a block goes after them

@@ -141,3 +141,18 @@ test('Gestures: label, last place, and the gesture -> action map in modes.yaml',
   assert.match(g, /\n {2}hold_s: 0\.7 {3}# s held, 0\.3-3\n/);
   assert.match(g, /\n {2}map: \{call: come, like: "md:S1:\$12", ok: "combo:DOME_UP"\} {3}# gesture: none \| come/);
 });
+
+import { MD_ACTIONS } from '../www/shortcuts.js';
+test('a mode is offered only the combos Shadow leaves free; its own one stays, marked', () => {
+  const c = cfg();
+  c.follow.combo = 'FOOT_DOWN_PS';                       // Shadow: Close all panels
+  const names = comboChoices(c, 'forward', COMBOS, MD_ACTIONS).map((x) => x.name);
+  assert.equal(names.length, 20);                        // 19 free in the firmware + Foot PS + L2
+  assert.ok(names.includes('FOOT_UP_L3') && names.includes('DOME_LEFT_L2_CIRCLE') && names.includes('FOOT_PS_L2'));
+  assert.ok(!names.includes('FOOT_DOWN_PS') && !names.includes('DOME_UP_L3') && !names.includes('FOOT_UP'));
+  const own = comboChoices(c, 'follow', COMBOS, MD_ACTIONS).find((x) => x.name === 'FOOT_DOWN_PS');
+  assert.equal(own.shadow, 'Close all panels');
+});
+test('Dome up + L3 plays a random sound in ShadowMD Lite (DOME_UP_L3, function 90)', () => {
+  assert.equal(MD_ACTIONS.DOME_UP_L3, 'Random sound');
+});

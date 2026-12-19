@@ -484,8 +484,11 @@ the simulation uses it.
 ![Setup, Modes](media/manual/setup-modes.png)
 
 Each automatic mode starts with its own **controller combination**; pressing it again switches the
-mode off, and touching the stick takes the control back at once. A combination given to a mode no
-longer plays its MarcDuino action. *Dome PS + L2* is face tracking and cannot be given to a mode.
+mode off, and touching the stick takes the control back at once. Only the combinations ShadowMD Lite
+leaves free are offered (arrow + L3 of the other Nav, Dome arrow + L2, + L2 + Cross or + L2 + Circle,
+and Foot PS + L2), so a mode steps on none of Shadow's actions; a mode that already has one of
+Shadow's keeps it, marked, with a warning to pick a free one. *Dome PS + L2* is face tracking and
+cannot be given to a mode.
 *Go to a point* is for the simulator only: to try the sensors' layout before building it (without
 wheel encoders, on the droid its position drifts). *Patrol* and *Free roam* are the slow stroll looking
 at people (see [Navigation](#navigation)); Free roam has no combination until you give it one.

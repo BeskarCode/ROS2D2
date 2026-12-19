@@ -38,6 +38,7 @@ export const MD_ACTIONS = {
   FOOT_LEFT_PS: 'Previous song', FOOT_RIGHT_PS: 'Next song',
   DOME_UP_PS: 'Utility arms open, then close', DOME_LEFT_PS: 'Top utility arm (open / close)',
   DOME_RIGHT_PS: 'Bottom utility arm (open / close)', DOME_DOWN_PS: 'Ping-pong body doors',
+  FOOT_DOWN_L1: 'Faint / short circuit (no sound)', DOME_UP_L3: 'Random sound',
 };
 
 // 'FOOT_UP_CROSS' -> { first: { F: [], D: ['CROSS'] }, then: { F: ['UP'], D: ['CROSS'] } }

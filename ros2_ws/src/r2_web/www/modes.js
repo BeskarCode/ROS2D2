@@ -13,7 +13,8 @@ import { publish, subscribe } from './rosbridge.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
 import { comeLabel } from './wanderview.js';
 import { formatCm, formatCmPerS } from './units.js';
-import { COMBOS, COME_LIMITS, GESTURE_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, losesAction, pickToColor, toYaml } from './modesform.js';
+import { COMBOS, COME_LIMITS, GESTURE_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, pickToColor, toYaml } from './modesform.js';
+import { MD_ACTIONS } from './shortcuts.js';
 import { ACTION_KINDS, GESTURES, GESTURE_LABELS, actionOf, actionText, gestureComboChoices, gestureView } from './gestureview.js';
 
 const FOLLOW_SLIDERS = [
@@ -90,7 +91,7 @@ export function createModesTab({ status, onDirty = () => {} }) {
       row.innerHTML = `<div class="mname"><i class="fa-solid ${ICONS[m]}"></i><b></b><code></code>
           <span class="badge ok mon" ${active === m ? '' : 'hidden'}><i class="fa-solid fa-circle-play"></i>on now</span></div>
         <select aria-label="controller combination"></select>
-        <div class="mwarn" hidden><i class="fa-solid fa-triangle-exclamation"></i>This combo will no longer play its MarcDuino action</div>
+        <div class="mwarn" hidden><i class="fa-solid fa-triangle-exclamation"></i><span></span></div>
         <img class="mdiag" src="img/modes/${m}.svg" alt="" loading="lazy">`;
       row.querySelector('b').textContent = MODE_LABELS[m];
       row.querySelector('code').textContent = m;
@@ -103,15 +104,19 @@ export function createModesTab({ status, onDirty = () => {} }) {
       const sel = row.querySelector('select');
       const combo = cfg ? cfg[m].combo : null;
       sel.add(new Option('— no combo —', ''));
-      for (const c of comboChoices(cfg || {}, m, loaded.combos || COMBOS)) {
-        const o = new Option(c.taken_by ? `${c.label}  (${MODE_LABELS[c.taken_by]})` : c.label, c.name);
+      // only the combos ShadowMD Lite leaves free: a mode steps on none of its actions
+      for (const c of comboChoices(cfg || {}, m, loaded.combos || COMBOS, MD_ACTIONS)) {
+        const o = new Option(c.taken_by ? `${c.label}  (${MODE_LABELS[c.taken_by]})`
+          : c.shadow ? `${c.label}  (Shadow: ${c.shadow})` : c.label, c.name);
         o.disabled = !!c.taken_by;
         o.dataset.takenBy = c.taken_by || '';
         sel.add(o);
       }
       sel.value = combo || '';
       sel.disabled = locked;
-      row.querySelector('.mwarn').hidden = !losesAction(combo);
+      row.querySelector('.mwarn').hidden = !MD_ACTIONS[combo];
+      row.querySelector('.mwarn span').textContent = MD_ACTIONS[combo]
+        ? `This combo is Shadow's "${MD_ACTIONS[combo]}": pick a free one` : '';
       sel.addEventListener('change', () => {
         cfg[m].combo = sel.value || null;
         touched();

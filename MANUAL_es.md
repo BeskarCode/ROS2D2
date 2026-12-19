@@ -505,8 +505,11 @@ nada de la simulación la usa.
 ![Setup, Modes](media/manual/setup-modes.png)
 
 Cada modo automático se enciende con su propia **combinación del mando**; pulsarla otra vez lo
-apaga, y tocar el stick devuelve el control al momento. Una combinación dada a un modo deja de hacer
-su acción de MarcDuino. *Dome PS + L2* es el seguimiento de caras y no se puede dar a un modo.
+apaga, y tocar el stick devuelve el control al momento. Solo se ofrecen las combinaciones que
+ShadowMD Lite deja libres (flecha + L3 del otro Nav, flecha del Dome + L2, + L2 + Cross o + L2 +
+Circle, y Foot PS + L2), así un modo no pisa ninguna acción de Shadow; un modo que ya tenga una de
+Shadow la conserva, marcada, con un aviso para elegir una libre. *Dome PS + L2* es el seguimiento de
+caras y no se puede dar a un modo.
 *Go to a point* es solo para el simulador: sirve para probar la distribución de los sensores antes de
 montarlos (sin encoders en las ruedas, en el droide su posición deriva). *Patrol* y *Free roam* son el
 paseo lento mirando a la gente (mira [Navigation](#navigation)); Free roam no tiene combinación hasta

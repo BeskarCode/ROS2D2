@@ -45,7 +45,7 @@ test('the list: MarcDuino actions, face tracking, and no free combinations', () 
   assert.equal(by.FOOT_UP_CROSS.what, 'Volume up');
   assert.equal(by.FOOT_UP_CROSS.kind, 'marcduino');
   assert.equal(by.DOME_PS_L2.kind, 'tracking');
-  assert.equal(by.FOOT_DOWN_L1, undefined);           // free
+  assert.equal(by.FOOT_UP_L3, undefined);            // free (FOOT_DOWN_L1 is 20 in the firmware)
   assert.equal(by.DOME_UP_L2, undefined);             // free
   assert.equal(by.FOOT_PS_L2, undefined);             // no mode on it: does nothing
   assert.equal(l.length, Object.keys(MD_ACTIONS).length + 1);
