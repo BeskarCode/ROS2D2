@@ -15,6 +15,7 @@ Topics:
   in   /foot/cmd_vel          geometry_msgs/Twist linear.x m/s, angular.z rad/s; same rules,
                                                   converted with the calibration parameters
   in   /imu/impact            std_msgs/Float32    R2 hit something (the IMU): the autonomous mode off at once
+  in   /odom_rf2o             nav_msgs/Odometry   the lidar's odometry: faster than asked = runaway, mode off
   in   /foot/calibrate_units  std_msgs/Int16MultiArray  [drive, turn] Sabertooth units from foot_calibrate;
                                                   ahead of /foot/cmd_vel while fresh, capped at 40
   in   /mega/command          std_msgs/String     MD:/S1:/S3: commands (sounds, panels, lights...)
@@ -50,6 +51,7 @@ Services:
 """
 
 import json
+import math
 import os
 import threading
 import time
@@ -60,6 +62,7 @@ import serial
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
 from std_msgs.msg import Bool, Empty, Float32, Int16, Int16MultiArray, String
 from std_srvs.srv import Trigger
 
@@ -67,7 +70,7 @@ from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
-                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, StartRamp, parse_pad_report,
+                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, SpeedWatch, StartRamp, parse_pad_report,
                                        parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units)
 
@@ -103,6 +106,8 @@ class MegaBridgeNode(Node):
         self.foot_t = None
         self.calibrate = (0, 0)      # foot_calibrate's units, ahead of /foot/cmd_vel while fresh
         self.calibrate_t = None
+        self.speed_watch = SpeedWatch()
+        self.asked_mps = 0.0         # the navigation's last forward speed (m/s)
         self.ramp = StartRamp(self.param("drive_start_units"), self.param("drive_ramp_per_s"))
         self.bind_watch = BindWatch()    # the combos again until the Mega confirms them
         self.foot_sent_stop = True
@@ -127,6 +132,7 @@ class MegaBridgeNode(Node):
         self.create_subscription(Twist, "/foot/cmd_vel", self._on_foot, 10)
         self.create_subscription(Int16MultiArray, "/foot/calibrate_units", self._on_calibrate, 10)
         self.create_subscription(Float32, "/imu/impact", self._on_impact, 10)
+        self.create_subscription(Odometry, "/odom_rf2o", self._on_odom, 10)
         self.create_subscription(String, "/mega/command", self._on_command, 10)
         self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._send_bindings(), 10)
         # virtual Navs: only the newest packet of each counts (depth 1), sent by _pad_tick
@@ -372,6 +378,7 @@ class MegaBridgeNode(Node):
         self.dome_t = time.monotonic()
 
     def _on_foot(self, msg):
+        self.asked_mps = msg.linear.x if math.isfinite(msg.linear.x) else 0.0
         self.foot = twist_to_units(msg.linear.x, msg.angular.z,
                                    self.param("drive_units_per_mps"), self.param("turn_units_per_radps"),
                                    self.param("max_linear"), self.param("max_angular"))
@@ -382,15 +389,24 @@ class MegaBridgeNode(Node):
             self.calibrate = (int(msg.data[0]), int(msg.data[1]))
             self.calibrate_t = time.monotonic()
 
-    def _on_impact(self, msg):
-        """R2 hit something (the IMU felt the knock): stop. Obstacles rule above everything."""
+    def _stop_auto(self):
+        """Feet to zero and the autonomous mode off (if it was on): True when a ROS:AUTO:0 went."""
         self.foot, self.foot_t = (0, 0), None
         self.calibrate, self.calibrate_t = (0, 0), None
         lines = impact_lines(self.auto_on)
         for line in lines:
             self._write(line)
+        return bool(lines)
+
+    def _on_impact(self, msg):
+        """R2 hit something (the IMU felt the knock): stop. Obstacles rule above everything."""
+        off = self._stop_auto()
         self.get_logger().error(f"impact ({msg.data:.1f} m/s²): R2 hit something"
-                                + (", autonomous mode off" if lines else ""))
+                                + (", autonomous mode off" if off else ""))
+
+    def _on_odom(self, msg):
+        p = msg.pose.pose.position
+        self.speed_watch.pose(time.monotonic(), p.x, p.y)
 
     def _on_disable(self, request, response):
         response.success = self._write("ROS:AUTO:0\n")
@@ -452,6 +468,13 @@ class MegaBridgeNode(Node):
         fresh = self.foot_t is not None and time.monotonic() - self.foot_t < timeout
         cal_fresh = self.calibrate_t is not None and time.monotonic() - self.calibrate_t < timeout
         foot, fresh = foot_source(self.calibrate, cal_fresh, self.foot, fresh)
+        asked = abs(self.asked_mps) if fresh else 0.0
+        if self.auto_on and not cal_fresh and self.speed_watch.runaway(time.monotonic(), asked):
+            v = self.speed_watch.speed() or 0.0
+            self._stop_auto()
+            self.get_logger().error(f"runaway: R2 at {v:.2f} m/s, asked {asked:.2f} (the lidar's odometry): "
+                                    "autonomous mode off")
+            return
         if not cal_fresh:            # the navigation's drive starts as a thumb on the stick; calibration is exact
             drive = foot[0] if (fresh and self.auto_on) else 0
             foot = (self.ramp.step(time.monotonic(), drive), foot[1])

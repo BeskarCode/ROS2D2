@@ -86,6 +86,43 @@ def twist_to_units(linear, angular, drive_per_mps, turn_per_radps, max_linear, m
     return _clamp(int(drive), 127), _clamp(int(turn), 127)
 
 
+class SpeedWatch:
+    """R2 going faster than asked, measured by the lidar (rf2o: how the still things round it come
+    closer): a runaway, stop. 2026-12-19 R2 went up to 0.47 m/s while the navigation asked 0.05-0.16:
+    the Sabertooth's units are power, not speed, and 40 kg on a hard floor keeps speeding up.
+    Speed over window_s of poses; a runaway only if it lasts hold_s (one scan matched off, or a
+    crowd walking past, is not). Fooled the other way it says nothing: the safety circle still stops."""
+
+    def __init__(self, margin=0.15, window_s=0.5, hold_s=0.3):
+        self.margin, self.window_s, self.hold_s = margin, window_s, hold_s
+        self.poses = []
+        self.since = None
+
+    def pose(self, t, x, y):
+        self.poses.append((t, x, y))
+        while self.poses and self.poses[0][0] < t - self.window_s:
+            self.poses.pop(0)
+
+    def speed(self):
+        if len(self.poses) < 2 or self.poses[-1][0] - self.poses[0][0] < self.window_s / 2:
+            return None
+        (t0, x0, y0), (t1, x1, y1) = self.poses[0], self.poses[-1]
+        return math.hypot(x1 - x0, y1 - y0) / (t1 - t0)
+
+    def runaway(self, t, asked):
+        """asked: the speed the navigation asks now (m/s, 0 when stopped)."""
+        v = self.speed()
+        if v is None or (self.poses and t - self.poses[-1][0] > self.window_s):
+            self.since = None
+            return False
+        if v <= abs(asked) + self.margin:
+            self.since = None
+            return False
+        if self.since is None:
+            self.since = t
+        return t - self.since >= self.hold_s
+
+
 class StartRamp:
     """The feet's drive, as a thumb on the stick: it goes up little by little (per_s units a second)
     up to what was asked, and never stays below start_units, the least that moves R2 (40 kg on carpet:

@@ -370,3 +370,53 @@ def test_the_bridge_ramps_the_navigation_not_the_calibration():   # wiring, read
     src = Path(__file__).parents[1].joinpath("r2_shadow_bridge/mega_bridge_node.py").read_text(encoding="utf-8")
     assert 'p("drive_start_units", 0)' in src and 'p("drive_ramp_per_s", 25.0)' in src
     assert "if not cal_fresh:" in src and "self.ramp.step(" in src
+
+
+from r2_shadow_bridge.protocol import SpeedWatch
+
+
+def _drive(w, asked, speed, t0, s, dt=0.1, x0=0.0):
+    """R2 at `speed` m/s (lidar odometry every dt) while the navigation asks `asked`: any alarm?"""
+    hits, t, x = [], t0, x0
+    while t < t0 + s - 1e-9:
+        w.pose(t, x, 0.0)
+        hits.append(w.runaway(t, asked))
+        t += dt
+        x += speed * dt
+    return any(hits), x
+
+
+def test_the_runaway_of_2026_12_19_is_caught():
+    # asked 0.05-0.16 m/s, it went 0.23, 0.36, 0.47 m/s
+    w = SpeedWatch()
+    hit, _ = _drive(w, 0.1, 0.4, 0.0, 1.0)
+    assert hit
+
+
+def test_going_as_asked_is_fine():
+    w = SpeedWatch()
+    assert not _drive(w, 0.3, 0.33, 0.0, 3.0)[0]
+
+
+def test_a_glitch_of_the_odometry_is_not_a_runaway():
+    w = SpeedWatch()
+    _, x = _drive(w, 0.1, 0.1, 0.0, 1.0)
+    w.pose(1.0, x + 0.3, 0.0)                # one scan matched 30 cm off
+    assert not w.runaway(1.0, 0.1)
+    w.pose(1.1, x + 0.01, 0.0)
+    assert not w.runaway(1.1, 0.1)
+
+
+def test_still_moving_after_a_stop_is_a_runaway():
+    w = SpeedWatch()
+    assert _drive(w, 0.0, 0.3, 0.0, 1.0)[0]
+
+
+def test_no_odometry_no_alarm():
+    assert not SpeedWatch().runaway(5.0, 0.0)
+
+
+def test_the_bridge_watches_the_speed_with_the_lidar_odometry():   # wiring, read as text
+    from pathlib import Path
+    src = Path(__file__).parents[1].joinpath("r2_shadow_bridge/mega_bridge_node.py").read_text(encoding="utf-8")
+    assert '"/odom_rf2o"' in src and "self.speed_watch.runaway(" in src and "self._stop_auto(" in src
