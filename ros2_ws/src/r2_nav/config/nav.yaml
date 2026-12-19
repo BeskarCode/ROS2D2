@@ -11,7 +11,6 @@ turn_accel_deg: 20      # deg/s²
 max_drive_power: 40     # Sabertooth units, like ShadowMD drivespeed (caps max_speed)
 max_turn_power: 30      # Sabertooth units, like ShadowMD turnspeed
 goal_tolerance: 0.25    # m
-sensors_may_stop_earlier: true   # a sensor's own stop_distance (sensors.yaml) wins when larger
 filter: true            # median of 5 + smoothing on the distance sensors
 memory_s: 6.0           # s it remembers what only a sonar / ToF saw (a low box beside it); 0 = off
 on_blocked: turn        # turn | reverse | wait

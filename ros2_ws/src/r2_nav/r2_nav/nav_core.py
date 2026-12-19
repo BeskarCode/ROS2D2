@@ -20,7 +20,6 @@ nav.yaml (the web console's Navigation page edits it):
     max_drive_power: 40       # Sabertooth units, like ShadowMD's drivespeed: a cap on top of max_speed
     max_turn_power: 30        # Sabertooth units, like ShadowMD's turnspeed
     goal_tolerance: 0.25      # m
-    sensors_may_stop_earlier: true   # a sensor's own stop_distance wins when larger
     filter: true              # median of 5 + smoothing on the distance sensors
     on_blocked: turn          # turn | reverse | wait
     allow_reverse: true
@@ -53,10 +52,14 @@ import yaml
 
 USER_CONFIG = os.path.expanduser("~/.config/ros2d2/nav.yaml")
 EVENTS = ("auto_on", "obstacle", "blocked", "give_up", "arrived")
+# Settings an older nav.yaml may still carry: accepted and dropped.
+# sensors_may_stop_earlier: since 2026-12-19 a sensor's own stop distance always counts when larger.
+OBSOLETE_KEYS = ("sensors_may_stop_earlier",)
+
 DEFAULTS = {
     "safety_radius": 0.55, "slow_from": 0.80, "max_speed": 0.35, "max_turn_deg": 15, "accel": 0.25,
     "decel": 0.25, "brake_decel": 0.25, "turn_accel_deg": 20, "max_drive_power": 40, "max_turn_power": 30,
-    "goal_tolerance": 0.25, "sensors_may_stop_earlier": True, "filter": True, "on_blocked": "turn",
+    "goal_tolerance": 0.25, "filter": True, "on_blocked": "turn",
     "allow_reverse": True, "give_up_after": 3,
     "safety_cone_deg": 90, "search_turn": 0.5, "search_free": 0.3, "search_wide_deg": 60, "search_near": 0.1,
     "forward_stuck_s": 8, "wait_max_s": 4.0, "reverse_max": 0.30, "stuck_after_s": 12.0, "free_s": 0.8,
@@ -184,6 +187,8 @@ def parse_nav(text):
         raise NavConfigError("nav.yaml must be a list of key: value")
     cfg = copy.deepcopy(DEFAULTS)
     for k, v in raw.items():
+        if k in OBSOLETE_KEYS:
+            continue
         if k not in DEFAULTS:
             raise NavConfigError(f"{k}: unknown setting")
         if k == "sounds":
@@ -209,7 +214,7 @@ def parse_nav(text):
         v = cfg[k]
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not lo <= v <= hi:
             raise NavConfigError(f"{k}: must be a number from {lo} to {hi}")
-    for k in ("sensors_may_stop_earlier", "filter", "allow_reverse"):
+    for k in ("filter", "allow_reverse"):
         if not isinstance(cfg[k], bool):
             raise NavConfigError(f"{k}: must be true or false")
     if cfg["on_blocked"] not in BLOCKED_MODES:
@@ -486,7 +491,11 @@ def nearest_ahead(points):
 
 def stop_distances(sensors, cfg):
     """{name: metres}: where each sensor stops the droid. 0 = never (lidar). A floor sensor stops
-    it when it reads less than this (something low) or much more (no floor)."""
+    it when it reads less than this (something low) or much more (no floor).
+
+    A distance sensor stops it at the larger of where the safety circle falls along its beam and
+    its own stop_distance: a sensor may stop R2 earlier than the circle, never later. A smaller
+    own distance has no effect (2026-12-19: no switch any more, obstacles rule)."""
     out = {}
     for name, s in sensors.items():
         if is_lidar(s):
@@ -495,10 +504,7 @@ def stop_distances(sensors, cfg):
         if is_floor(s):
             out[name] = floor_distance(s) * FLOOR_NEAR
             continue
-        d = to_circle(s, cfg["safety_radius"])
-        if cfg["sensors_may_stop_earlier"]:
-            d = max(d, s.get("stop_distance", 0.0))
-        out[name] = d
+        out[name] = max(to_circle(s, cfg["safety_radius"]), s.get("stop_distance", 0.0))
     return out
 
 

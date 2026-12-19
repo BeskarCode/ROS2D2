@@ -1,4 +1,5 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+import copy
 import math
 import os
 import re
@@ -91,8 +92,19 @@ def test_stop_from_circle():
     assert s["tof_front"] == pytest.approx(0.32, abs=0.005)
     assert s["sonar_front_left"] == pytest.approx(0.35)            # its own, larger
     assert s["tof_floor"] == pytest.approx(FLOOR * 0.8) and s["lidar"] == 0     # shorter = something low
-    s2 = stop_distances(SENSORS, cfg(sensors_may_stop_earlier=False))
-    assert s2["sonar_front_left"] == pytest.approx(0.3115, abs=0.005)
+
+
+def test_own_stop_below_circle_changes_nothing():
+    sensors = copy.deepcopy(SENSORS)
+    sensors["tof_front"]["stop_distance"] = 0.05
+    assert stop_distances(sensors, cfg())["tof_front"] == pytest.approx(0.32, abs=0.005)
+
+
+@pytest.mark.parametrize("old", ["true", "false"])
+def test_old_switch_is_dropped(old):
+    c = parse_nav(f"sensors_may_stop_earlier: {old}\n")
+    assert "sensors_may_stop_earlier" not in c
+    assert stop_distances(SENSORS, c)["sonar_front_left"] == pytest.approx(0.35)
 
 
 # ---------- filter ----------
