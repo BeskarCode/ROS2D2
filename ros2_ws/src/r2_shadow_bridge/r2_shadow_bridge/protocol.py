@@ -118,8 +118,11 @@ class SpeedLoop:
     def step(self, t, asked, measured):
         dt = 0.0 if self.t is None else min(0.5, max(0.0, t - self.t))
         self.t = t
-        if abs(asked) < self.min_speed:
-            asked = 0.0                                # slower than R2 can go: standing, not lunging
+        if abs(asked) < self.min_speed / 2:
+            asked = 0.0                                # much slower than R2 can go: standing, not lunging
+        elif abs(asked) < self.min_speed:
+            asked = math.copysign(self.min_speed, asked)   # a bit slower: the least it goes (standing, the
+                                                           # navigation waited forever thinking it crept on)
         sign = (asked > 0) - (asked < 0)
         if sign == 0 or sign != self.sign:
             self.reset()

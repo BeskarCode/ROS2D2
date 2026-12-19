@@ -104,12 +104,25 @@ def test_late_and_jittery_measure_still_settles_without_running_away():
         assert max(vs) < 0.16 + 0.06, (floor, max(vs))          # 2026-12-19 it went 0.47
 
 
-def test_slower_than_r2_can_go_is_standing_still():
+def test_a_bit_slower_than_r2_can_go_goes_at_the_least_it_can():
+    # 2026-12-19: the navigation asked 0.12 near an obstacle, the loop stood still and the navigation
+    # waited forever (it thought R2 crept on). Half the least speed or more: the least speed.
+    loop = SpeedLoop()
+    t = 0.0
+    for _ in range(40):
+        loop.step(t, 0.10, 0.0)
+        t += DT
+    assert loop.u > 0
+    loop2 = SpeedLoop()
+    assert loop2.step(0.0, 0.05, 0.0) == 0 and loop2.step(1.0, 0.05, 0.0) == 0
+
+
+def test_much_slower_than_r2_can_go_is_standing_still():
     # 2026-12-19: near an obstacle the navigation asked 0.03-0.09 m/s; R2 broke away at ~0.2,
     # slowed to a stop and lunged again (0.42 m/s, the runaway watch stopped it)
     for floor in (CARPET, HARD_FLOOR):
         loop, droid = SpeedLoop(), Droid(**floor)
-        vs, us = run_lagged(loop, droid, 0.08, 6.0)
+        vs, us = run_lagged(loop, droid, 0.05, 6.0)
         assert max(us) == 0 and max(vs) == 0.0
 
 
