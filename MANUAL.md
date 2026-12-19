@@ -426,7 +426,8 @@ looking ahead, the console warns you: R2 will not move.
 - **Scan mode**: the modes the lidar says it has (a C1: *Standard*, 1600 cm; *DenseBoost*, 4000 cm).
   Changing it restarts only the lidar for a few seconds.
 - **Upside down**: if it is mounted upside down.
-- **Blind sectors**: angles of the lidar's own view to ignore (R2's leg), drawn red on the map.
+- **Blind sectors**: angles of the lidar's own view to ignore (R2's leg), outlined grey on the map. The
+  lidar's coloured fan shows only what it really sees: its field of view minus the blind sectors.
 - The **lidar** line: model, firmware, hardware, health, mode, turns per second and points per turn.
   The C1's speed cannot be changed (it turns at about 10 per second).
 

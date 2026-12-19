@@ -446,8 +446,9 @@ reiniciar. Si no queda ningún sensor en uso mirando hacia delante, la consola a
 - **Scan mode**: los modos que dice tener el lidar (un C1: *Standard*, 1600 cm; *DenseBoost*, 4000 cm).
   Cambiarlo reinicia solo el lidar unos segundos.
 - **Upside down**: si va montado boca abajo.
-- **Blind sectors**: ángulos de la vista del propio lidar que se ignoran (la pierna de R2), en rojo
-  en el mapa.
+- **Blind sectors**: ángulos de la vista del propio lidar que se ignoran (la pierna de R2), con borde
+  gris en el mapa. El abanico de color del lidar muestra solo lo que ve de verdad: su campo de visión
+  menos las zonas ciegas.
 - La línea **lidar**: modelo, firmware, hardware, salud, modo, vueltas por segundo y puntos por
   vuelta. La velocidad del C1 no se puede cambiar (gira a unas 10 vueltas por segundo).
 
