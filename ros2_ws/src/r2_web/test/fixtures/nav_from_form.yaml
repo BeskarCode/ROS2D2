@@ -1,6 +1,6 @@
 # R2 navigation, saved from the web console (Navigation page). Hand edits are fine too.
 safety_radius: 0.55
-safety_cone_deg: 60
+safety_cone_deg: 90
 half_width: 0.36
 slow_from: 0.8
 max_speed: 0.35
