@@ -432,7 +432,8 @@ looking ahead, the console warns you: R2 will not move.
   where the lidar sees R2's own body and proposes **points to** and the **blind sector** from it (R2 is
   symmetric: the middle of what hides it is straight behind; the gaps between its legs count as R2).
   If the lidar hangs, tick **upside down** and **Save** first: the lidar measures with the saved
-  settings, and the measure cannot tell. With unsaved changes Adjust asks you to Save. The proposal goes into the card as unsaved changes; check the purple
+  settings, and the measure cannot tell. With unsaved changes Adjust asks you to Save. While it
+  measures a window blocks the console (about a second); then a window shows the proposal. The proposal goes into the card as unsaved changes; check the purple
   area on the map and press **Save**. Anything else within 50 cm of R2 stops it, and it says where.
 - The **lidar** line: model, firmware, hardware, health, mode, turns per second and points per turn.
   The C1's speed cannot be changed (it turns at about 10 per second).

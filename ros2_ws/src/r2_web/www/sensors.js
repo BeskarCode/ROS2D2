@@ -5,7 +5,7 @@
 import { $ } from './dom.js';
 import { getJson, postJson, poll } from './api.js';
 import { toast } from './savekey.js';
-import { confirmDialog } from './dialog.js';
+import { busyDialog, confirmDialog } from './dialog.js';
 import { MODELS } from './models.js';
 import { call, publish, subscribe, unsubscribe } from './rosbridge.js';
 import { formatCm, formatCmHalf } from './units.js';
@@ -668,11 +668,13 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       lines: ['Nothing within 50 cm of R2? Up close the lidar must see only R2\'s own body.',
         'If it hangs upside down, "mounted upside down" must be ticked and saved first: the measure cannot tell.'] });
     if (!go) return;
-    const btn = lidarCard()?.querySelector('.lalign');
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>Measuring…'; }
-    status('Adjust: measuring R2 with the last 20 lidar turns…', 'warn');
-    const r = await call('/lidar/auto_align', 'std_srvs/srv/Trigger', {});
-    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles"></i>Adjust'; }
+    const busy = busyDialog({ title: 'Adjusting the lidar', lines: ['Measuring R2 with the last 20 lidar turns…'] });
+    const shown = Date.now();
+    let r;
+    try {
+      r = await call('/lidar/auto_align', 'std_srvs/srv/Trigger', {});
+      await new Promise((ok) => setTimeout(ok, Math.max(0, 800 - (Date.now() - shown))));   // long enough to read
+    } finally { busy(); }
     if (!r) { status('Adjust: no answer from the lidar.', 'bad'); return toast('No answer from the lidar (scan_crop): is it running?', 'bad', 5000); }
     let p;
     try { p = JSON.parse(r.message); } catch { return toast(r.message || 'The lidar gave no proposal', 'bad', 5000); }
@@ -687,7 +689,8 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
     Object.assign(card, applyAutoAlign(card, p));
     renderList(); touched();
     status(proposalText(p), 'warn');
-    toast(proposalText(p), 'ok', 8000);
+    await confirmDialog({ title: 'Lidar adjusted', icon: 'fa-wand-magic-sparkles', ok: 'OK', cancel: null,
+      lines: [proposalText(p), 'Nothing is kept until you Save: reload the page to drop it.'] });
   }
   function wireLidar(el, s) {
     el.querySelector('.lpts').addEventListener('input', (e) => { s.points_colour = e.target.value.toLowerCase(); touched(); });

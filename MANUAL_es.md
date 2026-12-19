@@ -453,7 +453,8 @@ reiniciar. Si no queda ningún sensor en uso mirando hacia delante, la consola a
   ve el lidar el propio cuerpo de R2 y propone con eso **points to** y la **zona ciega** (R2 es
   simétrico: el centro de lo que lo tapa queda justo detrás; los huecos entre las patas cuentan como
   R2). Si el lidar va colgado, marca **upside down** y pulsa **Save** antes: el lidar mide con lo
-  guardado y la medida no lo distingue. Con cambios sin guardar, Adjust te pide guardar. La propuesta entra en la tarjeta como cambios sin guardar;
+  guardado y la medida no lo distingue. Con cambios sin guardar, Adjust te pide guardar. Mientras
+  mide, una ventana bloquea la consola (un segundo); después otra ventana muestra la propuesta. La propuesta entra en la tarjeta como cambios sin guardar;
   revisa la zona morada en el mapa y pulsa **Save**. Si hay cualquier otra cosa a menos de 50 cm de R2, no ajusta y dice dónde.
 - La línea **lidar**: modelo, firmware, hardware, salud, modo, vueltas por segundo y puntos por
   vuelta. La velocidad del C1 no se puede cambiar (gira a unas 10 vueltas por segundo).

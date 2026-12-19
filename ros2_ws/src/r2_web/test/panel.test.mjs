@@ -80,3 +80,10 @@ test('the header stays on screen and above every window', () => {
   assert.match(css, /\.r2remote \{[^}]*top: calc\(var\(--header-bottom/);   // the Remote opens under the header too
   assert.match(src('setup.html'), /\.viewer\.max \{[^}]*top: calc\(var\(--header-bottom/);
 });
+
+test('busyDialog: a modal while something runs, Esc does not close it; Adjust uses it', () => {
+  assert.match(src('dialog.js'), /export function busyDialog\(/);
+  assert.match(src('dialog.js'), /if \(!finished\) shown = openPanel\(d, \{ onClose: keep \}\)/);   // Esc opens it again
+  assert.match(src('sensors.js'), /const busy = busyDialog\(\{/);
+  assert.match(src('sensors.js'), /finally \{ busy\(\); \}/);
+});

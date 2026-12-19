@@ -29,6 +29,28 @@ function openAnswer(d, resolve, no) {
   return done;
 }
 
+// A window while something runs, with no buttons: nothing else can be pressed (the header's STOP still
+// works) and Esc does not close it. Returns close(), to call when it is over.
+//   const busy = busyDialog({ title: 'Adjusting', lines: ['Measuring…'] }); try { await … } finally { busy(); }
+export function busyDialog({ title, lines = [], icon: ic = 'fa-spinner fa-spin' }) {
+  const d = el('dialog', 'r2dlg');
+  const h = el('h3');
+  h.append(icon(ic), document.createTextNode(title));
+  const body = el('div', 'body');
+  for (const l of lines) body.append(el('p', '', l));
+  d.append(h, body);
+  let finished = false;
+  let shown = null;
+  const keep = () => { if (!finished) shown = openPanel(d, { onClose: keep }); };
+  keep();
+  return () => {
+    if (finished) return;
+    finished = true;
+    shown();
+    d.remove();
+  };
+}
+
 export function confirmDialog({ title, lines = [], warn = '', ok = 'OK', cancel = 'Cancel', icon: ic = 'fa-circle-question' }) {
   return new Promise((resolve) => {
     const d = el('dialog', 'r2dlg');
@@ -42,10 +64,10 @@ export function confirmDialog({ title, lines = [], warn = '', ok = 'OK', cancel 
       body.append(w);
     }
     const acts = el('div', 'acts');
-    const no = el('button', '', cancel);
+    const no = el('button', '', cancel ?? '');
     const yes = el('button', 'primary', ok);
     no.type = yes.type = 'button';
-    acts.append(no, yes);
+    acts.append(...(cancel == null ? [] : [no]), yes);
     d.append(h, body, acts);
     const done = openAnswer(d, resolve, false);      // Esc = no
     no.addEventListener('click', () => done(false));
