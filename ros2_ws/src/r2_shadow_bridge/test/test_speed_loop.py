@@ -162,3 +162,30 @@ def test_turn_ask_turns_in_place_at_least_at_the_least_turn():
     assert turn_ask(0.2, 0.08, 0.12, 0.15) == 0.0          # a small correction while driving: none
     assert turn_ask(0.2, 0.3, 0.12, 0.15) == 0.3
     assert turn_ask(0.0, 0.0, 0.12, 0.15) == 0.0
+
+
+# fitted to the droid's log 2026-12-19 20:48: breaks away at ~26 units, then 20-23 units run it
+# from 0.08 to 0.46 m/s in ~2 s (the navigation asked up to 0.35, then braked to 0.16)
+REAL_DROID = dict(breakaway=26, per_unit=0.06, tau=2.5, friction_units=12)
+
+
+def run_profile(loop, droid, profile, s, lag_s=0.3, noise=0.01, seed=1):
+    import random
+    rnd = random.Random(seed)
+    hist, t, out = [], 0.0, []
+    while t < s - 1e-9:
+        old = [v for (tt, v) in hist if tt <= t - lag_s]
+        seen = (old[-1] if old else 0.0) + rnd.uniform(-noise, noise)
+        v = droid.step(loop.step(t, profile(t), seen))
+        hist.append((t, v))
+        out.append((t, profile(t), v))
+        t += DT
+    return out
+
+
+def test_it_sees_the_droid_speeding_up_and_eases_before_it_runs_away():
+    # what the navigation asks: up at 0.25 m/s² to 0.25 (its max), then braking for an obstacle
+    nav = lambda t: min(0.25, 0.25 * t) if t < 6 else max(0.12, 0.25 - 0.25 * (t - 6))   # noqa: E731
+    for floor in (REAL_DROID, HARD_FLOOR, CARPET):
+        out = run_profile(SpeedLoop(), Droid(**floor), nav, 10.0)
+        assert max(v - want for (_, want, v) in out) < 0.10, floor      # it went 0.46 asking 0.16

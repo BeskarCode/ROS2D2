@@ -116,6 +116,7 @@ class MegaBridgeNode(Node):
                                    min_speed=self.param("auto_min_turn"))   # turn by the IMU's gyro
         self.asked_w = 0.0
         self.gyro, self.gyro_t = 0.0, None
+        self.loop_log_t = 0.0
         self.loop_said = None        # the last thing the loop logged (stuck / no odometry), once each
         self.bind_watch = BindWatch()    # the combos again until the Mega confirms them
         self.foot_sent_stop = True
@@ -522,6 +523,11 @@ class MegaBridgeNode(Node):
                 elif self.turn_loop.stuck:
                     self._loop_log(f"not turning at {self.turn_loop.max_units} units: it does not turn until asked again")
             foot = (drive, turn)
+            if self.auto_on and now - self.loop_log_t >= 0.2:     # what the loops did, to read back after a run
+                self.loop_log_t = now
+                self.get_logger().info(f"loop: want {want:+.2f} seen {measured if measured is not None else float('nan'):+.2f} "
+                                       f"u {self.loop.u:.1f} drive {drive} | w {w_want:+.2f} gyro {self.gyro:+.2f} "
+                                       f"u {self.turn_loop.u:.1f} turn {turn}")
         line, self.foot_sent_stop = foot_tick(fresh, self.auto_on, *foot, self.foot_sent_stop)
         if line:
             self._write(line)

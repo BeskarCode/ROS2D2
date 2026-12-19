@@ -93,23 +93,26 @@ class SpeedLoop:
     The moment it moves it eases to ease of that (getting a 40 kg droid going takes more than keeping
     it going; the lidar sees it late). Moving: up slowly while too slow, down fast while too fast. Asked below min_speed
     (slower than R2 goes steadily, ~0.2 once it breaks away) is standing: it lunged and stopped by turns
-    otherwise (2026-12-19). Never above max_units; at max_units
+    otherwise (2026-12-19). It steers by where the speed is going (lead_s ahead at the speed-up it sees): the droid
+    kept speeding up at 23 units to 0.46 while the lidar, late, still said too slow. Never above max_units; at max_units
     and still not moving for stuck_s: stuck, 0 until the navigation asks a stop. 0 asked = 0 at once.
     asked and measured in m/s along R2's front (negative = backwards); returns the drive units."""
 
     MOVING = 0.03                  # m/s: below this R2 is standing (rf2o drifts ~0.01 still)
 
-    def __init__(self, max_units=35, up_per_s=12.0, gain_up=20.0, gain_down=100.0, ease=0.7, stuck_s=3.0,
-                 min_speed=0.12, moving=0.03, wrong_s=0.5):
+    def __init__(self, max_units=35, up_per_s=12.0, gain_up=40.0, gain_down=200.0, ease=0.85, stuck_s=3.0,
+                 min_speed=0.12, moving=0.03, wrong_s=0.5, lead_s=0.5):
         self.max_units, self.up_per_s, self.ease, self.min_speed = max_units, up_per_s, ease, min_speed
         self.MOVING, self.wrong_s = moving, wrong_s
         self.wrong_at, self.wrong_way = None, False
         self.gain_up, self.gain_down, self.stuck_s = gain_up, gain_down, stuck_s
         self.u, self.t, self.sign, self.at_max = 0.0, None, 0, None
         self.stuck = self.moving = False
+        self.lead_s, self.prev, self.accel = lead_s, None, 0.0
 
     def reset(self):
         self.u, self.sign, self.at_max, self.stuck, self.moving = 0.0, 0, None, False, False
+        self.prev, self.accel = None, 0.0
         self.wrong_at, self.wrong_way = None, False
 
     def step(self, t, asked, measured):
@@ -126,6 +129,12 @@ class SpeedLoop:
         if self.stuck or self.wrong_way:
             return 0
         want, v = abs(asked), measured * sign          # both along the way it is asked to go
+        self.prev = (self.prev or []) + [(t, v)]           # how fast it is speeding up, over ~0.4 s (rf2o jitters)
+        while len(self.prev) > 2 and self.prev[1][0] <= t - 0.4:
+            self.prev.pop(0)
+        t0, v0 = self.prev[0]
+        self.accel = (v - v0) / (t - t0) if t - t0 >= 0.2 else 0.0
+        ahead = v + self.accel * self.lead_s if v >= self.MOVING else v   # where it is going, not where it was
         if v <= -self.MOVING:                          # going the other way: a sign wrong round, never push on
             self.wrong_at = t if self.wrong_at is None else self.wrong_at
             if t - self.wrong_at >= self.wrong_s:
@@ -139,10 +148,10 @@ class SpeedLoop:
             self.moving = False                                # standing again: the next break-away eases too
         if v < self.MOVING:
             du = self.up_per_s * dt                    # standing: push a little more, like a thumb
-        elif v < want:
-            du = min(self.up_per_s * dt, self.gain_up * (want - v) * dt)
+        elif ahead < want:
+            du = min(self.up_per_s * dt, self.gain_up * (want - ahead) * dt)
         else:
-            du = -self.gain_down * (v - want) * dt     # too fast: ease off, quicker than it went up
+            du = -self.gain_down * (ahead - want) * dt     # too fast (or soon): ease off, quicker than it went up
         self.u = min(float(self.max_units), max(0.0, self.u + du))
         if self.u >= self.max_units and v < self.MOVING:
             self.at_max = t if self.at_max is None else self.at_max
