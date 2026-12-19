@@ -15,7 +15,7 @@ import { openPanel } from './panel.js';
 import { expectDown } from './offline.js';
 import {
   CAM_TEMP_ZONES, RSSI_ZONES, TELEMETRY_PERIODS, camLines, flashProgress, otaProgress, wifiRows, tuneRows, tuneText, CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, bytes, ringBands, ringFill, displayButtons, firmwareText, minMax, pct, throttleText,
-  uptime, versionText, zone,
+  USED_RAM, uptime, versionText, zone,
 } from './systemfmt.js';
 
 const PICO_ASK_MS = 2000;   // the bridge stops the Pico's telemetry 5 s after the last ask
@@ -56,7 +56,6 @@ export function createSystemTab() {
       `${sub ? `<div class="l dim">${sub}</div>` : ''}</div>`;
   }
   const USED_SD = [[85, 'ok', 'normal'], [95, 'warn', 'filling up'], [Infinity, 'bad', 'almost full']];
-  const USED_RAM = [[80, 'ok', 'normal'], [90, 'warn', 'tight'], [Infinity, 'bad', 'almost full']];
 
   // Telemetry off (or the source gone): the rings keep their last values, greyed ('.stale')
 

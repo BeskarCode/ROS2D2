@@ -28,6 +28,8 @@ export function versionText(v) {
 export const PI_TEMP_ZONES = [[65, 'ok', 'normal'], [80, 'warn', 'warm'], [Infinity, 'bad', 'throttling']];
 // RP2350: rated to 85 °C
 export const PICO_TEMP_ZONES = [[60, 'ok', 'normal'], [85, 'warn', 'warm'], [Infinity, 'bad', 'too hot']];
+// memory used (%): the Pi's RAM ring, the header's RAM bar and the Pico's memory
+export const USED_RAM = [[80, 'ok', 'normal'], [90, 'warn', 'tight'], [Infinity, 'bad', 'almost full']];
 export const CPU_ZONES = [[70, 'ok', 'normal'], [90, 'warn', 'busy'], [Infinity, 'bad', 'saturated']];
 
 /** A ring gauge's coloured zones as fractions of the ring: [{from, to, cls}], clipped to [lo, hi]. */
