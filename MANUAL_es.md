@@ -449,6 +449,11 @@ reiniciar. Si no queda ningún sensor en uso mirando hacia delante, la consola a
 - **Blind sectors**: ángulos de la vista del propio lidar que se ignoran (la pierna de R2), con borde
   gris en el mapa. El abanico de color del lidar muestra solo lo que ve de verdad: su campo de visión
   menos las zonas ciegas.
+- **Adjust** (junto a las zonas ciegas): con el lidar en R2 y nada a menos de 50 cm de R2, busca dónde
+  ve el lidar el propio cuerpo de R2 y propone con eso **points to** y la **zona ciega** (R2 es
+  simétrico: el centro de lo que lo tapa queda justo detrás). Si el lidar va colgado, marca antes
+  **upside down**: la medida no lo distingue. La propuesta entra en la tarjeta como cambios sin guardar;
+  revisa la zona morada en el mapa y pulsa **Save**. Si hay algo a 35-50 cm de R2, no ajusta y dice dónde.
 - La línea **lidar**: modelo, firmware, hardware, salud, modo, vueltas por segundo y puntos por
   vuelta. La velocidad del C1 no se puede cambiar (gira a unas 10 vueltas por segundo).
 

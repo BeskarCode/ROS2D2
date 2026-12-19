@@ -428,6 +428,11 @@ looking ahead, the console warns you: R2 will not move.
 - **Upside down**: if it is mounted upside down.
 - **Blind sectors**: angles of the lidar's own view to ignore (R2's leg), outlined grey on the map. The
   lidar's coloured fan shows only what it really sees: its field of view minus the blind sectors.
+- **Adjust** (next to the blind sectors): with the lidar on R2 and nothing within 50 cm of R2, it finds
+  where the lidar sees R2's own body and proposes **points to** and the **blind sector** from it (R2 is
+  symmetric: the middle of what hides it is straight behind). Tick **upside down** first if the lidar
+  hangs: the measure cannot tell. The proposal goes into the card as unsaved changes; check the purple
+  area on the map and press **Save**. Something 35-50 cm from R2 stops it with where it is.
 - The **lidar** line: model, firmware, hardware, health, mode, turns per second and points per turn.
   The C1's speed cannot be changed (it turns at about 10 per second).
 

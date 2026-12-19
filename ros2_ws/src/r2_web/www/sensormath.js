@@ -279,6 +279,12 @@ export function visibleArcs(s) {
   return arcs.sort((p, q) => p.start - q.start);
 }
 
+/** The lidar's card after Adjust (/lidar/auto_align): the proposal's yaw_deg, fov_deg and blind_sectors,
+ *  everything else as it was (upside down too: the measure cannot tell it). A new object. */
+export function applyAutoAlign(s, p) {
+  return { ...s, yaw_deg: p.yaw_deg, fov_deg: p.fov_deg, blind_sectors: p.blind_sectors.map((b) => [...b]) };
+}
+
 /** A lidar setting as sensors.yaml writes it (lists in flow style). */
 /** The colours a sensor can take in the console: one each for the 9 Pico connectors. */
 export const PALETTE = SENSOR_PALETTE;

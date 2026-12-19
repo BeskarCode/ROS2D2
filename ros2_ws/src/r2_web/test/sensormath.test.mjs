@@ -306,3 +306,15 @@ test('a lidar under R2 covers what it sees and nothing behind its blind sector (
   const c = coverage([l]);
   assert.ok(c.gaps.every(([x]) => x < 0.17 + 0.05), 'no gaps ahead of the lidar');
 });
+
+import { applyAutoAlign } from '../www/sensormath.js';
+test('applyAutoAlign takes yaw, fov and blind sectors, keeps the rest', () => {
+  const s = { type: 'rplidar_c1', x: 0.17, yaw_deg: -93, fov_deg: 200, inverted: true, blind_sectors: [], colour: '#a371f7' };
+  const p = { ok: true, yaw_deg: 93, fov_deg: 360, blind_sectors: [[-167, -7]] };
+  assert.deepEqual(applyAutoAlign(s, p), { ...s, yaw_deg: 93, fov_deg: 360, blind_sectors: [[-167, -7]] });
+  assert.deepEqual(s.blind_sectors, []);                         // not mutated
+});
+test('applyAutoAlign twice: the second proposal wins', () => {
+  const a = applyAutoAlign({ yaw_deg: 0 }, { yaw_deg: 10, fov_deg: 360, blind_sectors: [[1, 2]] });
+  assert.equal(applyAutoAlign(a, { yaw_deg: 20, fov_deg: 360, blind_sectors: [[3, 4]] }).yaw_deg, 20);
+});
