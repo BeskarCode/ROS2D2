@@ -1450,3 +1450,33 @@ def test_anything_inside_the_safety_circle_in_front_stops_it():
     assert inside_ahead([(0.4 * math.cos(a), 0.4 * math.sin(a))], 0.55, cone) is not None
     assert inside_ahead([(0.4 * math.cos(a), -0.4 * math.sin(a))], 0.55, cone) is not None
     assert inside_ahead([(-0.3, 0.2)], 0.55, cone) is None          # behind: going forward leaves it
+
+
+# ---------- 2026-12-19 on the droid: blocked, Go forward went the harder way ----------
+def _ring(r, a0, a1):
+    return [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in range(a0, a1 + 1, 3)]
+
+
+# blocked ahead; at 60 deg left a bit more room (1.0 m) than at 60 right (0.7 m), but past 80 deg
+# right it is wide open (a wall straight ahead, inside the circle): the old rule (compare +-60 only) turned left, into the harder way
+HARD_LEFT = wall_ahead() + _ring(1.0, 25, 180) + _ring(1.0, -180, -125) + _ring(0.7, -55, -25)
+
+
+def test_blocked_it_turns_towards_the_most_open_way_it_sees():
+    nav = Navigator(cfg(**NO_LADDER), SENSORS)
+    nav.start_forward(0.0)
+    d = run(nav, 3, scan=HARD_LEFT)[-1]
+    assert d.state == "searching" and d.w < 0                  # right, towards the open side
+
+
+def test_it_does_not_leave_the_search_by_the_first_narrow_gap():
+    nav = Navigator(cfg(**NO_LADDER), SENSORS)
+    nav.start_forward(0.0)
+    run(nav, 3, scan=HARD_LEFT)
+    assert nav.searching
+    # turned a little: 0.9 m free ahead (more than circle + search_free, 0.85) but far less than the
+    # open way it saw: it keeps turning
+    d = run(nav, 2, pose=(0.0, 0.0, -0.3), scan=[(0.9, y / 20) for y in range(-12, 13)], t0=1.0)[-1]
+    assert nav.searching and d.state == "searching"
+    d = run(nav, 3, pose=(0.0, 0.0, -1.6), scan=[], t0=2.0)[-1]      # facing the open way: off it goes
+    assert not nav.searching

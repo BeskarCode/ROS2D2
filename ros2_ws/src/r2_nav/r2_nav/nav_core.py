@@ -596,6 +596,22 @@ def clearance(points, heading, half_width=HALF_WIDTH):
     return float(clearances(points, [heading], half_width)[0])
 
 
+SEARCH_WANT_M = 1.5       # m free ahead a search wants before it leaves, when it saw that much
+SEARCH_RELAX = math.pi    # rad turned: then the first way out will do (what it saw may have moved)
+
+
+def best_way_out(points, half_width, sees, step_deg=10):
+    """(bearing, clearance) of the most open way among the bearings a sensor sees, all round
+    (ties: the nearest to ahead), or (None, 0.0) if it sees none."""
+    bearings = [math.radians(a) for a in range(-180 + step_deg, 181, step_deg)]
+    seen = [b for b in bearings if sees(b)]
+    if not seen:
+        return None, 0.0
+    c = clearances(points, seen, half_width)
+    k = max(range(len(seen)), key=lambda i: (round(float(c[i]), 2), -abs(seen[i])))
+    return seen[k], float(c[k])
+
+
 INSIDE_MARGIN = 0.03      # m: just inside the circle (a wall it runs along at the edge) does not count
 
 
@@ -753,6 +769,7 @@ class Navigator:
         self.try_d = math.inf          # the closest it had been to the goal at the last failed try
         self.closest = math.inf        # the closest it has been to the goal
         self.searching = False         # Go forward: turning slowly to find a way out
+        self.search_need = 0.0         # m free ahead the search wants before it leaves (the open way it saw)
         self.search_min = 0.0          # rad it must turn before a way out counts (the way it was pushing is not one)
         self.search_dir = 0
         self.turned = 0.0              # rad turned while searching
@@ -1043,9 +1060,10 @@ class Navigator:
             if self.last_th is not None:
                 self.turned += abs(wrap(th - self.last_th))
             self.last_th = th
+            need = self.search_need if self.turned < SEARCH_RELAX else R + cfg["search_free"]
             if (self.turned >= self.search_min and too_close is None
                     and inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"]) is None
-                    and clearance(pts, 0.0, cfg["half_width"]) >= R + cfg["search_free"]):
+                    and clearance(pts, 0.0, cfg["half_width"]) >= max(need, R + cfg["search_free"])):
                 # a way out straight ahead: carry on along it (wandering: for a while, whatever the head says)
                 self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
                 self.forward_th = th
@@ -1137,15 +1155,23 @@ class Navigator:
             self.moved_at = None
             self.prev_heading_odom = None          # after the search it picks its way afresh
             self.searching, self.turned, self.last_th = True, 0.0, th
+            self.search_need = 0.0                 # set below when it saw a better way
             # pushing something the sensors do not see: straight ahead looks free, so it must turn away first
             self.search_min = SEARCH_MIN_AFTER_PUSH if pushing else 0.0
-            if intruder is not None:               # away from what is inside the circle
-                self.search_dir = -1 if intruder[1] > 0 else 1
+            if intruder is not None and abs(math.atan2(intruder[1], intruder[0])) > math.radians(30):
+                self.search_dir = -1 if intruder[1] > 0 else 1   # away from what is inside the circle, to a side
             elif pushing and now - self.last_push[0] < PUSH_SAME_SIDE_S:
                 # pushed something it cannot see again soon after: turning back would face it again
                 self.search_dir = self.last_push[1]
             else:
-                self.search_dir = 1 if clearance(pts, math.radians(60), cfg["half_width"]) >= clearance(pts, math.radians(-60), cfg["half_width"]) else -1
+                # the most open way it sees all round, not only +-60 deg (2026-12-19: it turned into
+                # the harder way); it then wants that much room ahead before it leaves
+                best, best_clear = best_way_out(pts, cfg["half_width"], self._sees)
+                if best is None:
+                    self.search_dir = 1 if clearance(pts, math.radians(60), cfg["half_width"]) >= clearance(pts, math.radians(-60), cfg["half_width"]) else -1
+                else:
+                    self.search_dir = 1 if best >= 0 else -1
+                    self.search_need = min(best_clear, SEARCH_WANT_M)
             if pushing:
                 self.last_push = (now, self.search_dir)
             d.events.append("blocked")
