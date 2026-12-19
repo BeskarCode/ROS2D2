@@ -275,3 +275,22 @@ test('lidar points inside the safety circle are split out (they go red)', async 
   assert.deepEqual(splitScan(scan, pose, 0), { inside: [], outside: scan });
   assert.deepEqual(splitScan(scan, null, 0.3), { inside: [], outside: scan });
 });
+
+import { visibleArcs } from '../www/sensormath.js';
+const round = (arcs) => arcs.map(({ start, width }) => [Math.round(start), Math.round(width)]);
+test('visibleArcs: a plain lidar sees its field of view round where it points', () => {
+  assert.deepEqual(round(visibleArcs({ yaw_deg: 5, fov_deg: 168 })), [[-79, 168]]);
+});
+test('visibleArcs: 360 minus a blind sector, turned by the yaw (this droid, 2026-12-19)', () => {
+  // lidar 0 deg points 93 right; R2 hides -167..-7 of its own view = 100..260 of the droid's
+  assert.deepEqual(round(visibleArcs({ yaw_deg: -93, fov_deg: 360, blind_sectors: [[-167, -7]] })), [[-100, 200]]);
+});
+test('visibleArcs: upside down mirrors the blind sector first', () => {
+  assert.deepEqual(round(visibleArcs({ yaw_deg: -93, fov_deg: 360, inverted: true, blind_sectors: [[7, 167]] })), [[-100, 200]]);
+});
+test('visibleArcs: a blind sector in the middle splits the view in two', () => {
+  assert.deepEqual(round(visibleArcs({ yaw_deg: 0, fov_deg: 200, blind_sectors: [[-10, 10]] })), [[-100, 90], [10, 90]]);
+});
+test('visibleArcs: everything hidden leaves nothing', () => {
+  assert.deepEqual(visibleArcs({ yaw_deg: 0, fov_deg: 90, blind_sectors: [[-60, 60]] }), []);
+});

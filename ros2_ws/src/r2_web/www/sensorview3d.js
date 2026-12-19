@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { loadModelMetres } from './models.js';
-import { TYPES, freeText, isLidar, lidarPointColours, reach, toThree } from './sensormath.js';
+import { TYPES, freeText, isLidar, lidarPointColours, reach, toThree, visibleArcs } from './sensormath.js';
 import { textSprite } from './label3d.js';
 import { applyPixelRatio, renderSettings } from './hardware.js';
 import { CANVAS } from './palette.js';
@@ -85,7 +85,9 @@ export function createSensorView3d(container, { onHover = () => {} } = {}) {
       if (state.hidden && state.hidden.has(s.name)) continue;
       const mat = new THREE.MeshBasicMaterial({ color: T.colour, transparent: true, opacity: hov ? 0.42 : missing ? 0.04 : on ? 0.3 : 0.14,
         side: THREE.DoubleSide, depthWrite: false, clippingPlanes: [floor] });
-      const beam = isLidar(s) ? slice(s, mat, state.fullRange ? s.range_max : Math.min(s.range_max, 1.5))
+      // the lidar: only what it really sees (its field of view minus its blind sectors)
+      const beam = isLidar(s) ? visibleArcs(s).flatMap(({ start, width }) =>
+        slice({ ...s, yaw_deg: start + width / 2, fov_deg: width }, mat, state.fullRange ? s.range_max : Math.min(s.range_max, 1.5)))
         : [cone(s, mat, state.fullRange ? s.range_max : Math.min(s.range_max, Math.max(1.5, reach(s))))];
       for (const m of beam) m.userData.sensor = s.name;
       dyn.add(...beam);

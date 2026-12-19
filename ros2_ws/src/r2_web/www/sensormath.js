@@ -248,6 +248,30 @@ export function blindSectorsBase(s) {
   });
 }
 
+/** What the lidar really sees, to draw: its field of view round where it points, minus its blind
+ *  sectors, as arcs in base_link degrees ({start, width}, counter-clockwise from start). Worked out
+ *  on half degrees: it is for drawing, not for the navigation. */
+export function visibleArcs(s) {
+  const STEP = 0.5, N = 720;
+  const yaw = s.yaw_deg || 0, fov = Math.min(s.fov_deg ?? 360, 360);
+  const blind = blindSectorsBase(s).map(([lo, hi]) => [lo, (((hi - lo) % 360) + 360) % 360]);
+  const inArc = (a, start, width) => ((((a - start) % 360) + 360) % 360) <= width + 1e-9;
+  const seen = [];
+  for (let i = 0; i < N; i++) {
+    const a = -180 + i * STEP + STEP / 2;                 // the middle of each half degree
+    seen.push((fov >= 360 || inArc(a, yaw - fov / 2, fov)) && !blind.some(([lo, w]) => inArc(a, lo, w)));
+  }
+  if (seen.every(Boolean)) return [{ start: -180, width: 360 }];
+  const arcs = [];
+  for (let i = 0; i < N; i++) {
+    if (!seen[i] || seen[(i + N - 1) % N]) continue;      // only where a run starts
+    let n = 0;
+    while (n < N && seen[(i + n) % N]) n++;
+    arcs.push({ start: wrap180(-180 + i * STEP), width: n * STEP });
+  }
+  return arcs.sort((p, q) => p.start - q.start);
+}
+
 /** A lidar setting as sensors.yaml writes it (lists in flow style). */
 /** The colours a sensor can take in the console: one each for the 9 Pico connectors. */
 export const PALETTE = SENSOR_PALETTE;

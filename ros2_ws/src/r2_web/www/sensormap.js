@@ -4,7 +4,7 @@
 // zooming in is drawn on the edge, where it can be picked up again).
 import { STATE_COLOURS, UI } from './palette.js';
 import { formatCm } from './units.js';
-import { R2, TYPES, blindSectorsBase, freeText, isLidar, lidarPointColours, reach, toMap, fromMap } from './sensormath.js';
+import { R2, TYPES, blindSectorsBase, freeText, isLidar, lidarPointColours, reach, toMap, fromMap, visibleArcs } from './sensormath.js';
 
 const rad = (d) => d * Math.PI / 180;
 // its type's look, in its grey when it is not responding (state.colours, from sensors.js)
@@ -45,16 +45,20 @@ export function createSensorMap(svg, { onMove, onSelect, onObject, onHover = () 
     for (const s of state.sensors.filter(shown)) {
       const T = look(s, state), missing = s.found === false, on = s.name === state.selected, hov = s.name === state.hovered;
       const R = state.fullRange ? reach(s) : Math.min(reach(s), 1.5);
-      o += `<path data-beam="${s.name}" d="M${fan(s, R)} Z" fill="${T.colour}" fill-opacity="${hov ? 0.38 : missing ? 0.04 : on ? 0.28 : 0.13}" ` +
-           `stroke="${hov ? '#e6edf3' : T.colour}" stroke-width="${sw * (hov ? 2.5 : on ? 2 : 1)}"${missing && !hov ? ` stroke-dasharray="${sw * 6} ${sw * 6}"` : ''}/>`;
+      // the lidar: only what it really sees (its field of view minus its blind sectors)
+      const fans = isLidar(s) ? visibleArcs(s).map(({ start, width }) => ({ ...s, yaw_deg: start + width / 2, fov_deg: width })) : [s];
+      for (const f of fans) {
+        o += `<path data-beam="${s.name}" d="M${fan(f, R)} Z" fill="${T.colour}" fill-opacity="${hov ? 0.38 : missing ? 0.04 : on ? 0.28 : 0.13}" ` +
+             `stroke="${hov ? '#e6edf3' : T.colour}" stroke-width="${sw * (hov ? 2.5 : on ? 2 : 1)}"${missing && !hov ? ` stroke-dasharray="${sw * 6} ${sw * 6}"` : ''}/>`;
+      }
     }
     // the lidar's blind sectors: where it ignores what it sees (R2's own leg)
     for (const s of state.sensors.filter((t) => isLidar(t) && shown(t))) {
       const R = state.fullRange ? reach(s) : Math.min(reach(s), 1.5);
       for (const [lo, hi] of blindSectorsBase(s)) {
         const width = (((hi - lo) % 360) + 360) % 360;
-        o += `<path d="M${fan({ ...s, yaw_deg: lo + width / 2, fov_deg: width }, R)} Z" fill="#f85149" fill-opacity="0.18" ` +
-             `stroke="#f85149" stroke-width="${sw * 1.5}" stroke-dasharray="${sw * 5} ${sw * 4}"/>`;
+        o += `<path d="M${fan({ ...s, yaw_deg: lo + width / 2, fov_deg: width }, R)} Z" fill="none" ` +
+             `stroke="#8b949e" stroke-opacity="0.6" stroke-width="${sw * 1.2}" stroke-dasharray="${sw * 5} ${sw * 4}"/>`;
       }
     }
     // what each sensor measures now: its fan filled up to the reading
