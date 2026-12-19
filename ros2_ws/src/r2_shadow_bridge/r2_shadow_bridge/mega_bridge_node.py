@@ -67,12 +67,9 @@ from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
-                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, parse_pad_report,
+                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, parse_pad_report,
                                        parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units)
-
-
-REBIND_AFTER_S = 6.0         # the combos are sent on opening the port and again this much later
 
 
 class MegaBridgeNode(Node):
@@ -104,7 +101,7 @@ class MegaBridgeNode(Node):
         self.foot_t = None
         self.calibrate = (0, 0)      # foot_calibrate's units, ahead of /foot/cmd_vel while fresh
         self.calibrate_t = None
-        self.rebind_at = None        # send the combos again once the Mega has really booted
+        self.bind_watch = BindWatch()    # the combos again until the Mega confirms them
         self.foot_sent_stop = True
         self.auto_on = False
         self.auto_reason = None
@@ -180,9 +177,6 @@ class MegaBridgeNode(Node):
         self._write("ROS:AUTO:?\n")
         self._write("ROS:TRACK:?\n")
         self._send_bindings()
-        # 2026-12-19: after a restart the Mega (USB host shield, Bluetooth) was not ready 3 s after the
-        # port opened and lost the combos: PS + L2 did nothing until they were sent again. Again later.
-        self.rebind_at = time.monotonic() + REBIND_AFTER_S
         self._set_pads(F="none", D="none", supported=None, mega=True)
         self.pad_asked_at = time.monotonic()
         self._write("ROS:PAD:?\n")
@@ -266,6 +260,7 @@ class MegaBridgeNode(Node):
                 self._write(out)
         bind = parse_bind_reply(line)
         if bind is not None:
+            self.bind_watch.reply(bind)
             hint = bind_log_line(bind)
             if hint:
                 self.get_logger().error(hint)
@@ -360,6 +355,7 @@ class MegaBridgeNode(Node):
             return
         for line in bind_lines(self.bindings):
             self._write(line)
+        self.bind_watch.sent(time.monotonic(), self.bindings)
 
     def _mode_sound(self, key, mode):
         cmd = (self.modes or {}).get(mode, {}).get(key, "")
@@ -439,9 +435,10 @@ class MegaBridgeNode(Node):
             self.get_logger().warning(f"Mega not connected, dropped: {cmd}")
 
     def _tick(self):
-        if self.rebind_at is not None and time.monotonic() >= self.rebind_at:
-            self.rebind_at = None
+        if self.bind_watch.due(time.monotonic()):
             self._send_bindings()
+            if self.bind_watch.gave_up():
+                self.get_logger().error(f"the Mega did not confirm the combos {sorted(self.bind_watch.pending)}")
         fresh = self.dome_t is not None and time.monotonic() - self.dome_t < self.param("cmd_timeout")
         line, self.dome_sent_stop = dome_tick(fresh and dome_allowed(self.track_on, self.auto_on), self.dome_speed,
                                               self.dome_sent_stop, self.param("max_dome_speed"))

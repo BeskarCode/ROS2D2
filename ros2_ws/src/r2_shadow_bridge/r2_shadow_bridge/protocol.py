@@ -196,6 +196,32 @@ def parse_bind_reply(line):
     return ("ERR", m.group(1)) if m else None
 
 
+class BindWatch:
+    """The combo bindings until the Mega confirms each one (BIND OK): sent again every retry_s, at
+    most tries times. On 2026-12-19, after a restart, the Mega lost the ones sent while it booted
+    and PS + L2 did nothing; a fixed wait was not enough."""
+
+    def __init__(self, retry_s=2.0, tries=8):
+        self.retry_s, self.tries = retry_s, tries
+        self.pending, self.at, self.count = set(), None, 0
+
+    def sent(self, now, bindings):
+        self.pending = set(bindings)
+        self.at = now
+        self.count += 1
+
+    def reply(self, bind):
+        if bind and bind[0] == "OK":
+            self.pending.discard(bind[1])
+
+    def gave_up(self):
+        return bool(self.pending) and self.count >= self.tries
+
+    def due(self, now):
+        return (bool(self.pending) and self.at is not None and now - self.at >= self.retry_s
+                and self.count < self.tries)
+
+
 SILENT_OFF_REASONS = ("boot", "disconnected")
 
 

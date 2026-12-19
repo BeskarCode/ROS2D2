@@ -293,3 +293,31 @@ def test_an_impact_switches_the_autonomous_mode_off():
     # the Mega stops the feet the moment the mode goes off; with it off the feet are the stick's
     assert impact_lines(True) == ["ROS:AUTO:0\n"]
     assert impact_lines(False) == []
+
+
+from r2_shadow_bridge.protocol import BindWatch
+
+
+def test_bindings_sent_again_until_the_mega_confirms_them():
+    w = BindWatch(retry_s=2.0, tries=5)
+    w.sent(0.0, {"FOOT_PS_L2": "come", "FOOT_UP_PS": "free"})
+    assert not w.due(1.0)                       # give it time to answer
+    assert w.due(2.0)                           # no BIND OK: send them all again
+    w.sent(2.0, {"FOOT_PS_L2": "come", "FOOT_UP_PS": "free"})
+    w.reply(("OK", "FOOT_PS_L2", "come"))
+    assert w.due(4.0)                           # one still missing
+    w.reply(("OK", "FOOT_UP_PS", "free"))
+    assert not w.due(10.0)                      # all confirmed
+
+
+def test_a_refused_binding_does_not_retry_for_ever():
+    w = BindWatch(retry_s=2.0, tries=3)
+    for t in (0.0, 2.0, 4.0):
+        w.sent(t, {"FOOT_DOWN_PS": "gestures"})   # a mode this firmware does not know
+    assert not w.due(6.0) and w.gave_up()
+
+
+def test_nothing_to_bind_nothing_to_wait_for():
+    w = BindWatch(retry_s=2.0, tries=3)
+    w.sent(0.0, {})
+    assert not w.due(5.0)
