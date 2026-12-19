@@ -13,7 +13,7 @@ import { createSensorMap } from './sensormap.js';
 import { piClock, rangesOf, stampOf } from './piclock.js';   // piClock.late: how long a message took to get here
 import { createSensorView3d } from './sensorview3d.js';
 import { OFF_COLOUR, isConnected, liveName, sensorBadge } from './picostate.js';
-import { LIDAR_MOTOR, LIDAR_POINTS, applyAutoAlign, lastFrontInUse, lidarInfoText, lidarModes, lidarYamlValue, PALETTE, sensorColour } from './sensormath.js';
+import { LIDAR_MOTOR, LIDAR_POINTS, adjustBlocked, applyAutoAlign, lastFrontInUse, lidarInfoText, lidarModes, lidarYamlValue, PALETTE, sensorColour } from './sensormath.js';
 import { CONNECTORS, PICO_GPIO, R2, TYPES, beamDefaults, connectorOf, connectorPins, coverage, freeConnector, defaultName, isLidar, nearestPoint, rayCounts, sensorHits, sees, sideText, uniqueName } from './sensormath.js';
 
 const OBJECTS = {
@@ -614,7 +614,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       <div class="row"><label for="sn-${s.name}-inv"><i class="fa-solid fa-arrows-rotate"></i>upside down</label><label class="chk"><input type="checkbox" class="linv" id="sn-${s.name}-inv"${s.inverted ? ' checked' : ''}> mounted upside down</label></div>
       <div class="row"><span class="lbl" title="Angles of the lidar's own view to ignore (R2's leg): from, counter-clockwise, to"><i class="fa-solid fa-ban"></i>blind sectors</span>
         <span>${sectors}<button class="addsec" title="Add a blind sector"><i class="fa-solid fa-plus"></i>Add</button>
-        <button class="lalign"${scan ? '' : ' disabled'} title="With nothing within 50 cm of R2: finds where the lidar sees R2's own body and proposes where it points and its blind sector. Tick upside down first if it hangs. Nothing is kept until you Save"><i class="fa-solid fa-wand-magic-sparkles"></i>Adjust</button></span></div>
+        <button class="lalign"${scan ? '' : ' disabled'} title="With nothing within 50 cm of R2: finds where the lidar sees R2's own body and proposes where it points and its blind sector. If it hangs, tick upside down and Save first. Nothing is kept until you Save"><i class="fa-solid fa-wand-magic-sparkles"></i>Adjust</button></span></div>
       <div class="row"><span class="lbl"><i class="fa-solid fa-circle-info"></i>lidar</span><span class="sub lidarinfo">${lidarInfoText(lidarInfo, scanTurns, scanPoints)}</span></div>`;
   }
   // The lidar's USB, unplugged in software and back (POST api/lidar/usb): applies at once, no Save.
@@ -662,9 +662,11 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
   // Adjust: the lidar finds R2's own body (/lidar/auto_align, scan_crop) and the proposal goes into the
   // card as unsaved changes; the map shows it at once and Save keeps it, as with any other change
   async function autoAlign(s) {
+    const blocked = adjustBlocked(changed);
+    if (blocked) return toast(blocked, 'warn', 6000);
     const go = await confirmDialog({ title: 'Adjust the lidar', icon: 'fa-wand-magic-sparkles', ok: 'Adjust',
       lines: ['Nothing within 50 cm of R2? Up close the lidar must see only R2\'s own body.',
-        'If it hangs upside down, tick "mounted upside down" first: the measure cannot tell.'] });
+        'If it hangs upside down, "mounted upside down" must be ticked and saved first: the measure cannot tell.'] });
     if (!go) return;
     const r = await call('/lidar/auto_align', 'std_srvs/srv/Trigger', {});
     if (!r) return toast('No answer from the lidar (scan_crop): is it running?', 'bad', 5000);
@@ -676,7 +678,8 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       if (again) autoAlign(s);
       return;
     }
-    Object.assign(s, applyAutoAlign(s, p));
+    const card = sensors.find((t) => t.name === s.name) || s;   // the list may have been reloaded meanwhile
+    Object.assign(card, applyAutoAlign(card, p));
     renderList(); touched();
     const [[a, b]] = p.blind_sectors;
     status(`Proposal: points to ${p.yaw_deg}°, blind ${a}° to ${b}°. Check it on the map and press Save.`, 'warn');

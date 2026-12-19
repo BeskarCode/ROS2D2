@@ -3,7 +3,7 @@
 out from where it sees R2 (pure: no ROS; scan_crop serves it as /lidar/auto_align).
 
 With nothing within 50 cm of R2, the only things the lidar sees up close are R2's own legs and
-body: the longest arc of rays nearer than 35 cm. R2 is symmetric, so the middle of that arc is
+body: the rays nearer than 35 cm, with the holes between its legs (up to 60 deg) counted in. R2 is symmetric, so the middle of that arc is
 straight behind the lidar's place on R2: R2's ahead is the opposite way. The blind sector is that arc
 with 5 deg spare each side. Angles are /scan_raw's as they arrive (the driver mirrors the scan when
 the lidar is upside down), so yaw_deg = -(centre + 180) holds either way; the blind sector goes back
@@ -18,9 +18,15 @@ import math
 MIN_SCANS = 20            # two seconds at 10 turns a second
 DROID_M = 0.35            # nearer than this, in at least half the scans: R2 itself
 CLEAR_M = 0.50            # between DROID_M and this, outside R2's arc: something in the way
-GAP_DEG = 3               # holes this wide in R2's arc are still R2
 MIN_ARC_DEG, MAX_ARC_DEG = 60, 300
 MARGIN_DEG = 5
+JOIN_DEG = 60             # free holes up to this wide inside R2's arc: out between its legs (45 on this droid)
+STALE_S = 2.0             # a buffered scan older than this is not what the lidar sees now
+
+
+def fresh_scans(buffer, now, stale_s=STALE_S):
+    """The buffered scans (t, angle_min, angle_increment, ranges) no older than stale_s, without t."""
+    return [s[1:] for s in buffer if now - s[0] <= stale_s]
 
 
 def _wrap(a):
@@ -48,42 +54,35 @@ def _counts(scans, lo, hi):
     return out
 
 
+def _runs(flags, value):
+    """The circular runs of `value` in flags: [(start index, length)], each from where it really starts."""
+    out = []
+    for j in range(360):
+        if flags[j] != value or flags[(j - 1) % 360] == value:
+            continue
+        n = 0
+        while n < 360 and flags[(j + n) % 360] == value:
+            n += 1
+        out.append((j, n))
+    return out
+
+
 def _arc(droid):
-    """The longest circular run of True (gaps up to GAP_DEG joined): (first, last) indexes, or None."""
+    """R2's arc: (first, last) indexes, or None. R2 hides more than one stretch (the lidar sees out
+    between its legs, 2026-12-19: 12..53, 99..118 and 133..162 deg), so free holes up to JOIN_DEG are
+    still R2; the longest run after that is R2, and anything near outside it is in the way."""
     if not any(droid):
         return None
+    if all(droid):
+        return 0, 359
     filled = list(droid)
-    if not all(droid):
-        start = droid.index(False)
-        i = 0
-        while i < 360:                        # walk the circle from a False, filling short gaps
-            j = (start + i) % 360
-            if not droid[j]:
-                n = 0
-                while n < 360 and not droid[(j + n) % 360]:
-                    n += 1
-                if n <= GAP_DEG:
-                    for k in range(n):
-                        filled[(j + k) % 360] = True
-                i += n
-            else:
-                i += 1
+    for j, n in _runs(droid, False):
+        if n <= JOIN_DEG:
+            for k in range(n):
+                filled[(j + k) % 360] = True
     if all(filled):
         return 0, 359
-    best, start = None, filled.index(False)
-    i = 0
-    while i < 360:
-        j = (start + i) % 360
-        if filled[j]:
-            n = 0
-            while n < 360 and filled[(j + n) % 360]:
-                n += 1
-            if best is None or n > best[1]:
-                best = (j, n)
-            i += n
-        else:
-            i += 1
-    first, n = best
+    first, n = max(_runs(filled, True), key=lambda r: r[1])
     return first, (first + n - 1) % 360
 
 
@@ -116,13 +115,13 @@ def propose(scans, inverted):
     yaw = int(round(_wrap(-(centre + 180.0))))
     if yaw == -180:
         yaw = 180
-    # something in the way: 35-50 cm in at least half the scans, outside R2's arc and its margin
-    near = _counts(scans, DROID_M, CLEAR_M)
+    # something in the way: nearer than 50 cm in at least half the scans, outside R2's arc and margin
+    near = _counts(scans, 0.0, CLEAR_M)
     for idx in range(360):
         d = idx - 180
         if near[idx] >= half and (d - (lo - MARGIN_DEG)) % 360 > width + 2 * MARGIN_DEG:
             rs = sorted(r for a, inc, ranges in scans for i, r in enumerate(ranges)
-                        if r is not None and math.isfinite(r) and DROID_M <= r < CLEAR_M
+                        if r is not None and math.isfinite(r) and r < CLEAR_M
                         and _deg_index(a + i * inc) == idx)
             cm = rs[len(rs) // 2] * 100
             return {"ok": False, "scans": n, "arc": [lo, hi],

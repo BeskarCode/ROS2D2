@@ -87,3 +87,39 @@ def test_answer_uses_the_card_inverted():
 def test_scan_crop_serves_auto_align():        # wiring, read as text: rclpy is not on the PC
     src = Path(__file__).parents[1].joinpath("r2_sensors/scan_crop_node.py").read_text(encoding="utf-8")
     assert '"lidar/auto_align"' in src and "deque(maxlen=MIN_SCANS)" in src
+
+
+from r2_sensors.auto_align import STALE_S, fresh_scans
+from r2_sensors.auto_align import _arc
+
+
+def test_something_nearer_than_35_cm_outside_the_body_rejects():     # review: only 35-50 cm was checked
+    p = propose(fake(12, 162, extra=[(-60, 0.25), (-59.5, 0.25)]), inverted=True)
+    assert not p["ok"] and "25 cm" in p["why"]
+
+
+def test_a_gap_across_the_wrap_is_filled():                 # review: gap 358..1 crossing index 0
+    droid = [False] * 360
+    for i in list(range(260, 358)) + list(range(2, 100)):
+        droid[i] = True
+    first, last = _arc(droid)
+    assert (first, last) == (260, 99)
+
+
+def test_only_fresh_scans_count():                          # review: a minute-old scan is not R2 now
+    old, new = fake(12, 162, n=15), fake(12, 162, n=5)
+    buf = [(0.0, *s) for s in old] + [(60.0, *s) for s in new]
+    assert len(fresh_scans(buf, now=60.5)) == 5
+    assert STALE_S == 2.0
+
+
+def test_the_real_droid_with_holes_between_the_legs():
+    # 2026-12-19, measured: R2 hides 12..53, 99..118 and 133..162 (the lidar sees out between its legs)
+    holes = [(d / 2, 3.0) for d in list(range(108, 197)) + list(range(238, 265))]
+    p = propose(fake(12, 162, extra=holes), inverted=True)
+    assert p["ok"] and p["yaw_deg"] == 93 and p["blind_sectors"] == [[-167, -7]]
+
+
+def test_scan_crop_keeps_fresh_scans_of_the_current_settings():   # wiring, read as text
+    src = Path(__file__).parents[1].joinpath("r2_sensors/scan_crop_node.py").read_text(encoding="utf-8")
+    assert "fresh_scans(" in src and "self.recent.clear()" in src and "lidar_key" in src

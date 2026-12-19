@@ -8,7 +8,7 @@ front foot and only sees ahead. The angle comes from the lidar's fov_deg in sens
 It also keeps the last MIN_SCANS raw scans for the console's Adjust button (Setup -> Sensors):
 /lidar/auto_align (std_srvs/Trigger) answers with a JSON proposal of yaw_deg, fov_deg and
 blind_sectors (r2_sensors.auto_align), worked out from where the lidar sees R2's own body. It writes
-nothing and never waits: older than STALE_S, the buffered scans do not count.
+nothing and never waits: only scans of the last 2 s with the lidar's current settings count.
 """
 
 import array
@@ -21,14 +21,11 @@ from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 from std_srvs.srv import Trigger
 
-from r2_sensors.auto_align import MIN_SCANS, answer
+from r2_sensors.auto_align import MIN_SCANS, answer, fresh_scans
 
 from r2_sensors.config import Reloader, angle_bounds, config_path, lidar_name, scan_sectors
 from r2_sensors.scan import blanked
 from r2_sensors.sensor_tf_node import default_config
-
-
-STALE_S = 2.0      # buffered scans older than this do not count: the lidar has stopped
 
 
 class ScanCrop(Node):
@@ -41,15 +38,19 @@ class ScanCrop(Node):
         self.warned = False
         self._cache = (None, ())        # (scan geometry + settings, the indices to blank)
         self.pub = self.create_publisher(LaserScan, "scan", 10)
-        self.recent = deque(maxlen=MIN_SCANS)      # raw scans for /lidar/auto_align
-        self.recent_at = None
+        self.recent = deque(maxlen=MIN_SCANS)      # (time, raw scan) for /lidar/auto_align
+        self.lidar_key = None                       # its settings: a change (upside down...) starts afresh
         self.create_service(Trigger, "lidar/auto_align", self.on_auto_align)
         self.create_subscription(LaserScan, "scan_raw", self.on_scan, qos_profile_sensor_data)
 
     def on_scan(self, msg):
         # a copy of the raw ranges first: cropping below blanks them in place
-        self.recent.append((msg.angle_min, msg.angle_increment, list(msg.ranges)))
-        self.recent_at = time.monotonic()
+        name = lidar_name(self.reloader.sensors)
+        key = None if name is None else repr(sorted(self.reloader.sensors[name].items()))
+        if key != self.lidar_key:
+            self.lidar_key = key
+            self.recent.clear()
+        self.recent.append((time.monotonic(), msg.angle_min, msg.angle_increment, list(msg.ranges)))
         name = lidar_name(self.reloader.sensors)
         if name is None:
             if not self.warned:
@@ -71,11 +72,9 @@ class ScanCrop(Node):
 
 
     def on_auto_align(self, request, response):
-        if self.recent_at is None or time.monotonic() - self.recent_at > STALE_S:
-            self.recent.clear()
         name = lidar_name(self.reloader.sensors)
         response.success, response.message = answer(
-            self.recent, None if name is None else self.reloader.sensors[name])
+            fresh_scans(self.recent, time.monotonic()), None if name is None else self.reloader.sensors[name])
         return response
 
 

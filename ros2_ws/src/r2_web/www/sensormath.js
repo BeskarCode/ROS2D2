@@ -279,6 +279,12 @@ export function visibleArcs(s) {
   return arcs.sort((p, q) => p.start - q.start);
 }
 
+/** Why Adjust cannot run now, or null. The Pi measures with the saved settings: an unsaved "upside
+ *  down" has not mirrored the scan yet, and the proposal would come out turned 180 deg. */
+export function adjustBlocked(dirty) {
+  return dirty ? 'Save your changes first: the lidar measures with the saved settings (upside down mirrors its scan).' : null;
+}
+
 /** The lidar's card after Adjust (/lidar/auto_align): the proposal's yaw_deg, fov_deg and blind_sectors,
  *  everything else as it was (upside down too: the measure cannot tell it). A new object. */
 export function applyAutoAlign(s, p) {

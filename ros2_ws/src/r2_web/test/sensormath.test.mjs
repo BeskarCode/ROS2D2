@@ -318,3 +318,9 @@ test('applyAutoAlign twice: the second proposal wins', () => {
   const a = applyAutoAlign({ yaw_deg: 0 }, { yaw_deg: 10, fov_deg: 360, blind_sectors: [[1, 2]] });
   assert.equal(applyAutoAlign(a, { yaw_deg: 20, fov_deg: 360, blind_sectors: [[3, 4]] }).yaw_deg, 20);
 });
+
+import { adjustBlocked } from '../www/sensormath.js';
+test('Adjust waits for Save: the Pi measures with the saved settings (upside down mirrors the scan)', () => {
+  assert.match(adjustBlocked(true), /Save/);
+  assert.equal(adjustBlocked(false), null);
+});
