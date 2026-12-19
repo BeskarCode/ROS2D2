@@ -20,6 +20,7 @@ import time
 
 import rclpy
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
+from nav_msgs.msg import Odometry
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool, Int16MultiArray
 
@@ -28,7 +29,7 @@ from r2_nav.shaping import lidar_pose, scan_points
 from r2_sensors.config import Reloader, config_path
 from r2_sensors.sensor_tf_node import default_config
 
-from r2_shadow_bridge.calib_guard import check_request, keep_going, may_start, sees_ahead
+from r2_shadow_bridge.calib_guard import check_request, keep_going, may_start, sees_ahead, travelled
 from r2_shadow_bridge.protocol import calibration_factor, switched_on
 
 BRIDGE = "/mega_bridge"
@@ -61,7 +62,12 @@ class Ahead:
             sys.exit(f"not starting: {why} (only drive where it looks)")
         self.pose = lidar_pose(lidar)
         self.clear_m, self.at = 0.0, None
+        self.odom = None              # (x, y) from /odom_rf2o, the lidar's own odometry
         node.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data)
+        node.create_subscription(Odometry, "/odom_rf2o", self._on_odom, 10)
+
+    def _on_odom(self, m):
+        self.odom = (m.pose.pose.position.x, m.pose.pose.position.y)
 
     def _on_scan(self, m):
         pts = scan_points(m.ranges, m.angle_min, m.angle_increment, m.range_min, m.range_max, *self.pose)
@@ -100,6 +106,7 @@ def main():
         sys.exit(f"not starting: {why}")
 
     print(f"Driving at {units} units for {args.seconds} s (free ahead: {ahead.clear_m:.2f} m from the centre)")
+    start = ahead.odom
     msg = Int16MultiArray(data=[units, 0])
     end = time.monotonic() + args.seconds
     why = None
@@ -118,9 +125,17 @@ def main():
         rclpy.try_shutdown()
         return
 
+    end = time.monotonic() + 1.0      # let R2 come to a stop and rf2o catch up
+    while time.monotonic() < end:
+        rclpy.spin_once(node, timeout_sec=0.1)
+    by_lidar = travelled(start, ahead.odom)
+    if by_lidar is not None:
+        print(f"the lidar (rf2o) saw R2 move {by_lidar:.2f} m")
     measured = args.measured
+    if measured is not None and by_lidar is not None:
+        print(f"you measured {measured:.2f} m: the factor below uses yours")
     if measured is None:
-        measured = float(input("Full turns made: " if turning else "Metres covered: "))
+        measured = by_lidar if by_lidar is not None else float(input("Metres covered: "))
     name = "turn_units_per_radps" if turning else "drive_units_per_mps"
     value = calibration_factor(units, measured, args.seconds, turning)
     print(f"{name} = {value:.1f}")

@@ -80,3 +80,11 @@ def sees_ahead(lidar):
             if (lo <= a <= hi) if lo <= hi else (a >= lo or a <= hi):
                 return f"{base} deg from ahead is in a blind sector of the lidar"
     return None
+
+
+def travelled(start, end):
+    """Metres between two (x, y) of /odom_rf2o (the lidar's own odometry: it sees the room move), or
+    None when one is missing. It drifts about 1 cm a second standing still: fine for a 1-2 s run."""
+    if start is None or end is None:
+        return None
+    return ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5

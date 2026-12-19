@@ -48,3 +48,12 @@ def test_the_corridor_must_be_where_the_lidar_looks():
     assert sees_ahead({"yaw_deg": 0, "fov_deg": 130, "blind_sectors": []}) is None
     # pointing backwards
     assert sees_ahead({"yaw_deg": 180, "fov_deg": 200, "blind_sectors": []}) is not None
+
+
+from r2_shadow_bridge.calib_guard import travelled
+
+
+def test_travelled_from_the_lidar_odometry():
+    assert abs(travelled((0.0, 0.0), (0.6, 0.8)) - 1.0) < 1e-9
+    assert travelled(None, (1.0, 0.0)) is None          # no /odom_rf2o: ask for the tape measure
+    assert travelled((0.0, 0.0), None) is None
