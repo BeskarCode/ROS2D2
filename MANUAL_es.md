@@ -201,8 +201,8 @@ la habitación simulada (solo en simulación, donde también se pueden añadir p
 arrastrarlas).
 
 **Telemetry**: la lectura de cada sensor. La barra se llena cuanto más cerca está algo; la marca
-roja es donde R2 se para por ese sensor, y la marca fina la lectura sin filtrar. En gris con
-*ignored* es que ese sensor está ignorado (mira [Sensors](#setup--sensors)). Debajo: qué hace el
+roja es donde R2 se para por ese sensor, y la marca fina la lectura sin filtrar. Solo salen los
+sensores en uso: los ignorados (mira [Sensors](#setup--sensors)) no se muestran. Debajo: qué hace el
 navegador y por qué, y si el Mega está conectado (sin él no llega nada a los foot).
 
 La telemetría solo vale si es actual. Cada lectura se fecha con el momento en que la midió la Pi, no

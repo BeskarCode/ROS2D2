@@ -15,7 +15,7 @@ import { createNavView3d } from './navview3d.js';
 import { createModePick } from './modepick.js';
 import { GROUPS, FIELDS, changedKeys, getK, liveOrder, liveParam, setK, toNavYaml } from './navsettings.js';
 import { call } from './rosbridge.js';
-import { nearestPoint, sensorHits } from './sensormath.js';
+import { inUseSensors, nearestPoint, sensorHits } from './sensormath.js';
 import { onSaveKey, toast } from './savekey.js';
 import { createDirty, guardUnload } from './dirty.js';
 import { confirmDialog, promptDialog } from './dialog.js';
@@ -54,7 +54,7 @@ const P = page;
 // ---------- settings from the web server (sensors.yaml, nav.yaml) ----------
 async function loadFiles() {
   const sens = (await getJson('api/sensors')).data;
-  if (sens) P.sensors = sens.sensors || {};      // no answer = restarting: keep what we had
+  if (sens) P.sensors = inUseSensors(sens.sensors);   // the ignored ones are not shown; no answer = restarting: keep what we had
   const api = (await getJson('api/nav')).data;
   if (api) {
     P.nav = api.nav || {};

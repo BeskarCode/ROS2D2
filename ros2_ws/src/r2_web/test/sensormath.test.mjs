@@ -330,3 +330,10 @@ test('proposalText says what Adjust found and what to do next', () => {
   assert.equal(proposalText({ yaw_deg: 92, blind_sectors: [[-167, -8]] }),
     'Proposal: points to 92°, blind -167° to -8°. Check it on the map and press Save.');
 });
+
+import { inUseSensors } from '../www/sensormath.js';
+test('Navigation shows only the sensors in use: the ignored ones (enabled: false) are left out', () => {
+  const all = { lidar: { type: 'rplidar_c1' }, tof_left: { type: 'vl53l0x', enabled: false }, sonar_front: { type: 'hcsr04', enabled: true } };
+  assert.deepEqual(Object.keys(inUseSensors(all)), ['lidar', 'sonar_front']);
+  assert.deepEqual(inUseSensors(undefined), {});
+});

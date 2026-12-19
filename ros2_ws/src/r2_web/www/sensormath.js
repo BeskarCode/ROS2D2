@@ -285,6 +285,11 @@ export function adjustBlocked(dirty) {
   return dirty ? 'Save your changes first: the lidar measures with the saved settings (upside down mirrors its scan).' : null;
 }
 
+/** The sensors in use ({name: sensor}): those ticked "ignored" (enabled: false) are left out. */
+export function inUseSensors(sensors) {
+  return Object.fromEntries(Object.entries(sensors || {}).filter(([, s]) => s && s.enabled !== false));
+}
+
 /** What Adjust proposes, in words, and what to do next. */
 export function proposalText(p) {
   const [[a, b]] = p.blind_sectors;
