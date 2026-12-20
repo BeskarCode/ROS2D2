@@ -28,13 +28,19 @@ The header is the same on every desktop page. After the menu:
 - **The mode pills**: the automatic mode on (one at most; Gestures adds *come here* while it brings
   R2 to someone) and **Face tracking** when it is on. Nothing on: no pill.
 - **A row of small icons**, one per part: real droid or simulation, the computer R2 runs on (Pi 4,
-  Pi 5 8 GB or Simulation), ROS (the console's link to ROS), the Mega, the Pico board, the Lidar, the
+  Pi 5 8 GB or Simulation), the WiFi (this browser's link to the Pi: its speed, 72 Mbit/s at best;
+  amber under 39, red under 13, as the signal weakens; hover it for every device on R2's WiFi; by
+  cable it says so), ROS (the console's link to ROS), the Mega, the Pico board, the Lidar, the
   IMU, the cameras, the foot controller and the dome controller (a real PS3 Nav, or the virtual one
   of the Remote window or the phone). They stay **grey while all is well** and take colour only when
   something needs you: **amber** look at it (the simulation, the IMU not levelled, no scans lately),
   **red** it is not there; **dark grey** it is not used (no controller paired, no camera). Hover an
   icon for its name and state; a click opens where it is set (`setup.html#system`, `#sensors`,
   `#sensors/imu`, `#cameras`, `#modes`); each Setup tab has its own address.
+- **The Pi's clock**: inside the droid the Pi has no internet and a Pi 4 has no clock with a battery,
+  so it starts from the time it had when it went off. When its clock and this browser's differ by a
+  minute or more, the console sets the Pi's (a short note says so; not while an automatic mode
+  drives). It needs `setup/install_power.sh` run once on the Pi.
 - **Pi** and **Pico** load bars, small and grey, coloured only in their high zones (the same as the
   rings of Setup → System): the Pi's CPU, RAM used and temperature; the Pico's two cores, its
   temperature and the memory it uses. Hover a bar for its number. The Pico's memory needs its

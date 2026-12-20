@@ -166,6 +166,7 @@ function start() {
     hwKnown = true; st.hw = hw.profile; setHardware(hw); render();
   });
   poll(() => askHw(), 10000);
+  poll(() => getJson('api/wifi/link').then(({ data }) => { st.wifi = data || null; render(); }), 5000);
   poll(() => getJson('api/system/mode').then(({ data: m }) => { if (m) { st.run = m.mode || null; render(); } }), 10000);
   // nothing heard after a while is "nothing there", not "not known yet"
   setTimeout(() => { for (const k of ['picoAt', 'scanAt', 'imuAt']) if (st[k] == null) st[k] = 0; render(); }, 8000);

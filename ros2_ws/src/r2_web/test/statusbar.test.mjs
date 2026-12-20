@@ -10,9 +10,9 @@ const all = { ros: true, mega: true, picoAt: now - 500, pico: { connected: true,
   pads: { mega: true, supported: true, F: 'real', D: 'real' } };
 const byKey = (list) => Object.fromEntries(list.map((p) => [p.key, p]));
 
-test('the same nine pills in order: real droid or simulation first, then "Name: state"', () => {
+test('the same ten pills in order: real droid or simulation first, then "Name: state"', () => {
   const p = statusPills(all, now);
-  assert.deepEqual(p.map((x) => x.key), ['run', 'hw', 'ros', 'mega', 'navs', 'pico', 'lidar', 'cam', 'mode']);
+  assert.deepEqual(p.map((x) => x.key), ['run', 'hw', 'wifi', 'ros', 'mega', 'navs', 'pico', 'lidar', 'cam', 'mode']);
   const k = byKey(p);
   assert.equal(k.ros.text, 'ROS: connected'); assert.equal(k.ros.cls, 'ok');
   assert.equal(k.mega.text, 'Mega: connected');
@@ -108,4 +108,18 @@ test('hardware pill: the profile, or "Hardware: …" until it is known', () => {
   assert.equal(k.hw.text, 'Pi 5 8 GB');
   assert.equal(statusPills({ ...all, hw: 'pi5_8gb' }, now)[1].key, 'hw');
   assert.equal(byKey(statusPills(all, now)).hw.text, 'Hardware: …');
+});
+
+test('the WiFi pill: this browser\'s link to the Pi, by its bitrate (the Pi 4 AP gives no dBm)', async () => {
+  const { wifiPill } = await import('../www/statuspills.js');
+  assert.equal(wifiPill(undefined).text, 'WiFi: …');
+  assert.deepEqual([wifiPill({ mode: 'ap', you: { tx_mbit: 72.2 } }).cls, wifiPill({ mode: 'ap', you: { tx_mbit: 72.2 } }).text], ['ok', 'WiFi: 72 Mbit/s']);
+  assert.equal(wifiPill({ mode: 'ap', you: { tx_mbit: 19.5 } }).cls, 'warn');
+  assert.equal(wifiPill({ mode: 'ap', you: { tx_mbit: 6.5 } }).cls, 'bad');
+  const cable = wifiPill({ mode: 'ap', you: null, stations: [{ ip: '10.42.0.61', tx_mbit: 58.5 }] });
+  assert.equal(cable.text, 'WiFi: cable'); assert.equal(cable.cls, '');
+  assert.match(cable.title, /10\.42\.0\.61: 59 Mbit\/s/);
+  assert.equal(wifiPill({ mode: 'client', link: { signal_dbm: -61, tx_mbit: 86.7, ssid: 'casa' } }).text, 'WiFi: -61 dBm');
+  assert.equal(wifiPill({ mode: 'client', link: { signal_dbm: -80, tx_mbit: 6 } }).cls, 'bad');
+  assert.equal(wifiPill({ mode: null }).text, 'WiFi: none');
 });

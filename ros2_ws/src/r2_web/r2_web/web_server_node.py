@@ -39,6 +39,8 @@ serves files and a small HTTP API for what ROS topics cannot do:
   POST /api/firmware/check | flash | retry   check GitHub / pull, build and flash / copy again
   GET  /api/system    the Pi's software version (~/r2_ws/VERSION); with ?telemetry=1 also its
                       SD, RAM, CPU, temperature and power/heat flags (System tab, on demand)
+  GET  /api/wifi/link   the WiFi link of each device with the Pi and which one is the asking browser
+                      (the bitrate: the Pi 4's AP gives no dBm); changes go to the log every 10 s
   GET  /api/wifi        R2's own WiFi: the channel its AP picked when it started and how busy each was
   POST /api/wifi/survey | move   look at the channels now (AP stays up) | restart the AP so it moves
                       to the quietest (r2-wifi-channel, setup/install_wifi_channel.sh)
@@ -109,6 +111,7 @@ from r2_web.ws_probe import probe
 from r2_web.ws_relay import PATH as RELAY_PATH, relay, upgrade_ok, upstream_request
 from r2_web.heartbeat import heartbeat_json
 from r2_web import wifi_api
+from r2_web.wifi_link import LinkLog, read_link
 from r2_web.sensors_api import save_sensors, sensors_payload, set_enabled
 from r2_web.system_api import addresses, system_payload
 from r2_web.firmware_api import FirmwareJob, autonomous_active
@@ -285,6 +288,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, pico_board_payload(self.board_default, BOARD_USER_CONFIG))
         if self.path.split("?")[0] == "/api/lidar/usb":
             return self._json(*usb_state())
+        if self.path.split("?")[0] == "/api/wifi/link":
+            # every open page, every 5 s: the header's WiFi pill (this browser's link to the Pi)
+            return self._json(200, read_link(self.client_address[0]))
         if self.path.split("?")[0] == "/api/wifi":
             return self._json(*wifi_api.last_pick())
         if self.path.split("?")[0] == "/api/domecams":
@@ -500,6 +506,7 @@ class WebServerNode(Node):
         self.create_subscription(LaserScan, "/scan", self._on_scan_raw, qos_profile_sensor_data, raw=True)
         self.create_timer(1.0, self._heartbeat)
         threading.Thread(target=self._watch_rosbridge, daemon=True).start()
+        threading.Thread(target=self._watch_wifi, daemon=True).start()
         Handler.domecam_ota = DomecamOta(autonomous=self._autonomous)
         Handler.firmware = FirmwareJob(release=self._release, pico_state=lambda: self._latest("/pico/state", 3.0),
                                        autonomous=self._autonomous)
@@ -511,6 +518,18 @@ class WebServerNode(Node):
 
     def _on_scan_raw(self, _data):
         self.scan_at = time.monotonic()
+
+    def _watch_wifi(self):
+        """Every 10 s: a line in the log when a device joins or leaves R2's WiFi or its link changes a
+        lot (journalctl -u r2d2 | grep WiFi), to follow a lost link afterwards."""
+        log = LinkLog()
+        while rclpy.ok():
+            try:
+                for line in log.update(read_link(None)["stations"]):
+                    self.get_logger().info(line)
+            except Exception as e:  # noqa: BLE001 - the log must never stop the web server
+                self.get_logger().warning(f"WiFi log: {e}", throttle_duration_sec=600)
+            time.sleep(10)
 
     def _heartbeat(self):
         self.pub_heartbeat.publish(String(data=heartbeat_json(time.time(), time.monotonic(), self.scan_at)))

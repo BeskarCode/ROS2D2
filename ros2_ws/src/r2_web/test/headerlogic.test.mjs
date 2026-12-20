@@ -103,8 +103,8 @@ test('modePills: one automatic mode at most, plus face tracking', () => {
   assert.equal(modePills({ auto: true, mode: 'gestures', gesture: 'watching' })[0].text, 'Gestures');
 });
 
-test('the phone keeps its nine pills, the same as before', () => {
-  assert.deepEqual(statusPills(all, now).map((x) => x.key), ['run', 'hw', 'ros', 'mega', 'navs', 'pico', 'lidar', 'cam', 'mode']);
+test('the phone keeps its pills, with the WiFi link after the hardware', () => {
+  assert.deepEqual(statusPills(all, now).map((x) => x.key), ['run', 'hw', 'wifi', 'ros', 'mega', 'navs', 'pico', 'lidar', 'cam', 'mode']);
 });
 
 import { headerView } from '../www/headerlogic.js';

@@ -19,6 +19,27 @@ function navsPill(p) {
   return pill('navs', 'fa-gamepad', text, n === 2 ? 'ok' : n ? 'warn' : 'bad', title);
 }
 
+// This browser's WiFi link to the Pi (api/wifi/link, every 5 s). The Pi 4 as R2's access point gives no
+// signal in dBm per device, only the link's bitrate, which drops on its own as the signal weakens
+// (72 Mbit/s is the most it does); as a WiFi client the Pi gives its own signal.
+const mbit = (v) => `${Math.round(v)} Mbit/s`;
+export function wifiPill(w) {
+  const title = 'This browser\'s WiFi link to the Pi. Inside the droid its small antenna is behind the body, the dome and the batteries';
+  if (!w) return pill('wifi', 'fa-wifi', 'WiFi: …', '', title);
+  if (w.mode === 'client' && w.link) {
+    const d = w.link.signal_dbm;
+    return pill('wifi', 'fa-wifi', d != null ? `WiFi: ${d} dBm` : `WiFi: ${mbit(w.link.tx_mbit || 0)}`,
+      d == null ? '' : d >= -67 ? 'ok' : d >= -75 ? 'warn' : 'bad',
+      `The Pi on the WiFi ${w.link.ssid || ''}: ${d} dBm, ${mbit(w.link.tx_mbit || 0)}`);
+  }
+  if (w.mode !== 'ap') return pill('wifi', 'fa-wifi', 'WiFi: none', '', title);
+  const others = (w.stations || []).map((st) => `${st.ip || st.mac}: ${st.tx_mbit != null ? mbit(st.tx_mbit) : '?'}`).join(' · ');
+  const all = others ? ` Devices on R2's WiFi: ${others}` : '';
+  if (!w.you) return pill('wifi', 'fa-ethernet', 'WiFi: cable', '', `This browser reaches the Pi by cable.${all}`);
+  const m = w.you.tx_mbit || 0;
+  return pill('wifi', 'fa-wifi', `WiFi: ${mbit(m)}`, m >= 39 ? 'ok' : m >= 13 ? 'warn' : 'bad', `${title}.${all}`);
+}
+
 export function statusPills(s, now) {
   const fresh = (t) => t && now - t < FRESH_MS;
   const out = [];
@@ -29,6 +50,7 @@ export function statusPills(s, now) {
       : pill('run', 'fa-robot', 'Droid: …', '', runTitle, 'setup.html#system'));
   out.push(pill('hw', 'fa-server', PROFILE_LABELS[s.hw] ?? 'Hardware: …', PROFILE_LABELS[s.hw] ? 'ok' : '',
     'The computer ROS2D2 runs on: the Pi 4, the Pi 5 or the simulation'));
+  out.push(wifiPill(s.wifi));
   out.push(pill('ros', 'fa-plug', `ROS: ${s.ros == null ? '…' : s.ros ? 'connected' : 'not connected'}`,
     s.ros == null ? '' : s.ros ? 'ok' : 'bad', 'The page talking to ROS on the Pi (rosbridge)'));
   out.push(pill('mega', 'fa-microchip', `Mega: ${s.mega == null ? '…' : s.mega ? 'connected' : 'not connected'}`,
