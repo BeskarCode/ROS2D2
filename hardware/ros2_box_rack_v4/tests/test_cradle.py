@@ -81,3 +81,20 @@ def test_tab_strain(lay):
 
 def test_teeth_touch_box():
     assert not is_empty("check_cradle_teeth_vs_box")
+
+
+# --- the back under the Pi's jacks (task 3) ---
+@pytest.mark.parametrize("model", ["pi4", "pi5"])
+def test_pi_frame_and_plugs_free(model):
+    assert is_empty("check_cradle_vs_pi_frame", {"model": model})   # the frame (flange + screw heads) and the plugged jacks
+
+
+def test_back_gap_under_plugs(lay):
+    assert lay["cradle_back_plug_gap"] >= 5
+
+
+def test_back_low_stretch_misses_tab(lay):
+    lo, hi = lay["cradle_back_low_x"]
+    for s in lay["cradle_tab_sites"]:
+        if s[0] == "back":
+            assert s[2] + lay["ear_plate"][1] + 1 < lo                  # the back tab keeps its full-height wall

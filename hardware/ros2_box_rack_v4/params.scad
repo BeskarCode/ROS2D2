@@ -209,3 +209,7 @@ cradle_tab_t = 1.6;  cradle_tab_slot = 0.8;  cradle_tab_m = 0.5;   // thickness,
 cradle_tooth = 1.5;  cradle_tooth_h = 6;   // how far the tooth reaches into the box's outline (the pocket is 2.05), its height
 cradle_tab_top = 3;                  // the tab hangs from this far under the wall's top
 cradle_pull = 4;                     // lip outside the tab's free end, to pull it open with a finger
+// the back under the Pi's jacks: the frame's flange (with the disc round its lower screw) reaches z 21.75, 2 mm proud
+cradle_back_h = 18;                  // the back wall's height under the frame
+cradle_back_m = 3;                   // that low stretch: the flange's width + this each side
+cradle_plug_m = 1.5;                 // a plug's overmould past its jack, per side

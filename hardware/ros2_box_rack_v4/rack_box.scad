@@ -345,11 +345,20 @@ else if (part == "echo_cradle") {
     echo("cradle_tab_sites", cradle_tab_sites); echo("cradle_tooth_z", cradle_tooth_z()); echo("cradle_tooth", cradle_tooth);
     echo("cradle_tab_strain", cradle_tab_strain()); echo("ear_e", ear_e); echo("ear_fit", ear_fit); echo("ear_plate", ear_plate);
     echo("ear_pocket_t", ear_pocket_t);
+    echo("cradle_back_plug_gap", cradle_back_plug_gap()); echo("cradle_back_low_x", cradle_back_low_x());
     dot();
 }
 else if (part == "check_cradle_vs_box") intersection() { cradle(ribs = false, teeth = false); box_outline(); }
 else if (part == "check_cradle_tooth_in_pocket") difference() { intersection() { cradle_tooth(cradle_tab_sites[tk]); box_outline(); } ear_pockets(); }
 else if (part == "check_cradle_tab_free") intersection() { cradle(); cradle_tab_gaps(); }
+else if (part == "check_cradle_vs_pi_frame") intersection() {
+    cradle();
+    union() {
+        marco(model);
+        for (p = marco_screws()) translate([p[0], D + marco_t - 0.01, p[1]]) rotate([-90, 0, 0]) cylinder(d = m3_head_d, h = 3, $fn = 32);
+        pi_ports(40, model, cradle_plug_m);
+    }
+}
 else if (part == "check_cradle_teeth_vs_box") intersection() { cradle_teeth(); box_outline(); }
 else if (part == "check_cradle_ribs_vs_box") intersection() { cradle_ribs(); box_outline(); }
 else if (part == "check_cradle_vs_floor_screws") intersection() { cradle(); box_floor_screw_heads(); }

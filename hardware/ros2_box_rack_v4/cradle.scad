@@ -19,7 +19,19 @@ module _rect(r, z0, z1) translate([r[0], r[1], z0]) cube([r[2] - r[0], r[3] - r[
 
 // a rib on wall w at position p (along it): from the wall's inner face it reaches cradle_rib_in into the box,
 // full depth low down and fading to the wall over its top 3 mm (lead-in)
-function cradle_wall_top(w, p) = cradle_h;          // task 3 lowers the back over the Pi's jacks
+// the back drops to cradle_back_h under the Pi's frame (its flange and lower screw come down to z 21.75)
+function cradle_back_low_x() = let(w = marco_win()) [w[0] - marco_lip - cradle_back_m, w[2] + marco_lip + cradle_back_m];
+function cradle_wall_top(w, p) = let(b = cradle_back_low_x()) w == "back" && p > b[0] && p < b[1] ? cradle_back_h : cradle_h;
+function cradle_back_plug_gap() = min([for (q = concat(pi4_ports, pi5_ports)) pi_z0() + q[1] - port_half(q[0]) - cradle_plug_m]) - cradle_back_h;
+module cradle_back_low() {
+    b = cradle_back_low_x();  c = cradle_chamfer;  y = D + cradle_gap;
+    translate([b[0], y - 0.01, cradle_back_h]) cube([b[1] - b[0], cradle_t + 1, cradle_h]);
+    hull() {                                                             // lead-in at the low top too
+        translate([b[0], y, cradle_back_h - c]) cube([b[1] - b[0], 0.01, 0.01]);
+        translate([b[0], y + c, cradle_back_h]) cube([b[1] - b[0], 0.01, 0.01]);
+        translate([b[0], y - 0.01, cradle_back_h]) cube([b[1] - b[0], 0.01, 0.01]);
+    }
+}
 module _rib(w, p) {
     reach = cradle_gap + cradle_rib_in;  z0 = cradle_chamfer + 1;  z1 = cradle_wall_top(w, p) - cradle_chamfer - 0.5;
     // in the wall's frame: u along the wall, v into the box from the wall's inner face, z up
@@ -94,7 +106,7 @@ module cradle_tab_gaps() for (s = cradle_tab_sites) _at_face(s) {
 
 // the cradle in the box's frame; ribs and teeth can be left out for the checks
 module cradle(ribs = true, teeth = true) {
-    difference() { _walls(); for (s = cradle_tab_sites) _tab_slots(s); }
+    difference() { _walls(); for (s = cradle_tab_sites) _tab_slots(s); cradle_back_low(); }
     for (s = cradle_tab_sites) _tab_body(s);
     if (teeth) cradle_teeth();
     if (ribs) cradle_ribs();
