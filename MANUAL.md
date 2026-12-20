@@ -117,7 +117,7 @@ page (`nav.html`) leads here, and `nav.html#settings` to Setup → Motion.
 
 Nav2 (the optional navigation stack) runs only on the Pi 5 and in the simulation. There it plans and follows the goals on the map and the patrol route instead of the built-in A\*, and its speeds still go through R2's own safety: Nav2 cannot drive R2 past anything its sensors see. Everything else works the same on every Pi, and a header icon shows which computer R2 runs on.
 
-![The Navigation page: map, R2 in 3D and readings](media/console-navigation-modes.gif)
+![Live: what R2 sees in 2D, in 3D and both at once](media/console-navigation-modes.gif)
 
 Video of every mode in the simulator: <https://youtu.be/Smfn6zQICm0>
 
@@ -451,7 +451,7 @@ the 3D dome are followed only while the Dome is open.
 
 ### Setup → Sensors
 
-![Setup, Sensors](media/console-sensors-setup.gif)
+![Setup, Sensors: each sensor picked shows its beam and its settings](media/console-sensors-setup.gif)
 
 Three panels, as in a code editor: the **list** of sensors on the left (one line each), the map and R2 in 3D in the middle, and the **selected sensor** on the right with all its settings. The « and » buttons fold a side panel to a thin strip (click the strip to open it again) and the middle takes the room; the page remembers it.
 
@@ -663,7 +663,7 @@ with the gestures mode: an older one refuses the mode's combination and the Mega
 
 ### Setup → System
 
-![Setup, System: the display switched on, a screen picked, the DISPLAY button and a LED identified](media/manual/setup-system.gif)
+![Setup, System: the Pico board live (readings, LEDs and its display), the telemetry and the Mega log](media/manual/setup-system.gif)
 
 Two cards: on the left, what the Pi finds and the Pico board, live; on the right, one block per part
 (the Raspberry Pi, the Pico board and each dome camera) with its telemetry, and a button that opens

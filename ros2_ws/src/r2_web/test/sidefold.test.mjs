@@ -51,3 +51,12 @@ test('Modes: one mode open at a time in the list (its drawing and note), the res
   assert.match(h, /<div class="mcard" id="m-come">\s*<h4>[^<]*<i[^>]*><\/i>Come here<\/h4>\s*<details class="howto">/);
   assert.match(h, /<div class="mcard" id="m-gestures">\s*<h4>[^<]*<i[^>]*><\/i>Gestures<\/h4>\s*<details class="howto">/);
 });
+
+test('System: the Pico board keeps its shape when the Mega log takes room (it was squashed, its labels on top of each other)', () => {
+  const h = read('setup.html');
+  assert.match(h, /\.syslive \.pcb \{ flex: none; \}/);
+  // and about as tall as the room left, its shape kept (never stretched by the column)
+  assert.match(read('boardview.js'), /<div class="pcbfit"><div class="pcb" id="bv-pcb">/);
+  assert.match(h, /#system \.syscols \.pcb \{ width: min\(100%, 500px, max\(360px, \(100vh - 650px\) \* 80 \/ 90\)\); \}/);
+  assert.doesNotMatch(h, /container-type: size/);
+});

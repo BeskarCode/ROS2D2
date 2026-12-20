@@ -124,7 +124,7 @@ Navigation (`nav.html`) lleva aquí, y `nav.html#settings` a Setup → Motion.
 
 Nav2 (la pila de navegación opcional) corre solo en la Pi 5 y en el simulador. Allí planifica y sigue los destinos en el mapa y la ruta de patrulla en lugar del A\* integrado, y sus velocidades siguen pasando por la seguridad propia de R2: Nav2 no puede llevar a R2 más allá de nada que vean sus sensores. Todo lo demás funciona igual en cualquier Pi, y un icono de la cabecera te dice en qué ordenador corre R2.
 
-![La página Navigation: mapa, R2 en 3D y lecturas](media/console-navigation-modes.gif)
+![Live: lo que ve R2 en 2D, en 3D y las dos a la vez](media/console-navigation-modes.gif)
 
 Vídeo de todos los modos en el simulador: <https://youtu.be/Smfn6zQICm0>
 
@@ -473,7 +473,7 @@ abierto.
 
 ### Setup → Sensors
 
-![Setup, Sensors](media/console-sensors-setup.gif)
+![Setup, Sensors: cada sensor elegido enseña su haz y sus ajustes](media/console-sensors-setup.gif)
 
 Tres paneles, como en un editor de código: la **lista** de sensores a la izquierda (una línea cada uno), el mapa y R2 en 3D en el centro, y el **sensor elegido** a la derecha con todos sus ajustes. Los botones « y » pliegan un lateral a una tira estrecha (un clic en la tira lo vuelve a abrir) y el centro aprovecha el sitio; la página lo recuerda.
 
@@ -695,7 +695,7 @@ qué distancia de R2 funciona un gesto queda por medir en el droide.
 
 ### Setup → System
 
-![Setup, System: la pantalla se enciende, se elige una pantalla, el botón DISPLAY y un LED identificado](media/manual/setup-system.gif)
+![Setup, System: la placa Pico en directo (lecturas, LEDs y su pantalla), la telemetría y el log del Mega](media/manual/setup-system.gif)
 
 Dos tarjetas: a la izquierda, lo que la Pi detecta y la placa de la Pico en directo; a la derecha, un
 bloque por cada parte (la Raspberry Pi, la placa de la Pico y cada cámara del dome) con su

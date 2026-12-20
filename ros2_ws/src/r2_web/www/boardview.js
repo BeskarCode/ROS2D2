@@ -84,7 +84,7 @@ function boardHtml() {
 export function createBoardView(root) {
   root.innerHTML = `
     <div class="strip" id="bv-strip"></div>
-    <div class="pcb" id="bv-pcb">${boardHtml()}<div class="pcb-cover" id="bv-cover" hidden></div></div>`;
+    <div class="pcbfit"><div class="pcb" id="bv-pcb">${boardHtml()}<div class="pcb-cover" id="bv-cover" hidden></div></div></div>`;
   const q = (id) => root.querySelector(`#${id}`);
   const oled = q('bv-oled').getContext('2d');
 

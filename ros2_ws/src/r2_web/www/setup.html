@@ -339,6 +339,8 @@
   .syslive .pcb { position: relative; container-type: inline-size; width: 100%; max-width: 500px; aspect-ratio: 80 / 90;
                   background: var(--pcb-blue); border: 2px solid var(--pcb-blue-line); border-radius: 10px; color: var(--pcb-ink); overflow: hidden; }
   .syslive .pcb > * { position: absolute; }
+  .syslive .pcbfit { width: 100%; flex: none; display: flex; justify-content: center; align-items: flex-start; }
+  .syslive .pcb { flex: none; }   /* in the column (flex) it shrank in height only: drawn squashed when the Mega log took room */
   .syslive .pcb.dead { filter: grayscale(1) brightness(.6); }
   .syslive .pcb-name { font: 700 2.6cqw/1 system-ui, sans-serif; color: var(--white); }
   .syslive .pcb-txt { font: 600 max(1.75cqw, 9px)/1 system-ui, sans-serif; color: var(--white); white-space: nowrap; }
@@ -426,6 +428,8 @@
     #sensors .slayout, #modes .mlayout, #system .syscols { align-items: stretch; }
     #sensors .slayout > *, #modes .mlayout > *, #system .syscols > * { min-height: 0; overflow: auto; }
     #system .syscols .syslive { position: static; }
+    /* the Pico board fits the room the strip leaves, keeping its shape (80 x 90 mm) */
+    #system .syscols .pcb { width: min(100%, 500px, max(360px, (100vh - 650px) * 80 / 90)); }   /* about the height left; under 360 px its labels overlap, then the column scrolls */
     /* Sensors: the map and the 3D fill the middle panel's height, whatever room the side panels leave */
     #sensors .viewer:not(.max) { display: flex; flex-direction: column; overflow: hidden; }
     #sensors .viewer:not(.max) > :not(.views) { flex: none; }
