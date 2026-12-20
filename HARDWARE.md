@@ -8,15 +8,16 @@ Teal: what ROS2D2 adds. Dashed: ordered, to buy or not fitted yet.
 
 ## Bill of materials
 
-**This is an inventory of what we are using while testing, not a shopping list:** ROS2D2 is still
-being tested on the droid. Only what we add to a ShadowMD droid. Status as of 21 November 2026; prices only where we have
+**This is an inventory of what we are using, not a shopping list:** ROS2D2 already runs inside the
+droid and is still being tuned there. Only what we add to a ShadowMD droid. Status as of 20 December 2026; prices only where we have
 paid or checked them.
 
 ### Brain
 
 | Part | Qty | What for |
 |---|---|---|
-| Raspberry Pi 4 Model B, 4 GB | 1 | ROS 2, the web console, its own *R2D2* WiFi |
+| Raspberry Pi 4 Model B, 4 GB | 1 | ROS 2, the web console, its own *R2D2* WiFi; the one in the droid today |
+| Raspberry Pi 5, 8 GB (**optional**) | 1 | A second box with more room: the optional Nav2; never on at the same time as the Pi 4 |
 | microSD card, 32 GB or more (A1/A2) | 1 | Ubuntu Server 24.04 + ROS 2 |
 | Heatsink or a case with a fan | 1 | The Pi works hard with the cameras on |
 
@@ -41,8 +42,8 @@ camera is supported. The old sketch stays in the repo for reference, with no mor
 | Slamtec RPLIDAR C1 (with USB adapter and cable) | 1 | Map and obstacles; on the front leg, looks ahead only | ~€70 (AliExpress, Oct 2026) |
 | VL53L0X time-of-flight module (with XSHUT) | 4 | Close obstacles and steps; on the Pico | |
 | HC-SR04 ultrasonic | 5 | Glass, mirrors and matt black; front and back; on the Pico | |
-| MPU6050 (GY-521) | 1 | Turns for navigation; Pi I2C | |
-| DFRobot DF2301QG-EN | 1 | Offline voice commands; same I2C bus as the MPU6050 | |
+| Adafruit BNO085 IMU (ref. 4754) | 1 | Turn rate for the automatic modes' turns, tilt and impacts; on the Pi's UART3 (UART-RVC, 100 Hz), in the Pi box | |
+| DFRobot DF2301QG-EN | 1 | Offline voice commands; Pi I2C | |
 
 ### Our own boards
 
@@ -57,8 +58,8 @@ camera is supported. The old sketch stays in the repo for reference, with no mor
 
 | Part | Qty | What for |
 |---|---|---|
-| JGB37-520 333 rpm gear motor with encoder | 1 | Replaces the dome motor: the encoder tells how far it turned |
-| KY-003 Hall sensor + magnet | 1 | Marks the front of the dome (home) |
+| Chihai CHR-GM37-520 gear motor with encoder, 24 V, 510 rpm, 1:18.8 | 1 | Replaces the dome motor: the encoder tells how far it turned (arrived, on the bench, not fitted yet) |
+| KY-003 Hall sensor + magnet | 1 | Marks the front of the dome (home) (not fitted yet) |
 
 ### Power
 
@@ -74,14 +75,15 @@ camera is supported. The old sketch stays in the repo for reference, with no mor
 | USB A → B | 1 | Pi → Mega ADK (`ROS:FOOT`, `ROS:DOME`, sounds) |
 | USB A → micro-USB (data) | 1 | Pi → Pico 2 |
 | Lidar USB (comes with the adapter) | 1 | Pi → RPLIDAR C1 |
-| Dupont or JST leads for I2C | | Pi → MPU6050 and DF2301QG |
+| Dupont leads | 4 | Pi → BNO085 (3V3, GND, P0, UART3 RX) |
+| Dupont or JST leads for I2C | | Pi → DF2301QG |
 | 4-6 wire cable, ≤ 1 m per sensor | 9 | Pico board → VL53L0X and HC-SR04 |
 
 ### Optional, later
 
 | Part | What for |
 |---|---|
-| BNO085 | Replaces the MPU6050, drifts less |
+| MPU6050 (GY-521) | The first IMU, replaced by the BNO085; its package `r2_imu` stays, not in the main launch |
 | VL53L5CX | 8×8-zone time-of-flight for low obstacles, if the VL53L0X fall short |
 | Microphone array | Tell where a sound comes from |
 
