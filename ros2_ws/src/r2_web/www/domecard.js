@@ -162,7 +162,7 @@ function setCameras(list) {
   cams = list.sort((a, b) => a.yaw - b.yaw).map((c) => ({ ...c, width: null, frames: 0, latest: null }));
   const box = $('cams');
   box.textContent = '';
-  if (!cams.length) box.innerHTML = '<div class="camtile"><div class="nocam">no camera — see ⚙ Camera setup</div></div>';
+  if (!cams.length) box.innerHTML = '<div class="camtile"><div class="nocam">no camera: see Setup → Cameras</div></div>';
   cams.forEach((c, i) => {
     c.tile = document.createElement('div');
     c.tile.className = 'camtile';
