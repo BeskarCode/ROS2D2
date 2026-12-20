@@ -109,10 +109,18 @@ label.chk { color: var(--muted); font-size: var(--fs-s); display: inline-flex; g
 .status.ok { color: var(--green); } .status.bad { color: var(--red); } .status.warn { color: var(--amber); }
 
 /* ---- tabs (Setup): the same look as the header's sections ---- */
-.tabs { display: flex; gap: 4px; margin-bottom: 12px; flex-wrap: wrap; }
-.tabs button { background: transparent; border-color: transparent; color: var(--muted); }
-.tabs button:hover:not(:disabled) { background: var(--line); color: var(--text); filter: none; }
-.tabs button.on { background: var(--line); border-color: var(--line2); color: var(--text); }
+/* Tabs are folder tabs, never buttons: rounded on top, standing on a baseline, the open one in front
+   (the page's colour, joined to what is below, a blue edge on top), the others behind it, darker. */
+.tabs, .subtabs { display: flex; align-items: flex-end; flex-wrap: wrap; border-bottom: 1px solid var(--line2); padding-left: 10px; }
+.tabs { margin-bottom: 12px; }
+.subtabs { flex: 1 1 auto; }
+.tabs button, .subtabs button { position: relative; margin: 0 -6px -1px 0; padding: 6px 18px 5px; border: 1px solid var(--line2); border-bottom: 0; border-radius: var(--r-l) var(--r-l) 0 0; background: var(--panel); color: var(--muted); box-shadow: inset 0 -8px 10px -8px var(--shadow); filter: none; }
+.subtabs button { padding: 4px 14px 3px; font-size: var(--fs-s); }
+.tabs button:hover:not(:disabled), .subtabs button:hover:not(:disabled) { background: var(--line); color: var(--text); filter: none; }
+.tabs button.on, .subtabs button.on { background: var(--bg); color: var(--text); border-top: 3px solid var(--blue); padding-top: 8px; margin-bottom: -1px; border-bottom: 1px solid var(--bg); box-shadow: none; z-index: var(--z-raised); }
+.subtabs button.on { padding-top: 5px; }
+/* a button is a button: filled, raised (Save is the blue one) */
+.savebar button.primary { box-shadow: 0 2px 0 var(--shadow), 0 0 0 1px var(--blue); font-weight: 700; }
 
 /* ---- "How it works": every help text, folded, at the top of its card or tab ---- */
 details.howto { margin: 0 0 10px; color: var(--muted); font-size: var(--fs-s); }

@@ -461,7 +461,6 @@
   .c-green { color: var(--green); } .c-red { color: var(--red); } .c-blue { color: var(--blue); }
 
   /* sub-sections of a tab (Sensors · IMU, Cameras · Dome, File · Simulator) */
-  .subseg { margin-right: 8px; }
   .modepick-row { padding: 0 0 12px; }
   /* Cameras and dome -> Dome: the Console's cards that were (pictures, the 3D dome) */
   .domegrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); }
@@ -552,7 +551,7 @@
   </div>
 
   <section id="form" role="tabpanel" aria-labelledby="tab-form">
-    <div class="tabtools"><span class="seg subseg"><button data-go="cameras" title="The cameras: order, size, turn, where they point"><i class="fa-solid fa-video"></i>Cameras</button><button data-go="dome" title="The dome: its 3D model, face tracking, faces"><i class="fa-solid fa-robot"></i>Dome</button></span><button id="identify" title="Show each camera's number on its own picture, to know which is which"><i class="fa-solid fa-hashtag"></i>Identify</button>
+    <div class="tabtools"><span class="subtabs" role="tablist"><button data-go="cameras" title="The cameras: order, size, turn, where they point"><i class="fa-solid fa-video"></i>Cameras</button><button data-go="dome" title="The dome: its 3D model, face tracking, faces"><i class="fa-solid fa-robot"></i>Dome</button></span><button id="identify" title="Show each camera's number on its own picture, to know which is which"><i class="fa-solid fa-hashtag"></i>Identify</button>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">Every camera plugged into the Pi is listed. Numbers go left to right, like monitors:
       press <b>Identify</b> and cover a camera with your hand to see which picture goes dark.
       Direction and field of view apply at once; turning a camera on or off, or renumbering, needs
@@ -570,7 +569,7 @@
   </section>
 
   <section id="sensors" role="tabpanel" aria-labelledby="tab-sensors" hidden>
-    <div class="tabtools"><span class="seg subseg"><button data-go="sensors" title="The distance sensors and the lidar"><i class="fa-solid fa-satellite-dish"></i>Sensors</button><button data-go="imu" title="The IMU (BNO085)"><i class="fa-solid fa-compass"></i>IMU</button></span></div>
+    <div class="tabtools"><span class="subtabs" role="tablist"><button data-go="sensors" title="The distance sensors and the lidar"><i class="fa-solid fa-satellite-dish"></i>Sensors</button><button data-go="imu" title="The IMU (BNO085)"><i class="fa-solid fa-compass"></i>IMU</button></span></div>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">R2 seen from above, front up, to scale (rings every 50 cm). Drag a sensor on the map to move it;
       click it in the list to set where it points, how wide it sees and how far. <b>Red dots</b> are places near R2
       that no sensor covers. Pick a <b>test object</b> (top right) and drag it: the sensors that would see it light up,
@@ -626,7 +625,7 @@
   </section>
 
   <section id="imu" role="tabpanel" aria-labelledby="tab-sensors" hidden>
-    <div class="tabtools"><span class="seg subseg"><button data-go="sensors" title="The distance sensors and the lidar"><i class="fa-solid fa-satellite-dish"></i>Sensors</button><button data-go="imu" title="The IMU (BNO085)"><i class="fa-solid fa-compass"></i>IMU</button></span>
+    <div class="tabtools"><span class="subtabs" role="tablist"><button data-go="sensors" title="The distance sensors and the lidar"><i class="fa-solid fa-satellite-dish"></i>Sensors</button><button data-go="imu" title="The IMU (BNO085)"><i class="fa-solid fa-compass"></i>IMU</button></span>
     <label class="systog" title="Read the IMU live (only while on and this tab is open)">
       <input type="checkbox" id="imu-telemetry"><i class="fa-solid fa-chart-line"></i>Telemetry
       <span class="knob"></span><span class="state"></span></label>
@@ -874,14 +873,14 @@
   </section>
 
   <section id="file" role="tabpanel" aria-labelledby="tab-advanced" hidden>
-    <div class="tabtools"><span class="seg subseg"><button data-go="file" title="The settings file as text"><i class="fa-solid fa-file-code"></i>File</button><button data-go="sim" title="The simulated room (only while ROS2D2 runs the simulator)"><i class="fa-solid fa-flask"></i>Simulator</button></span></div>
+    <div class="tabtools"><span class="subtabs" role="tablist"><button data-go="file" title="The settings file as text"><i class="fa-solid fa-file-code"></i>File</button><button data-go="sim" title="The simulated room (only while ROS2D2 runs the simulator)"><i class="fa-solid fa-flask"></i>Simulator</button></span></div>
     <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">The settings of the last tab as text: <code id="filename"></code>. You can also edit this file by hand on the Pi;
       both ways edit the same file.</p></details>
     <textarea id="yaml" spellcheck="false"></textarea>
   </section>
 
   <section id="dome" role="tabpanel" aria-labelledby="tab-form" hidden>
-    <div class="tabtools"><span class="seg subseg"><button data-go="cameras" title="The cameras: order, size, turn, where they point"><i class="fa-solid fa-video"></i>Cameras</button><button data-go="dome" title="The dome: its 3D model, face tracking, faces"><i class="fa-solid fa-robot"></i>Dome</button></span></div>
+    <div class="tabtools"><span class="subtabs" role="tablist"><button data-go="cameras" title="The cameras: order, size, turn, where they point"><i class="fa-solid fa-video"></i>Cameras</button><button data-go="dome" title="The dome: its 3D model, face tracking, faces"><i class="fa-solid fa-robot"></i>Dome</button></span></div>
     <div class="domegrid">
     <section class="card">
       <h2><span><i class="fa-solid fa-video"></i>Cameras</span><span id="d-fps">– fps</span></h2>
@@ -936,7 +935,7 @@
   </section>
 
   <section id="sim" role="tabpanel" aria-labelledby="tab-advanced" hidden>
-    <div class="tabtools"><span class="seg subseg"><button data-go="file" title="The settings file as text"><i class="fa-solid fa-file-code"></i>File</button><button data-go="sim" title="The simulated room (only while ROS2D2 runs the simulator)"><i class="fa-solid fa-flask"></i>Simulator</button></span></div>
+    <div class="tabtools"><span class="subtabs" role="tablist"><button data-go="file" title="The settings file as text"><i class="fa-solid fa-file-code"></i>File</button><button data-go="sim" title="The simulated room (only while ROS2D2 runs the simulator)"><i class="fa-solid fa-flask"></i>Simulator</button></span></div>
     <div id="adv-sim">
       <p class="status warn" id="sim-off"><i class="fa-solid fa-flask"></i>The simulator is not running: switch ROS2D2 to the simulation in Setup → System (real or sim), and its room shows here.</p>
       <div class="simgrid" id="sim-on" hidden>

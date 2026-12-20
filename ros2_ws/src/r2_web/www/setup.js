@@ -392,7 +392,7 @@ function showTab(name, sub = null) {
     btn.setAttribute('aria-selected', String(on));
     btn.tabIndex = on ? 0 : -1;       // one stop in the Tab order; the arrows move between tabs
   }
-  document.querySelectorAll('.subseg button').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
+  document.querySelectorAll('.subtabs button').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
   // the Manual button opens the part of the manual about this tab
   if (name === 'sensors') sensorsTab.show(); else sensorsTab.hide();
   if (name === 'modes') modesTab.show(); else modesTab.hide();
@@ -438,7 +438,7 @@ onSaveKey(async () => {
 });
 $('restart').addEventListener('click', () => save(true));
 for (const [tab, name] of TAB_IDS) $(tab).addEventListener('click', () => showTab(name));
-document.querySelectorAll('.subseg button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.go)));
+document.querySelectorAll('.subtabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.go)));
 // Left/Right (and Home/End) move between the tabs, as in any tab list
 $('tab-sensors').parentElement.addEventListener('keydown', (e) => {
   const at = TAB_IDS.findIndex(([tab]) => tab === TAB_OF[current]);
