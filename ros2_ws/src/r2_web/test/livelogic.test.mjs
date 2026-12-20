@@ -93,3 +93,14 @@ test('Live shows the gestures and the faces beside the dome dial, with a pop for
   assert.match(h, /<div class="domerow"[\s\S]*?<div class="tally" id="tally"/);
   assert.match(h, /@keyframes tallypop/);
 });
+
+test('Live: warnings and the Mega log share a fixed bottom panel with two tabs (one shown at a time)', () => {
+  const h = readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
+  assert.match(h, /<section class="card" id="c-alerts">\s*<div class="subtabs" role="tablist" id="bp-tabs">/);
+  assert.match(h, /<button type="button" role="tab" data-bp="alerts"/);
+  assert.match(h, /<button type="button" role="tab" data-bp="mega"/);
+  assert.match(h, /<div class="bp" id="bp-mega" hidden>[\s\S]*id="megalog"/);
+  assert.doesNotMatch(h, /<details class="fold"><summary><i class="fa-solid fa-microchip"><\/i> Mega log/);
+  const j = readFileSync(new URL('../www/live.js', import.meta.url), 'utf8');
+  assert.match(j, /function showBottom\(which\)/);
+});

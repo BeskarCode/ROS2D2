@@ -100,7 +100,8 @@ en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
 - **Warnings**: lo que ha pasado mientras la página estaba abierta, lo más nuevo arriba y con la hora:
   el navegador parándose, esperando o rindiéndose (con el porqué), un sensor perdido, una parte de la
   cabecera que pasa a ámbar o rojo, y los avisos del Mega (runaway, impact, gave up, did not confirm,
-  ERR). Lo repetido en menos de 2 s cuenta una vez; se guardan los 50 últimos. *Mega log*, plegado: lo
+  ERR). Lo repetido en menos de 2 s cuenta una vez; se guardan los 50 últimos. Los avisos y el *Mega log* comparten el panel de abajo, una pestaña cada uno (la página recuerda
+  cuál; el número de avisos se pone en rojo si hay uno grave): el *Mega log* es lo
   que se manda al Mega (→) y lo que contesta (←), como `tail -f`, con *Pause*, *Clear* y *show
   replies*. El registro completo está también en Setup → [System](#setup--system).
 

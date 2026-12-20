@@ -94,7 +94,8 @@ stacked on a narrow screen with *What R2 sees* first:
 - **Warnings**: what happened while the page was open, newest first, with the time: the navigator
   stopping, waiting or giving up (with why), a sensor lost, a part of the header going amber or red,
   and the Mega's warnings (runaway, impact, gave up, did not confirm, ERR). Repeats within 2 s count
-  once; the last 50 are kept. *Mega log*, folded: what goes to the Mega (→) and what it answers (←),
+  once; the last 50 are kept. Warnings and the *Mega log* share the bottom panel, one tab each (the page remembers which; the
+  count of warnings turns red when one is serious): the *Mega log* is what goes to the Mega (→) and what it answers (←),
   like `tail -f`, with *Pause*, *Clear* and *show replies*. The whole log is also in Setup →
   [System](#setup--system).
 

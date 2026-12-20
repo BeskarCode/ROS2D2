@@ -236,10 +236,25 @@ function showDome() {
   $('domefaces').textContent = trackOn ? 'face tracking on' : '';
 }
 
+// ---------- the bottom panel: Warnings | Mega log, one at a time (remembered in this browser) ----------
+function showBottom(which) {
+  for (const b of document.querySelectorAll('#bp-tabs button')) {
+    const on = b.dataset.bp === which;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  }
+  $('bp-alerts').hidden = which !== 'alerts';
+  $('bp-mega').hidden = which !== 'mega';
+  keep('livebottom', which);
+}
+document.querySelectorAll('#bp-tabs button').forEach((b) => b.addEventListener('click', () => showBottom(b.dataset.bp)));
+showBottom(pref('livebottom', 'alerts') === 'mega' ? 'mega' : 'alerts');
+
 // ---------- warnings, and the Mega's log ----------
 function showAlerts() {
   const list = alerts.list();
   $('alertn').textContent = list.length ? `${list.length}` : 'none';
+  $('alertn').classList.toggle('bad', list.some((a) => a.level === 'bad'));
   $('alerts').innerHTML = list.length ? list.slice(0, 12).map((a) => `<div class="al ${a.level}"><span class="t">${new Date(a.t).toLocaleTimeString('en-GB')}</span><span class="x"></span></div>`).join('')
     : '<div class="none">Nothing to report.</div>';
   $('alerts').querySelectorAll('.x').forEach((el, i) => { el.textContent = list[i].text; });   // text goes in as text

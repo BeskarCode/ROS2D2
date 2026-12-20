@@ -22,7 +22,10 @@
     .card { display: flex; flex-direction: column; min-height: 0; }
     #c-sees { flex: 1; }
     #c-cams { flex: 1; }
-    #c-alerts { flex: 0 1 auto; max-height: 40%; }
+    #c-alerts { flex: none; height: 36%; min-height: 200px; }
+    #c-alerts .bp { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    #c-alerts .bp[hidden] { display: none; }
+    #c-alerts #alerts, #c-alerts #megalog { flex: 1; min-height: 0; max-height: none; overflow-y: auto; }
   }
   .card h2 .seg button { padding: 2px 10px; font-size: var(--fs-s); }
   .sees { display: grid; gap: 4px; flex: 1; min-height: 240px; background: var(--canvas); }
@@ -89,7 +92,12 @@
   .list .none, .alerts .none { color: var(--muted); }
   .alerts { padding: 8px 12px; display: grid; gap: 4px; overflow: auto; font-size: var(--fs-s); }
   .al.warn .x { color: var(--amber); } .al.bad .x { color: var(--red); font-weight: 600; }
-  #megalog { max-height: 220px; overflow-y: auto; padding: 4px 0; }   /* its lines: .mlog in console.css */
+  #megalog { max-height: 220px; overflow-y: auto; padding: 4px 0; }
+  /* the bottom panel, as in a code editor: Warnings | Mega log, one at a time */
+  #bp-tabs { padding-top: 6px; flex: none; }
+  #bp-tabs .v { margin-left: 6px; font-weight: 700; }
+  #bp-tabs .v.bad { color: var(--red); }
+  #c-alerts .toolbar { padding: 4px 12px 8px; flex: none; }   /* its lines: .mlog in console.css */
   #megalog div { padding: 0 12px; }
   label.chk { color: var(--muted); font-size: var(--fs-s); display: inline-flex; align-items: center; gap: 6px; }
 </style>
@@ -147,16 +155,19 @@
         <div class="body list" id="lastfaces"></div></details>
     </section>
     <section class="card" id="c-alerts">
-      <h2><span><i class="fa-solid fa-triangle-exclamation"></i>Warnings</span><span class="v" id="alertn">none</span></h2>
-      <div class="alerts" id="alerts"></div>
-      <details class="fold"><summary><i class="fa-solid fa-microchip"></i> Mega log · <span id="megastate">no bridge</span></summary>
+      <div class="subtabs" role="tablist" id="bp-tabs">
+        <button type="button" role="tab" data-bp="alerts" title="What happened while this page was open, newest first"><i class="fa-solid fa-triangle-exclamation"></i>Warnings <span class="v" id="alertn">none</span></button>
+        <button type="button" role="tab" data-bp="mega" title="What goes to the Mega (→) and what it answers (←)"><i class="fa-solid fa-microchip"></i>Mega log · <span id="megastate">no bridge</span></button>
+      </div>
+      <div class="bp" id="bp-alerts"><div class="alerts" id="alerts"></div></div>
+      <div class="bp" id="bp-mega" hidden>
         <div class="mlog" id="megalog"></div>
         <div class="toolbar">
           <button id="megapause" title="Pause the Mega's message log (the messages keep arriving, the list stops scrolling)"><i class="fa-solid fa-pause"></i>Pause</button>
           <button id="megaclear" title="Empty the Mega's message log"><i class="fa-solid fa-trash-can"></i>Clear</button>
           <label class="chk"><input type="checkbox" id="megarx" checked> <i class="fa-solid fa-reply"></i>show replies</label>
         </div>
-      </details>
+      </div>
     </section>
   </div>
 </main>
