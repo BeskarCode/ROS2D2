@@ -31,7 +31,10 @@ La cabecera es la misma en todas las páginas de escritorio. Tras el menú:
   mientras lleva a R2 hasta alguien) y **Face tracking** cuando está activo. Si no hay nada, no hay
   píldora.
 - **Una fila de iconos pequeños**, uno por parte: droide real o simulación, el ordenador en el que
-  corre R2 (Pi 4, Pi 5 8 GB o Simulation), ROS (el enlace de la consola con ROS), el Mega, la placa
+  corre R2 (Pi 4, Pi 5 8 GB o Simulation), la WiFi (el enlace de este navegador con la Pi: su
+  velocidad, 72 Mbit/s como mucho; ámbar por debajo de 39, rojo por debajo de 13, según se debilita
+  la señal; al pasar el ratón salen todos los aparatos de la WiFi de R2; por cable lo dice), ROS (el
+  enlace de la consola con ROS), el Mega, la placa
   de la Pico, el Lidar, la IMU, las cámaras, el mando del foot y el del dome (un PS3 Nav real o el
   virtual de la ventana Remote o del móvil). Están **en gris mientras todo va bien** y solo toman
   color cuando algo pide atención: **ámbar** hay que mirarlo (la simulación, la IMU sin nivelar,
@@ -39,6 +42,10 @@ La cabecera es la misma en todas las páginas de escritorio. Tras el menú:
   ninguna cámara). Al pasar el ratón por un icono sale su nombre y su estado; un clic abre donde se
   configura (`setup.html#system`, `#sensors`, `#sensors/imu`, `#cameras`, `#modes`); cada pestaña de Setup
   tiene su propia dirección.
+- **El reloj de la Pi**: dentro del droide la Pi no tiene internet y una Pi 4 no tiene reloj con pila,
+  así que arranca con la hora que tenía al apagarse. Cuando su reloj y el de este navegador difieren
+  un minuto o más, la consola pone en hora la Pi (sale un aviso corto; no mientras conduce un modo
+  automático). Hace falta haber ejecutado una vez `setup/install_power.sh` en la Pi.
 - **Barritas de carga** de la **Pi** y de la **Pico**, pequeñas y grises, que solo se colorean en su
   zona alta (las mismas zonas que los anillos de Setup → System): la CPU, la RAM usada y la
   temperatura de la Pi; los dos núcleos, la temperatura y la memoria usada de la Pico. Al pasar el
