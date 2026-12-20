@@ -589,6 +589,9 @@ Un deslizador se aplica al momento (pruébalo en el simulador); **Save** guarda 
 
 ![Setup, Modes](media/manual/setup-modes.png)
 
+La columna de la derecha (Colour to follow, Come here, Gestures, Remote and phone) enseña una sección a
+la vez: un clic en un título la abre y pliega las demás; la página recuerda la abierta.
+
 Cada modo automático se enciende con su propia **combinación del mando**; pulsarla otra vez lo
 apaga, y tocar el stick devuelve el control al momento. Solo se ofrecen las combinaciones que
 ShadowMD Lite deja libres (flecha + L3 del otro Nav, flecha del Dome + L2, + L2 + Cross o + L2 +

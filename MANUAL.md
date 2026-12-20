@@ -564,6 +564,9 @@ asks first). A group with changes not saved shows **●** in the list, and its c
 
 ![Setup, Modes](media/manual/setup-modes.png)
 
+The column on the right (Colour to follow, Come here, Gestures, Remote and phone) shows one section at a
+time: click a title to open it, the others fold; the page remembers the open one.
+
 Each automatic mode starts with its own **controller combination**; pressing it again switches the
 mode off, and touching the stick takes the control back at once. Only the combinations ShadowMD Lite
 leaves free are offered (arrow + L3 of the other Nav, Dome arrow + L2, + L2 + Cross or + L2 + Circle,
