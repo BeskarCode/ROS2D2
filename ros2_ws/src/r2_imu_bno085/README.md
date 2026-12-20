@@ -88,10 +88,13 @@ this node always: with no board its status says "not connected".
   pretend IMU to try the console. The droid's launch with `sim:=true` reads the real board (to level it
   there too); nothing in the simulation uses it.
 
-## Still to try with the board
+## Tried on the droid
 
-- The yaw direction (`invert_yaw`), and that it does not jump near the foot motors.
-- Feeding it to the filter (robot_localization) with the lidar odometry (`rf2o`).
+In the droid since December 2026, in the main launch: levelled from the console, the heading's direction
+checked, and its turn rate steers the automatic modes' turns with the foot motors running (the Mega
+bridge's turn loop); the impact alarm works too.
+
+Not done yet: feeding it to a filter (robot_localization) with the lidar odometry (`rf2o`).
 
 ## Tests
 

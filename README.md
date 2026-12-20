@@ -43,9 +43,12 @@ motors, sounds and lights. **The controller always wins.**
   tilting sensor mounts.
 - **Try it without a droid**: a simulator with rooms, and a Docker test bench on a PC.
 
-> **Status: work in progress.** It runs in the simulator and on the bench; testing on the droid is
-> under way. Not yet a recipe to follow on your own droid, but questions and ideas are very
-> welcome: open an issue or reply in the [build thread](https://astromech.net/forums/showthread.php?47099).
+> **Status: work in progress, and already inside the droid.** Since December 2026 ROS2D2 runs in the
+> author's R2-D2: the Pi 4 in its box with the lidar, the Pico sensor board and the BNO085 IMU,
+> talking to ShadowMD Lite on the Mega through one USB cable. The console, the sensors and the IMU
+> work on the real droid, and the automatic modes have started driving it (40 kg on its own feet)
+> while they are tuned. Not yet a recipe to follow on your own droid, but questions and ideas are
+> very welcome: open an issue or reply in the [build thread](https://astromech.net/forums/showthread.php?47099).
 
 ![ROS2D2 joins your droid through a single USB cable](media/usb-link.png)
 

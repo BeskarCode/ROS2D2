@@ -89,10 +89,13 @@ droide lanza siempre este nodo: sin placa, su estado dice «not connected».
   de IMU de mentira para probar la consola. El arranque del droide con `sim:=true` lee la placa real
   (para nivelarla también ahí); nada de la simulación la usa.
 
-## Pendiente de probar con la placa
+## Probada en el droide
 
-- El sentido del rumbo (`invert_yaw`) y que no salte al acercarlo a los motores del foot.
-- Meterlo en el filtro (robot_localization) junto con la odometría del lidar (`rf2o`).
+Va en el droide desde diciembre de 2026, en el launch principal: nivelada desde la consola, comprobado el
+sentido del rumbo, y su velocidad de giro gobierna los giros de los modos automáticos con los motores del
+foot en marcha (el bucle de giro del bridge del Mega); la alarma de golpes también funciona.
+
+Falta todavía: meterla en un filtro (robot_localization) junto con la odometría del lidar (`rf2o`).
 
 ## Tests
 
