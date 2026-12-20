@@ -37,6 +37,8 @@ export function createPiClock() {
       const a = c.age(stampSec, browserMs);
       return a == null || a > STALE_S;
     },
+    /** Forget every sample: after the Pi's clock moved, they are wrong. */
+    reset() { samples = []; },
     /** True only for a message known to be at most STALE_S old: unknown is not current. */
     current(stampSec, browserMs = Date.now()) {
       const a = c.age(stampSec, browserMs);
@@ -44,6 +46,18 @@ export function createPiClock() {
     },
   };
   return c;
+}
+
+// Inside the droid the Pi has no internet and (a Pi 4) no clock with a battery: it starts from the
+// time it had when it went off. The browser's clock is right, so offline.js sends it (api/system/clock)
+// when the two differ by this much or more.
+export const CLOCK_TOLERANCE_MS = 60000;
+
+/** ms the browser is ahead of the Pi, from one ping (asked at t0, answered at t1, the Pi said piSec
+ *  halfway), or null if the answer had no time. */
+export function clockOffMs(t0, t1, piSec) {
+  if (typeof piSec !== 'number' || !Number.isFinite(piSec)) return null;
+  return (t0 + t1) / 2 - piSec * 1000;
 }
 
 /** The page's one clock, fed by offline.js's ping. */

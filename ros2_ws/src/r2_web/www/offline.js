@@ -6,7 +6,7 @@
 //   import './offline.js'                 (each page; the header's section links are handled)
 //   reportRos(true | false)               (whoever owns the rosbridge socket: on open / on close)
 import { toast } from './savekey.js';
-import { piClock } from './piclock.js';
+import { CLOCK_TOLERANCE_MS, clockOffMs, piClock } from './piclock.js';
 
 const PING_MS = 4000;          // how often the web server is asked while all is well
 const RETRY_MS = 2000;         // and while it is down
@@ -65,13 +65,34 @@ function render() {
   c.hidden = false;
 }
 
+// Inside the droid the Pi has no internet and (a Pi 4) no clock with a battery: it starts from the
+// time it had when it went off. This browser's clock is right: when the two differ by a minute or
+// more, the Pi takes this one (api/system/clock; refused while an automatic mode drives, then
+// tried again a minute later). Once set, the clock samples start again.
+let clockTryAt = 0;
+async function fixClock(t0, t1, piSec) {
+  const off = clockOffMs(t0, t1, piSec);
+  if (off == null || Math.abs(off) < CLOCK_TOLERANCE_MS || Date.now() < clockTryAt) return;
+  clockTryAt = Date.now() + 60000;
+  try {
+    const r = await fetch('api/system/clock', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ t: Date.now() / 1000 }) });
+    const res = await r.json().catch(() => ({}));
+    if (r.ok && res.changed) { piClock.reset(); toast(`The Pi's clock was ${Math.round(Math.abs(off) / 60000)} min off: set from this browser`); }
+    else if (!r.ok) console.info('Pi clock not set:', res.error || r.status);
+  } catch { /* an older Pi: no api/system/clock */ }
+}
+
 async function pingWeb() {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), PING_TIMEOUT_MS);
   try {
     const t0 = Date.now();
     const r = await fetch('api/ping', { cache: 'no-store', signal: ctl.signal });   // alive, and the Pi's clock
-    if (r.ok) { try { piClock.add(t0, Date.now(), (await r.json()).t); } catch { /* an older Pi: no clock */ } }
+    if (r.ok) {
+      const t1 = Date.now();
+      try { const piSec = (await r.json()).t; piClock.add(t0, t1, piSec); fixClock(t0, t1, piSec); } catch { /* an older Pi: no clock */ }
+    }
     return r.ok;
   } catch { return false; } finally { clearTimeout(t); }   // no answer (or the timeout): the Pi is not there
 }

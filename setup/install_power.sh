@@ -2,8 +2,9 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 # Once, on the Pi, as the user that runs ROS2D2: lets the web console restart and shut the Pi down,
 # switch ROS2D2 between the real droid and the simulation, and turn the map on or off (mapping, or
-# localizing on a saved map) (Setup -> System -> Raspberry Pi).
-# Installs /usr/local/sbin/r2-power and /usr/local/sbin/r2-mode, with a sudoers rule for just their
+# localizing on a saved map) (Setup -> System -> Raspberry Pi), and set the Pi's clock from the
+# browser (the droid's Pi has no internet and no clock with a battery).
+# Installs /usr/local/sbin/r2-power, /usr/local/sbin/r2-mode and /usr/local/sbin/r2-clock, with a sudoers rule for just their
 # arguments (r2-power: check, poweroff, reboot; r2-mode: check, sim, real, slam-check, slam-off,
 # slam-mapping, and slam-localize with one more argument: the map name, which r2-mode itself checks).
 # Run it again after an update that adds arguments: the console says so.
@@ -36,4 +37,13 @@ echo "$ME ALL=(root) NOPASSWD: /usr/local/sbin/r2-mode slam-localize *" >> "$RUL
 sudo visudo -cf "$RULE" >/dev/null
 sudo install -o root -g root -m 0440 "$RULE" /etc/sudoers.d/r2-mode
 rm -f "$RULE"
-echo "Done. Setup -> System can now restart and shut the Pi down, and switch between the droid and the simulation, and turn the map on."
+echo "== /usr/local/sbin/r2-clock and its sudoers rule"
+sudo install -o root -g root -m 0755 "$HERE/r2-clock" /usr/local/sbin/r2-clock
+RULE=$(mktemp)
+echo "$ME ALL=(root) NOPASSWD: /usr/local/sbin/r2-clock check" >> "$RULE"
+# r2-clock takes exactly one whole number of seconds (2026 to 2099) after set and refuses anything else
+echo "$ME ALL=(root) NOPASSWD: /usr/local/sbin/r2-clock set *" >> "$RULE"
+sudo visudo -cf "$RULE" >/dev/null
+sudo install -o root -g root -m 0440 "$RULE" /etc/sudoers.d/r2-clock
+rm -f "$RULE"
+echo "Done. Setup -> System can now restart and shut the Pi down, and switch between the droid and the simulation, and turn the map on; the console sets the Pi's clock when it is wrong."

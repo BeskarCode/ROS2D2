@@ -53,6 +53,8 @@ serves files and a small HTTP API for what ROS topics cannot do:
   GET/POST /api/system/slam   {"slam": "off"|"mapping"|"localize", "map": name}: the map now (and the saved
                       maps), and turn it on or off (r2-mode sets slam:= and map:= in R2D2_ARGS and restarts
                       ROS2D2); refused while an automatic mode drives
+  POST /api/system/clock   {"t": browser time, s}: sets the Pi's clock when it is a minute or more off
+                      (root script r2-clock, setup/install_power.sh); not while an automatic mode drives
   POST /api/system/power   {"action": "poweroff"|"reboot"}: shut the Pi down or restart it (root script
                       r2-power, setup/install_power.sh); refused while an automatic mode drives
   GET  /api/lidar/usb   the lidar's USB: connected, disconnected (here, in software) or absent
@@ -95,6 +97,7 @@ from r2_web.nav_api import nav_payload, save_nav
 from r2_web.lidar_api import lidar_needs_restart
 from r2_web.lidar_usb_api import set_usb, usb_state
 from r2_web.mode_api import ModeJob, SlamJob, Switch
+from r2_web.clock_api import ClockJob
 from r2_web.power_api import PowerJob
 from r2_web.restart_api import RestartJob
 from r2_web.cameras_api import ModesCache, save_cameras
@@ -398,6 +401,12 @@ class Handler(SimpleHTTPRequestHandler):
             except (ValueError, KeyError, TypeError, AttributeError) as e:
                 return self._json(400, {"error": f"not done: {e}"})
             return self._json(*self.slam.request(slam, name))
+        if route == "/api/system/clock":
+            try:
+                t = json.loads(raw)["t"]
+            except (ValueError, KeyError, TypeError) as e:
+                return self._json(400, {"error": f"not done: {e}"})
+            return self._json(*self.clock.request(t))
         if route == "/api/system/power":
             try:
                 action = json.loads(raw)["action"]
@@ -474,6 +483,7 @@ class WebServerNode(Node):
         self.stop_motor_client = self.create_client(EmptySrv, "/stop_motor")
         Handler.stop_lidar_motor = staticmethod(self._stop_lidar_motor)
         Handler.power = PowerJob(autonomous=self._autonomous, stop_motor=self._stop_lidar_motor)
+        Handler.clock = ClockJob(autonomous=self._autonomous)
         switch = Switch()           # one restart at a time: the mode and the map both rewrite R2D2_ARGS
         Handler.mode = ModeJob(autonomous=self._autonomous, switch=switch)
         Handler.slam = SlamJob(autonomous=self._autonomous, switch=switch)

@@ -87,3 +87,25 @@ test('/ranges: readings that came in time count from their arrival, late ones ne
   assert.equal(rangesOf({ tof_front: 0.43 }, c, 0).tof_front.at, -Infinity);
   assert.equal(rangesOf({ tof_front: 0.43, _stamp: 99.9 }, createPiClock(), 0).tof_front.at, -Infinity);
 });
+
+test('the console sets the Pi clock when it is a minute or more off, judged from one ping', async () => {
+  const { clockOffMs, CLOCK_TOLERANCE_MS } = await import('../www/piclock.js');
+  assert.equal(CLOCK_TOLERANCE_MS, 60000);
+  // asked at 1000, answered at 1200: the Pi said its time halfway, at 1100
+  assert.equal(clockOffMs(1000, 1200, 1.1), 0);
+  assert.equal(clockOffMs(1_789_570_948_000, 1_789_570_948_200, 1_773_000_000), 1_789_570_948_100 - 1_773_000_000_000);
+  assert.equal(clockOffMs(1000, 1200, 'x'), null);
+  const c = createPiClock();
+  c.add(0, 100, 5);
+  assert.notEqual(c.now(50), null);
+  c.reset();
+  assert.equal(c.now(50), null);          // after the Pi's clock moved, the old samples are wrong
+});
+
+test('offline.js sends the browser time when the Pi clock is off, and starts the clock samples again', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../www/offline.js', import.meta.url), 'utf8');
+  assert.match(src, /clockOffMs\(t0, t1, piSec\)/);
+  assert.match(src, /fetch\('api\/system\/clock', \{ method: 'POST'/);
+  assert.match(src, /piClock\.reset\(\)/);
+});
