@@ -8,7 +8,7 @@ import pytest
 from r2_sim.world import DriftingOdom, SensorSim, World, blocked_move, parse_foot, step_pose
 from r2_sensors.config import load_sensors
 
-SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
+SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml"))
 ORIGIN = (0.0, 0.0, 0.0)
 
 

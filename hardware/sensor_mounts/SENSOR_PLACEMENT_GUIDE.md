@@ -241,6 +241,9 @@ Why this way:
 
 ![The sensors' heights, seen from the side](img/guide_heights_side.svg)
 
+The console starts from this proposal: it is the package's `ros2_ws/src/r2_sensors/config/sensors.yaml`
+(names, positions, angles and Pico pins), until you save your own from **Setup → Sensors**.
+
 This is not the only way: the console shows the coverage in 3D and from above, and warns in **Blind
 within 50 cm** about blind sectors left close to R2.
 

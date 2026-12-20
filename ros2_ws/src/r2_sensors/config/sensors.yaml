@@ -2,88 +2,101 @@
 # same file (~/.config/ros2d2/sensors.yaml once saved from the console).
 # Metres and degrees. x forward, y left, z up from the floor under the body centre
 # (base_link, REP 103). yaw_deg + = left, pitch_deg + = down.
-# This placement is a first guess: move the sensors to where they really are.
 # Any sensor can carry enabled: false: it keeps measuring but navigation ignores it.
+#
+# A starting point: the proposal of hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md. The lidar
+# has the front; the other sensors watch where it does not look, symmetric (whatever one side
+# sees, the other side sees too). Move them to where they really are on your droid.
 lidar:
   type: rplidar_c1
   port: /dev/r2-lidar
-  x: 0.17
+  x: 0.17                  # on the front leg (hardware/lidar_mount)
   y: 0.0
-  z: 0.11
-  yaw_deg: 0
-  fov_deg: 200
+  z: 0.24
+  # Where it points and the part of its view R2's own body hides, as Adjust found them on the
+  # author's droid: press Adjust in Setup -> Sensors (nothing within 50 cm) for yours.
+  yaw_deg: -93
+  fov_deg: 360
+  blind_sectors: [[-167, -7]]   # [[from, to], ...] degrees of the lidar's own view to ignore
   # the lidar's own settings (these are the defaults):
   # motor: always            # always | with_modes (spins only while an automatic mode is on) | off
   # scan_mode: Standard      # one of the lidar's modes (the C1: Standard 16 m, DenseBoost 40 m)
   # inverted: false          # mounted upside down
-  # blind_sectors: []        # [[from, to], ...] degrees of the lidar's own view to ignore (R2's leg)
-tof_front_left:
+# Front, centre, on the skirt, one above the other: what the lidar does not see.
+tof_table:                 # table edges
   type: vl53l0x
-  x: 0.225
-  y: 0.07
-  z: 0.25
-  yaw_deg: 30
+  x: 0.22
+  y: 0.0
+  z: 0.30
+  pitch_deg: -30           # 30 deg up
   stop_distance: 0.3
   pico: {xshut: 2}
-tof_front:
+tof_floor:                 # steps and holes
   type: vl53l0x
   x: 0.23
   y: 0.0
-  z: 0.25
-  stop_distance: 0.3
+  z: 0.26
+  pitch_deg: 40            # 40 deg down
   pico: {xshut: 3}
-tof_front_right:
-  type: vl53l0x
-  x: 0.225
-  y: -0.07
-  z: 0.25
-  yaw_deg: -30
-  stop_distance: 0.3
-  pico: {xshut: 4}
-tof_floor:
-  type: vl53l0x
-  x: 0.2
+sonar_front:               # glass and mirrors
+  type: hcsr04
+  x: 0.23
   y: 0.0
   z: 0.28
-  pitch_deg: 40
-  pico: {xshut: 5}
-sonar_front_left:
-  type: hcsr04
-  x: 0.215
-  y: 0.11
-  z: 0.3
-  yaw_deg: 15
+  pitch_deg: -10           # 10 deg up
   stop_distance: 0.35
   pico: {trig: 10, echo: 11}
-sonar_front_right:
+# Sides, where R2 brushes things when it turns, at two heights.
+sonar_left:                # the boosters (the widest part of the body)
   type: hcsr04
-  x: 0.215
-  y: -0.11
-  z: 0.3
-  yaw_deg: -15
-  stop_distance: 0.35
-  pico: {trig: 12, echo: 13}
-sonar_rear:
-  type: hcsr04
-  x: -0.23
-  y: 0.0
-  z: 0.3
-  yaw_deg: 180
-  stop_distance: 0.25
-  pico: {trig: 14, echo: 15}
-sonar_left:
-  type: hcsr04
-  x: 0.0
-  y: 0.23
-  z: 0.3
+  x: -0.04
+  y: 0.42
+  z: 0.60
   yaw_deg: 90
   stop_distance: 0.25
-  pico: {trig: 18, echo: 19}
+  pico: {trig: 12, echo: 13}
 sonar_right:
   type: hcsr04
-  x: 0.0
-  y: -0.23
-  z: 0.3
+  x: -0.04
+  y: -0.42
+  z: 0.60
   yaw_deg: -90
+  stop_distance: 0.25
+  pico: {trig: 14, echo: 15}
+tof_left:                  # low things: skirting boards, legs, the base of a sofa (outer face of the foot)
+  type: vl53l0x
+  x: 0.10
+  y: 0.375
+  z: 0.20
+  yaw_deg: 90
+  pitch_deg: -5            # 5 deg up: misses the floor within its range
+  stop_distance: 0.25
+  pico: {xshut: 4}
+tof_right:
+  type: vl53l0x
+  x: 0.10
+  y: -0.375
+  z: 0.20
+  yaw_deg: -90
+  pitch_deg: -5
+  stop_distance: 0.25
+  pico: {xshut: 5}
+# Behind, at +-165 deg on the outline, each turned 10 deg towards the centre: the cones cross ~70 cm behind.
+sonar_rear_left:
+  type: hcsr04
+  x: -0.222
+  y: 0.060
+  z: 0.25
+  yaw_deg: 170
+  pitch_deg: -10
+  stop_distance: 0.25
+  pico: {trig: 18, echo: 19}
+sonar_rear_right:
+  type: hcsr04
+  x: -0.222
+  y: -0.060
+  z: 0.25
+  yaw_deg: -170
+  pitch_deg: -10
   stop_distance: 0.25
   pico: {trig: 20, echo: 21}

@@ -9,7 +9,7 @@ from r2_nav.modes import parse_modes
 from r2_nav.nav_core import Navigator, parse_nav, sees
 from r2_sensors.config import load_sensors
 
-ALL = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
+ALL = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml"))
 FRONT_ONLY = {n: ALL[n] for n in ("tof_front", "tof_floor")}           # one ToF ahead, +-12.5 deg
 NO_REAR = {n: s for n, s in ALL.items() if n not in ("sonar_rear", "lidar")}
 FLOOR = 0.28 / math.sin(math.radians(40))

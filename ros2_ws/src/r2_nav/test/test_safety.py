@@ -10,7 +10,7 @@ from r2_nav.nav_core import NavConfigError, Navigator, parse_nav, points_from, s
 from r2_nav.shaping import SensorInputs, shape
 from r2_sensors.config import load_sensors
 
-SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
+SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml"))
 FLOOR = 0.28 / math.sin(math.radians(40))
 
 

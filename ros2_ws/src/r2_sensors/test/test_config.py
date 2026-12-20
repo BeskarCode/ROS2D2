@@ -4,6 +4,7 @@ import os
 import re
 
 import pytest
+import yaml
 
 from r2_sensors.config import (PICO_RESERVED, SensorConfigError, angle_bounds, lidar_name, load_sensors,
                                parse_sensors, transforms)
@@ -99,6 +100,25 @@ def test_no_lidar():
 def test_package_default_is_valid():
     path = os.path.join(os.path.dirname(__file__), "..", "config", "sensors.yaml")
     assert len(load_sensors(path)) == 10
+
+
+def test_package_default_is_the_placement_guide_proposal():
+    """hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md: the lidar has the front; 4 VL53L0X and 5 HC-SR04,
+    symmetric (whatever one side sees, the other side sees too)."""
+    raw = yaml.safe_load(open(os.path.join(os.path.dirname(__file__), "..", "config", "sensors.yaml"), encoding="utf-8"))
+    types = sorted(v["type"] for v in raw.values())
+    assert types == ["hcsr04"] * 5 + ["rplidar_c1"] + ["vl53l0x"] * 4
+    assert set(raw) == {"lidar", "tof_table", "tof_floor", "tof_left", "tof_right",
+                        "sonar_front", "sonar_left", "sonar_right", "sonar_rear_left", "sonar_rear_right"}
+    for name, s in raw.items():          # every sensor off the centre line has its mirror image
+        if s.get("y", 0) and name != "lidar":
+            twin = [t for t in raw.values() if t["type"] == s["type"] and t["y"] == -s["y"] and t["x"] == s["x"]
+                    and t.get("yaw_deg", 0) == -s.get("yaw_deg", 0) and t.get("z") == s.get("z")]
+            assert twin, name
+    assert raw["tof_floor"]["pitch_deg"] == 40           # the floor sensor looks down
+    assert raw["sonar_left"]["z"] == 0.60 and raw["tof_left"]["z"] == 0.20     # each side at two heights
+    assert {raw["sonar_rear_left"]["yaw_deg"], raw["sonar_rear_right"]["yaw_deg"]} == {170, -170}   # crossing behind
+    assert raw["lidar"]["fov_deg"] == 360 and raw["lidar"]["blind_sectors"] == [[-167, -7]]
 
 
 @pytest.mark.parametrize("pin", [0, 1, 6, 7, 8, 9, 16, 17, 22, 23, 24, 25, 26, 27, 28])

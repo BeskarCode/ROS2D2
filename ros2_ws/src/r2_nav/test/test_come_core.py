@@ -13,7 +13,7 @@ from r2_nav.modes import parse_modes
 from r2_nav.nav_core import parse_nav
 from r2_sensors.config import load_sensors
 
-SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
+SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml"))
 FLOOR = 0.28 / math.sin(math.radians(40))      # what the floor ToF reads on a flat floor
 DT = 0.1
 HFOV = 60.0

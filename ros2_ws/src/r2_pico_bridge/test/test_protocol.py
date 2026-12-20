@@ -5,7 +5,7 @@ import os
 from r2_pico_bridge.protocol import cfg_line, imu_line, parse
 from r2_sensors.config import load_sensors
 
-PACKAGE_YAML = os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml")
+PACKAGE_YAML = os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml")
 
 
 def test_cfg_line_from_the_package_sensors():

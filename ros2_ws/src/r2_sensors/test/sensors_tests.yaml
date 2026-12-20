@@ -1,0 +1,91 @@
+# The sensor layout the navigation, simulator and Pico tests were written against (the package's
+# first default, before the placement guide's proposal). Tests only: R2 reads r2_sensors/config/sensors.yaml.
+# R2 sensors. Edit them in the web console (Setup -> Sensors) or by hand: both edit the
+# same file (~/.config/ros2d2/sensors.yaml once saved from the console).
+# Metres and degrees. x forward, y left, z up from the floor under the body centre
+# (base_link, REP 103). yaw_deg + = left, pitch_deg + = down.
+# This placement is a first guess: move the sensors to where they really are.
+# Any sensor can carry enabled: false: it keeps measuring but navigation ignores it.
+lidar:
+  type: rplidar_c1
+  port: /dev/r2-lidar
+  x: 0.17
+  y: 0.0
+  z: 0.11
+  yaw_deg: 0
+  fov_deg: 200
+  # the lidar's own settings (these are the defaults):
+  # motor: always            # always | with_modes (spins only while an automatic mode is on) | off
+  # scan_mode: Standard      # one of the lidar's modes (the C1: Standard 16 m, DenseBoost 40 m)
+  # inverted: false          # mounted upside down
+  # blind_sectors: []        # [[from, to], ...] degrees of the lidar's own view to ignore (R2's leg)
+tof_front_left:
+  type: vl53l0x
+  x: 0.225
+  y: 0.07
+  z: 0.25
+  yaw_deg: 30
+  stop_distance: 0.3
+  pico: {xshut: 2}
+tof_front:
+  type: vl53l0x
+  x: 0.23
+  y: 0.0
+  z: 0.25
+  stop_distance: 0.3
+  pico: {xshut: 3}
+tof_front_right:
+  type: vl53l0x
+  x: 0.225
+  y: -0.07
+  z: 0.25
+  yaw_deg: -30
+  stop_distance: 0.3
+  pico: {xshut: 4}
+tof_floor:
+  type: vl53l0x
+  x: 0.2
+  y: 0.0
+  z: 0.28
+  pitch_deg: 40
+  pico: {xshut: 5}
+sonar_front_left:
+  type: hcsr04
+  x: 0.215
+  y: 0.11
+  z: 0.3
+  yaw_deg: 15
+  stop_distance: 0.35
+  pico: {trig: 10, echo: 11}
+sonar_front_right:
+  type: hcsr04
+  x: 0.215
+  y: -0.11
+  z: 0.3
+  yaw_deg: -15
+  stop_distance: 0.35
+  pico: {trig: 12, echo: 13}
+sonar_rear:
+  type: hcsr04
+  x: -0.23
+  y: 0.0
+  z: 0.3
+  yaw_deg: 180
+  stop_distance: 0.25
+  pico: {trig: 14, echo: 15}
+sonar_left:
+  type: hcsr04
+  x: 0.0
+  y: 0.23
+  z: 0.3
+  yaw_deg: 90
+  stop_distance: 0.25
+  pico: {trig: 18, echo: 19}
+sonar_right:
+  type: hcsr04
+  x: 0.0
+  y: -0.23
+  z: 0.3
+  yaw_deg: -90
+  stop_distance: 0.25
+  pico: {trig: 20, echo: 21}

@@ -19,7 +19,7 @@ import r2_sensors.config
 from r2_pico_bridge.fake_pico import FakePico
 from r2_pico_bridge.pico_bridge_node import PicoBridge
 
-PACKAGE_YAML = os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml")
+PACKAGE_YAML = os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml")
 NAMES = ["tof_front_left", "tof_front", "tof_front_right", "tof_floor",
          "sonar_front_left", "sonar_front_right", "sonar_rear", "sonar_left", "sonar_right"]
 

@@ -10,7 +10,7 @@ from r2_nav.nav_core import (NavConfigError, Navigator, RangeFilter, choose_head
                              brake_speed, corridor, parse_nav, stop_distances)
 from r2_sensors.config import load_sensors
 
-SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
+SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml"))
 FRONT = ["tof_front_left", "tof_front", "tof_front_right", "sonar_front_left", "sonar_front_right"]
 
 

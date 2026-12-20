@@ -13,7 +13,7 @@ pytest.importorskip("r2_shadow_bridge.protocol")
 from closed_loop import come_run, drive, follow, lidar_points, sensor_world, wander_run  # noqa: E402
 from r2_sensors.config import load_sensors  # noqa: E402
 
-SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "config", "sensors.yaml"))
+SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml"))
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])

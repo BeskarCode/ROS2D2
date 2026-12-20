@@ -244,6 +244,9 @@ Por qué así:
 
 ![Las alturas de los sensores, vistas de lado](img/guia_alturas_lado.svg)
 
+La consola parte de esta propuesta: es el `ros2_ws/src/r2_sensors/config/sensors.yaml` del paquete
+(nombres, posiciones, ángulos y pines de la Pico), hasta que guardas el tuyo desde **Setup → Sensors**.
+
 No es la única forma: la consola deja ver la cobertura en 3D y en planta, y avisa en **Blind within
 50 cm** de los sectores ciegos que queden cerca de R2.
 
