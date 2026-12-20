@@ -120,3 +120,19 @@ def test_a_failed_write_waits_before_opening_again(bench):
     assert bench.node.ser is None
     assert bench.spin_until(lambda: bench.node.ser is not None, 4)
     assert time.monotonic() - t0 >= 0.45
+
+
+def test_turn_rate_from_odom_feeds_the_turn_loop(bench):
+    """2026-12-20: in the simulator R2 never moved: the speed loops wait for /odom_rf2o and /imu/data,
+    which the simulator does not publish. With turn_rate_from_odom the odometry's own turn rate is the gyro."""
+    from nav_msgs.msg import Odometry
+    b = bench
+    if True:
+        b.node.set_parameters([rclpy.parameter.Parameter("turn_rate_from_odom", value=True)])
+        o = Odometry()
+        o.pose.pose.orientation.w = 1.0
+        o.twist.twist.angular.z = 0.4
+        b.node._on_odom(o)
+        assert b.node.gyro == pytest.approx(0.4)
+        assert b.node.gyro_t is not None
+        assert b.node.speed_watch.poses            # and the pose still feeds the drive's loop

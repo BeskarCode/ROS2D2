@@ -98,6 +98,10 @@ class MegaBridgeNode(Node):
         p("auto_min_turn_driving", 0.1)  # rad/s: while driving, smaller corrections are dropped
         p("turn_units_per_radps", 30.0)
         p("max_linear", 0.4)         # m/s; the Mega has its own, harder limit
+        # where the speed loops read R2's real speed: the lidar's odometry and the IMU's turn rate on the
+        # droid; the simulator has neither (R2 never moved in it, 2026-12-20): its /odom, turn rate and all
+        p("odom_topic", "/odom_rf2o")
+        p("turn_rate_from_odom", False)
         p("max_angular", 0.6)        # rad/s
         p("foot_cmd_timeout", 0.3)
         p("modes_config", "")        # modes.yaml; empty = ~/.config/ros2d2 or the installed one
@@ -143,8 +147,9 @@ class MegaBridgeNode(Node):
         self.create_subscription(Twist, "/foot/cmd_vel", self._on_foot, 10)
         self.create_subscription(Int16MultiArray, "/foot/calibrate_units", self._on_calibrate, 10)
         self.create_subscription(Float32, "/imu/impact", self._on_impact, 10)
-        self.create_subscription(Odometry, "/odom_rf2o", self._on_odom, 10)
-        self.create_subscription(Imu, "/imu/data", self._on_imu, 10)
+        self.create_subscription(Odometry, self.param("odom_topic"), self._on_odom, 10)
+        if not self.param("turn_rate_from_odom"):
+            self.create_subscription(Imu, "/imu/data", self._on_imu, 10)
         self.create_subscription(String, "/mega/command", self._on_command, 10)
         self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._send_bindings(fresh=True), 10)
         # virtual Navs: only the newest packet of each counts (depth 1), sent by _pad_tick
@@ -444,6 +449,8 @@ class MegaBridgeNode(Node):
         p, q = msg.pose.pose.position, msg.pose.pose.orientation
         yaw = math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
         self.speed_watch.pose(time.monotonic(), p.x, p.y, yaw)
+        if self.param("turn_rate_from_odom"):
+            self.gyro, self.gyro_t = msg.twist.twist.angular.z, time.monotonic()
 
     def _on_disable(self, request, response):
         response.success = self._write("ROS:AUTO:0\n")

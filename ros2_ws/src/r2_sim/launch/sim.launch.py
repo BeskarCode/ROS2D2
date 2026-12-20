@@ -36,7 +36,9 @@ def generate_launch_description():
         ]),
         TimerAction(period=2.0, actions=[
             Node(package="r2_shadow_bridge", executable="mega_bridge", name="mega_bridge",
-                 parameters=[{"port": BRIDGE_SIDE, "open_wait": 0.5}], output="screen"),
+                 parameters=[{"port": BRIDGE_SIDE, "open_wait": 0.5,
+                              # the speed loops read the simulated droid's speeds: no lidar odometry or IMU here
+                              "odom_topic": "/odom", "turn_rate_from_odom": True}], output="screen"),
         ]),
         Node(package="r2_sim", executable="sim_world", name="sim_world",
              parameters=[{"mega_ctl": MEGA_CTL,
