@@ -15,7 +15,7 @@ import { createModesTab } from './modes.js';
 import { createMotionTab } from './tab_motion.js';
 import { createSimTab } from './tab_sim.js';
 import { createModePick } from './modepick.js';
-import { MANUAL_ANCHOR, setupRoute } from './viewlogic.js';
+import { setupRoute } from './viewlogic.js';
 import { initFolds } from './sidefold.js';
 import { createMegaLog } from './megalog.js';
 import { showStream, stopStream } from './mjpeg.js';
@@ -394,7 +394,6 @@ function showTab(name, sub = null) {
   }
   document.querySelectorAll('.subseg button').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
   // the Manual button opens the part of the manual about this tab
-  $('manual').href = `https://github.com/BeskarCode/ROS2D2/blob/main/MANUAL.md#${MANUAL_ANCHOR(name)}`;
   if (name === 'sensors') sensorsTab.show(); else sensorsTab.hide();
   if (name === 'modes') modesTab.show(); else modesTab.hide();
   if (name === 'system') { systemTab.show(); megaFollow(true); } else { systemTab.hide(); megaFollow(false); }

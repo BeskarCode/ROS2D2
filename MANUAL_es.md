@@ -9,9 +9,8 @@
 La consola la sirve la Pi que va dentro de R2: abre `http://<pi>:8080` en cualquier navegador de la
 misma red (la dirección de la Pi en la red de casa, o `10.42.0.1` en la WiFi propia de R2). Tiene dos
 vistas, en la barra de arriba: **Live**, para mirar a R2 mientras actúan los modos (no manda nada salvo
-STOP), y **Setup**, para configurar y probar cada parte. El botón **Manual** (marcado
-con ↗: sale de la consola) abre este manual (en inglés) en GitHub, en otra pestaña, por la parte de la
-página o pestaña en la que estás. Todos los botones tienen una ayuda: deja el ratón encima; y cada
+STOP), y **Setup**, para configurar y probar cada parte. La consola está en inglés; este manual está en
+GitHub. Todos los botones tienen una ayuda: deja el ratón encima; y cada
 tarjeta o pestaña tiene arriba un **How it works** plegado.
 
 **Red y seguridad.** Las páginas hablan con ROS por rosbridge, que solo deja pasar los topics y

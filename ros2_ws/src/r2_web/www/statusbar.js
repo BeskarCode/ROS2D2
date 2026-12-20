@@ -49,20 +49,12 @@ function buildHeader(header) {
   for (const l of h.links) {
     const a = document.createElement('a');
     a.href = l.href;
-    if (l.id) a.id = l.id;
     if (l.on) a.className = 'on';
     a.title = l.title || l.text;      // a narrow screen shows the icon only: the name is here
     const text = document.createElement('span');
     text.className = 'lbl';
     text.textContent = l.text;
     a.append(icon(l.icon), text);
-    if (l.external) {
-      a.target = '_blank';
-      a.rel = 'noopener';
-      const ext = icon('fa-arrow-up-right-from-square', 'ext');
-      ext.setAttribute('aria-label', '(opens GitHub in a new tab)');
-      a.append(ext);
-    }
     nav.append(a);
   }
   box = document.createElement('span');

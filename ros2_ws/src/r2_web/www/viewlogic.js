@@ -20,11 +20,3 @@ export function legacyRedirect(pathname, hash) {
   if (!/(^|\/)nav\.html$/.test(String(pathname || ''))) return null;
   return hash === '#settings' ? 'setup.html#motion' : './';
 }
-
-// The manual's heading for a Setup tab or section (GitHub's anchors of MANUAL.md / MANUAL_es.md)
-const ANCHORS = {
-  sensors: 'setup--sensors', imu: 'setup--sensors--imu', cameras: 'setup--cameras-and-dome',
-  dome: 'setup--cameras-and-dome', motion: 'setup--motion', modes: 'setup--modes-and-controllers',
-  system: 'setup--system', advanced: 'setup--advanced', file: 'setup--advanced', sim: 'setup--advanced',
-};
-export function MANUAL_ANCHOR(key) { return ANCHORS[key] || 'setup'; }
