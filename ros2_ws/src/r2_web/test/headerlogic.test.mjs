@@ -18,6 +18,8 @@ test('itemStates: the parts in order, each with an icon, a title and where to se
   for (const x of items) assert.ok((x.icon.startsWith('fa-') || x.icon === 'r2') && x.title, x.key);
   assert.equal(byKey(items).run.icon, 'r2');            // the droid is an R2, not a generic robot
   assert.equal(byKey(items).wifi.icon, 'fa-wifi');
+  assert.notEqual(byKey(items).mega.icon, byKey(items).pico.icon);   // two boards, two icons
+  assert.equal(byKey(items).pico.icon, 'fa-ruler-combined');          // the board that measures distances
   assert.match(byKey(items).wifi.title, /72 Mbit\/s/);
   const k = byKey(items);
   assert.equal(k.pico.href, 'setup.html#system');
