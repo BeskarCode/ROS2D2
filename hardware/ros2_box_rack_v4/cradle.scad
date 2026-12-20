@@ -1,0 +1,73 @@
+// ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+// The cradle: a base screwed to the droid's chassis; the box drops in standing and stays there.
+// In the box's frame: the box fills [0, W] x [0, D] from z = 0 (its floor) up. The cradle's walls stand round it
+// (cradle_gap of play, cradle_t thick) from the chassis (z = -cradle_floor_t) to cradle_h; a ledge under the box's
+// edge, open in the middle; press ribs on the walls; M3 inserts in bosses outside the corners, screws from below.
+include <params.scad>
+include <ears.scad>
+
+function cradle_in() = [-cradle_gap, -cradle_gap, W + cradle_gap, D + cradle_gap];          // inner outline (x0, y0, x1, y1)
+function cradle_out() = let(i = cradle_in(), t = cradle_t) [i[0] - t, i[1] - t, i[2] + t, i[3] + t];
+function cradle_inserts() = let(o = cradle_out(), e = cradle_boss_off)
+    [[o[0] - e, o[1] - e], [o[2] + e, o[1] - e], [o[0] - e, o[3] + e], [o[2] + e, o[3] + e]];
+function cradle_boss_top() = insert_h - cradle_floor_t + 1;                                // 1 mm closes the insert
+
+// the box's screws from under its floor (the main face's tabs, countersunk): keep the ledge off them
+function box_floor_screws() = [for (y = [8, 58]) [wall + 5, y]];
+
+module _rect(r, z0, z1) translate([r[0], r[1], z0]) cube([r[2] - r[0], r[3] - r[1], z1 - z0]);
+
+// a rib on wall w at position p (along it): from the wall's inner face it reaches cradle_rib_in into the box,
+// full depth low down and fading to the wall over its top 3 mm (lead-in)
+function cradle_wall_top(w, p) = cradle_h;          // task 3 lowers the back over the Pi's jacks
+module _rib(w, p) {
+    reach = cradle_gap + cradle_rib_in;  z0 = cradle_chamfer + 1;  z1 = cradle_wall_top(w, p) - cradle_chamfer - 0.5;
+    // in the wall's frame: u along the wall, v into the box from the wall's inner face, z up
+    m = w == "front" ? [[1, 0, 0, 0], [0, 1, 0, -cradle_gap], [0, 0, 1, 0]]
+      : w == "back"  ? [[-1, 0, 0, 0], [0, -1, 0, D + cradle_gap], [0, 0, 1, 0]]
+      : w == "left"  ? [[0, 1, 0, -cradle_gap], [1, 0, 0, 0], [0, 0, 1, 0]]
+      :                [[0, -1, 0, W + cradle_gap], [1, 0, 0, 0], [0, 0, 1, 0]];
+    u = w == "back" ? -p : p;
+    multmatrix(concat(m, [[0, 0, 0, 1]])) hull() {
+        translate([u - cradle_rib_w / 2, -0.01, z0]) cube([cradle_rib_w, reach + 0.01, z1 - 3 - z0]);
+        translate([u - cradle_rib_w / 2, -0.01, z1 - 0.01]) cube([cradle_rib_w, 0.02, 0.01]);
+    }
+}
+module cradle_ribs() for (r = cradle_ribs) _rib(r[0], r[1]);
+
+module _walls() {
+    i = cradle_in();  o = cradle_out();  c = cradle_chamfer;
+    difference() {
+        union() {
+            _rect(o, -cradle_floor_t, cradle_h);
+            for (p = cradle_inserts()) hull() {                          // the bosses, joined to the corner
+                translate([p[0], p[1], -cradle_floor_t]) cylinder(d = cradle_boss_d, h = cradle_boss_top() + cradle_floor_t, $fn = 40);
+                translate([(p[0] < 0 ? o[0] : o[2] - cradle_t), (p[1] < 0 ? o[1] : o[3] - cradle_t), -cradle_floor_t])
+                    cube([cradle_t, cradle_t, cradle_boss_top() + cradle_floor_t]);
+            }
+        }
+        _rect(i, 0, cradle_h + 1);                                       // the box's room
+        _rect([cradle_ledge, cradle_ledge, W - cradle_ledge, D - cradle_ledge], -cradle_floor_t - 1, 1);   // open middle
+        hull() {                                                         // lead-in chamfer
+            _rect(i, cradle_h - c, cradle_h - c + 0.01);
+            _rect([i[0] - c, i[1] - c, i[2] + c, i[3] + c], cradle_h + 0.01, cradle_h + 0.02);
+        }
+        for (x = [i[0], i[2]], y = [i[1], i[3]]) translate([x, y, 0]) cylinder(r = cradle_corner_r, h = cradle_h + 1, $fn = 24);   // corner relief
+        for (s = box_floor_screws()) translate([s[0], s[1], -cradle_floor_t - 1]) cylinder(d = m3_head_d + 1, h = cradle_floor_t + 2, $fn = 32);
+        cradle_insert_holes();
+    }
+}
+module cradle_insert_holes() for (p = cradle_inserts())
+    translate([p[0], p[1], -cradle_floor_t - 0.01]) cylinder(d = insert_d, h = insert_h + 0.01, $fn = 24);
+
+// the cradle in the box's frame; ribs and teeth can be left out for the checks
+module cradle(ribs = true, teeth = true) {
+    _walls();
+    if (ribs) cradle_ribs();
+}
+// print orientation: the chassis face on the bed
+module print_cradle() translate([0, 0, cradle_floor_t]) cradle();
+
+// --- for the checks ---
+module box_outline() cube([W, D, cradle_h + 1]);
+module box_floor_screw_heads() for (s = box_floor_screws()) translate([s[0], s[1], -3]) cylinder(d = m3_head_d, h = 3, $fn = 32);

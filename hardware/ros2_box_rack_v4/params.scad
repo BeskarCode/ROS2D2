@@ -187,3 +187,20 @@ na_depth = 1.4;                      // pocket and inlay thickness, 7 layers (th
 na_fit = 0.3;                        // the pockets grow this much per side (0.1 was too tight: nothing went in)
 na_shrink = 0.1;                     // each inlay shrinks this much per side: a seam between two colours
 na_bold = 0.15;                      // the names grow this much per side: strokes ~0.8 mm, printable alone
+
+// --- cradle (cradle.scad): a base screwed to the droid's chassis, the box drops in standing --------------------
+// Frame round the box's footprint (W x D), 4 walls cradle_h high over the box's floor plane (z = 0), a ledge under
+// the box's edge (open centre), press ribs on the walls, snap tabs into the lower ear pockets (those ears off), M3
+// inserts from below (screws up through the chassis).
+cradle_h = 25;                       // walls over the box's floor plane
+cradle_t = 3;                        // wall
+cradle_gap = 0.2;                    // free play per side round the box, without the ribs
+cradle_rib_w = 2;  cradle_rib_in = 0.3;   // ribs: width, and how far they reach into the box's outline (the press)
+cradle_ledge = 6;  cradle_floor_t = 3;    // ledge under the box's edge (inwards from the box's outline), its thickness
+cradle_chamfer = 2;                  // 45 deg lead-in on the walls' inner top edge
+cradle_corner_r = 1.5;               // relief in the inner corners (the box's edge never bottoms there)
+cradle_boss_d = 9;                   // the insert bosses, outside the corners
+cradle_boss_off = 3;                 // insert centre this far out from each outer wall face
+// ribs: [wall, position along it] (front/back: x; sides: y), clear of the tabs and of the back's low stretch
+cradle_ribs = [["front", 7], ["front", 60], ["back", 24], ["back", 45], ["left", D / 3], ["left", 2 * D / 3],
+               ["right", D / 3], ["right", 2 * D / 3]];

@@ -19,6 +19,7 @@ include <hdmi_fpc.scad>
 include <no_ams.scad>
 include <blanks.scad>
 include <imu_mounts.scad>
+include <cradle.scad>
 
 part = "wall";
 ga = "pico";  gb = "pi";  led = "VL1";
@@ -335,4 +336,20 @@ else if (part == "echo_bom") {
     dot();
 }
 else if (part == "check_screws_vs_parts") intersection() { hardware(kind); printed(); }
+// --- the cradle (cradle.scad) ---
+else if (part == "cradle") print_cradle();
+else if (part == "echo_cradle") {
+    echo("W", W); echo("D", D); echo("cradle_h", cradle_h); echo("cradle_t", cradle_t); echo("cradle_gap", cradle_gap);
+    echo("cradle_rib_in", cradle_rib_in); echo("cradle_floor_t", cradle_floor_t); echo("cradle_ribs", cradle_ribs);
+    echo("cradle_inserts", cradle_inserts());
+    dot();
+}
+else if (part == "check_cradle_vs_box") intersection() { cradle(ribs = false, teeth = false); box_outline(); }
+else if (part == "check_cradle_ribs_vs_box") intersection() { cradle_ribs(); box_outline(); }
+else if (part == "check_cradle_vs_floor_screws") intersection() { cradle(); box_floor_screw_heads(); }
+else if (part == "check_cradle_ledge_under_box") intersection() { cradle(); translate([0, 0, -1]) cube([W, D, 1]); }
+else if (part == "check_cradle_insert_breaks_through") difference() {
+    for (p = cradle_inserts()) translate([p[0], p[1], insert_h - cradle_floor_t]) cylinder(d = insert_d, h = cradle_boss_top() - (insert_h - cradle_floor_t), $fn = 24);
+    cradle();
+}
 else assert(false, str("unknown part ", part));
