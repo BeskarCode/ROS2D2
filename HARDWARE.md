@@ -43,7 +43,7 @@ camera is supported. The old sketch stays in the repo for reference, with no mor
 | VL53L0X time-of-flight module (with XSHUT) | 4 | Close obstacles and steps; on the Pico | |
 | HC-SR04 ultrasonic | 5 | Glass, mirrors and matt black; front and back; on the Pico | |
 | Adafruit BNO085 IMU (ref. 4754) | 1 | Turn rate for the automatic modes' turns, tilt and impacts; on the Pi's UART3 (UART-RVC, 100 Hz), in the Pi box | |
-| DFRobot DF2301QG-EN | 1 | Offline voice commands; Pi I2C | |
+| DFRobot DF2301QG-EN | 1 | Offline voice commands; Pi I2C (not connected yet) | |
 
 ### Our own boards
 
