@@ -23,7 +23,7 @@ include <cradle.scad>
 
 part = "wall";
 ga = "pico";  gb = "pi";  led = "VL1";
-dz = 0;  press = 0;  colour = "navy";  kind = "all";  gap = 0;  model = "pi4";  leds = 0;  pp = "pared";  bi = 0;  cone = 0;  noams = 0;
+dz = 0;  press = 0;  colour = "navy";  kind = "all";  gap = 0;  model = "pi4";  leds = 0;  pp = "pared";  bi = 0;  tk = 0;  cone = 0;  noams = 0;
 
 module dot() { cube(0.01); }
 module printed() { pared(); base(); tapa(); marco(model); }
@@ -342,9 +342,15 @@ else if (part == "echo_cradle") {
     echo("W", W); echo("D", D); echo("cradle_h", cradle_h); echo("cradle_t", cradle_t); echo("cradle_gap", cradle_gap);
     echo("cradle_rib_in", cradle_rib_in); echo("cradle_floor_t", cradle_floor_t); echo("cradle_ribs", cradle_ribs);
     echo("cradle_inserts", cradle_inserts());
+    echo("cradle_tab_sites", cradle_tab_sites); echo("cradle_tooth_z", cradle_tooth_z()); echo("cradle_tooth", cradle_tooth);
+    echo("cradle_tab_strain", cradle_tab_strain()); echo("ear_e", ear_e); echo("ear_fit", ear_fit); echo("ear_plate", ear_plate);
+    echo("ear_pocket_t", ear_pocket_t);
     dot();
 }
 else if (part == "check_cradle_vs_box") intersection() { cradle(ribs = false, teeth = false); box_outline(); }
+else if (part == "check_cradle_tooth_in_pocket") difference() { intersection() { cradle_tooth(cradle_tab_sites[tk]); box_outline(); } ear_pockets(); }
+else if (part == "check_cradle_tab_free") intersection() { cradle(); cradle_tab_gaps(); }
+else if (part == "check_cradle_teeth_vs_box") intersection() { cradle_teeth(); box_outline(); }
 else if (part == "check_cradle_ribs_vs_box") intersection() { cradle_ribs(); box_outline(); }
 else if (part == "check_cradle_vs_floor_screws") intersection() { cradle(); box_floor_screw_heads(); }
 else if (part == "check_cradle_ledge_under_box") intersection() { cradle(); translate([0, 0, -1]) cube([W, D, 1]); }

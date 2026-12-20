@@ -49,3 +49,35 @@ def test_four_inserts_outside(lay):
 
 def test_insert_holes_closed_on_top():
     assert is_empty("check_cradle_insert_breaks_through")
+
+
+# --- the snap tabs (task 2) ---
+def test_three_tabs(lay):
+    sites = lay["cradle_tab_sites"]
+    assert len(sites) == 3 and all(s[1] == "vertical" for s in sites)
+    assert [s[0] for s in sites].count("front") == 2
+
+
+@pytest.mark.parametrize("k", range(3))
+def test_tooth_inside_pocket(k):
+    assert is_empty("check_cradle_tooth_in_pocket", {"tk": k})     # the tooth, inside the box's outline, only in the pocket
+
+
+def test_tooth_retains(lay):
+    lo, hi = lay["cradle_tooth_z"]
+    pocket_lo = lay["ear_e"] - lay["ear_fit"]
+    assert lo >= pocket_lo + 0.2                                     # flat underside above the pocket's lower edge
+    assert hi <= pocket_lo + lay["ear_plate"][0]                     # under its upper edge
+    assert lay["cradle_tooth"] < lay["ear_pocket_t"]                 # never bottoms in the pocket
+
+
+def test_tabs_cut_free():
+    assert is_empty("check_cradle_tab_free")                         # slots all round but the top: nothing joins the tab's sides/bottom
+
+
+def test_tab_strain(lay):
+    assert lay["cradle_tab_strain"] <= 0.02
+
+
+def test_teeth_touch_box():
+    assert not is_empty("check_cradle_teeth_vs_box")

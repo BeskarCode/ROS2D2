@@ -204,3 +204,8 @@ cradle_boss_off = 3;                 // insert centre this far out from each out
 // ribs: [wall, position along it] (front/back: x; sides: y), clear of the tabs and of the back's low stretch
 cradle_ribs = [["front", 7], ["front", 60], ["back", 24], ["back", 45], ["left", D / 3], ["left", 2 * D / 3],
                ["right", D / 3], ["right", 2 * D / 3]];
+// snap tabs: cut free in the wall over a lower ear pocket (that ear off), hanging from the top, a tooth into the pocket
+cradle_tab_t = 1.6;  cradle_tab_slot = 0.8;  cradle_tab_m = 0.5;   // thickness, slots round it, margin inside the pocket's width
+cradle_tooth = 1.5;  cradle_tooth_h = 6;   // how far the tooth reaches into the box's outline (the pocket is 2.05), its height
+cradle_tab_top = 3;                  // the tab hangs from this far under the wall's top
+cradle_pull = 4;                     // lip outside the tab's free end, to pull it open with a finger

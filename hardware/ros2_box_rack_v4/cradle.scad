@@ -60,9 +60,43 @@ module _walls() {
 module cradle_insert_holes() for (p = cradle_inserts())
     translate([p[0], p[1], -cradle_floor_t - 0.01]) cylinder(d = insert_d, h = insert_h + 0.01, $fn = 24);
 
+// --- snap tabs: over the lower ("vertical") ear sites; the back one by the Pi (x 20.5) is skipped, the back
+// wall drops there for the Pi's frame (task 3) and that pocket keeps its blank ---
+cradle_tab_sites = [for (s = ear_sites) if (s[1] == "vertical" && !(s[0] == "back" && s[2] > 10)) s];
+function cradle_tab_z() = [0.5, cradle_h - cradle_tab_top];                                 // free end, root
+function cradle_tooth_z() = let(z0 = ear_e - ear_fit + 0.5) [z0, z0 + cradle_tooth_h];
+function cradle_tab_strain() = let(z = cradle_tab_z(), L = z[1] - cradle_tooth_z()[0])     // cantilever, tip load
+    1.5 * cradle_tab_t * (cradle_tooth + cradle_gap) / (L * L);
+// in the front's frame (back = mirrored in y): the tab's span along x
+function _tab_x(s) = [s[2] + cradle_tab_m, s[2] + ear_plate[1] - cradle_tab_m];
+module _at_face(s) if (s[0] == "front") children(); else translate([0, D, 0]) mirror([0, 1, 0]) children();
+module _tab_slots(s) _at_face(s) {                 // what is cut out of the wall round the tab
+    x = _tab_x(s);  z = cradle_tab_z();  g = cradle_gap;
+    translate([x[0] - cradle_tab_slot, -g - cradle_t - 1, 0]) cube([x[1] - x[0] + 2 * cradle_tab_slot, cradle_t + 1.01, z[1]]);
+}
+module _tab_body(s) _at_face(s) {
+    x = _tab_x(s);  z = cradle_tab_z();  g = cradle_gap;
+    translate([x[0], -g - cradle_tab_t, z[0]]) cube([x[1] - x[0], cradle_tab_t + 0.01, z[1] - z[0] + 0.01]);
+    translate([x[0], -g - cradle_tab_t - cradle_pull, z[0]]) cube([x[1] - x[0], cradle_pull + 0.01, 2]);    // finger lip
+}
+module cradle_tooth(s) _at_face(s) {               // flat underside (holds), 45 deg ramp on top (the box pushes it out)
+    x = _tab_x(s);  t = cradle_tooth_z();  g = cradle_gap;  r = cradle_tooth + g;
+    translate([x[0], 0, 0]) rotate([90, 0, 90]) linear_extrude(x[1] - x[0])
+        polygon([[-g - 0.01, t[0]], [cradle_tooth, t[0]], [cradle_tooth, t[1] - r], [-g - 0.01, t[1]]]);
+}
+module cradle_teeth() for (s = cradle_tab_sites) cradle_tooth(s);
+// the gaps that must stay empty: both side slots and the one under the free end
+module cradle_tab_gaps() for (s = cradle_tab_sites) _at_face(s) {
+    x = _tab_x(s);  z = cradle_tab_z();  g = cradle_gap;  e = 0.05;
+    for (x0 = [x[0] - cradle_tab_slot + e, x[1] + e]) translate([x0, -g - cradle_t + e, 0]) cube([cradle_tab_slot - 2 * e, cradle_t - 2 * e, z[1] - e]);
+    translate([x[0] + e, -g - cradle_t + e, e]) cube([x[1] - x[0] - 2 * e, cradle_t - 2 * e, z[0] - 2 * e]);
+}
+
 // the cradle in the box's frame; ribs and teeth can be left out for the checks
 module cradle(ribs = true, teeth = true) {
-    _walls();
+    difference() { _walls(); for (s = cradle_tab_sites) _tab_slots(s); }
+    for (s = cradle_tab_sites) _tab_body(s);
+    if (teeth) cradle_teeth();
     if (ribs) cradle_ribs();
 }
 // print orientation: the chassis face on the bed
