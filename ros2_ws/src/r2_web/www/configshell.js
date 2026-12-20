@@ -2,6 +2,7 @@
 // Setup's one card layout (design 2026-12-19, 7.4): a list on the left, one entry per thing to set,
 // and its card on the right: title, one line of what it is, the basics, "Advanced (n)" folded, the
 // help behind one icon, and the action bar always in the same order (configlogic.ACTIONS).
+import { helpDialog } from './dialog.js';
 import { actionOrder } from './configlogic.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -21,27 +22,23 @@ export function renderList(box, items, selected, onSelect) {
   }));
 }
 
-/** A card. basic, advanced: Node[]; help: text shown by the ? icon; actions: { view, test, defaults, save }
+/** A card. basic, advanced: Node[]; help: text the ? icon shows in a help window; actions: { view, test, defaults, save }
  *  each { text?, icon?, title?, onClick }. Returns { root, setUnsaved(n), body, advancedBox }. */
 export function renderCard({ title, icon: ic, summary, basic = [], advanced = [], help = '', actions = {} }) {
   const root = el('div', 'cfgcard');
   const h = el('h3');
   h.append(icon(ic || 'fa-sliders'), el('span', '', title));
-  let helpBox = null;
   if (help) {
     const q = el('button', 'cfghelp');
     q.type = 'button';
     q.title = 'How it works';
     q.setAttribute('aria-label', 'How it works');
     q.append(icon('fa-circle-question'));
-    helpBox = el('p', 'help cfghelptext', help);
-    helpBox.hidden = true;
-    q.addEventListener('click', () => { helpBox.hidden = !helpBox.hidden; });
+    q.addEventListener('click', () => helpDialog({ title, body: help }));
     h.append(q);
   }
   root.append(h);
   if (summary) root.append(el('p', 'cfgsum', summary));
-  if (helpBox) root.append(helpBox);
   const body = el('div', 'cfgbasic');
   body.append(...basic);
   root.append(body);

@@ -50,7 +50,7 @@ test('no window goes into the top layer over the header any more: no showModal( 
 
 test('every window opens through openPanel', () => {
   assert.match(src('dialog.js'), /import \{ openPanel \} from '\.\/panel\.js'/);
-  assert.equal(src('dialog.js').match(/= openAnswer\(d, resolve/g).length, 2);     // confirmDialog and promptDialog
+  assert.equal(src('dialog.js').match(/= openAnswer\(d, resolve/g).length, 3);     // confirmDialog, promptDialog and helpDialog
   assert.match(src('system.js'), /openPanel\(\$\('dlg-cam'\)/);
   assert.match(src('system.js'), /openPanel\(\$\(b\.dataset\.dlg\)/);
   assert.match(src('system.js'), /openPanel\(\$\('dlg-pico'\)/);              // also while flashing

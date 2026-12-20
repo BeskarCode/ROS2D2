@@ -104,3 +104,25 @@ export function promptDialog({ title, lines = [], value = '', max = 40, ok = 'OK
     input.select();
   });
 }
+
+// A help window ("How it works"): the title, the help (a Node, or text), and Close. Esc, Close or a
+// click outside it closes it. Wider than the questions, for reading.
+//   helpDialog({ title: 'How it works', body: node })
+export function helpDialog({ title, body }) {
+  return new Promise((resolve) => {
+    const d = el('dialog', 'r2dlg r2help');
+    const h = el('h3');
+    h.append(icon('fa-circle-info'), document.createTextNode(title));
+    const b = el('div', 'body');
+    if (typeof body === 'string') b.append(el('p', '', body)); else b.append(body);
+    const acts = el('div', 'acts');
+    const close = el('button', 'primary', 'Close');
+    close.type = 'button';
+    acts.append(close);
+    d.append(h, b, acts);
+    const done = openAnswer(d, resolve, undefined);
+    close.addEventListener('click', () => done(undefined));
+    d.addEventListener('click', (e) => { if (e.target === d) done(undefined); });     // the backdrop
+    close.focus();
+  });
+}

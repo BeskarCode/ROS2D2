@@ -11,7 +11,8 @@ misma red (la dirección de la Pi en la red de casa, o `10.42.0.1` en la WiFi pr
 vistas, en la barra de arriba: **Live**, para mirar a R2 mientras actúan los modos (no manda nada salvo
 STOP), y **Setup**, para configurar y probar cada parte. La consola está en inglés; este manual está en
 GitHub. Todos los botones tienen una ayuda: deja el ratón encima; y cada
-tarjeta o pestaña tiene arriba un **How it works** plegado.
+tarjeta o pestaña tiene un botón **How it works** (o un **?**) que abre su ayuda en una ventana (se cierra con
+Close, Esc o un clic fuera).
 
 **Red y seguridad.** Las páginas hablan con ROS por rosbridge, que solo deja pasar los topics y
 servicios que usan las páginas: por él no se puede publicar, llamar ni cambiar nada más, ni mandar

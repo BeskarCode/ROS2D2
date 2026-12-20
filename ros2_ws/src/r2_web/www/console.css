@@ -131,6 +131,11 @@ details.howto > summary::after { content: '\25B8'; transition: transform .15s; }
 details.howto[open] > summary::after { transform: rotate(90deg); }
 details.howto .help, details.howto > div { margin: 6px 0 0; }
 .card > details.howto { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+/* the help is a window (howto.js, dialog.js helpDialog): a small, quiet link-like button opens it */
+button.howbtn { background: transparent; border-color: transparent; color: var(--muted); font-size: var(--fs-s); padding: 2px 6px; }
+button.howbtn:hover:not(:disabled) { color: var(--text); background: var(--line); filter: none; }
+dialog.r2help { max-width: min(640px, calc(100vw - 32px)); }
+dialog.r2help .body { line-height: 1.5; max-height: 60vh; overflow-y: auto; }
 
 /* ---- section titles inside a page (System): the same as card titles ---- */
 

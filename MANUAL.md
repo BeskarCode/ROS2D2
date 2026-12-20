@@ -9,8 +9,8 @@
 The console is served by the Pi inside R2: open `http://<pi>:8080` in any browser on the same network
 (the Pi's address on your home network, or `10.42.0.1` on R2's own WiFi). It has two views, in the
 bar at the top: **Live**, to watch R2 while the modes act (it sends nothing but STOP), and **Setup**,
-to set up and test every part. The console is in English; this manual lives on GitHub. Every button has a tooltip: hold the mouse over it, and each card or tab has a folded **How it
-works** at its top.
+to set up and test every part. The console is in English; this manual lives on GitHub. Every button has a tooltip: hold the mouse over it, and each card or tab has a **How it
+works** button (or a **?**) that opens its help in a window (Close, Esc or a click outside closes it).
 
 **Network and safety.** The pages talk to ROS through rosbridge, which only lets through the topics
 and services the pages use: nothing else can be published, called or changed through it, and no
