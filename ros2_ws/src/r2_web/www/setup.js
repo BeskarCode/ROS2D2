@@ -16,7 +16,7 @@ import { createMotionTab } from './tab_motion.js';
 import { createSimTab } from './tab_sim.js';
 import { createModePick } from './modepick.js';
 import { setupRoute } from './viewlogic.js';
-import { initFolds } from './sidefold.js';
+import { initAccordions, initFolds } from './sidefold.js';
 import { initHowto } from './howto.js';
 import { createMegaLog } from './megalog.js';
 import { showStream, stopStream } from './mjpeg.js';
@@ -527,4 +527,5 @@ setInterval(() => {
   if (Date.now() - stareAt > 2000 && Date.now() - gestAt > 2000) for (const r of rows) showStare(r, null);
 }, 1000);
 initFolds();
+initAccordions();
 initHowto();

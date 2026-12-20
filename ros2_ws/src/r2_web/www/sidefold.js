@@ -37,3 +37,35 @@ export function foldable(aside) {
 }
 
 export function initFolds(root = document) { root.querySelectorAll('aside[data-fold]').forEach(foldable); }
+
+// An accordion, like a code editor's side sections: in <div data-accordion="key">, each child card whose
+// first child is an <h4> is a section; clicking a title opens that one and folds the others, so the
+// column never scrolls. The open one is kept in this browser (the first one, the first time).
+//   initAccordions()       (once per page: every [data-accordion])
+export const accKey = (key) => `r2web.acc.${key}`;
+
+export function accordion(box) {
+  const key = box.dataset.accordion;
+  const secs = [...box.children].filter((c) => c.firstElementChild && c.firstElementChild.tagName === 'H4');
+  const open = (i) => {
+    secs.forEach((s, j) => {
+      s.classList.toggle('acc-shut', j !== i);
+      s.firstElementChild.setAttribute('aria-expanded', String(j === i));
+    });
+    try { localStorage.setItem(accKey(key), String(i)); } catch { /* private mode */ }
+  };
+  secs.forEach((s, i) => {
+    const h = s.firstElementChild;
+    h.classList.add('acc-head');
+    h.tabIndex = 0;
+    h.setAttribute('role', 'button');
+    h.title = 'Open this section (the others fold)';
+    h.addEventListener('click', () => open(i));
+    h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(i); } });
+  });
+  let first = 0;
+  try { first = Number(localStorage.getItem(accKey(key)) || 0); } catch { /* private mode */ }
+  open(first >= 0 && first < secs.length ? first : 0);
+}
+
+export function initAccordions(root = document) { root.querySelectorAll('[data-accordion]').forEach(accordion); }

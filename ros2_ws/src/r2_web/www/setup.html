@@ -238,6 +238,12 @@
   .mcard .gmap label { width: 150px; } .mcard .gmap code { font-size: var(--fs-s); }
   .gact { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; } .gact select, .gact input { min-width: 0; max-width: 100%; }
   .mcol { display: grid; gap: var(--gap); align-content: start; }
+  /* accordion sections (sidefold.js): a folded one shows its title only, with a chevron */
+  .acc-head { cursor: pointer; display: flex; align-items: center; }
+  .acc-head::after { content: '\25BE'; margin-left: auto; transition: transform .15s; }
+  .acc-shut > .acc-head::after { transform: rotate(-90deg); }
+  .acc-head:hover { color: var(--text); }
+  .acc-shut > :not(.acc-head) { display: none !important; }
   .mrow .mnote { grid-column: 2; font-size: var(--fs-s); color: var(--amber); }
   .mcard .slider input[type=range] { width: auto; flex: 1; }
   .mcard .slider b { min-width: 72px; }
@@ -722,7 +728,7 @@
         <div class="mpic"><img id="m-pic" alt="the follow camera"><div class="cross" id="m-cross" hidden></div><div class="msg" id="m-picmsg"></div></div>
         <div class="help" id="m-picnote"></div>
       </div>
-      <div class="mcol">
+      <div class="mcol" data-accordion="modes-side">
       <div class="mcard">
         <h4><i class="fa-solid fa-palette"></i>Colour to follow</h4>
         <div class="swrow"><span class="swatch empty" id="m-swatch"></span><span id="m-rgb"></span></div>

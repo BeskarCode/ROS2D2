@@ -28,3 +28,12 @@ test('sensors.js puts the selected card in the inspector and finds cards in the 
   assert.doesNotMatch(j, /#slist \.sensor/);
   assert.doesNotMatch(j, /\$\('slist'\)\.children\]\.find/);
 });
+
+test('Modes: the right column is an accordion (one section open at a time, remembered), no scroll', async () => {
+  const { accKey } = await import('../www/sidefold.js');
+  assert.equal(accKey('modes-side'), 'r2web.acc.modes-side');
+  const h = read('setup.html');
+  assert.match(h, /<div class="mcol" data-accordion="modes-side">/);
+  assert.match(read('sidefold.js'), /export function initAccordions\(/);
+  assert.match(read('setup.js'), /initAccordions\(\)/);
+});
