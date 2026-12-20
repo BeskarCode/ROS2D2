@@ -14,9 +14,17 @@ import { mapToCanvas, mapToOdom } from './maplogic.js';
 const COL = SENSOR_COLOURS;
 const rad = (d) => d * Math.PI / 180;
 
+// "2D follows R2": the default view's size (6.4 x 4.3 m), centred on R2 (round the origin with no pose yet)
+const HALF_X = 3.2, HALF_Y = 2.13;
+export function followView(pose) {
+  const cx = pose ? pose.x : 0, cy = pose ? pose.y : 0;
+  return { x0: cx - HALF_X, x1: cx + HALF_X, y0: cy - HALF_Y, y1: cy + HALF_Y };
+}
+
 export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
   const g = cv.getContext('2d');
-  let view = { x0: -3.2, x1: 3.2, y0: -2.13, y1: 2.13 };
+  let view = followView(null);
+  const opts = { follow: false };     // follow: centred on R2 as it moves (Live's "2D follows R2")
   let last = null;                       // the frame on screen
   let stale = true, drawnW = 0, drawnH = 0; // stale: draw the next frame even if it is the same
   const S = () => cv.width / (view.x1 - view.x0);
@@ -47,7 +55,7 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     if (!stale && cv.width === drawnW && cv.height === drawnH && sameFrame(last, st)) return;
     stale = false; drawnW = cv.width; drawnH = cv.height;
     last = st;
-    fit(st.world, st.map, st.mapTf);
+    if (opts.follow && st.pose) view = followView(st.pose); else fit(st.world, st.map, st.mapTf);
     g.clearRect(0, 0, cv.width, cv.height);
     g.strokeStyle = '#1a2029'; g.lineWidth = 1;
     for (let x = Math.ceil(view.x0 * 2) / 2; x <= view.x1; x += 0.5) { g.beginPath(); g.moveTo(...P(x, view.y0)); g.lineTo(...P(x, view.y1)); g.stroke(); }
@@ -195,5 +203,5 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     else if (!drag && e.button === 0) onGoal(...evW(e));
     drag = null;
   });
-  return { draw, redraw: () => { stale = true; } };
+  return { draw, opts, redraw: () => { stale = true; } };
 }

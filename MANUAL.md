@@ -81,7 +81,8 @@ stacked on a narrow screen with *What R2 sees* first:
   Both*, remembered in this browser; with *2D* the 3D view is not drawn). The lidar's points, each
   sensor's beam, the free circle, the safety circle, the heading it chose and, while R2 is localized,
   slam_toolbox's map and the patrol route (see [Navigation](#navigation)). *Layers*, folded: sensor
-  beams, trail, map and route, 3D follows R2, the 3D room and the 3D model.
+  beams, trail, map and route, 2D follows R2 (the map stays centred on R2 as it moves; remembered in
+  this browser), 3D follows R2, the 3D room and the 3D model.
 - **What it does and why**: the navigator's state in one sentence with its reason (*avoiding: chair
   ahead*), the heading against where R2 faces and how much room is free, the speed asked for and the
   one really measured by the odometry, and the turn; in Patrol and Free roam what the head is doing,

@@ -86,7 +86,8 @@ en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
   (*2D · 3D · Both*, se recuerda en este navegador; con *2D* la vista 3D no se dibuja). Los puntos del
   lidar, el haz de cada sensor, el círculo libre, el círculo de seguridad, el rumbo que eligió y,
   mientras R2 está localizado, el mapa de slam_toolbox y la ruta de patrulla (mira
-  [Navigation](#navigation)). *Layers*, plegado: haces de los sensores, rastro, mapa y ruta, que el 3D
+  [Navigation](#navigation)). *Layers*, plegado: haces de los sensores, rastro, mapa y ruta, que el 2D
+  siga a R2 (el mapa se queda centrado en R2 mientras avanza; este navegador lo recuerda), que el 3D
   siga a R2, la habitación 3D y el modelo 3D.
 - **What it does and why**: el estado del navegador en una frase con su motivo (*avoiding: chair
   ahead*), el rumbo respecto a hacia dónde mira R2 y cuánto sitio libre hay, la velocidad pedida y la

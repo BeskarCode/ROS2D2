@@ -63,6 +63,9 @@ $('model3d').onchange = () => { keep('model', $('model3d').value); if (view3d) v
 $('follow').onchange = () => { if (view3d) { view3d.opts.follow = $('follow').checked; view3d.redraw(); } };
 $('room3d').onchange = () => { if (view3d) { view3d.opts.room = $('room3d').checked; view3d.redraw(); } };
 for (const id of ['rays', 'trail', 'maplayer']) $(id).addEventListener('change', () => map.redraw());
+$('follow2d').checked = pref('follow2d', 'false') === 'true';
+map.opts.follow = $('follow2d').checked;
+$('follow2d').onchange = () => { map.opts.follow = $('follow2d').checked; keep('follow2d', String($('follow2d').checked)); map.redraw(); };
 setView(pref('liveview', 'both'));
 
 (function frame() {
