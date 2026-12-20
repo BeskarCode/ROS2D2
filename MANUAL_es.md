@@ -36,8 +36,8 @@ La cabecera es la misma en todas las páginas de escritorio. Tras el menú:
   la señal; al pasar el ratón salen todos los aparatos de la WiFi de R2; por cable lo dice), ROS (el
   enlace de la consola con ROS), el Mega, la placa
   de la Pico, el Lidar, la IMU, las cámaras, el mando del foot y el del dome (un PS3 Nav real o el
-  virtual de la ventana Remote o del móvil). Están **en gris mientras todo va bien** y solo toman
-  color cuando algo pide atención: **ámbar** hay que mirarlo (la simulación, la IMU sin nivelar,
+  virtual de la ventana Remote o del móvil); el icono del droide es un R2. Están **en verde mientras
+  todo va bien** y **en gris mientras aún no se sabe**, y cambian de color cuando algo pide atención: **ámbar** hay que mirarlo (la simulación, la IMU sin nivelar,
   sin scans hace rato), **rojo** no está; **gris oscuro** no se usa (ningún mando emparejado,
   ninguna cámara). Al pasar el ratón por un icono sale su nombre y su estado; un clic abre donde se
   configura (`setup.html#system`, `#sensors`, `#sensors/imu`, `#cameras`, `#modes`); cada pestaña de Setup

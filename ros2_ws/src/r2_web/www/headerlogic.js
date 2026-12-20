@@ -13,7 +13,7 @@ const IMU_STALE_MS = 3000;        // as imulogic.js: no /imu/status this long = 
 const STATE_OF = { ok: 'ok', warn: 'warn', bad: 'bad', '': 'unknown' };
 
 // where each part is set: its Setup tab (viewlogic.js)
-const HREF = { run: 'setup.html#system', hw: 'setup.html#system', mega: 'setup.html#system', pico: 'setup.html#system',
+const HREF = { run: 'setup.html#system', hw: 'setup.html#system', wifi: 'setup.html#system', mega: 'setup.html#system', pico: 'setup.html#system',
   lidar: 'setup.html#sensors', imu: 'setup.html#sensors/imu', cam: 'setup.html#cameras', padF: 'setup.html#modes', padD: 'setup.html#modes' };
 
 const item = (key, icon, state, title, href = HREF[key]) => ({ key, icon, state, title, href });
@@ -46,16 +46,17 @@ export function itemStates(s, now) {
   const p = Object.fromEntries(statusPills(s, now).map((x) => [x.key, x]));
   const from = (key) => item(key, p[key].icon, STATE_OF[p[key].cls] ?? 'unknown', `${p[key].text} · ${p[key].title}`);
   const cams = Object.keys(s.cams || {}).length;
-  const out = [from('run'), from('hw'), from('ros'), from('mega'), from('pico'), from('lidar'), imuItem(s.imu, s.imuAt, now),
+  const out = [{ ...from('run'), icon: 'r2' }, from('hw'), from('wifi'), from('ros'), from('mega'), from('pico'), from('lidar'), imuItem(s.imu, s.imuAt, now),
     cams ? from('cam') : item('cam', 'fa-video', 'off', 'No camera in cameras.yaml'),
     padItem('padF', 'F', s.pads), padItem('padD', 'D', s.pads)];
   if (p.simdome) out.push(item('simdome', 'fa-flask', 'warn', p.simdome.title));
   return out;
 }
 
-/** The icon's colour class: grey while fine or not known yet, amber, red, dark grey when not used. */
+/** The icon's colour class: green when fine, grey while not known yet, amber, red, dark grey when not used.
+ *  (2026-12-20: all grey when fine read as "not working": ROS connected and its icon grey.) */
 export function iconClass(state) {
-  return { ok: 'fine', unknown: 'fine', warn: 'warn', bad: 'bad', off: 'off' }[state] ?? 'fine';
+  return { ok: 'ok', unknown: 'fine', warn: 'warn', bad: 'bad', off: 'off' }[state] ?? 'fine';
 }
 
 const ZONE_STATE = { ok: 'fine', warn: 'warn', bad: 'bad' };
@@ -105,7 +106,7 @@ function barView(b) {
   const text = b.value == null
     ? (b.key === 'pico-mem' ? 'no data (Pico firmware older than 2026-12-19)' : 'no data')
     : `${Math.round(b.value)} ${b.unit}`;
-  return { key: b.key, cls: `bar-${b.state}`, fill: ringFill(b.value, lo, hi), title: `${b.label}: ${text}` };
+  return { key: b.key, cls: `bar-${b.state === 'fine' ? 'ok' : b.state}`, fill: ringFill(b.value, lo, hi), title: `${b.label}: ${text}` };
 }
 
 /** Everything statusbar.js draws in the header, from its state (st), api/system and the time:
@@ -117,5 +118,6 @@ export function headerView(st, system, now) {
     icons: itemStates(st, now).map((i) => ({ key: i.key, icon: i.icon, cls: `st-${iconClass(i.state)}`, title: i.title, href: i.href })),
     pi: bars.filter((b) => b.key.startsWith('pi-')),
     pico: bars.filter((b) => b.key.startsWith('pico-')),
+    barsHref: 'setup.html#system',     // the load bars open the telemetry
   };
 }

@@ -31,7 +31,8 @@ export function setStatus(patch) {
 
 function icon(name, cls = '') {
   const i = document.createElement('i');
-  i.className = `fa-solid ${name}${cls ? ` ${cls}` : ''}`;
+  // 'r2': the droid's own icon (an R2 drawn in console.css), the rest Font Awesome
+  i.className = name === 'r2' ? `r2icon${cls ? ` ${cls}` : ''}` : `fa-solid ${name}${cls ? ` ${cls}` : ''}`;
   return i;
 }
 
@@ -68,10 +69,11 @@ function buildHeader(header) {
   header.replaceChildren(brand, nav, box, stop, logo);
 }
 
-function bars(label, list) {
-  const g = document.createElement('span');
+function bars(label, list, href) {
+  const g = document.createElement('a');           // opens the telemetry (Setup → System)
   g.className = 'loadbars';
-  g.title = label;
+  g.href = href;
+  g.title = `${label}: open the telemetry`;
   const name = document.createElement('small');
   name.textContent = label;
   g.append(name);
@@ -109,7 +111,7 @@ function render() {
     el.append(icon(i.icon));
     return el;
   }));
-  box.replaceChildren(...modes, icons, bars('Pi', v.pi), bars('Pico', v.pico));
+  box.replaceChildren(...modes, icons, bars('Pi', v.pi, v.barsHref), bars('Pico', v.pico, v.barsHref));
   if (itemWatchers.length) { const items = itemStates(st, now); for (const fn of itemWatchers) fn(items, now); }
 }
 

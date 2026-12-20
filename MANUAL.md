@@ -32,8 +32,8 @@ The header is the same on every desktop page. After the menu:
   amber under 39, red under 13, as the signal weakens; hover it for every device on R2's WiFi; by
   cable it says so), ROS (the console's link to ROS), the Mega, the Pico board, the Lidar, the
   IMU, the cameras, the foot controller and the dome controller (a real PS3 Nav, or the virtual one
-  of the Remote window or the phone). They stay **grey while all is well** and take colour only when
-  something needs you: **amber** look at it (the simulation, the IMU not levelled, no scans lately),
+  of the Remote window or the phone); the droid's own icon is an R2. They are **green while all is
+  well** and **grey while not known yet**, and change colour when something needs you: **amber** look at it (the simulation, the IMU not levelled, no scans lately),
   **red** it is not there; **dark grey** it is not used (no controller paired, no camera). Hover an
   icon for its name and state; a click opens where it is set (`setup.html#system`, `#sensors`,
   `#sensors/imu`, `#cameras`, `#modes`); each Setup tab has its own address.
