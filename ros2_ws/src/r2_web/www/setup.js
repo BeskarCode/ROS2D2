@@ -16,6 +16,7 @@ import { createMotionTab } from './tab_motion.js';
 import { createSimTab } from './tab_sim.js';
 import { createModePick } from './modepick.js';
 import { MANUAL_ANCHOR, setupRoute } from './viewlogic.js';
+import { initFolds } from './sidefold.js';
 import { createMegaLog } from './megalog.js';
 import { showStream, stopStream } from './mjpeg.js';
 import { CAMERA_FPS, capFps } from './cammode.js';
@@ -525,3 +526,4 @@ subscribe('/gestures/state', 'std_msgs/msg/String', (m) => {
 setInterval(() => {
   if (Date.now() - stareAt > 2000 && Date.now() - gestAt > 2000) for (const r of rows) showStare(r, null);
 }, 1000);
+initFolds();

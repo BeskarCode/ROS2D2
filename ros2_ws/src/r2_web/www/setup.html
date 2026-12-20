@@ -66,6 +66,37 @@
   /* Sensors */
   .slayout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(330px, 1fr); gap: 16px; align-items: start; }
   @media (max-width: 900px) { .slayout { grid-template-columns: 1fr; } }
+  /* IDE-like side panels (sidefold.js): a list on the left, an inspector on the right, each folds to a strip */
+  .slayout.ide { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .side { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-x: hidden; overflow-y: auto; width: 330px; flex: none; }
+  .side > * { min-width: 0; }
+  .side.right { width: 540px; }
+  .side .sidehead { display: flex; align-items: center; gap: 8px; font-size: var(--fs-s); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .side .sidehead > span { flex: 1; display: flex; align-items: center; gap: 6px; }
+  .side .foldbtn { padding: 2px 8px; }
+  .side .foldstrip { display: none; }
+  .side.folded { width: 36px; overflow: hidden; }
+  .side.folded > :not(.foldstrip) { display: none !important; }
+  .side.folded .foldstrip { display: flex; flex-direction: column; align-items: center; gap: 10px; height: 100%; width: 36px; padding: 10px 0; }
+  .side.folded .foldstrip span { writing-mode: vertical-rl; letter-spacing: .08em; text-transform: uppercase; font-size: var(--fs-s); }
+  .side.right.folded .foldstrip span { transform: rotate(180deg); }
+  /* the list: one line per sensor; the selected one is open in the inspector */
+  #s-side .sfilter { flex-wrap: wrap; margin: 0; }
+  #s-side #slist { gap: 6px; }
+  #s-side .sensor { padding: 6px 8px; }
+  #s-side .sensor .top { min-width: 0; gap: 5px; }
+  #s-side .sensor .title, #s-side .sensor .atonce, #s-side .sensor .reading { display: none; }
+  #s-side .sensor .sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  #s-side .sensor .badge { margin-left: 0; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side .sghost { border: 1px dashed var(--c); border-left: 4px solid var(--c); border-radius: 10px; padding: 6px 10px; color: var(--muted); font-size: var(--fs-s); }
+  .side .sghost b { color: var(--text); }
+  .side .sadd { margin: 0; flex-wrap: wrap; }
+  #sinspect .sensor { cursor: default; }
+  #sinspect .sensor .edit { grid-template-columns: minmax(0, 1fr); }
+  #sinspect .sensor .row { min-width: 0; }
+  #sinspect .sensor .row > * { min-width: 0; }
+  #sinspect .sensor input.name, #sinspect .sensor select { width: 100%; max-width: 100%; }
+  @media (max-width: 900px) { .slayout.ide { grid-template-columns: 1fr; } .side, .side.right { width: auto; } }
   .viewer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
   .maphead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
   .maphead .sp { flex: 1; }
@@ -375,6 +406,11 @@
     #sensors .slayout, #modes .mlayout, #system .syscols { align-items: stretch; }
     #sensors .slayout > *, #modes .mlayout > *, #system .syscols > * { min-height: 0; overflow: auto; }
     #system .syscols .syslive { position: static; }
+    /* Sensors: the map and the 3D fill the middle panel's height, whatever room the side panels leave */
+    #sensors .viewer:not(.max) { display: flex; flex-direction: column; overflow: hidden; }
+    #sensors .viewer:not(.max) > :not(.views) { flex: none; }
+    #sensors .viewer:not(.max) .views { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+    #sensors .viewer:not(.max) svg#smap, #sensors .viewer:not(.max) #view3d { height: 100%; max-height: none; aspect-ratio: auto; min-height: 0; }
     #file textarea { flex: 1; min-height: 0; }
   }
   /* Setup → IMU */
@@ -541,7 +577,18 @@
       with the distance they would read. <b>Save</b> applies at once: ROS moves the sensors' poses and the lidar's cut.</p></details>
     <p class="status bad" id="s-locked" hidden><i class="fa-solid fa-triangle-exclamation"></i>sensors.yaml has a
       mistake, so this view only shows it: fix the file in the <b>File</b> tab and Save.</p>
-    <div class="slayout">
+    <div class="slayout ide">
+      <aside class="side" id="s-side" data-fold="sensors-list" data-label="Sensors">
+        <div class="sidehead"><span><i class="fa-solid fa-list"></i>Sensors</span></div>
+        <div class="sfilter"><label class="chk" title="show only the sensors that are measuring now"><input type="checkbox" id="s-connected">
+        <i class="fa-solid fa-plug-circle-check"></i>Connected only</label>
+        <button id="s-hideall" title="Hide every sensor's beam (and the lidar's points) on the map"><i class="fa-solid fa-eye-slash"></i>Hide all</button>
+        <button id="s-showall" title="Show every sensor's beam (and the lidar's points) on the map"><i class="fa-solid fa-eye"></i>Show all</button>
+        <span id="s-hiddenn"></span></div>
+      <div id="slist"></div>
+      <div class="sadd"><select id="s-addtype"><option value="vl53l0x">VL53L0X</option><option value="hcsr04">HC-SR04</option>
+        <option value="rplidar_c1">RPLIDAR C1</option></select><button id="s-add" title="Add a sensor of the type on the left: it takes the first free connector of the Pico board"><i class="fa-solid fa-plus"></i>Add sensor</button></div>
+      </aside>
       <div class="viewer" id="viewer">
         <div class="maphead">
           <span class="seg" id="s-view"><button data-v="top" title="Only the map seen from above">Top</button><button data-v="3d" title="Only R2 in 3D with the sensors' cones">3D</button><button data-v="both" title="The map from above and R2 in 3D side by side">Both</button></span>
@@ -571,16 +618,10 @@
         </div>
         <div id="s-blind"></div>
       </div>
-      <div>
-        <div class="sfilter"><label class="chk" title="show only the sensors that are measuring now"><input type="checkbox" id="s-connected">
-          <i class="fa-solid fa-plug-circle-check"></i>Connected only</label>
-          <button id="s-hideall" title="Hide every sensor's beam (and the lidar's points) on the map"><i class="fa-solid fa-eye-slash"></i>Hide all</button>
-          <button id="s-showall" title="Show every sensor's beam (and the lidar's points) on the map"><i class="fa-solid fa-eye"></i>Show all</button>
-          <span id="s-hiddenn"></span></div>
-        <div id="slist"></div>
-        <div class="sadd"><select id="s-addtype"><option value="vl53l0x">VL53L0X</option><option value="hcsr04">HC-SR04</option>
-          <option value="rplidar_c1">RPLIDAR C1</option></select><button id="s-add" title="Add a sensor of the type on the left: it takes the first free connector of the Pico board"><i class="fa-solid fa-plus"></i>Add sensor</button></div>
-      </div>
+      <aside class="side right" id="s-inspect" data-fold="sensors-card" data-label="Selected sensor">
+        <div class="sidehead"><span><i class="fa-solid fa-sliders"></i>Selected sensor</span></div>
+        <div id="sinspect"></div>
+      </aside>
     </div>
   </section>
 

@@ -72,7 +72,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       Object.assign(s, { x, y });
       const old = s.name;
       rename(s);
-      const card = document.querySelector(`#slist .sensor[data-name="${old}"]`);
+      const card = document.querySelector(`#sensors .sensor[data-name="${old}"]`);
       if (card) {
         card.dataset.name = s.name;
         card.querySelector('.sub').textContent = s.name;
@@ -107,7 +107,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
     const n = s ? s.name : null;
     if (n === hovered) return;
     hovered = n;
-    for (const el of document.querySelectorAll('#slist .sensor')) el.classList.toggle('hover', el.dataset.name === hovered);
+    for (const el of document.querySelectorAll('#sensors .sensor')) el.classList.toggle('hover', el.dataset.name === hovered);
     redraw();
   }
 
@@ -254,12 +254,13 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
   function badges() {
     let off = 0;
     for (const s of sensors) {
-      const card = document.querySelector(`#slist .sensor[data-name="${s.name}"]`);
+      const card = document.querySelector(`#sensors .sensor[data-name="${s.name}"]`);
       const el = card && card.querySelector('.badge');
       if (!el) continue;
       const [cls, text] = badge(s);
       // while the mouse is in the list (or dragging a slider out of it) the cards stay where they are
-      const hide = holdList ? card.hidden : onlyConnected && !isConnected(cls);
+      // the inspector's card always shows
+      const hide = card.closest('#sinspect') ? false : holdList ? card.hidden : onlyConnected && !isConnected(cls);
       const c = colourOf(s);
       if (card.style.getPropertyValue('--c') !== c) card.style.setProperty('--c', c);
       if (card.hidden !== hide) card.hidden = hide;
@@ -285,9 +286,11 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
     holdList = hold;
     if (!hold) redraw();
   };
-  $('slist').addEventListener('pointerenter', () => { mouseInList = true; updateHold(); });
-  $('slist').addEventListener('pointerleave', () => { mouseInList = false; updateHold(); });
-  $('slist').addEventListener('pointerdown', () => { pressing = true; updateHold(); });
+  for (const id of ['slist', 'sinspect']) {
+    $(id).addEventListener('pointerenter', () => { mouseInList = true; updateHold(); });
+    $(id).addEventListener('pointerleave', () => { mouseInList = false; updateHold(); });
+    $(id).addEventListener('pointerdown', () => { pressing = true; updateHold(); });
+  }
   addEventListener('pointerup', () => { pressing = false; updateHold(); });
   addEventListener('pointercancel', () => { pressing = false; updateHold(); });
   const showOnlyConnected = (on) => {
@@ -343,7 +346,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
   }
 
   function readings(hits) {
-    for (const el of document.querySelectorAll('#slist .sensor')) {
+    for (const el of document.querySelectorAll('#sensors .sensor')) {
       const d = hits[el.dataset.name];
       el.classList.toggle('hit', d != null);
       el.querySelector('.reading').textContent = d != null ? formatCm(d) : '—';
@@ -396,6 +399,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
     const wasHidden = new Set([...box.children].filter((c) => c.hidden).map((c) => c.dataset.name));
     const at = (s) => { const i = was.indexOf(s.name); return i < 0 ? was.length : i; };
     box.textContent = '';
+    $('sinspect').textContent = '';
     const used = new Map();
     for (const s of sensors) for (const p of Object.values(s.pico || {})) used.set(p, (used.get(p) || 0) + 1);
     for (const s of [...sensors].sort((a, b) => at(a) - at(b))) {
@@ -480,7 +484,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       el.addEventListener('click', (e) => { if (!e.target.closest('input, select, button')) pick(); });
       el.addEventListener('keydown', (e) => {
         if (e.target !== el || (e.key !== 'Enter' && e.key !== ' ')) return;
-        e.preventDefault(); pick(); $('slist').querySelector(`.sensor[data-name="${s.name}"]`)?.focus();
+        e.preventDefault(); pick(); document.querySelector(`#sensors .sensor[data-name="${s.name}"]`)?.focus();
       });
       el.querySelectorAll('input[type=range]').forEach((inp) => inp.addEventListener('input', () => {
         const k = inp.dataset.k;
@@ -541,7 +545,16 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       });
       if (locked) el.querySelectorAll('input, select, button').forEach((c) => { c.disabled = true; });
       el.hidden = wasHidden.has(s.name);
-      box.append(el);
+      (s.name === selected ? $('sinspect') : box).append(el);
+      if (s.name === selected) {        // its place in the list: a dashed line that says it is open on the right
+        const g = document.createElement('div');
+        g.className = 'sghost';
+        g.dataset.name = s.name;
+        g.style.setProperty('--c', colourOf(s));
+        g.innerHTML = '<b></b> · open on the right';
+        g.querySelector('b').textContent = s.name;
+        box.append(g);
+      }
     }
     $('s-addtype').querySelector('[value=rplidar_c1]').disabled = sensors.some(isLidar);
   }
@@ -622,7 +635,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
   // drawing the list again (a click on a card) paints the last one known.
   let usbLast = null;
   let usbBusy = false;      // a POST under way: the poll does not repaint the button meanwhile
-  const lidarCard = () => [...$('slist').children].find((c) => c.querySelector('.lusb'));
+  const lidarCard = () => document.querySelector('#sensors .sensor .lusb')?.closest('.sensor');
   async function refreshUsb() {
     const got = await getJson('api/lidar/usb');
     usbLast = got.data || { error: got.error };

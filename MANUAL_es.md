@@ -465,6 +465,8 @@ abierto.
 
 ![Setup, Sensors](media/console-sensors-setup.gif)
 
+Tres paneles, como en un editor de código: la **lista** de sensores a la izquierda (una línea cada uno), el mapa y R2 en 3D en el centro, y el **sensor elegido** a la derecha con todos sus ajustes. Los botones « y » pliegan un lateral a una tira estrecha (un clic en la tira lo vuelve a abrir) y el centro aprovecha el sitio; la página lo recuerda.
+
 R2 visto desde arriba, a escala (anillos cada 50 cm), y R2 en 3D (*Top*, *3D* o *Both*).
 
 - **Arrastra un sensor** por el mapa para moverlo. Haz clic en su tarjeta para ajustar hacia dónde

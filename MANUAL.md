@@ -447,6 +447,8 @@ the 3D dome are followed only while the Dome is open.
 
 ![Setup, Sensors](media/console-sensors-setup.gif)
 
+Three panels, as in a code editor: the **list** of sensors on the left (one line each), the map and R2 in 3D in the middle, and the **selected sensor** on the right with all its settings. The « and » buttons fold a side panel to a thin strip (click the strip to open it again) and the middle takes the room; the page remembers it.
+
 R2 seen from above, to scale (rings every 50 cm), and R2 in 3D (*Top*, *3D* or *Both*).
 
 - **Drag a sensor** on the map to move it. Click its card to set where it **points**, how wide it
