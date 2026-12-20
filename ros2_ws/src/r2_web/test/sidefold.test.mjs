@@ -37,3 +37,17 @@ test('Modes: the right column is an accordion (one section open at a time, remem
   assert.match(read('sidefold.js'), /export function initAccordions\(/);
   assert.match(read('setup.js'), /initAccordions\(\)/);
 });
+
+test('Modes: one mode open at a time in the list (its drawing and note), the rest one line each; the gesture map in two columns', () => {
+  const js = read('modes.js');
+  assert.match(js, /row\.className = 'mrow' \+ \(active === m \? ' active' : ''\) \+ \(openMode === m \? ' open' : ''\)/);
+  assert.match(js, /localStorage\.setItem\('r2web\.modeopen', m\)/);
+  const h = read('setup.html');
+  assert.match(h, /\.mrow:not\(\.open\) \.mdiag, \.mrow:not\(\.open\) \.mnote, \.mrow:not\(\.open\) \.mname code \{ display: none; \}/);
+  assert.match(h, /#m-g-map \{ display: grid; grid-template-columns: 1fr 1fr;/);
+  // each gesture on one line: its icon and short name, the full description on hover
+  assert.match(js, /lab\.title = GESTURE_LABELS\[gesture\]/);
+  // the come here and gestures explanations open in a window, like every How it works
+  assert.match(h, /<div class="mcard" id="m-come">\s*<h4>[^<]*<i[^>]*><\/i>Come here<\/h4>\s*<details class="howto">/);
+  assert.match(h, /<div class="mcard" id="m-gestures">\s*<h4>[^<]*<i[^>]*><\/i>Gestures<\/h4>\s*<details class="howto">/);
+});

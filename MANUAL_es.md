@@ -598,6 +598,10 @@ Un deslizador se aplica al momento (pruébalo en el simulador); **Save** guarda 
 
 La columna de la derecha (Colour to follow, Come here, Gestures, Remote and phone) enseña una sección a
 la vez: un clic en un título la abre y pliega las demás; la página recuerda la abierta.
+La lista de modos de la izquierda funciona igual: un modo enseña su dibujo (lo que hace) y los demás
+ocupan una línea, nombre y combinación; un clic en el nombre de un modo abre su dibujo. En Gestures,
+cada gesto es una línea con su icono (al pasar el ratón sale la descripción completa), en dos columnas;
+las explicaciones de Come here y Gestures están tras su *How it works*.
 
 Cada modo automático se enciende con su propia **combinación del mando**; pulsarla otra vez lo
 apaga, y tocar el stick devuelve el control al momento. Solo se ofrecen las combinaciones que

@@ -218,6 +218,19 @@
   .mrow .mname .badge { margin-left: auto; }
   .mrow .mname .badge i { color: inherit; width: auto; margin-right: 4px; }
   .mrow select { width: 100%; }
+  /* one mode open at a time (modes.js): the others are one line, name and combination */
+  .mrow:not(.open) .mdiag, .mrow:not(.open) .mnote, .mrow:not(.open) .mname code { display: none; }
+  .mrow:not(.open) .mname b { white-space: nowrap; }
+  .mrow:not(.open) { grid-template-columns: minmax(0, 1fr) minmax(150px, 210px); padding: 6px 10px; }
+  .mrow:not(.open) > :not(.mdiag) { grid-column: auto; }
+  .mrow:not(.open) .mwarn { grid-column: 1 / -1; }
+  .mrow .mname { cursor: pointer; }
+  .mrow:not(.open) .mname::after { content: '\25B8'; color: var(--muted); margin-left: 4px; }
+  #m-g-map { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; row-gap: 4px; }
+  #m-g-map .row { gap: 6px; }
+  #m-g-map .row label { width: 76px; flex: none; white-space: nowrap; }
+  #m-g-map .row label i { width: 16px; color: var(--muted); }
+  #m-g-map .gact { flex: 1; min-width: 0; } #m-g-map .gact select { width: 100%; }
   .mwarn, .mwarning { color: var(--amber); font-size: var(--fs-s); }
   .mwarn i, .mwarning i, .mmatch i { margin-right: 6px; }
   .mpic { position: relative; background: var(--black); border-radius: 8px; overflow: hidden; min-height: 200px; }
@@ -739,17 +752,17 @@
       </div>
       <div class="mcard" id="m-come">
         <h4><i class="fa-solid fa-hand"></i>Come here</h4>
-        <p class="help">Someone stares at R2 (the dome camera sees the face looking straight at it): he turns, lines the dome up,
-          checks with the lidar and stops in front of them. Only a camera that marks the face as frontal (the ESP32-P4 dome camera) can call him.</p>
+        <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">Someone stares at R2 (the dome camera sees the face looking straight at it): he turns, lines the dome up,
+          checks with the lidar and stops in front of them. Only a camera that marks the face as frontal (the ESP32-P4 dome camera) can call him.</p></details>
         <div class="mmatch" id="m-comestate" hidden></div>
         <div class="row"><label for="m-come-camera"><i class="fa-solid fa-video"></i>camera</label><select id="m-come-camera"></select></div>
         <div id="m-come-sliders" class="grid8"></div>
       </div>
       <div class="mcard" id="m-gestures">
         <h4><i class="fa-solid fa-hand-peace"></i>Gestures</h4>
-        <p class="help">Raise a hand beside your face and hold a gesture (the dome camera looks for hands only next to a face):
+        <details class="howto"><summary><i class="fa-solid fa-circle-info"></i>How it works</summary><p class="help">Raise a hand beside your face and hold a gesture (the dome camera looks for hands only next to a face):
           R2 does its action once. Lower the hand or change the gesture to do it again. <b>Come here</b> is the only
-          action that moves R2; a combo here plays its MarcDuino action (combos that start a mode are not offered).</p>
+          action that moves R2; a combo here plays its MarcDuino action (combos that start a mode are not offered).</p></details>
         <div class="mmatch" id="m-g-state" hidden></div>
         <div class="row"><label for="m-g-camera"><i class="fa-solid fa-video"></i>camera</label><select id="m-g-camera"></select></div>
         <div class="row"><label for="m-g-sound"><i class="fa-solid fa-volume-high"></i>recognised sound</label>

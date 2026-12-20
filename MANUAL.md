@@ -572,6 +572,10 @@ asks first). A group with changes not saved shows **●** in the list, and its c
 
 The column on the right (Colour to follow, Come here, Gestures, Remote and phone) shows one section at a
 time: click a title to open it, the others fold; the page remembers the open one.
+The list of modes on the left works the same way: one mode shows its drawing (what it does), the
+others are one line, name and combination; click a mode's name to open its drawing. Under Gestures,
+each gesture is one line with its icon (hover it for the full description), in two columns; the
+explanations of Come here and Gestures are behind their *How it works*.
 
 Each automatic mode starts with its own **controller combination**; pressing it again switches the
 mode off, and touching the stick takes the control back at once. Only the combinations ShadowMD Lite

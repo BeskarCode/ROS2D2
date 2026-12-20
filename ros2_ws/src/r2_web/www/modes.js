@@ -15,6 +15,7 @@ import { comeLabel } from './wanderview.js';
 import { formatCm, formatCmPerS } from './units.js';
 import { COMBOS, COME_LIMITS, GESTURE_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, pickToColor, toYaml } from './modesform.js';
 import { MD_ACTIONS } from './shortcuts.js';
+import { GESTURE_ICON } from './livelogic.js';
 import { ACTION_KINDS, GESTURES, GESTURE_LABELS, actionOf, actionText, gestureComboChoices, gestureView } from './gestureview.js';
 
 const FOLLOW_SLIDERS = [
@@ -82,12 +83,15 @@ export function createModesTab({ status, onDirty = () => {} }) {
     renderGestures();
   }
 
+  // One mode open at a time (its drawing and note), the rest one line each (name and combination), so
+  // the list fits with no scroll; the open one is kept in this browser.
+  let openMode = (() => { try { return localStorage.getItem('r2web.modeopen'); } catch { return null; } })() || 'forward';
   function renderList() {
     const box = $('mlist');
     box.textContent = '';
     for (const m of MODES) {
       const row = document.createElement('div');
-      row.className = 'mrow' + (active === m ? ' active' : '');
+      row.className = 'mrow' + (active === m ? ' active' : '') + (openMode === m ? ' open' : '');
       row.innerHTML = `<div class="mname"><i class="fa-solid ${ICONS[m]}"></i><b></b><code></code>
           <span class="badge ok mon" ${active === m ? '' : 'hidden'}><i class="fa-solid fa-circle-play"></i>on now</span></div>
         <select aria-label="controller combination"></select>
@@ -95,6 +99,13 @@ export function createModesTab({ status, onDirty = () => {} }) {
         <img class="mdiag" src="img/modes/${m}.svg" alt="" loading="lazy">`;
       row.querySelector('b').textContent = MODE_LABELS[m];
       row.querySelector('code').textContent = m;
+      const name = row.querySelector('.mname');
+      name.title = 'Show what this mode does';
+      name.addEventListener('click', () => {
+        openMode = m;
+        try { localStorage.setItem('r2web.modeopen', m); } catch { /* private window */ }
+        renderList();
+      });
       if (m === 'goto') {
         const note = document.createElement('div');
         note.className = 'mnote';
@@ -236,7 +247,11 @@ export function createModesTab({ status, onDirty = () => {} }) {
       row.className = 'row gmap';
       row.innerHTML = `<label for="m-gm-${gesture}"><code></code></label><span class="gact"><select id="m-gm-${gesture}" aria-label="action"></select>
         <select aria-label="controller combination" hidden></select><input type="text" placeholder="S1:$12" aria-label="MarcDuino command" hidden></span>`;
-      row.querySelector('code').textContent = GESTURE_LABELS[gesture];
+      const lab = row.querySelector('label');            // its icon and short name; the full description on hover
+      const [icon] = GESTURE_ICON[gesture] || ['fa-hand'];
+      lab.innerHTML = `<i class="fa-solid ${icon}"></i><code></code>`;
+      lab.querySelector('code').textContent = gesture;
+      lab.title = GESTURE_LABELS[gesture];
       const [kindSel, comboSel] = row.querySelectorAll('select');
       const md = row.querySelector('input');
       for (const [k, label] of Object.entries(ACTION_KINDS)) kindSel.add(new Option(label, k));
