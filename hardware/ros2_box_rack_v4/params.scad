@@ -213,3 +213,5 @@ cradle_pull = 4;                     // lip outside the tab's free end, to pull 
 cradle_back_h = 18;                  // the back wall's height under the frame
 cradle_back_m = 3;                   // that low stretch: the flange's width + this each side
 cradle_plug_m = 1.5;                 // a plug's overmould past its jack, per side
+cradle_tooth_release = 35;           // the tooth's underside, degrees up from flat: a firm pull lets the box out (0 = locked)
+cradle_tie_w = 1.2;                  // 2 breakaway ties per tab from the floor (print orientation): cut them after printing

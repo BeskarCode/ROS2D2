@@ -347,7 +347,8 @@ else if (part == "echo_cradle") {
     echo("cradle_rib_in", cradle_rib_in); echo("cradle_floor_t", cradle_floor_t); echo("cradle_ribs", cradle_ribs);
     echo("cradle_inserts", cradle_inserts());
     echo("cradle_tab_sites", cradle_tab_sites); echo("cradle_tooth_z", cradle_tooth_z()); echo("cradle_tooth", cradle_tooth);
-    echo("cradle_tab_strain", cradle_tab_strain()); echo("ear_e", ear_e); echo("ear_fit", ear_fit); echo("ear_plate", ear_plate);
+    echo("cradle_tab_strain", cradle_tab_strain()); echo("cradle_tab_lever", cradle_tab_lever());
+    echo("cradle_tooth_release", cradle_tooth_release); echo("ear_e", ear_e); echo("ear_fit", ear_fit); echo("ear_plate", ear_plate);
     echo("ear_pocket_t", ear_pocket_t);
     echo("cradle_template_holes", cradle_template_holes());
     echo("cradle_back_plug_gap", cradle_back_plug_gap()); echo("cradle_back_low_x", cradle_back_low_x());
@@ -355,6 +356,9 @@ else if (part == "echo_cradle") {
 }
 else if (part == "check_cradle_vs_box") intersection() { cradle(ribs = false, teeth = false); box_outline(); }
 else if (part == "check_cradle_tooth_in_pocket") difference() { intersection() { cradle_tooth(cradle_tab_sites[tk]); box_outline(); } ear_pockets(); }
+else if (part == "check_cradle_tab_ties") intersection() { cradle(); cradle_tab_ties(); }
+else if (part == "check_cradle_lip_flat_overhang") intersection() { cradle(); cradle_lip_overhang_zone(); }
+else if (part == "check_cradle_tooth_tip_low") intersection() { cradle_teeth(); cradle_tooth_tip_zone(); }
 else if (part == "check_cradle_tab_free") intersection() { cradle(); cradle_tab_gaps(); }
 else if (part == "check_cradle_vs_pi_frame") intersection() {
     cradle();

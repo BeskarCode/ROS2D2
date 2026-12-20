@@ -74,11 +74,13 @@ module cradle_insert_holes() for (p = cradle_inserts())
 
 // --- snap tabs: over the lower ("vertical") ear sites; the back one by the Pi (x 20.5) is skipped, the back
 // wall drops there for the Pi's frame (task 3) and that pocket keeps its blank ---
-cradle_tab_sites = [for (s = ear_sites) if (s[1] == "vertical" && !(s[0] == "back" && s[2] > 10)) s];
+cradle_tab_sites = [for (s = ear_sites) if (s[1] == "vertical" && !(s[0] == "back" && s[2] + ear_plate[1] > cradle_back_low_x()[0])) s];
 function cradle_tab_z() = [0.5, cradle_h - cradle_tab_top];                                 // free end, root
 function cradle_tooth_z() = let(z0 = ear_e - ear_fit + 0.5) [z0, z0 + cradle_tooth_h];
-function cradle_tab_strain() = let(z = cradle_tab_z(), L = z[1] - cradle_tooth_z()[0])     // cantilever, tip load
-    1.5 * cradle_tab_t * (cradle_tooth + cradle_gap) / (L * L);
+// worst case: the box's edge on the top of the tooth's vertical face, the tab bent cradle_tooth out
+function cradle_tab_lever() = cradle_tab_z()[1] - (cradle_tooth_z()[1] - cradle_tooth - cradle_gap);
+function cradle_tab_strain() = let(L = cradle_tab_lever()) 1.5 * cradle_tab_t * cradle_tooth / (L * L);
+function cradle_tooth_rise() = (cradle_tooth + cradle_gap) * tan(cradle_tooth_release);
 // in the front's frame (back = mirrored in y): the tab's span along x
 function _tab_x(s) = [s[2] + cradle_tab_m, s[2] + ear_plate[1] - cradle_tab_m];
 module _at_face(s) if (s[0] == "front") children(); else translate([0, D, 0]) mirror([0, 1, 0]) children();
@@ -89,19 +91,30 @@ module _tab_slots(s) _at_face(s) {                 // what is cut out of the wal
 module _tab_body(s) _at_face(s) {
     x = _tab_x(s);  z = cradle_tab_z();  g = cradle_gap;
     translate([x[0], -g - cradle_tab_t, z[0]]) cube([x[1] - x[0], cradle_tab_t + 0.01, z[1] - z[0] + 0.01]);
-    translate([x[0], -g - cradle_tab_t - cradle_pull, z[0]]) cube([x[1] - x[0], cradle_pull + 0.01, 2]);    // finger lip
+    y0 = -g - cradle_tab_t + 0.01;  p = cradle_pull;                    // finger lip, 45 deg underside (no overhang)
+    translate([x[0], 0, 0]) rotate([90, 0, 90]) linear_extrude(x[1] - x[0])
+        polygon([[y0, z[0]], [y0, z[0] + p + 2], [y0 - p, z[0] + p + 2], [y0 - p, z[0] + p]]);
+    for (xt = _tie_x(s)) translate([xt, -g - cradle_tab_t, -0.01]) cube([cradle_tie_w, cradle_tab_t, z[0] + 0.02]);   // ties
 }
-module cradle_tooth(s) _at_face(s) {               // flat underside (holds), 45 deg ramp on top (the box pushes it out)
+function _tie_x(s) = let(x = _tab_x(s)) [x[0], x[1] - cradle_tie_w];
+module cradle_tab_ties() for (s = cradle_tab_sites) _at_face(s) for (xt = _tie_x(s))
+    translate([xt + 0.05, -cradle_gap - cradle_tab_t + 0.05, 0.05]) cube([cradle_tie_w - 0.1, cradle_tab_t - 0.1, cradle_tab_z()[0] - 0.1]);
+// where a flat overhang would be: under the lip, outside the tab, up to just under the lip's root
+module cradle_lip_overhang_zone() for (s = cradle_tab_sites) _at_face(s) let(x = _tab_x(s), y0 = -cradle_gap - cradle_tab_t)
+    translate([x[0], y0 - cradle_pull - 1, 0]) cube([x[1] - x[0], cradle_pull + 0.5, cradle_tab_z()[0] + 0.45]);
+module cradle_tooth(s) _at_face(s) {               // underside up cradle_tooth_release (holds, lets go on a firm pull), 45 deg ramp on top
     x = _tab_x(s);  t = cradle_tooth_z();  g = cradle_gap;  r = cradle_tooth + g;
     translate([x[0], 0, 0]) rotate([90, 0, 90]) linear_extrude(x[1] - x[0])
-        polygon([[-g - 0.01, t[0]], [cradle_tooth, t[0]], [cradle_tooth, t[1] - r], [-g - 0.01, t[1]]]);
+        polygon([[-g - 0.01, t[0]], [cradle_tooth, t[0] + cradle_tooth_rise()], [cradle_tooth, t[1] - r], [-g - 0.01, t[1]]]);
 }
+module cradle_tooth_tip_zone() for (s = cradle_tab_sites) _at_face(s) let(x = _tab_x(s))
+    translate([x[0], cradle_tooth - 0.3, cradle_tooth_z()[0]]) cube([x[1] - x[0], 0.3, 0.3]);
 module cradle_teeth() for (s = cradle_tab_sites) cradle_tooth(s);
 // the gaps that must stay empty: both side slots and the one under the free end
 module cradle_tab_gaps() for (s = cradle_tab_sites) _at_face(s) {
     x = _tab_x(s);  z = cradle_tab_z();  g = cradle_gap;  e = 0.05;
     for (x0 = [x[0] - cradle_tab_slot + e, x[1] + e]) translate([x0, -g - cradle_t + e, 0]) cube([cradle_tab_slot - 2 * e, cradle_t - 2 * e, z[1] - e]);
-    translate([x[0] + e, -g - cradle_t + e, e]) cube([x[1] - x[0] - 2 * e, cradle_t - 2 * e, z[0] - 2 * e]);
+    translate([x[0] + cradle_tie_w + e, -g - cradle_t + e, e]) cube([x[1] - x[0] - 2 * cradle_tie_w - 2 * e, cradle_t - 2 * e, z[0] - 2 * e]);
 }
 
 // the cradle in the box's frame; ribs and teeth can be left out for the checks

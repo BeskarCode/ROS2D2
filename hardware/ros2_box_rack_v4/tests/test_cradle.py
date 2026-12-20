@@ -138,3 +138,34 @@ def test_guide_explains_cradle(tmp_path, lang, words):
     for w in words:
         assert w in md, w
     assert "assembly/img/cradle.png" in md
+
+
+# --- final review fixes ---
+def test_tabs_grow_from_the_floor():
+    # print orientation: each tab stands on breakaway ties, not on air
+    assert not is_empty("check_cradle_tab_ties")
+
+
+def test_finger_lip_self_supporting():
+    # no flat overhang under the lip outside the tab: its underside is a 45 deg slope
+    assert is_empty("check_cradle_lip_flat_overhang")
+
+
+def test_tooth_releases_on_a_firm_pull(lay):
+    assert 20 <= lay["cradle_tooth_release"] <= 45
+    assert is_empty("check_cradle_tooth_tip_low")      # the tip's underside is higher than the root's
+
+
+def test_strain_worst_lever(lay):
+    # lever down to the top of the tooth's vertical face (where the box's edge pushes hardest)
+    assert lay["cradle_tab_strain"] <= 0.02 and lay["cradle_tab_lever"] < 16
+
+
+def test_guide_blank_count_and_words():
+    import build_docs
+    printed = dict((p[0], p[1]) for p in build_docs.g.PRINTED)
+    assert printed["ear_blank.stl"].startswith("5 tapas ciegas")
+    es = [s for s in build_docs.STEPS if s["n"] == 8][0]["es"]["text"]
+    cradle_es = es.split("**Con la base")[1]
+    assert "lengüeta" not in cradle_es and "pestañas" in cradle_es and "cúter" in cradle_es
+    assert "lateral de la tapa" in cradle_es and "cara que apoya en el chasis" in cradle_es

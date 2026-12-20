@@ -58,7 +58,7 @@ g.PRINTED = [
      "Base: floor, front (XT60, switch), back, central divider and the ear pockets"),
     ("shell.stl", "Tapa (techo + lateral)", "Shell (roof + side)"),
     ("ear.stl", "5 orejas de fijación (4 y 1 de repuesto), de canto", "5 mounting ears (4 and 1 spare), on edge"),
-    ("ear_blank.stl", "4 tapas ciegas para los rebajes sin oreja", "4 blanks for the pockets without an ear"),
+    ("ear_blank.stl", "5 tapas ciegas para los rebajes sin oreja (4, o 5 con la base)", "5 blanks for the pockets without an ear (4, or 5 with the cradle)"),
     ("frame_pi4.stl", "Marco trasero para la Pi 4 (Ethernet arriba)", "Back frame for the Pi 4 (Ethernet at the top)"),
     ("frame_pi5.stl", "o bien: marco trasero para la Pi 5 (Ethernet abajo)", "or: back frame for the Pi 5 (Ethernet at the bottom)"),
     ("cradle.stl", "Opcional, en lugar de las orejas de abajo: la base que va atornillada al R2 (la caja entra de pie a presión)",
@@ -166,25 +166,31 @@ g.STEPS = [
             "la tapa, con las 4 en los rebajes junto a ese lateral. Cada oreja va a ras en su rebaje con 2 M3 × 8 "
             "avellanados; en los otros 4 rebajes, una tapa ciega con sus 2 tornillos. Luego atornilla la caja al R2 por "
             "las 4 lengüetas. **Con la base (opcional, de pie):** en lugar de las orejas de abajo, la caja entra en "
-            "`cradle.stl`, atornillada al chasis. Quita las 4 orejas de abajo y deja sus rebajes vacíos, menos el de "
-            "atrás junto a la Pi, que lleva tapa ciega; arriba, las 4 tapas ciegas (5 en total). Pon `cradle_drill_template.stl` en "
-            "el chasis con la flecha hacia el frontal (XT60), marca y taladra 4 agujeros de 3,4 mm, mete 4 insertos M3 "
-            "en la base y atorníllala desde abajo con M3 de largo = grosor del chasis + 5 mm. Imprime antes "
-            "`cradle_test.stl` y prueba con la caja: si entra muy dura o floja, cambia `cradle_rib_in` en `params.scad` "
-            "(0,3 mm); si la lengüeta no hace clic o no suelta, `cradle_tooth` (1,5 mm). Baja la caja recta hasta el "
-            "clic; para sacarla, tira hacia fuera de las 3 pestañas y súbela."},
+            "`cradle.stl`, atornillada al chasis. No pongas orejas en los 4 rebajes junto al suelo: déjalos vacíos, menos el "
+            "de atrás junto a la Pi, que lleva tapa ciega; los 4 rebajes junto al lateral de la tapa llevan también tapa ciega "
+            "(5 en total, cada una con 2 M3 × 8 avellanados; valen los de las orejas). Al sacar la base de la impresora, corta "
+            "con un cúter los 2 puntos que unen cada una de las 3 pestañas a la base. Pon `cradle_drill_template.stl` en el "
+            "chasis con la flecha hacia el frontal (XT60), marca y taladra 4 agujeros de 3,4 mm. Mete los 4 insertos M3 por la "
+            "cara que apoya en el chasis, medio milímetro por debajo de esa cara (si sobresalen, la base cojea), y atorníllala "
+            "desde abajo con M3 de largo = grosor del chasis + 5 mm. Imprime antes `cradle_test.stl` y prueba con la caja: si "
+            "entra muy dura o floja, cambia `cradle_rib_in` en `params.scad` (0,3 mm); si la pestaña no hace clic, "
+            "`cradle_tooth` (1,5 mm); si cuesta mucho sacarla o sale sola, `cradle_tooth_release` (35°). Baja la caja recta "
+            "hasta el clic; para sacarla, tira de ella hacia arriba con fuerza (o abre las pestañas con el dedo)."},
      "en": {"title": "USB, ears and onto the R2", "text": "Bring the micro-USB out of the notch in the back, down the outside, and plug its USB-A into a Pi "
             "USB port: it is the plug you see outside the box in the picture (it is not loose). Through it the Pi gets the sensor data and flashes the Pico firmware. "
             "Choose how the box sits: standing, with the 4 ears in the pockets by the floor, or lying on the shell's "
             "side, with the 4 in the pockets by that side. Each ear sits flush in its pocket with 2 M3 × 8 countersunk; "
             "the other 4 pockets take a blank with its 2 screws. Then screw the box to the R2 through the 4 lugs. **With the cradle (optional, standing):** instead of the "
-            "lower ears, the box drops into `cradle.stl`, screwed to the chassis. Take the 4 lower ears off and leave "
-            "their pockets empty, but the back one by the Pi, which takes a blank; the 4 upper pockets take blanks (5 in all). Lay "
-            "`cradle_drill_template.stl` on the chassis with the arrow towards the front (XT60), mark and drill 4 holes "
-            "of 3.4 mm, set 4 M3 inserts in the cradle and screw it from below with M3 as long as the chassis is thick "
-            "+ 5 mm. Print `cradle_test.stl` first and try it with the box: if it goes in too hard or too loose, change "
-            "`cradle_rib_in` in `params.scad` (0.3 mm); if the tab does not click or does not let go, `cradle_tooth` "
-            "(1.5 mm). Lower the box straight in until it clicks; to take it out, pull the 3 tabs outwards and lift."}},
+            "lower ears, the box drops into `cradle.stl`, screwed to the chassis. Leave the 4 pockets by the floor without "
+            "ears and empty, but the back one by the Pi, which takes a blank; the 4 pockets by the shell's side take blanks "
+            "too (5 in all, each with 2 M3 × 8 countersunk; the ears' screws do). Once the cradle is off the printer, cut "
+            "with a knife the 2 ties that join each of the 3 tabs to it. Lay `cradle_drill_template.stl` on the chassis with "
+            "the arrow towards the front (XT60), mark and drill 4 holes of 3.4 mm. Set the 4 M3 inserts from the face that "
+            "sits on the chassis, half a millimetre under it (proud inserts make the cradle rock), and screw it from below "
+            "with M3 as long as the chassis is thick + 5 mm. Print `cradle_test.stl` first and try it with the box: if it "
+            "goes in too hard or too loose, change `cradle_rib_in` in `params.scad` (0.3 mm); if the tab does not click, "
+            "`cradle_tooth` (1.5 mm); if the box is too hard to pull out or comes out by itself, `cradle_tooth_release` "
+            "(35°). Lower the box straight in until it clicks; to take it out, pull it up firmly (or open the tabs with a finger)."}},
 ]
 g.STEPS.append(
     {"n": 9, "extra_views": ["shell_fan", "oled_imu"],
