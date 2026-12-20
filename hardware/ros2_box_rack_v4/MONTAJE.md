@@ -42,6 +42,9 @@ Caja tipo rack, v4: la placa de la Pico, la Pi y el convertidor van de pie, en p
 | `stl/ear_blank.stl` | 4 tapas ciegas para los rebajes sin oreja |
 | `stl/frame_pi4.stl` | Marco trasero para la Pi 4 (Ethernet arriba) |
 | `stl/frame_pi5.stl` | o bien: marco trasero para la Pi 5 (Ethernet abajo) |
+| `stl/cradle.stl` | Opcional, en lugar de las orejas de abajo: la base que va atornillada al R2 (la caja entra de pie a presión) |
+| `stl/cradle_test.stl` | Opcional: probeta de una esquina de la base, para ajustar la presión antes |
+| `stl/cradle_drill_template.stl` | Opcional: plantilla para marcar los 4 taladros de la base en el chasis |
 | `stl/push_rod.stl` | Varilla del pulsador DISPLAY |
 | `stl/shell_fan.stl` | Opcional, en lugar de `shell.stl`: la tapa con hueco para un ventilador de 30 mm sobre la Pi (paso 9) |
 
@@ -146,9 +149,11 @@ Es el techo y el lateral: la frontal se queda con la base. Bájala desde arriba 
 
 ![](assembly/img/step8.png)
 
+![](assembly/img/cradle.png)
+
 **Necesitas:** 16× M3 × 8 avellanado, 4× M4 × 12
 
-Saca el micro-USB por la muesca de la trasera, bájalo por fuera y enchufa su USB-A en un USB de la Pi: es el conector que se ve fuera de la caja en el dibujo (no está suelto). Por él la Pi recibe los sensores y flashea el firmware de la Pico. Elige cómo va la caja: de pie, con las 4 orejas en los rebajes junto al suelo, o tumbada sobre el lateral de la tapa, con las 4 en los rebajes junto a ese lateral. Cada oreja va a ras en su rebaje con 2 M3 × 8 avellanados; en los otros 4 rebajes, una tapa ciega con sus 2 tornillos. Luego atornilla la caja al R2 por las 4 lengüetas.
+Saca el micro-USB por la muesca de la trasera, bájalo por fuera y enchufa su USB-A en un USB de la Pi: es el conector que se ve fuera de la caja en el dibujo (no está suelto). Por él la Pi recibe los sensores y flashea el firmware de la Pico. Elige cómo va la caja: de pie, con las 4 orejas en los rebajes junto al suelo, o tumbada sobre el lateral de la tapa, con las 4 en los rebajes junto a ese lateral. Cada oreja va a ras en su rebaje con 2 M3 × 8 avellanados; en los otros 4 rebajes, una tapa ciega con sus 2 tornillos. Luego atornilla la caja al R2 por las 4 lengüetas. **Con la base (opcional, de pie):** en lugar de las orejas de abajo, la caja entra en `cradle.stl`, atornillada al chasis. Quita las 4 orejas de abajo y deja sus rebajes vacíos, menos el de atrás junto a la Pi, que lleva tapa ciega; arriba, las 4 tapas ciegas (5 en total). Pon `cradle_drill_template.stl` en el chasis con la flecha hacia el frontal (XT60), marca y taladra 4 agujeros de 3,4 mm, mete 4 insertos M3 en la base y atorníllala desde abajo con M3 de largo = grosor del chasis + 5 mm. Imprime antes `cradle_test.stl` y prueba con la caja: si entra muy dura o floja, cambia `cradle_rib_in` en `params.scad` (0,3 mm); si la lengüeta no hace clic o no suelta, `cradle_tooth` (1,5 mm). Baja la caja recta hasta el clic; para sacarla, tira hacia fuera de las 3 pestañas y súbela.
 
 ## 9 · Opcional: ventilador e IMU
 

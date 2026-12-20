@@ -117,3 +117,21 @@ module print_cradle() translate([0, 0, cradle_floor_t]) cradle();
 // --- for the checks ---
 module box_outline() cube([W, D, cradle_h + 1]);
 module box_floor_screw_heads() for (s = box_floor_screws()) translate([s[0], s[1], -3]) cylinder(d = m3_head_d, h = 3, $fn = 32);
+
+// --- test piece: the front-left corner (a tab, a front rib, a side rib, a boss), to tune the press and the tab ---
+module cradle_test_box() intersection() { cradle(); translate([-15, -15, -cradle_floor_t - 1]) cube([48, 51, cradle_h + 5]); }
+module print_cradle_test() translate([0, 0, cradle_floor_t]) cradle_test_box();
+
+// --- drill template: lay it on the chassis where the cradle goes, FRONT arrow to the box's front, mark 4 holes ---
+cradle_template_t = 1.2;
+function cradle_template_holes() = cradle_inserts();
+module cradle_drill_template() linear_extrude(cradle_template_t) difference() {
+    o = cradle_out();
+    hull() {
+        translate([o[0], o[1]]) square([o[2] - o[0], o[3] - o[1]]);
+        for (p = cradle_inserts()) translate(p) circle(d = cradle_boss_d, $fn = 40);
+    }
+    for (p = cradle_template_holes()) translate(p) circle(d = m3_clear, $fn = 24);
+    translate([10, 12]) square([W - 20, D - 24]);                                   // the middle, open
+    polygon([[W / 2 - 4, 9], [W / 2 + 4, 9], [W / 2, 2]]);                          // FRONT: points to the box's front
+}

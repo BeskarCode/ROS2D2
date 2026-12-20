@@ -98,3 +98,43 @@ def test_back_low_stretch_misses_tab(lay):
     for s in lay["cradle_tab_sites"]:
         if s[0] == "back":
             assert s[2] + lay["ear_plate"][1] + 1 < lo                  # the back tab keeps its full-height wall
+
+
+# --- test piece, drill template, build and guide (task 4) ---
+def test_test_piece_small():
+    lo, hi = stl_bbox(run_scad("cradle_test"))
+    assert hi[0] - lo[0] <= 50 and hi[1] - lo[1] <= 50
+    assert lo[2] == pytest.approx(0, abs=0.01)
+
+
+def test_test_piece_has_tab_and_rib():
+    assert not is_empty("check_cradle_test_has_tooth")
+    assert not is_empty("check_cradle_test_has_rib")
+
+
+def test_template_holes_match(lay):
+    assert lay["cradle_template_holes"] == lay["cradle_inserts"]
+
+
+def test_template_thin():
+    lo, hi = stl_bbox(run_scad("cradle_drill_template"))
+    assert hi[2] - lo[2] == pytest.approx(1.2, abs=0.01)
+
+
+def test_build_exports_cradle_parts():
+    import build
+    for p in ("cradle", "cradle_test", "cradle_drill_template"):
+        assert p in build.PRINT_PARTS
+
+
+@pytest.mark.parametrize("lang,words", [
+    ("es", ["cradle.stl", "cradle_test.stl", "cradle_drill_template.stl", "orejas de abajo", "cradle_rib_in", "cradle_tooth"]),
+    ("en", ["cradle.stl", "cradle_test.stl", "cradle_drill_template.stl", "lower ears", "cradle_rib_in", "cradle_tooth"])])
+def test_guide_explains_cradle(tmp_path, lang, words):
+    from build_docs import fastener_table, write_guide
+    f = tmp_path / "g.md"
+    write_guide(lang, fastener_table(), f)
+    md = f.read_text(encoding="utf8")
+    for w in words:
+        assert w in md, w
+    assert "assembly/img/cradle.png" in md

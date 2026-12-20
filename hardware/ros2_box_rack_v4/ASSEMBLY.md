@@ -42,6 +42,9 @@ Rack box, v4: the Pico board, the Pi and the converter stand on edge, side by si
 | `stl/ear_blank.stl` | 4 blanks for the pockets without an ear |
 | `stl/frame_pi4.stl` | Back frame for the Pi 4 (Ethernet at the top) |
 | `stl/frame_pi5.stl` | or: back frame for the Pi 5 (Ethernet at the bottom) |
+| `stl/cradle.stl` | Optional, instead of the lower ears: the cradle screwed to the R2 (the box drops in standing, a press fit) |
+| `stl/cradle_test.stl` | Optional: one corner of the cradle, to tune the fit first |
+| `stl/cradle_drill_template.stl` | Optional: template to mark the cradle's 4 holes on the chassis |
 | `stl/push_rod.stl` | DISPLAY push rod |
 | `stl/shell_fan.stl` | Optional, instead of `shell.stl`: the shell with an opening for a 30 mm fan over the Pi (step 9) |
 
@@ -146,9 +149,11 @@ It is the roof and the side: the front stays with the base. Lower it from above 
 
 ![](assembly/img/step8.png)
 
+![](assembly/img/cradle.png)
+
 **You need:** 16× M3 × 8 countersunk, 4× M4 × 12
 
-Bring the micro-USB out of the notch in the back, down the outside, and plug its USB-A into a Pi USB port: it is the plug you see outside the box in the picture (it is not loose). Through it the Pi gets the sensor data and flashes the Pico firmware. Choose how the box sits: standing, with the 4 ears in the pockets by the floor, or lying on the shell's side, with the 4 in the pockets by that side. Each ear sits flush in its pocket with 2 M3 × 8 countersunk; the other 4 pockets take a blank with its 2 screws. Then screw the box to the R2 through the 4 lugs.
+Bring the micro-USB out of the notch in the back, down the outside, and plug its USB-A into a Pi USB port: it is the plug you see outside the box in the picture (it is not loose). Through it the Pi gets the sensor data and flashes the Pico firmware. Choose how the box sits: standing, with the 4 ears in the pockets by the floor, or lying on the shell's side, with the 4 in the pockets by that side. Each ear sits flush in its pocket with 2 M3 × 8 countersunk; the other 4 pockets take a blank with its 2 screws. Then screw the box to the R2 through the 4 lugs. **With the cradle (optional, standing):** instead of the lower ears, the box drops into `cradle.stl`, screwed to the chassis. Take the 4 lower ears off and leave their pockets empty, but the back one by the Pi, which takes a blank; the 4 upper pockets take blanks (5 in all). Lay `cradle_drill_template.stl` on the chassis with the arrow towards the front (XT60), mark and drill 4 holes of 3.4 mm, set 4 M3 inserts in the cradle and screw it from below with M3 as long as the chassis is thick + 5 mm. Print `cradle_test.stl` first and try it with the box: if it goes in too hard or too loose, change `cradle_rib_in` in `params.scad` (0.3 mm); if the tab does not click or does not let go, `cradle_tooth` (1.5 mm). Lower the box straight in until it clicks; to take it out, pull the 3 tabs outwards and lift.
 
 ## 9 · Optional: fan and IMU
 

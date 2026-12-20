@@ -36,6 +36,7 @@ g.VIEWS = {
     "step8": ('scene="step";step=8', 55, 140),
     "step9": ('scene="step";step=9', 55, 60),          # the IMU's two places in the base
     "shell_fan": ('scene="shell_fan"', 60, 230),
+    "cradle": ('scene="cradle"', 58, 140),               # the box in its cradle, from the back
 }
 g.PRINTED = [
     ("wall_multicolor_bambu.3mf", "Pared principal con el logo en 4 colores (AMS: blanco, marino, azul, gris)",
@@ -60,6 +61,12 @@ g.PRINTED = [
     ("ear_blank.stl", "4 tapas ciegas para los rebajes sin oreja", "4 blanks for the pockets without an ear"),
     ("frame_pi4.stl", "Marco trasero para la Pi 4 (Ethernet arriba)", "Back frame for the Pi 4 (Ethernet at the top)"),
     ("frame_pi5.stl", "o bien: marco trasero para la Pi 5 (Ethernet abajo)", "or: back frame for the Pi 5 (Ethernet at the bottom)"),
+    ("cradle.stl", "Opcional, en lugar de las orejas de abajo: la base que va atornillada al R2 (la caja entra de pie a presión)",
+     "Optional, instead of the lower ears: the cradle screwed to the R2 (the box drops in standing, a press fit)"),
+    ("cradle_test.stl", "Opcional: probeta de una esquina de la base, para ajustar la presión antes",
+     "Optional: one corner of the cradle, to tune the fit first"),
+    ("cradle_drill_template.stl", "Opcional: plantilla para marcar los 4 taladros de la base en el chasis",
+     "Optional: template to mark the cradle's 4 holes on the chassis"),
     ("push_rod.stl", "Varilla del pulsador DISPLAY", "DISPLAY push rod"),
     ("shell_fan.stl", "Opcional, en lugar de `shell.stl`: la tapa con hueco para un ventilador de 30 mm sobre la Pi (paso 9)",
      "Optional, instead of `shell.stl`: the shell with an opening for a 30 mm fan over the Pi (step 9)"),
@@ -152,18 +159,32 @@ g.STEPS = [
      "en": {"title": "Shell", "text": "It is the roof and the side: the front stays with the base. Lower "
             "it from above and fit the 4 roof screws and the 2 side screws. Air comes in "
             "through the low vents (front and side, by the Pi) and leaves through the high ones and the roof."}},
-    {"n": 8,
+    {"n": 8, "extra_views": ["cradle"],
      "es": {"title": "USB, orejas y fijación al R2", "text": "Saca el micro-USB por la muesca de la trasera, bájalo por fuera y enchufa su USB-A en un USB "
             "de la Pi: es el conector que se ve fuera de la caja en el dibujo (no está suelto). Por él la Pi recibe los sensores y flashea el firmware de la Pico. "
             "Elige cómo va la caja: de pie, con las 4 orejas en los rebajes junto al suelo, o tumbada sobre el lateral de "
             "la tapa, con las 4 en los rebajes junto a ese lateral. Cada oreja va a ras en su rebaje con 2 M3 × 8 "
             "avellanados; en los otros 4 rebajes, una tapa ciega con sus 2 tornillos. Luego atornilla la caja al R2 por "
-            "las 4 lengüetas."},
+            "las 4 lengüetas. **Con la base (opcional, de pie):** en lugar de las orejas de abajo, la caja entra en "
+            "`cradle.stl`, atornillada al chasis. Quita las 4 orejas de abajo y deja sus rebajes vacíos, menos el de "
+            "atrás junto a la Pi, que lleva tapa ciega; arriba, las 4 tapas ciegas (5 en total). Pon `cradle_drill_template.stl` en "
+            "el chasis con la flecha hacia el frontal (XT60), marca y taladra 4 agujeros de 3,4 mm, mete 4 insertos M3 "
+            "en la base y atorníllala desde abajo con M3 de largo = grosor del chasis + 5 mm. Imprime antes "
+            "`cradle_test.stl` y prueba con la caja: si entra muy dura o floja, cambia `cradle_rib_in` en `params.scad` "
+            "(0,3 mm); si la lengüeta no hace clic o no suelta, `cradle_tooth` (1,5 mm). Baja la caja recta hasta el "
+            "clic; para sacarla, tira hacia fuera de las 3 pestañas y súbela."},
      "en": {"title": "USB, ears and onto the R2", "text": "Bring the micro-USB out of the notch in the back, down the outside, and plug its USB-A into a Pi "
             "USB port: it is the plug you see outside the box in the picture (it is not loose). Through it the Pi gets the sensor data and flashes the Pico firmware. "
             "Choose how the box sits: standing, with the 4 ears in the pockets by the floor, or lying on the shell's "
             "side, with the 4 in the pockets by that side. Each ear sits flush in its pocket with 2 M3 × 8 countersunk; "
-            "the other 4 pockets take a blank with its 2 screws. Then screw the box to the R2 through the 4 lugs."}},
+            "the other 4 pockets take a blank with its 2 screws. Then screw the box to the R2 through the 4 lugs. **With the cradle (optional, standing):** instead of the "
+            "lower ears, the box drops into `cradle.stl`, screwed to the chassis. Take the 4 lower ears off and leave "
+            "their pockets empty, but the back one by the Pi, which takes a blank; the 4 upper pockets take blanks (5 in all). Lay "
+            "`cradle_drill_template.stl` on the chassis with the arrow towards the front (XT60), mark and drill 4 holes "
+            "of 3.4 mm, set 4 M3 inserts in the cradle and screw it from below with M3 as long as the chassis is thick "
+            "+ 5 mm. Print `cradle_test.stl` first and try it with the box: if it goes in too hard or too loose, change "
+            "`cradle_rib_in` in `params.scad` (0.3 mm); if the tab does not click or does not let go, `cradle_tooth` "
+            "(1.5 mm). Lower the box straight in until it clicks; to take it out, pull the 3 tabs outwards and lift."}},
 ]
 g.STEPS.append(
     {"n": 9, "extra_views": ["shell_fan", "oled_imu"],

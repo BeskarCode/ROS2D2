@@ -338,6 +338,10 @@ else if (part == "echo_bom") {
 else if (part == "check_screws_vs_parts") intersection() { hardware(kind); printed(); }
 // --- the cradle (cradle.scad) ---
 else if (part == "cradle") print_cradle();
+else if (part == "cradle_test") print_cradle_test();
+else if (part == "cradle_drill_template") cradle_drill_template();
+else if (part == "check_cradle_test_has_tooth") intersection() { cradle_test_box(); cradle_tooth(cradle_tab_sites[0]); }
+else if (part == "check_cradle_test_has_rib") intersection() { cradle_test_box(); union() { _rib("front", 7); _rib("left", D / 3); } }
 else if (part == "echo_cradle") {
     echo("W", W); echo("D", D); echo("cradle_h", cradle_h); echo("cradle_t", cradle_t); echo("cradle_gap", cradle_gap);
     echo("cradle_rib_in", cradle_rib_in); echo("cradle_floor_t", cradle_floor_t); echo("cradle_ribs", cradle_ribs);
@@ -345,6 +349,7 @@ else if (part == "echo_cradle") {
     echo("cradle_tab_sites", cradle_tab_sites); echo("cradle_tooth_z", cradle_tooth_z()); echo("cradle_tooth", cradle_tooth);
     echo("cradle_tab_strain", cradle_tab_strain()); echo("ear_e", ear_e); echo("ear_fit", ear_fit); echo("ear_plate", ear_plate);
     echo("ear_pocket_t", ear_pocket_t);
+    echo("cradle_template_holes", cradle_template_holes());
     echo("cradle_back_plug_gap", cradle_back_plug_gap()); echo("cradle_back_low_x", cradle_back_low_x());
     dot();
 }

@@ -10,6 +10,7 @@ include <frame.scad>
 include <fasteners.scad>
 include <models.scad>
 include <light_pipes.scad>
+include <cradle.scad>
 
 scene = "assembled";
 step = 1;
@@ -190,5 +191,10 @@ else if (scene == "step") {
         arrow(imu_floor_c() + [0, 0, 80], imu_floor_c() + [0, 0, 52]);
         arrow(imu_wall_c() + [60, 0, 0], imu_wall_c() + [32, 0, 0]);
     }
+}
+else if (scene == "cradle") {        // the box standing in its cradle, seen from the back: the low stretch under the Pi's frame
+    base_assembly(); pared_assembly(); hw_group("base_bottom"); usb_cable(); tapa_part(); hw_group("shell");
+    color(GREY) blanks_mounted([for (s = ear_sites) if (s[1] == "horizontal" || (s[0] == "back" && s[2] > 10)) s]);
+    color([0.20, 0.45, 0.85]) cradle();
 }
 else if (scene == "shell_fan") { color(GREY) tapa(fan = true); ghost_fan(); }

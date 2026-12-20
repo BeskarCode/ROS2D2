@@ -30,6 +30,8 @@ PRINT_PARTS += NOAMS_PARTS
 PRINT_PARTS += ["ear", "ear_blank"]
 # the HDMI jack's optional pieces on the back: FPC kit holder or blank cover
 PRINT_PARTS += ["hdmi_holder", "hdmi_cover"]
+# the cradle screwed to the droid (the box drops in standing), its corner test piece and the drill template
+PRINT_PARTS += ["cradle", "cradle_test", "cradle_drill_template"]
 # blanks for the unused connectors (stl/blanks/): one per connector, and all ten on one plate
 BLANK_NAMES = ["US1", "US2", "US3", "US4", "US5", "VL1", "VL2", "VL3", "VL4", "EXP"]
 BLANKS_DIR = "blanks"
