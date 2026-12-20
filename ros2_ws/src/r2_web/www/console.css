@@ -125,8 +125,6 @@ details.howto .help, details.howto > div { margin: 6px 0 0; }
 .card > details.howto { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--line); }
 
 /* ---- section titles inside a page (System): the same as card titles ---- */
-.sectitle { font-size: var(--fs-s); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.sectitle .sub { text-transform: none; letter-spacing: 0; font-weight: 400; }
 
 /* ---- a window opened by panel.js: under the header (top and max-height set from it), never over it,
         so the header's STOP stays clickable; its backdrop covers the page below the header only ---- */
