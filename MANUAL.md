@@ -88,7 +88,8 @@ stacked on a narrow screen with *What R2 sees* first:
   camera. In the Gestures mode, the gesture it sees and how long it has been held, on that camera's
   picture. *Hide* folds them all: no picture and no face is sent while hidden, which saves the Pi and
   the WiFi (remembered in this browser). Below, the dome's estimated angle on a dial, whether it is
-  turning, and *face tracking on*; *Last faces*, folded: the last faces seen, when, by which camera and
+  turning, and *face tracking on*; to its right, how many faces are in view and one icon per gesture
+  with how many times it was seen since the page opened (the last one ringed in yellow; a new one pops); *Last faces*, folded: the last faces seen, when, by which camera and
   where.
 - **Warnings**: what happened while the page was open, newest first, with the time: the navigator
   stopping, waiting or giving up (with why), a sensor lost, a part of the header going amber or red,

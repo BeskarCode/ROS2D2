@@ -72,3 +72,24 @@ export class Alerts {
     if (MEGA_WARN.test(line)) this.push({ text: `Mega: ${line}`, level: /runaway|impact|\bERR\b/i.test(line) ? 'bad' : 'warn' }, now);
   }
 }
+
+// ---------- gestures and faces beside the dome dial ----------
+/** Each gesture's icon (Font Awesome) and the digit drawn on it for the finger counts. */
+export const GESTURE_ICON = {
+  one: ['fa-hand-point-up', '1'], two: ['fa-hand-peace', '2'], three: ['fa-hand', '3'], four: ['fa-hand', '4'],
+  five: ['fa-hand', '5'], like: ['fa-thumbs-up', ''], dislike: ['fa-thumbs-down', ''], ok: ['fa-circle-check', ''],
+  call: ['fa-phone', ''],
+};
+
+/** How many times each gesture was seen: one more each time the camera starts seeing it (a hand held
+ *  still counts once); see() says whether it is a new one (the icon pops). */
+export class Tally {
+  constructor(names) { this.counts = Object.fromEntries(names.map((n) => [n, 0])); this.last = null; this.lastAt = 0; this.now = null; }
+  see(g, t) {
+    if (g === this.now) return false;
+    this.now = g;
+    if (!g || !(g in this.counts)) return false;
+    this.counts[g] += 1; this.last = g; this.lastAt = t;
+    return true;
+  }
+}

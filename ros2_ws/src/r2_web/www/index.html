@@ -70,6 +70,20 @@
   .domerow { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: var(--fs-s); color: var(--muted); border-top: 1px solid var(--line); }
   .domerow svg { width: 44px; height: 44px; flex: none; }
   .domerow b { color: var(--text); font-size: var(--fs); font-variant-numeric: tabular-nums; }
+  /* faces and gestures beside the dome dial: icon + count; the last one ringed; a new one pops */
+  .domerow { flex-wrap: wrap; gap: 8px; }
+  .domerow svg { width: 36px; height: 36px; }
+  .tally { margin-left: auto; display: flex; flex-wrap: wrap; gap: 3px; }
+  .tally .tg { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); opacity: .45; }
+  .tally .tg.seen { opacity: 1; color: var(--text); }
+  .tally .tg i { font-size: 14px; }
+  .tally .tg .d { position: absolute; left: 13px; top: 1px; font-size: 9px; font-weight: 800; color: var(--blue); }
+  .tally .tg b { font-size: var(--fs-s); }
+  .tally .tg.last { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow); color: var(--yellow); }
+  .tally .tg.pop { animation: tallypop 1.2s ease-out; }
+  @keyframes tallypop { 0% { transform: scale(1.7); background: var(--yellow); color: var(--black); box-shadow: 0 0 18px 6px var(--yellow); }
+    60% { transform: scale(1.1); } 100% { transform: scale(1); background: transparent; box-shadow: 0 0 0 1px var(--yellow); } }
+  @media (prefers-reduced-motion: reduce) { .tally .tg.pop { animation: none; outline: 2px solid var(--yellow); } }
   .list { font-size: var(--fs-s); display: grid; gap: 3px; max-height: 160px; overflow: auto; }
   .list .t, .alerts .t { color: var(--muted); margin-right: 8px; font-variant-numeric: tabular-nums; }
   .list .none, .alerts .none { color: var(--muted); }
@@ -127,6 +141,7 @@
           <path d="M0 -21 L3 -16 L-3 -16 Z" fill="var(--muted)"/>
           <g id="domeneedle"><line x1="0" y1="0" x2="0" y2="-15" stroke="var(--blue)" stroke-width="3" stroke-linecap="round"/></g></svg>
         <span><i class="fa-solid fa-robot"></i> Dome <b id="domeang">+0°</b></span><span id="domespeed">still</span><span id="domefaces"></span>
+        <div class="tally" id="tally" aria-label="faces in view and gestures seen"></div>
       </div>
       <details class="fold"><summary><i class="fa-solid fa-face-smile"></i> Last faces <span id="facesnow"></span></summary>
         <div class="body list" id="lastfaces"></div></details>

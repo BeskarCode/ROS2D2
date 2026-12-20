@@ -92,7 +92,9 @@ en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
   OFFLINE tras 3 s sin noticias de su cámara. En el modo Gestures, el gesto que ve y cuánto lleva
   aguantado, sobre la imagen de esa cámara. *Hide* las pliega todas: mientras están ocultas no se manda
   ni imagen ni caras, y la Pi y la WiFi lo agradecen (se recuerda en este navegador). Debajo, el ángulo
-  estimado del dome en un dial, si está girando, y *face tracking on*; *Last faces*, plegado: las
+  estimado del dome en un dial, si está girando, y *face tracking on*; a su derecha, cuántas caras hay a
+  la vista y un icono por gesto con las veces que se ha visto desde que se abrió la página (el último con
+  un aro amarillo; uno nuevo da un salto); *Last faces*, plegado: las
   últimas caras vistas, cuándo, con qué cámara y dónde.
 - **Warnings**: lo que ha pasado mientras la página estaba abierta, lo más nuevo arriba y con la hora:
   el navegador parándose, esperando o rindiéndose (con el porqué), un sensor perdido, una parte de la

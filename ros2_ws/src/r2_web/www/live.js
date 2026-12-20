@@ -17,11 +17,11 @@ import { createReadings } from './navreadings.js';
 import { comeLabel, headLabel } from './wanderview.js';
 import { lateNotice, piClock } from './piclock.js';
 import { formatCm } from './units.js';
-import { Alerts, motionLine, whyLine } from './livelogic.js';
+import { Alerts, GESTURE_ICON, Tally, motionLine, whyLine } from './livelogic.js';
 import { createMegaLog } from './megalog.js';
 import { INFO_THROTTLE_MS, fpsText, tileOffline, tileTopic } from './camtile.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
-import { gestureView } from './gestureview.js';
+import { GESTURES, gestureView } from './gestureview.js';
 import { MODE_LABELS } from './modesform.js';
 import { onSaveKey } from './savekey.js';
 
@@ -168,8 +168,37 @@ function onFaces(c, m) {
   const score = d[0].results.length ? d[0].results[0].hypothesis.score : null;
   const last = faces[0], now = Date.now();
   if (last && last.cam === c.name && now - last.t < 1000) Object.assign(last, { t: now, count: d.length, bearing, score });
-  else { faces.unshift({ t: now, cam: c.name, count: d.length, bearing, score }); faces.length = Math.min(faces.length, 8); }
+  else { faces.unshift({ t: now, cam: c.name, count: d.length, bearing, score }); faces.length = Math.min(faces.length, 8); pop('faces'); }
 }
+// faces in view and every gesture seen, beside the dome dial: the count, the last one ringed, a new one pops
+const tally = new Tally(GESTURES);
+function buildTally() {
+  const chip = (key, icon, digit, title) => `<span class="tg" data-k="${key}" title="${title}"><i class="fa-solid ${icon}"></i>` +
+    `${digit ? `<span class="d">${digit}</span>` : ''}<b>0</b></span>`;
+  $('tally').innerHTML = chip('faces', 'fa-face-smile', '', 'faces in view now') +
+    GESTURES.map((g) => chip(g, GESTURE_ICON[g][0], GESTURE_ICON[g][1], `gesture ${g}`)).join('');
+}
+function pop(key) {
+  const el = $('tally').querySelector(`[data-k="${key}"]`);
+  if (!el) return;
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');     // restart the animation
+}
+function showTally(now) {
+  const n = faces.length && now - faces[0].t < 1000 ? faces[0].count : 0;
+  const f = $('tally').querySelector('[data-k="faces"]');
+  f.querySelector('b').textContent = n;
+  f.classList.toggle('seen', n > 0);
+  for (const g of GESTURES) {
+    const el = $('tally').querySelector(`[data-k="${g}"]`);
+    const c = tally.counts[g];
+    el.querySelector('b').textContent = c;
+    el.classList.toggle('seen', c > 0);
+    el.classList.toggle('last', tally.last === g);
+    el.title = `gesture ${g}: seen ${c} time${c === 1 ? '' : 's'}` +
+      (tally.last === g ? ` · the last one, at ${new Date(tally.lastAt).toLocaleTimeString('en-GB')}` : '');
+  }
+}
+buildTally();
 function showGesture() {
   const g = mode === 'gestures' && gest && Date.now() - gestAt < 2000 ? gestureView(gest) : null;
   for (const c of cams) {
@@ -193,6 +222,7 @@ setInterval(() => {
   $('lastfaces').innerHTML = faces.length ? faces.map((f) => `<div><span class="t">${new Date(f.t).toLocaleTimeString('en-GB')}</span> ${f.count} face${f.count > 1 ? 's' : ''} · ${f.cam} · ${f.bearing >= 0 ? 'right' : 'left'} ${Math.abs(f.bearing).toFixed(0)}°${f.score == null ? '' : ` · score ${f.score.toFixed(2)}`}</div>`).join('')
     : '<div class="none">none yet</div>';
   $('facesnow').textContent = faces.length && now - faces[0].t < 1000 ? `${faces[0].count} now` : '';
+  showTally(now);
 }, 1000);
 loadCams();
 poll(loadCams, 10000);         // a camera added in Setup shows here too
@@ -223,7 +253,10 @@ const mlog = createMegaLog($('megalog'), { pause: $('megapause'), clear: $('mega
 start();
 bus.subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => { trackOn = m.data; refreshStreams(); showDome(); });
 bus.subscribe('/r2/mode', 'std_msgs/msg/String', (m) => { mode = m.data || ''; $('modename').textContent = mode ? MODE_LABELS[mode] || mode : 'no mode'; refreshStreams(); });
-bus.subscribe('/gestures/state', 'std_msgs/msg/String', (m) => { try { gest = JSON.parse(m.data); gestAt = Date.now(); } catch { /* not ours */ } }, 200);
+bus.subscribe('/gestures/state', 'std_msgs/msg/String', (m) => {
+  try { gest = JSON.parse(m.data); gestAt = Date.now(); } catch { return; /* not ours */ }
+  if (tally.see(gest.gesture || null, gestAt)) { pop(gest.gesture); showTally(gestAt); }
+}, 200);
 bus.subscribe('/dome/angle_estimate', 'std_msgs/msg/Float32', (m) => { domeDeg = m.data; showDome(); }, 100);
 bus.subscribe('/dome/speed_cmd', 'std_msgs/msg/Int16', (m) => { domeSpeed = m.data; showDome(); }, 100);
 bus.subscribe('/mega/connected', 'std_msgs/msg/Bool', (m) => { $('megastate').textContent = m.data ? 'connected' : 'not connected'; });

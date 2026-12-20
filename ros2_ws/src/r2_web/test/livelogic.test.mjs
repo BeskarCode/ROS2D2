@@ -3,6 +3,7 @@
 // Live view: what R2 does and why, its motion, and the warnings list (design 2026-12-19, 7.3 and 12.4).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Alerts, motionLine, whyLine } from '../www/livelogic.js';
 
 test('whyLine: the reason, and the heading against where R2 faces, left or right', () => {
@@ -63,4 +64,32 @@ test('the same text within 2 s counts once; the list keeps the newest 50, newest
   for (let i = 0; i < 60; i++) b.push({ text: `n${i}`, level: 'warn' }, i * 3000);
   assert.equal(b.list().length, 50);
   assert.equal(b.list()[0].text, 'n59');
+});
+
+test('Tally counts a gesture each time the camera starts seeing it, and knows the last one', async () => {
+  const { Tally } = await import('../www/livelogic.js');
+  const t = new Tally(['one', 'five', 'like']);
+  assert.equal(t.see('five', 1000), true);        // new: counted, the effect plays
+  assert.equal(t.see('five', 1200), false);       // the same hand held: not again
+  assert.equal(t.see(null, 1400), false);         // hand down
+  assert.equal(t.see('five', 1600), true);        // up again: a second time
+  assert.equal(t.see('like', 1800), true);
+  assert.equal(t.see('wave', 2000), false);       // not one of ours: ignored
+  assert.deepEqual(t.counts, { one: 0, five: 2, like: 1 });
+  assert.equal(t.last, 'like');
+  assert.equal(t.lastAt, 1800);
+});
+
+test('every gesture has an icon (and a digit for the finger counts)', async () => {
+  const { GESTURE_ICON } = await import('../www/livelogic.js');
+  const { GESTURES } = await import('../www/gestureview.js');
+  for (const g of GESTURES) assert.match(GESTURE_ICON[g][0], /^fa-/, g);
+  assert.equal(GESTURE_ICON.three[1], '3');
+  assert.equal(GESTURE_ICON.like[1], '');
+});
+
+test('Live shows the gestures and the faces beside the dome dial, with a pop for a new one', () => {
+  const h = readFileSync(new URL('../www/index.html', import.meta.url), 'utf8');
+  assert.match(h, /<div class="domerow"[\s\S]*?<div class="tally" id="tally"/);
+  assert.match(h, /@keyframes tallypop/);
 });
