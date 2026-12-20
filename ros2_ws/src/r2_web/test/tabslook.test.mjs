@@ -16,5 +16,7 @@ test('folder tabs: rounded top, on a baseline, the open one in front and joined 
   const c = read('console.css');
   assert.match(c, /\.tabs, \.subtabs \{[^}]*border-bottom: 1px solid var\(--line2\)/);
   assert.match(c, /\.tabs button, \.subtabs button \{[^}]*border-radius: var\(--r-l\) var\(--r-l\) 0 0/);
+  // the ones behind keep the grey line under them
+  assert.match(c, /\.tabs button, \.subtabs button \{[^}]*border: 1px solid var\(--line2\); border-radius/);
   assert.match(c, /\.tabs button\.on, \.subtabs button\.on \{[^}]*background: var\(--bg\);[^}]*z-index: var\(--z-raised\)/);
 });

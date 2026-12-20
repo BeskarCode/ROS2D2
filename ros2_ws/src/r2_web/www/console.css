@@ -110,11 +110,12 @@ label.chk { color: var(--muted); font-size: var(--fs-s); display: inline-flex; g
 
 /* ---- tabs (Setup): the same look as the header's sections ---- */
 /* Tabs are folder tabs, never buttons: rounded on top, standing on a baseline, the open one in front
-   (the page's colour, joined to what is below, a blue edge on top), the others behind it, darker. */
+   (the page's colour, joined to what is below, a blue edge on top), the others behind it, darker, with
+   the grey line under them (they are behind the open one). */
 .tabs, .subtabs { display: flex; align-items: flex-end; flex-wrap: wrap; border-bottom: 1px solid var(--line2); padding-left: 10px; }
 .tabs { margin-bottom: 12px; }
 .subtabs { flex: 1 1 auto; }
-.tabs button, .subtabs button { position: relative; margin: 0 -6px -1px 0; padding: 6px 18px 5px; border: 1px solid var(--line2); border-bottom: 0; border-radius: var(--r-l) var(--r-l) 0 0; background: var(--panel); color: var(--muted); box-shadow: inset 0 -8px 10px -8px var(--shadow); filter: none; }
+.tabs button, .subtabs button { position: relative; margin: 0 -6px -1px 0; padding: 6px 18px 5px; border: 1px solid var(--line2); border-radius: var(--r-l) var(--r-l) 0 0; background: var(--panel); color: var(--muted); box-shadow: inset 0 -8px 10px -8px var(--shadow); filter: none; }
 .subtabs button { padding: 4px 14px 3px; font-size: var(--fs-s); }
 .tabs button:hover:not(:disabled), .subtabs button:hover:not(:disabled) { background: var(--line); color: var(--text); filter: none; }
 .tabs button.on, .subtabs button.on { background: var(--bg); color: var(--text); border-top: 3px solid var(--blue); padding-top: 8px; margin-bottom: -1px; border-bottom: 1px solid var(--bg); box-shadow: none; z-index: var(--z-raised); }
