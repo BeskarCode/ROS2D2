@@ -10,20 +10,20 @@ de ROS2D2 (`../ros2_box_rack_v4`, `cradle.stl`).
 
 | Archivo | Qué es |
 |---|---|
-| `battery_cradle.stl` | La base: marco de 15 mm, pestaña de apoyo con el centro abierto, 2 muescas para el dedo |
-| `battery_cradle_test.stl` | Probeta: una esquina de la base, para comprobar el ajuste antes |
+| `battery_cradle.stl` | La base: marco de 15 mm, pestaña de apoyo con el centro abierto, 2 muescas para el dedo, 4 resaltes con agujero pasante solo en los extremos (no sobresale por los lados largos) |
+| `battery_cradle_test.stl` | Probeta: el contorno completo de la base, 5 mm de alto, para comprobar el ajuste antes |
 | `battery_cradle_drill_template.stl` | Plantilla para marcar los 4 taladros en el chasis |
 
 ## Montaje
 
-1. Imprime primero `battery_cradle_test.stl` y prueba con la esquina de la batería. Debe entrar justa, sin forzar. Si
-   va dura o floja, cambia `bat_gap` en `params.scad` (0,15 mm por lado) y vuelve a generar con
+1. Imprime primero `battery_cradle_test.stl` y mete la batería en el anillo. Debe caer dentro sin forzar y sin bailar.
+   Si va dura o floja, cambia `bat_gap` en `params.scad` (0,3 mm por lado) y vuelve a generar con
    `python -I hardware/battery_cradle/build.py`.
-2. Pon `battery_cradle_drill_template.stl` sobre el chasis donde va la base, marca los 4 agujeros y taládralos a 3,4 mm.
-3. Mete 4 insertos térmicos M3 (agujero de 4,0 mm, 6 de fondo) por la cara que apoya en el chasis, medio milímetro por
-   debajo de esa cara (si sobresalen, la base cojea).
-4. Atornilla la base desde abajo con 4 tornillos M3 de largo = grosor del chasis + 5 mm.
-5. Deja caer la batería con los cables hacia arriba. Para sacarla, cógela por las muescas.
+2. Pon `battery_cradle_drill_template.stl` sobre el chasis donde va la base y marca los 4 centros por sus agujeritos
+   de 2 mm. Taladra el chasis para 4 insertos térmicos M3 (agujero de 4,0 mm, unos 6 de fondo) y mételos a ras.
+3. Atornilla la base desde arriba con 4 tornillos M3 × 12 por los agujeros pasantes de los resaltes (7 mm de resalte +
+   5 mm en el inserto; como mucho, chasis + 5 mm si el chasis es fino).
+4. Deja caer la batería con los cables hacia arriba. Para sacarla, cógela por las muescas.
 
 Medidas en `params.scad`; los tests (`python -m pytest hardware/battery_cradle/tests`) comprueban que la batería
-entra sin tocar el marco, que los insertos quedan fuera y tapados y que las muescas dejan pared debajo.
+entra sin tocar el marco, que los agujeros de los tornillos atraviesan y quedan solo en los extremos y que las muescas dejan pared debajo.

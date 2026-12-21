@@ -13,7 +13,7 @@ def lay():
 
 # --- the frame (task 1) ---
 def test_values(lay):
-    assert lay["bat"] == [130, 60] and lay["bat_h"] == 15 and lay["bat_gap"] == 0.15
+    assert lay["bat"] == [130, 60] and lay["bat_h"] == 15 and lay["bat_gap"] == 0.3
 
 
 def test_height_and_bed():
@@ -30,16 +30,22 @@ def test_ledge_under_battery():
     assert not is_empty("check_bat_ledge")
 
 
-def test_inserts_outside(lay):
-    ins = lay["bat_inserts"]
+def test_screws_only_past_the_ends(lay):
+    s = lay["bat_screws"]
     g = lay["bat_gap"] + lay["bat_t"]
-    assert len(ins) == 4
-    for x, y in ins:
-        assert (x < -g or x > lay["bat"][0] + g) and (y < -g or y > lay["bat"][1] + g)
+    assert len(s) == 4
+    for x, y in s:
+        assert x < -g or x > lay["bat"][0] + g                       # past a short end
 
 
-def test_inserts_closed_on_top():
-    assert is_empty("check_bat_insert_closed")
+def test_nothing_past_the_long_sides(lay):
+    lo, hi = stl_bbox(run_scad("battery_cradle"))
+    o = lay["bat_out"]
+    assert lo[1] >= o[1] - 0.01 and hi[1] <= o[3] + 0.01               # no wider than the frame
+
+
+def test_screw_holes_go_through():
+    assert is_empty("check_bat_screw_through")
 
 
 def test_notches_open_the_top():
@@ -51,17 +57,18 @@ def test_notches_keep_a_wall():
 
 
 # --- test piece, drill template, build, README (task 2) ---
-def test_test_piece_corner():
+def test_test_ring_whole_outline(lay):
     lo, hi = stl_bbox(run_scad("battery_cradle_test"))
-    assert hi[0] - lo[0] <= 45 and hi[1] - lo[1] <= 45 and lo[2] == pytest.approx(0, abs=0.01)
-    assert not is_empty("check_bat_test_wall", {"w": "long"})
-    assert not is_empty("check_bat_test_wall", {"w": "short"})
+    o = lay["bat_out"]
+    assert hi[1] - lo[1] == pytest.approx(o[3] - o[1], abs=0.01)       # both opposite long walls
+    assert hi[0] - lo[0] > o[2] - o[0]                                   # both opposite short walls (+ bosses)
+    assert hi[2] - lo[2] == pytest.approx(lay["bat_floor_t"] + lay["bat_ring_h"], abs=0.01) and lo[2] == pytest.approx(0, abs=0.01)
 
 
 def test_template(lay):
     lo, hi = stl_bbox(run_scad("battery_cradle_drill_template"))
     assert hi[2] - lo[2] == pytest.approx(1.2, abs=0.01)
-    assert lay["bat_template_holes"] == lay["bat_inserts"]
+    assert is_empty("check_bat_template_holes")
 
 
 def test_build_parts():
@@ -70,8 +77,8 @@ def test_build_parts():
 
 
 @pytest.mark.parametrize("name,words", [
-    ("README.md", ["battery_cradle.stl", "battery_cradle_test.stl", "battery_cradle_drill_template.stl", "bat_gap", "M3", "+ 5 mm"]),
-    ("README_es.md", ["battery_cradle.stl", "battery_cradle_test.stl", "battery_cradle_drill_template.stl", "bat_gap", "M3", "+ 5 mm"])])
+    ("README.md", ["battery_cradle.stl", "battery_cradle_test.stl", "battery_cradle_drill_template.stl", "bat_gap", "M3 × 12", "from above"]),
+    ("README_es.md", ["battery_cradle.stl", "battery_cradle_test.stl", "battery_cradle_drill_template.stl", "bat_gap", "M3 × 12", "desde arriba"])])
 def test_readme(name, words):
     import pathlib
     md = (pathlib.Path(__file__).resolve().parent.parent / name).read_text(encoding="utf8")
