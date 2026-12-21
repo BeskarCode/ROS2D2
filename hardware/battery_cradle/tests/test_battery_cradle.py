@@ -48,3 +48,32 @@ def test_notches_open_the_top():
 
 def test_notches_keep_a_wall():
     assert not is_empty("check_bat_notch_keeps")       # the wall is still there under the notch (6 mm)
+
+
+# --- test piece, drill template, build, README (task 2) ---
+def test_test_piece_corner():
+    lo, hi = stl_bbox(run_scad("battery_cradle_test"))
+    assert hi[0] - lo[0] <= 45 and hi[1] - lo[1] <= 45 and lo[2] == pytest.approx(0, abs=0.01)
+    assert not is_empty("check_bat_test_wall", {"w": "long"})
+    assert not is_empty("check_bat_test_wall", {"w": "short"})
+
+
+def test_template(lay):
+    lo, hi = stl_bbox(run_scad("battery_cradle_drill_template"))
+    assert hi[2] - lo[2] == pytest.approx(1.2, abs=0.01)
+    assert lay["bat_template_holes"] == lay["bat_inserts"]
+
+
+def test_build_parts():
+    import build
+    assert build.PRINT_PARTS == ["battery_cradle", "battery_cradle_test", "battery_cradle_drill_template"]
+
+
+@pytest.mark.parametrize("name,words", [
+    ("README.md", ["battery_cradle.stl", "battery_cradle_test.stl", "battery_cradle_drill_template.stl", "bat_gap", "M3", "+ 5 mm"]),
+    ("README_es.md", ["battery_cradle.stl", "battery_cradle_test.stl", "battery_cradle_drill_template.stl", "bat_gap", "M3", "+ 5 mm"])])
+def test_readme(name, words):
+    import pathlib
+    md = (pathlib.Path(__file__).resolve().parent.parent / name).read_text(encoding="utf8")
+    for w in words:
+        assert w in md, w

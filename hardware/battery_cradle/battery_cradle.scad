@@ -4,7 +4,7 @@
 //     openscad -D 'part="battery_cradle"' -o battery_cradle.stl battery_cradle.scad
 include <params.scad>
 
-part = "battery_cradle";
+part = "battery_cradle";  w = "long";
 
 function bat_in() = [-bat_gap, -bat_gap, bat[0] + bat_gap, bat[1] + bat_gap];
 function bat_out() = let(i = bat_in()) [i[0] - bat_t, i[1] - bat_t, i[2] + bat_t, i[3] + bat_t];
@@ -48,6 +48,23 @@ module bat_cradle() {
 }
 module print_bat_cradle() translate([0, 0, bat_floor_t]) bat_cradle();
 
+// test piece: the corner at the origin (both walls, the ledge, a boss), to tune bat_gap first
+module bat_test_box() intersection() { bat_cradle(); translate([-15, -15, -bat_floor_t - 1]) cube([45, 45, bat_h + 5]); }
+module print_bat_test() translate([0, 0, bat_floor_t]) bat_test_box();
+// drill template: on the chassis where the cradle goes, the arrow to the battery's +x end (where you like), mark 4 holes
+bat_template_t = 1.2;
+function bat_template_holes() = bat_inserts();
+module bat_drill_template() linear_extrude(bat_template_t) difference() {
+    o = bat_out();
+    hull() {
+        translate([o[0], o[1]]) square([o[2] - o[0], o[3] - o[1]]);
+        for (p = bat_inserts()) translate(p) circle(d = bat_boss_d, $fn = 40);
+    }
+    for (p = bat_template_holes()) translate(p) circle(d = m3_clear, $fn = 24);
+    translate([12, 10]) square([bat[0] - 24, bat[1] - 20]);
+    polygon([[bat[0] - 9, bat[1] / 2 - 4], [bat[0] - 9, bat[1] / 2 + 4], [bat[0] - 2, bat[1] / 2]]);   // arrow to +x
+}
+
 module dot() cube(0.01);
 module battery() cube([bat[0], bat[1], bat_h + 1]);
 // at the notch's lowest point (its bottom is round), across the wall: nothing over it, the wall under it
@@ -57,8 +74,15 @@ module notch_zone(z0, z1) for (y = [bat_out()[1], bat_in()[3]])
 if (part == "battery_cradle") print_bat_cradle();
 else if (part == "echo_bat") {
     echo("bat", bat); echo("bat_h", bat_h); echo("bat_gap", bat_gap); echo("bat_t", bat_t);
-    echo("bat_inserts", bat_inserts());
+    echo("bat_inserts", bat_inserts()); echo("bat_template_holes", bat_template_holes());
     dot();
+}
+else if (part == "battery_cradle_test") print_bat_test();
+else if (part == "battery_cradle_drill_template") bat_drill_template();
+else if (part == "check_bat_test_wall") intersection() {
+    bat_test_box();
+    if (w == "long") translate([10, -bat_gap - bat_t + 0.1, 1]) cube([10, bat_t - 0.2, bat_h - 3]);
+    else translate([-bat_gap - bat_t + 0.1, 10, 1]) cube([bat_t - 0.2, 10, bat_h - 3]);
 }
 else if (part == "check_bat_vs_battery") intersection() { bat_cradle(); battery(); }
 else if (part == "check_bat_ledge") intersection() { bat_cradle(); translate([0, 0, -1]) cube([bat[0], bat[1], 1]); }
