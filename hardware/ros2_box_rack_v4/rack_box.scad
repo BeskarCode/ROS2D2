@@ -345,7 +345,7 @@ else if (part == "check_cradle_test_has_rib") intersection() { cradle_test_box()
 else if (part == "echo_cradle") {
     echo("W", W); echo("D", D); echo("cradle_h", cradle_h); echo("cradle_t", cradle_t); echo("cradle_gap", cradle_gap);
     echo("cradle_rib_in", cradle_rib_in); echo("cradle_floor_t", cradle_floor_t); echo("cradle_ribs", cradle_ribs);
-    echo("cradle_inserts", cradle_inserts());
+    echo("cradle_screws", cradle_screws()); echo("cradle_out", cradle_out());
     echo("cradle_tab_sites", cradle_tab_sites); echo("cradle_tooth_z", cradle_tooth_z()); echo("cradle_tooth", cradle_tooth);
     echo("cradle_tab_strain", cradle_tab_strain()); echo("cradle_tab_lever", cradle_tab_lever());
     echo("cradle_tooth_release", cradle_tooth_release); echo("ear_e", ear_e); echo("ear_fit", ear_fit); echo("ear_plate", ear_plate);
@@ -372,8 +372,16 @@ else if (part == "check_cradle_teeth_vs_box") intersection() { cradle_teeth(); b
 else if (part == "check_cradle_ribs_vs_box") intersection() { cradle_ribs(); box_outline(); }
 else if (part == "check_cradle_vs_floor_screws") intersection() { cradle(); box_floor_screw_heads(); }
 else if (part == "check_cradle_ledge_under_box") intersection() { cradle(); translate([0, 0, -1]) cube([W, D, 1]); }
-else if (part == "check_cradle_insert_breaks_through") difference() {
-    for (p = cradle_inserts()) translate([p[0], p[1], insert_h - cradle_floor_t]) cylinder(d = insert_d, h = cradle_boss_top() - (insert_h - cradle_floor_t), $fn = 24);
+else if (part == "check_cradle_screw_through") intersection() {
     cradle();
+    for (p = cradle_screws()) translate([p[0], p[1], -cradle_floor_t - 1]) cylinder(d = m3_clear - 0.2, h = cradle_boss_h + 2, $fn = 24);
+}
+else if (part == "check_cradle_bosses_vs_tabs") intersection() {
+    cradle_bosses();
+    for (s = cradle_tab_sites) { _tab_slots(s); _tab_body(s); }
+}
+else if (part == "check_cradle_template_holes") intersection() {
+    cradle_drill_template();
+    for (p = cradle_screws()) translate([p[0], p[1], -1]) cylinder(d = cradle_pilot - 0.4, h = 5, $fn = 16);
 }
 else assert(false, str("unknown part ", part));

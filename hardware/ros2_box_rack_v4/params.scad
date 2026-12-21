@@ -199,8 +199,9 @@ cradle_rib_w = 2;  cradle_rib_in = 0.3;   // ribs: width, and how far they reach
 cradle_ledge = 6;  cradle_floor_t = 3;    // ledge under the box's edge (inwards from the box's outline), its thickness
 cradle_chamfer = 2;                  // 45 deg lead-in on the walls' inner top edge
 cradle_corner_r = 1.5;               // relief in the inner corners (the box's edge never bottoms there)
-cradle_boss_d = 9;                   // the insert bosses, outside the corners
-cradle_boss_off = 3;                 // insert centre this far out from each outer wall face
+cradle_boss_d = 9;  cradle_boss_h = 7;   // screw bosses past the front and the back only (never past the sides); height from the chassis
+cradle_boss_off = 3;                 // boss centre this far out of the front / back wall's outer face
+cradle_pilot = 2;                    // drill template: pilot holes to mark the centres (the M3 inserts go IN THE CHASSIS)
 // ribs: [wall, position along it] (front/back: x; sides: y), clear of the tabs and of the back's low stretch
 cradle_ribs = [["front", 7], ["front", 60], ["back", 24], ["back", 45], ["left", D / 3], ["left", 2 * D / 3],
                ["right", D / 3], ["right", 2 * D / 3]];

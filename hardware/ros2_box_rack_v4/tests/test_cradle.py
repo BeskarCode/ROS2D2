@@ -39,16 +39,26 @@ def test_box_sits_on_ledge():
     assert not is_empty("check_cradle_ledge_under_box")                 # the ledge is under the box's edge
 
 
-def test_four_inserts_outside(lay):
-    ins = lay["cradle_inserts"]
-    assert len(ins) == 4
+def test_screws_only_front_and_back(lay):
+    s = lay["cradle_screws"]
     g = lay["cradle_gap"] + lay["cradle_t"]
-    for x, y in ins:                                                     # the insert never under the box's footprint
-        assert (x < -g or x > lay["W"] + g) and (y < -g or y > lay["D"] + g)
+    assert len(s) == 4
+    for x, y in s:
+        assert y < -g or y > lay["D"] + g                                # past the front or the back, never the sides
 
 
-def test_insert_holes_closed_on_top():
-    assert is_empty("check_cradle_insert_breaks_through")
+def test_no_wider_than_the_frame(lay):
+    lo, hi = stl_bbox(run_scad("cradle"))
+    o = lay["cradle_out"]
+    assert lo[0] >= o[0] - 0.01 and hi[0] <= o[2] + 0.01                 # nothing past the sides (x)
+
+
+def test_screw_holes_go_through():
+    assert is_empty("check_cradle_screw_through")
+
+
+def test_bosses_clear_tabs_and_lips():
+    assert is_empty("check_cradle_bosses_vs_tabs")
 
 
 # --- the snap tabs (task 2) ---
@@ -113,7 +123,7 @@ def test_test_piece_has_tab_and_rib():
 
 
 def test_template_holes_match(lay):
-    assert lay["cradle_template_holes"] == lay["cradle_inserts"]
+    assert is_empty("check_cradle_template_holes")
 
 
 def test_template_thin():
@@ -168,4 +178,7 @@ def test_guide_blank_count_and_words():
     es = [s for s in build_docs.STEPS if s["n"] == 8][0]["es"]["text"]
     cradle_es = es.split("**Con la base")[1]
     assert "lengüeta" not in cradle_es and "pestañas" in cradle_es and "cúter" in cradle_es
-    assert "lateral de la tapa" in cradle_es and "cara que apoya en el chasis" in cradle_es
+    assert "lateral de la tapa" in cradle_es and "en el chasis" in cradle_es
+    assert "M3 × 12" in cradle_es and "desde arriba" in cradle_es and "desde abajo" not in cradle_es
+    en = [s for s in build_docs.STEPS if s["n"] == 8][0]["en"]["text"].split("**With the cradle")[1]
+    assert "M3 × 12" in en and "from above" in en and "from below" not in en

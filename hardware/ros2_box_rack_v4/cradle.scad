@@ -2,15 +2,18 @@
 // The cradle: a base screwed to the droid's chassis; the box drops in standing and stays there.
 // In the box's frame: the box fills [0, W] x [0, D] from z = 0 (its floor) up. The cradle's walls stand round it
 // (cradle_gap of play, cradle_t thick) from the chassis (z = -cradle_floor_t) to cradle_h; a ledge under the box's
-// edge, open in the middle; press ribs on the walls; M3 inserts in bosses outside the corners, screws from below.
+// edge, open in the middle; press ribs on the walls; 4 bosses past the front and the back (nothing past the sides) with
+// through holes: M3 screws from above into heat-set inserts in the chassis.
 include <params.scad>
 include <ears.scad>
 
 function cradle_in() = [-cradle_gap, -cradle_gap, W + cradle_gap, D + cradle_gap];          // inner outline (x0, y0, x1, y1)
 function cradle_out() = let(i = cradle_in(), t = cradle_t) [i[0] - t, i[1] - t, i[2] + t, i[3] + t];
-function cradle_inserts() = let(o = cradle_out(), e = cradle_boss_off)
-    [[o[0] - e, o[1] - e], [o[2] + e, o[1] - e], [o[0] - e, o[3] + e], [o[2] + e, o[3] + e]];
-function cradle_boss_top() = insert_h - cradle_floor_t + 1;                                // 1 mm closes the insert
+// front: by both corners; back: the left one moves right, past the back tab's slot (its lip would be in the way)
+function cradle_screws() = let(o = cradle_out(), e = cradle_boss_off, r = cradle_boss_d / 2,
+                               xb = ear_sites[4][2] + ear_plate[1] - cradle_tab_m + cradle_tab_slot + r + 0.7)
+    [[o[0] + r, o[1] - e], [o[2] - r, o[1] - e], [xb, o[3] + e], [o[2] - r, o[3] + e]];
+function cradle_boss_top() = cradle_boss_h - cradle_floor_t;
 
 // the box's screws from under its floor (the main face's tabs, countersunk): keep the ledge off them
 function box_floor_screws() = [for (y = [8, 58]) [wall + 5, y]];
@@ -52,11 +55,7 @@ module _walls() {
     difference() {
         union() {
             _rect(o, -cradle_floor_t, cradle_h);
-            for (p = cradle_inserts()) hull() {                          // the bosses, joined to the corner
-                translate([p[0], p[1], -cradle_floor_t]) cylinder(d = cradle_boss_d, h = cradle_boss_top() + cradle_floor_t, $fn = 40);
-                translate([(p[0] < 0 ? o[0] : o[2] - cradle_t), (p[1] < 0 ? o[1] : o[3] - cradle_t), -cradle_floor_t])
-                    cube([cradle_t, cradle_t, cradle_boss_top() + cradle_floor_t]);
-            }
+            cradle_bosses();
         }
         _rect(i, 0, cradle_h + 1);                                       // the box's room
         _rect([cradle_ledge, cradle_ledge, W - cradle_ledge, D - cradle_ledge], -cradle_floor_t - 1, 1);   // open middle
@@ -66,11 +65,15 @@ module _walls() {
         }
         for (x = [i[0], i[2]], y = [i[1], i[3]]) translate([x, y, 0]) cylinder(r = cradle_corner_r, h = cradle_h + 1, $fn = 24);   // corner relief
         for (s = box_floor_screws()) translate([s[0], s[1], -cradle_floor_t - 1]) cylinder(d = m3_head_d + 1, h = cradle_floor_t + 2, $fn = 32);
-        cradle_insert_holes();
+        cradle_screw_holes();
     }
 }
-module cradle_insert_holes() for (p = cradle_inserts())
-    translate([p[0], p[1], -cradle_floor_t - 0.01]) cylinder(d = insert_d, h = insert_h + 0.01, $fn = 24);
+module cradle_bosses() let(o = cradle_out()) for (p = cradle_screws()) hull() {   // joined to the front / back wall
+    translate([p[0], p[1], -cradle_floor_t]) cylinder(d = cradle_boss_d, h = cradle_boss_h, $fn = 40);
+    translate([p[0] - cradle_boss_d / 2, p[1] < 0 ? o[1] : o[3] - cradle_t, -cradle_floor_t]) cube([cradle_boss_d, cradle_t, cradle_boss_h]);
+}
+module cradle_screw_holes() for (p = cradle_screws())
+    translate([p[0], p[1], -cradle_floor_t - 1]) cylinder(d = m3_clear, h = cradle_boss_h + 2, $fn = 24);
 
 // --- snap tabs: over the lower ("vertical") ear sites; the back one by the Pi (x 20.5) is skipped, the back
 // wall drops there for the Pi's frame (task 3) and that pocket keeps its blank ---
@@ -137,14 +140,14 @@ module print_cradle_test() translate([0, 0, cradle_floor_t]) cradle_test_box();
 
 // --- drill template: lay it on the chassis where the cradle goes, FRONT arrow to the box's front, mark 4 holes ---
 cradle_template_t = 1.2;
-function cradle_template_holes() = cradle_inserts();
+function cradle_template_holes() = cradle_screws();
 module cradle_drill_template() linear_extrude(cradle_template_t) difference() {
     o = cradle_out();
     hull() {
         translate([o[0], o[1]]) square([o[2] - o[0], o[3] - o[1]]);
-        for (p = cradle_inserts()) translate(p) circle(d = cradle_boss_d, $fn = 40);
+        for (p = cradle_screws()) translate(p) circle(d = cradle_boss_d, $fn = 40);
     }
-    for (p = cradle_template_holes()) translate(p) circle(d = m3_clear, $fn = 24);
+    for (p = cradle_template_holes()) translate(p) circle(d = cradle_pilot, $fn = 24);
     translate([10, 12]) square([W - 20, D - 24]);                                   // the middle, open
     polygon([[W / 2 - 4, 9], [W / 2 + 4, 9], [W / 2, 2]]);                          // FRONT: points to the box's front
 }
