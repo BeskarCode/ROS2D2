@@ -211,3 +211,37 @@ def test_pose_series_from_odom():
 def test_why_series_holds_the_why_in_force():
     out = summarize([nav(0, "forward", "clear ahead"), nav(1.0, "waiting", "something ahead at 0.48 m")], {})
     assert out["series"]["why"][0] == "clear ahead" and out["series"]["why"][-1] == "something ahead at 0.48 m"
+
+
+def test_scan_is_kept_once_a_second_one_beam_in_four():
+    msgs = [scan(i * 0.1, [1.0 + 0.001 * k for k in range(360)]) for i in range(31)]    # 3 s at 10 Hz
+    sc = summarize(msgs, {})["scan"]
+    assert sc["t"] == [0.0, 1.0, 2.0, 3.0] and len(sc["ranges"][0]) == 90
+    assert sc["ranges"][0][1] == 1.0 and abs(sc["angle_step"][0] - 4 * 2 * math.pi / 360) < 1e-6
+
+
+def test_scan_non_finite_is_null():
+    sc = summarize([scan(0, [float("inf")] * 8 + [0.5] * 8)], {})["scan"]
+    assert sc["ranges"][0][:2] == [None, None] and sc["ranges"][0][-1] == 0.5
+
+
+def test_scan_beam_count_can_change_mid_run():
+    sc = summarize([scan(0, [1.0] * 360), scan(1.0, [1.0] * 720)], {})["scan"]
+    assert [len(r) for r in sc["ranges"]] == [90, 180]
+    assert abs(sc["angle_step"][1] - 4 * 2 * math.pi / 720) < 1e-6
+
+
+def test_a_long_run_keeps_at_most_1200_scans():
+    msgs = [scan(i * 1.0, [2.0] * 40) for i in range(3000)]
+    sc = summarize(msgs, {})["scan"]
+    assert len(sc["t"]) <= 1200 and sc["t"][0] == 0.0 and sc["t"][-1] >= 2990
+
+
+def test_no_scan_no_key():
+    assert "scan" not in summarize([odom(0, 0.0)], {})
+
+
+def test_a_16_s_run_summary_stays_small():
+    msgs = [scan(i * 0.1, [2.0] * 360) for i in range(160)] + [odom(i * 0.1, i * 0.01) for i in range(160)]
+    msgs.sort(key=lambda m: m[1])
+    assert len(json.dumps(summarize(msgs, {}), allow_nan=False)) < 80_000

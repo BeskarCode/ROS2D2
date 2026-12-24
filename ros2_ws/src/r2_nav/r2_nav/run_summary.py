@@ -10,6 +10,7 @@ message into plain dicts with msg_to_dict(). The summary has
   events  what happened, in order: the navigation's states (each with the speed and turn it chose
           and what the sensors measured then: stops, filtered, raw), stops, loop warnings, what
           went to the Mega and its AUTO/ERR/TRACK lines, and the end
+  scan    the lidar for the top view, sampled (see _ScanSampler); absent when the run had none
 Nothing in it is NaN or infinite (None instead), so json.dumps(..., allow_nan=False) works.
 """
 import array
@@ -21,6 +22,9 @@ STEP = 1.0 / RATE_HZ
 FRONT_DEG = 30                       # front_m: the lidar's nearest point within +-30 deg ahead
 STOP_STATES = ("waiting", "stuck", "gave up", "sensor lost", "no data", "stop", "localization lost")
 MEGA_PREFIXES = ("AUTO", "ERR", "TRACK")
+SCAN_EVERY_S = 1.0                   # the lidar kept in the summary: one scan a second...
+SCAN_BEAM_STEP = 4                   # ...one beam in four...
+SCAN_MAX = 1200                      # ...and at most this many (a longer run keeps them sparser)
 LOOP_KEYS = {"v_want": "want", "v_seen": "seen", "w_want": "w_want", "drive": "drive", "turn": "turn"}
 
 
@@ -108,13 +112,41 @@ class _Track:
         return out
 
 
+class _ScanSampler:
+    """The lidar for the top view: a scan every `every` s, 1 beam in SCAN_BEAM_STEP, cm.
+    When SCAN_MAX are kept, every other one goes and the spacing doubles."""
+
+    def __init__(self):
+        self.t, self.a0, self.step, self.ranges = [], [], [], []
+        self.every, self.last = SCAN_EVERY_S, None
+
+    def put(self, t, scan):
+        a0, inc = _num(scan.get("angle_min")), _num(scan.get("angle_increment"))
+        if a0 is None or not inc or (self.last is not None and t < self.last + self.every - 1e-6):
+            return
+        self.last = t
+        self.t.append(t)
+        self.a0.append(round(a0, 5))
+        self.step.append(round(inc * SCAN_BEAM_STEP, 6))
+        self.ranges.append([_r(r, 2) for r in (scan.get("ranges") or [])[::SCAN_BEAM_STEP]])
+        if len(self.t) >= SCAN_MAX:
+            for lst in (self.t, self.a0, self.step, self.ranges):
+                del lst[1::2]
+            self.every *= 2
+
+    def out(self):
+        if not self.t:
+            return None
+        return {"t": self.t, "angle_min": self.a0, "angle_step": self.step, "ranges": self.ranges}
+
+
 def summarize(msgs, meta):
     """msgs: iterable of (topic, t, dict) in the bag's order. meta: what the recorder knows
     (mode, version, host, sim, recorder_error, end_reason...), copied over the header."""
     tracks = {k: _Track() for k in ("v_want", "v_seen", "w_want", "w_gyro", "drive", "turn",
                                     "front_m", "odom_quality", "nav_state",
                                     "x", "y", "yaw", "why")}
-    ranges, events = {}, []
+    ranges, events, scans = {}, [], _ScanSampler()
     first, rel_prev = None, 0.0
     mode, reason, last_why, nav_prev, loop_prev = "", None, "", None, ""
     dist, max_v, last_xy = 0.0, 0.0, None
@@ -171,6 +203,7 @@ def summarize(msgs, meta):
             tracks["odom_quality"].put(t, _json(d).get("quality"))
         elif topic == "/scan":
             tracks["front_m"].put(t, _r(_front(d)))
+            scans.put(t, d)
         elif topic.startswith("/range/"):
             ranges.setdefault(topic[len("/range/"):], _Track()).put(t, _r(d.get("range")))
         elif topic == "/mega/tx":
@@ -197,4 +230,7 @@ def summarize(msgs, meta):
     series = {"t": grid}
     series.update({k: tr.sample(grid) for k, tr in tracks.items()})
     series["ranges"] = {name: tr.sample(grid) for name, tr in sorted(ranges.items())}
-    return {"header": header, "series": series, "events": events}
+    out = {"header": header, "series": series, "events": events}
+    if scans.out():
+        out["scan"] = scans.out()
+    return out
