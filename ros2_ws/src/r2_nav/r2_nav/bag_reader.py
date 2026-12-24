@@ -8,9 +8,16 @@ from r2_nav.run_summary import msg_to_dict
 
 
 def read_bag(path):
+    """A bag with no metadata.yaml (cut short by a power off) is reindexed first: what reached the
+    card, up to the last chunk written, can then be read."""
+    import os
+
     import rosbag2_py
+    options = rosbag2_py.StorageOptions(uri=path, storage_id="mcap")
+    if not os.path.exists(os.path.join(path, "metadata.yaml")):
+        rosbag2_py.Reindexer().reindex(options)      # fails (and so does the run's read) on an empty file
     reader = rosbag2_py.SequentialReader()
-    reader.open(rosbag2_py.StorageOptions(uri=path, storage_id="mcap"),
+    reader.open(options,
                 rosbag2_py.ConverterOptions(input_serialization_format="cdr", output_serialization_format="cdr"))
     types = {t.name: get_message(t.type) for t in reader.get_all_topics_and_types()}
     while reader.has_next():
