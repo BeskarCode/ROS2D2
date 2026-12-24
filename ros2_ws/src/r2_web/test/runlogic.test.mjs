@@ -160,7 +160,7 @@ test('sensor rows: with no filtered value the raw reading decides, and of two un
 
 test('sensor rows of an old summary (no snapshot, no radius) never throw', () => {
   const rows = sensorRows({ t: 0, kind: 'nav' }, { sonar_front: [0.3] }, 0, null);
-  assert.deepEqual(rows, [{ name: 'sonar_front', raw: 0.3, filtered: null, limit: null, limits: false, inside: false }]);
+  assert.deepEqual(rows, [{ name: 'sonar_front', raw: 0.3, filtered: null, limit: null, limits: false, floor: false, inside: false }]);
   assert.deepEqual(sensorRows(null, undefined, 0, 0.5), []);
 });
 
@@ -215,4 +215,18 @@ test('Runs shows the top view, or says it was recorded before it', () => {
   const js = src('runs.js'), top = src('runtop.js');
   assert.ok(js.includes('makeTopView(') && top.includes('recorded before the top view'));
   assert.match(top, /export function makeTopView\(series, scan, radius\)/);
+});
+
+test('a floor sensor is never "inside" and stops R2 below its stop distance or far above it (no floor)', () => {
+  const d = { stops: { tof_floor: 0.32, tof_table: 0.42 } };
+  const floors = new Set(['tof_floor', 'tof_table']);
+  let rows = sensorRows(d, { tof_floor: [0.39], tof_table: [0.5] }, 0, 0.55, floors);
+  assert.deepEqual(rows.map((r) => [r.floor, r.inside, r.limits]), [[true, false, false], [true, false, false]]);
+  rows = sensorRows(d, { tof_floor: [0.6], tof_table: [0.5] }, 0, 0.55, floors);     // 0.6 > 0.32 * 1.75: a step down
+  assert.equal(rows[0].limits, true);
+  assert.equal(sensorRows(d, { tof_floor: [0.39] }, 0, 0.55)[0].floor, false);       // without the set: a plain sensor
+});
+
+test('Runs reads which sensors look at the floor', () => {
+  assert.ok(src('runs.js').includes("getJson('api/sensors')"));
 });

@@ -143,8 +143,11 @@ export function decisionAt(events, t) {
  *  raw from the series at i; filtered and limit (where that sensor stops R2: /nav/state's stops,
  *  0 = never) from the decision; limits = the sensor whose reading (filtered, else raw) is under its
  *  stop distance, the deepest under it when several; inside = raw inside the safety radius.
- *  Lidar first, then by name. */
-export function sensorRows(decision, ranges, i, radius) {
+ *  floors: the sensors that look down at the floor (never "inside"; they also stop R2 when they read
+ *  more than FLOOR_FAR_X times their stop distance: no floor). Lidar first, then by name. */
+export const FLOOR_FAR_X = 1.75;     // a floor sensor also stops R2 above this times its stop distance (nav_core FLOOR_FAR / FLOOR_NEAR)
+
+export function sensorRows(decision, ranges, i, radius, floors = new Set()) {
   const stops = decision?.stops || {}, filtered = decision?.filtered || {};
   const names = Object.keys(ranges || {});
   if ('lidar' in stops && !names.includes('lidar')) names.push('lidar');
@@ -152,11 +155,13 @@ export function sensorRows(decision, ranges, i, radius) {
   const num = (v) => (ok(v) ? v : null);
   const rows = names.map((name) => {
     const raw = num(ranges?.[name]?.[i]);
-    return { name, raw, filtered: num(filtered[name]), limit: num(stops[name]), limits: false,
-      inside: raw != null && ok(radius) && raw < radius };
+    const floor = floors.has(name);
+    return { name, raw, filtered: num(filtered[name]), limit: num(stops[name]), limits: false, floor,
+      inside: !floor && raw != null && ok(radius) && raw < radius };
   });
   const reading = (r) => r.filtered ?? r.raw;
-  const under = rows.filter((r) => r.limit > 0 && reading(r) != null && reading(r) < r.limit);
+  const under = rows.filter((r) => r.limit > 0 && reading(r) != null
+    && (reading(r) < r.limit || (r.floor && reading(r) > r.limit * FLOOR_FAR_X)));
   if (under.length) under.reduce((a, b) => (reading(b) - b.limit < reading(a) - a.limit ? b : a)).limits = true;
   return rows;
 }

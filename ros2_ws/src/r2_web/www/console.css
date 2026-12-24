@@ -376,7 +376,7 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .runview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 8px; }
 @media (max-width: 900px) { .runview { grid-template-columns: 1fr; } }
 .rundecision { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: var(--fs-s); grid-column: -2; }
-.rundecision h4 { margin: 0 0 4px; text-transform: capitalize; }
+.rundecision h4 { margin: 0 0 4px; }
 .rundecision p { margin: 2px 0; }
 .runsensors { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .runsensors th, .runsensors td { text-align: right; padding: 1px 6px; border-bottom: 1px solid var(--line); }

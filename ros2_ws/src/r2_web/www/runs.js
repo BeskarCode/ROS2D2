@@ -10,7 +10,7 @@ import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { formatCm, formatCmPerS } from './units.js';
 import { SERIES_COLOURS, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, nearestRange, playClock, polyline,
-  runRow, scale, sensorRows } from './runlogic.js';
+  runRow, scale, sensorRows, FLOOR_FAR_X } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
 import { makeTopView } from './runtop.js';
 
@@ -39,6 +39,7 @@ export function createRunsTab() {
   const detail = el('div', { class: 'rundetail' }, el('p', { class: 'muted' }, 'Pick a run on the left.'));
   root.replaceChildren(el('div', { class: 'runcols' }, list, detail));
   let runs = [], openId = null, visible = false, radius = null;   // radius: nav's safety_radius, null when unread
+  let floors = new Set();                                          // the sensors that look down at the floor
 
   async function load() {
     const res = await getJson('api/runs');
@@ -49,6 +50,8 @@ export function createRunsTab() {
     runs = res.data.runs || [];
     const nav = await getJson('api/nav');
     radius = Number.isFinite(nav.data?.nav?.safety_radius) ? nav.data.nav.safety_radius : null;
+    const sens = await getJson('api/sensors');
+    floors = new Set(Object.entries(sens.data?.sensors || {}).filter(([, s]) => s.pitch_deg > 30).map(([n]) => n));
     drawList();
   }
 
@@ -195,7 +198,7 @@ export function createRunsTab() {
       const d = decisionAt(events, t);
       const why = se.why?.[i] ?? d?.text ?? '';
       const chose = d && 'v' in d ? [d.v, d.w] : [se.v_want?.[i] ?? null, se.w_want?.[i] ?? null];
-      const rows = sensorRows(d, ranges, i, radius);
+      const rows = sensorRows(d, ranges, i, radius, floors);
       const old = !d || !('raw' in d);
       decision.replaceChildren(...[
         el('h4', {}, `${t.toFixed(1)} s · ${se.nav_state?.[i] || '—'}`),
@@ -206,7 +209,7 @@ export function createRunsTab() {
           el('tbody', {}, ...rows.map((r) => el('tr', { class: `${r.limits ? 'lim' : ''}${r.inside ? ' in' : ''}`.trim() || null,
             title: r.limits ? 'Under its stop distance: this one stops R2' : r.inside ? 'Inside the safety radius' : null },
           el('td', {}, r.name), el('td', {}, val(formatCm, r.raw)), el('td', {}, val(formatCm, r.filtered)),
-          el('td', {}, r.limit === 0 ? 'never' : val(formatCm, r.limit)))))) : null,
+          el('td', {}, r.limit === 0 ? 'never' : r.floor && r.limit != null ? `< ${formatCm(r.limit)} or > ${formatCm(r.limit * FLOOR_FAR_X)}` : val(formatCm, r.limit)))))) : null,
         old ? el('p', { class: 'muted' }, 'Filtered and stop distance: recorded before the decisions were kept.') : null,
       ].filter(Boolean));   // replaceChildren would write a null as "null"
     };
