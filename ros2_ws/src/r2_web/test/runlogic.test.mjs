@@ -1,7 +1,8 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runRow, endText, scale, polyline, indexAt, eventsNear, SERIES_COLOURS } from '../www/runlogic.js';
+import { runRow, endText, scale, polyline, indexAt, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt,
+  sensorRows, scanAt, toWorld, playClock } from '../www/runlogic.js';
 
 const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
   duration_s: 125, end_reason: 'stick', distance_m: 1.234, sim: true, keep: true, bytes: 3_500_000, ready: true };
@@ -123,4 +124,59 @@ test('the Runs tab reads api.js answers as { ok, data, error } (they never throw
 
 test('the Runs tooltip never shows "null" (replaceChildren turns a null into that text)', () => {
   assert.doesNotMatch(src('runs.js'), /: null\)/);
+});
+
+test('decision segments merge equal states and mark stops', () => {
+  assert.deepEqual(decisionSegments([0, 0.2, 0.4, 0.6], ['forward', 'forward', 'waiting', null]),
+    [{ i0: 0, i1: 1, state: 'forward', stop: false }, { i0: 2, i1: 2, state: 'waiting', stop: true }]);
+  assert.deepEqual(decisionSegments([], undefined), []);
+  assert.ok(STOP_STATES.includes('stuck'));
+});
+
+test('the decision in force is the last one before t', () => {
+  const ev = [{ t: 0, kind: 'nav' }, { t: 1, kind: 'tx' }, { t: 2, kind: 'stop' }];
+  assert.equal(decisionAt(ev, 1.5).t, 0);
+  assert.equal(decisionAt(ev, 2).kind, 'stop');
+  assert.equal(decisionAt([], 1), null);
+});
+
+test('sensor rows: raw from the series, filtered and limit from the decision, the smallest limit marked', () => {
+  const d = { stops: { lidar: 0.9, sonar_front: 0.0 }, filtered: { sonar_front: 0.45 } };
+  const rows = sensorRows(d, { sonar_front: [0.25], tof_left: [null] }, 0, 0.55);
+  assert.deepEqual(rows.map((r) => r.name), ['lidar', 'sonar_front', 'tof_left']);
+  assert.equal(rows[1].limits, true);
+  assert.equal(rows[0].limits, false);
+  assert.equal(rows[1].inside, true);
+  assert.equal(rows[2].filtered, null);
+  assert.equal(sensorRows(null, { a: [1] }, 0, null)[0].inside, false);
+});
+
+test('sensor rows of an old summary (no snapshot, no radius) never throw', () => {
+  const rows = sensorRows({ t: 0, kind: 'nav' }, { sonar_front: [0.3] }, 0, null);
+  assert.deepEqual(rows, [{ name: 'sonar_front', raw: 0.3, filtered: null, limit: null, limits: false, inside: false }]);
+  assert.deepEqual(sensorRows(null, undefined, 0, 0.5), []);
+});
+
+test('scanAt picks the nearest sample and skips nulls', () => {
+  const sc = { t: [0, 1], angle_min: [0, 0], angle_step: [Math.PI / 2, Math.PI / 2], ranges: [[1, null, 2, null], [3, 3, 3, 3]] };
+  const s = scanAt(sc, 0.4);
+  assert.equal(s.i, 0);
+  assert.equal(s.points.length, 2);
+  assert.ok(Math.abs(s.points[1][0] + 2) < 1e-9);
+  assert.equal(scanAt(sc, 0.9).i, 1);
+  assert.equal(scanAt(undefined, 1), null);
+});
+
+test('toWorld turns and moves R2-frame points to the pose', () => {
+  const [p] = toWorld([[1, 0]], 2, 3, Math.PI / 2);
+  assert.ok(Math.abs(p[0] - 2) < 1e-9 && Math.abs(p[1] - 4) < 1e-9);
+});
+
+test('play clock advances at its speed and stops at the end', () => {
+  const c = playClock(2, 4, 2);
+  c.start(1000);
+  assert.equal(c.at(1500), 3);
+  assert.equal(c.at(9000), 4);
+  assert.equal(c.done(1500), false);
+  assert.equal(c.done(9000), true);
 });

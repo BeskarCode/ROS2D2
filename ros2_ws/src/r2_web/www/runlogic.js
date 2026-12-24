@@ -115,3 +115,72 @@ export function nearestRange(ranges, n) {
   }
   return out;
 }
+
+/** The navigator's states that mean R2 is not driving (as run_summary.py's STOP_STATES). */
+export const STOP_STATES = ['waiting', 'stuck', 'gave up', 'sensor lost', 'no data', 'stop', 'localization lost'];
+
+/** The decision strip: runs of the same nav state as sample index ranges (no state -> no segment). */
+export function decisionSegments(ts, navState) {
+  const out = [];
+  const st = navState || [];
+  for (let i = 0; i < Math.min(ts.length, st.length); i++) {
+    const s = st[i];
+    const last = out[out.length - 1];
+    if (s && last && last.state === s && last.i1 === i - 1) last.i1 = i;
+    else if (s) out.push({ i0: i, i1: i, state: s, stop: STOP_STATES.includes(s) });
+  }
+  return out;
+}
+
+/** The navigator's decision in force at t: the last nav/stop event at or before it, or null. */
+export function decisionAt(events, t) {
+  let best = null;
+  for (const e of events || []) if ((e.kind === 'nav' || e.kind === 'stop') && e.t <= t + 1e-9) best = e;
+  return best;
+}
+
+/** The decision panel's table: every distance sensor (and the lidar when the decision limited by it).
+ *  raw from the series at i; filtered and limit from the decision; limits = the smallest limit;
+ *  inside = raw inside the safety radius. Lidar first, then by name. */
+export function sensorRows(decision, ranges, i, radius) {
+  const stops = decision?.stops || {}, filtered = decision?.filtered || {};
+  const names = Object.keys(ranges || {});
+  if ('lidar' in stops && !names.includes('lidar')) names.push('lidar');
+  names.sort((a, b) => (a === 'lidar' ? -1 : b === 'lidar' ? 1 : a.localeCompare(b)));
+  const num = (v) => (ok(v) ? v : null);
+  const rows = names.map((name) => {
+    const raw = num(ranges?.[name]?.[i]);
+    return { name, raw, filtered: num(filtered[name]), limit: num(stops[name]), limits: false,
+      inside: raw != null && ok(radius) && raw < radius };
+  });
+  const lim = rows.filter((r) => r.limit != null);
+  if (lim.length) lim.reduce((a, b) => (b.limit < a.limit ? b : a)).limits = true;
+  return rows;
+}
+
+/** The lidar sample nearest t, as points in R2's frame (x ahead, y left), or null without a scan. */
+export function scanAt(scan, t) {
+  if (!scan?.t?.length) return null;
+  const i = indexAt(scan.t, t);
+  const a0 = scan.angle_min[i], step = scan.angle_step[i];
+  const points = [];
+  (scan.ranges[i] || []).forEach((r, k) => {
+    if (!ok(r) || r <= 0) return;
+    const a = a0 + k * step;
+    points.push([r * Math.cos(a), r * Math.sin(a)]);
+  });
+  return { i, points };
+}
+
+/** R2-frame points -> the odometry frame at pose (x, y, yaw). */
+export function toWorld(points, x, y, yaw) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return points.map(([px, py]) => [x + c * px - s * py, y + s * px + c * py]);
+}
+
+/** The play button's clock: from t0 at `speed` times real time, stopping at t1. */
+export function playClock(t0, t1, speed) {
+  let startMs = 0;
+  const at = (nowMs) => Math.min(t1, t0 + ((nowMs - startMs) / 1000) * speed);
+  return { start(nowMs) { startMs = nowMs; }, at, done: (nowMs) => at(nowMs) >= t1 };
+}
