@@ -20,7 +20,7 @@ import { setupRoute } from './viewlogic.js';
 import { initAccordions, initFolds } from './sidefold.js';
 import { initHowto } from './howto.js';
 import { createMegaLog } from './megalog.js';
-import { showStream, stopStream } from './mjpeg.js';
+import { showStream, stopStream, syncStreams } from './mjpeg.js';
 import { CAMERA_FPS, capFps } from './cammode.js';
 import { onSaveKey, toast } from './savekey.js';
 import { confirmDialog } from './dialog.js';
@@ -386,6 +386,7 @@ function showTab(name, sub = null) {
   if (location.hash !== `#${HASH_OF[name]}`) history.replaceState(null, '', `#${HASH_OF[name]}`);
   if (['cameras', 'sensors', 'modes'].includes(name)) section = name;
   for (const n of Object.keys(TAB_OF)) $(PANEL_OF[n] || n).hidden = n !== name;
+  syncStreams();               // the camera cards' pictures only while their tab is open
   $('save').hidden = !['cameras', 'sensors', 'modes', 'file'].includes(name);
   $('restart').hidden = name !== 'cameras';
   $('status').hidden = $('save').hidden;

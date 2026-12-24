@@ -7,6 +7,9 @@
 // HIDDEN_MS and opens them again when it shows: an <img> keeps downloading off screen, and while a
 // stream is open the camera node reads and decodes the camera's video, the face finder draws its
 // boxes and compresses it again, and web_video_server sends it (~25 % of a Pi 4 core, 2026-12-07).
+// The same for a stream in a hidden panel (Setup draws the camera cards at load, whichever tab is
+// open: the camera was read for nobody on every Setup tab, 14-20 % of a core, 2026-12-24): it
+// opens when its panel shows; the page calls syncStreams() after showing or hiding panels.
 const HIDDEN_MS = 5000;
 const streams = new Set();     // the <img>s showing a stream (or paused with one to come back to)
 let paused = false;
@@ -19,14 +22,17 @@ export function streamUrl(topic, { host = location.hostname, port = 8081, compre
     '&qos_profile=sensor_data';
 }
 
+/** Inside a hidden panel (an ancestor with the hidden attribute): nobody sees it. */
+const offScreen = (img) => Boolean(img.closest && img.closest('[hidden]'));
+
 export function showStream(img, url, everyMs = 3000) {
   img.dataset.stream = url;
   streams.add(img);
-  if (paused) return;          // it opens when the page shows again
+  if (paused || offScreen(img)) return;   // it opens when the page or its panel shows
   img.src = url;
   let tries = 0;
   const check = () => {
-    if (paused || !img.isConnected || img.dataset.stream !== url || img.naturalWidth > 0) return;
+    if (paused || offScreen(img) || !img.isConnected || img.dataset.stream !== url || img.naturalWidth > 0) return;
     img.src = `${url}&retry=${++tries}`;
     setTimeout(check, everyMs);
   };
@@ -38,6 +44,17 @@ export function stopStream(img) {
   delete img.dataset.stream;
   streams.delete(img);
   img.src = '';
+}
+
+/** After panels were shown or hidden: open the streams that are now on screen, close the others
+ *  (they keep their address, to open again). */
+export function syncStreams() {
+  if (paused) return;
+  for (const img of [...streams]) {
+    if (!img.dataset.stream) { streams.delete(img); continue; }
+    if (offScreen(img)) img.src = '';
+    else if (!img.src || !img.src.startsWith(img.dataset.stream)) showStream(img, img.dataset.stream);
+  }
 }
 
 function pauseAll() {

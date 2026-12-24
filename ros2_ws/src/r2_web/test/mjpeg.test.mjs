@@ -13,3 +13,41 @@ test('streams are compressed by default', async () => {
   assert.equal(streamUrl('/x', { host: 'h', port: 9000, compressed: false }),
     'http://h:9000/stream?topic=/x&qos_profile=sensor_data');
 });
+
+// an <img> in a panel that can be hidden (setup.js shows one tab and hides the others)
+function fakeImg(panel) {
+  return { dataset: {}, src: '', naturalWidth: 1, isConnected: true, closest: (sel) => (sel === '[hidden]' && panel.hidden ? panel : null) };
+}
+
+test('a stream in a hidden panel stays closed until the panel shows', async () => {
+  const { showStream, syncStreams } = await import('../www/mjpeg.js');
+  const panel = { hidden: true };
+  const img = fakeImg(panel);
+  showStream(img, 'http://r2:8081/stream?topic=/cameras/cam1/faces/image', 10);
+  assert.equal(img.src, '');                    // the camera is not read for a tab nobody sees
+  panel.hidden = false;
+  syncStreams();
+  assert.equal(img.src, 'http://r2:8081/stream?topic=/cameras/cam1/faces/image');
+});
+
+test('hiding the panel closes its stream, showing it again opens it', async () => {
+  const { showStream, syncStreams } = await import('../www/mjpeg.js');
+  const panel = { hidden: false };
+  const img = fakeImg(panel);
+  showStream(img, 'http://r2:8081/stream?topic=/x', 10);
+  assert.equal(img.src, 'http://r2:8081/stream?topic=/x');
+  panel.hidden = true;
+  syncStreams();
+  assert.equal(img.src, '');
+  assert.equal(img.dataset.stream, 'http://r2:8081/stream?topic=/x');   // kept, to open it again
+  panel.hidden = false;
+  syncStreams();
+  assert.equal(img.src, 'http://r2:8081/stream?topic=/x');
+});
+
+test('setup.js syncs the streams when it changes tab', async () => {
+  const { readFileSync } = await import('node:fs');
+  const t = readFileSync(new URL('../www/setup.js', import.meta.url), 'utf8');
+  const body = t.slice(t.indexOf('function showTab('), t.indexOf('\n}\n', t.indexOf('function showTab(')));
+  assert.ok(body.includes('syncStreams()'), 'showTab must call syncStreams() after hiding/showing the panels');
+});
