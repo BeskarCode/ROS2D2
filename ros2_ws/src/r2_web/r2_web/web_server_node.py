@@ -113,7 +113,8 @@ from r2_web.http_body import MAX_BODY, BadBody, body_length, origin_ok, own_name
 from r2_web.http_cache import GzipCache, cache_control, etag, wants_gzip
 from r2_web.ws_probe import probe, probe_foxglove
 from r2_web.bridge_api import bridge_payload, node_names
-from r2_web.rosbridge_allow import LATCH_PREFIX, LATCHED
+from r2_web.rosbridge_allow import EXTENSIONS, LATCH_PREFIX, LATCHED, foxglove_parameters
+from r2_web.ws_filter import PublishFilter
 from r2_web.ws_relay import PATH as RELAY_PATH, relay, upgrade_ok, upstream_request
 from r2_web.heartbeat import heartbeat_json
 from r2_web import wifi_api
@@ -123,6 +124,16 @@ from r2_web.system_api import addresses, system_payload
 from r2_web.firmware_api import FirmwareJob, autonomous_active
 from r2_web.pico_board_api import pico_board_payload, save_pico_board
 from r2_pico_bridge.board_settings import USER_CONFIG as BOARD_USER_CONFIG
+
+def _enabled_extensions():
+    """The allow list's extensions this Pi has (as web.launch.py works them out)."""
+    try:
+        from r2_sensors.hardware import capabilities, detect_profile
+    except ImportError:
+        return []
+    caps = capabilities(detect_profile())
+    return [k for k in EXTENSIONS if caps.get(k)]
+
 
 STARTED = time.time()   # tells the setup page a restart has really happened
 
@@ -164,6 +175,7 @@ class Handler(SimpleHTTPRequestHandler):
     ws_port = 9090          # rosbridge or foxglove_bridge, inside the Pi: GET /rosbridge relays to it
     bridge = "rosbridge"    # which one (web_bridge:= of the launch): GET /api/bridge
     nodes = staticmethod(lambda: {"nodes": []})
+    publish_allowed = ()    # with foxglove_bridge: the topics a page may publish (the relay checks them)
     default_config = ""
     sensors_default = ""
     nav_default = ""
@@ -296,9 +308,17 @@ class Handler(SimpleHTTPRequestHandler):
             except (BlockingIOError, OSError):
                 extra = b""
             self.connection.settimeout(None)         # the 30 s timeout would cut a quiet socket
+            # foxglove_bridge 3.6.0 does not apply its own list of what a page may publish: checked here
+            check = PublishFilter(Handler.publish_allowed) if Handler.bridge == "foxglove" else None
             if extra:
-                up.sendall(self.rfile.read(len(extra)))
-            relay(self.connection, up)
+                first = self.rfile.read(len(extra))
+                if check is not None:
+                    first = check.feed(first)
+                    if first is None:
+                        return
+                if first:
+                    up.sendall(first)
+            relay(self.connection, up, client_filter=check)
         except OSError:
             pass
         finally:
@@ -559,6 +579,7 @@ class WebServerNode(Node):
         self.declare_parameter("bridge", "rosbridge")
         self.bridge = bridge_payload(self.get_parameter("bridge").value)["bridge"]
         Handler.bridge = self.bridge
+        Handler.publish_allowed = foxglove_parameters(_enabled_extensions())["client_topic_whitelist"]
         Handler.nodes = staticmethod(lambda: node_names(self.get_node_names_and_namespaces()))
         if self.bridge == "foxglove":
             self._latch_copies()
