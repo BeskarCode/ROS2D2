@@ -8,6 +8,7 @@
 #   R2D2_ARGS="mega:=false lidar:=sim"     (a pretend lidar until the RPLIDAR C1 is plugged in)
 #   R2D2_ARGS="sim:=true"                  (the whole droid simulated: test navigation safely)
 #   R2D2_ARGS="imu_impl:=python"           (the IMU node in Python instead of C++)
+#   R2D2_ARGS="web_bridge:=foxglove"       (the console through foxglove_bridge, C++, instead of rosbridge)
 # The hardware profile (r2_sensors/hardware.py: pi4, pi5_8gb or sim) is found from the board; to
 # force one, also in /etc/default/r2d2:
 #   R2_HW_PROFILE=pi4

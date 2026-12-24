@@ -86,6 +86,30 @@ def launch_arguments(enabled=()):
     }
 
 
+def glob_to_regex(pattern):
+    """rosbridge's glob (`*` = one name part) as one of foxglove_bridge's regexes, whole name only."""
+    return "^" + "[^/]+".join(re.escape(part) for part in pattern.split("*")) + "$"
+
+
+def foxglove_parameters(enabled=()):
+    """foxglove_bridge's parameters for web_bridge:=foxglove: the same allow list as rosbridge's,
+    the latched topics through web_console (LATCH_PREFIX), no rosapi (web_console answers
+    /api/nodes), no parameters and nothing of Foxglove's own (cloud, assets, graph), inside the Pi only."""
+    a = allowed(enabled)
+    publish = [LATCH_PREFIX + t if t in LATCHED else t for t in a["publish"]]
+    rx = lambda names: sorted({glob_to_regex(n) for n in names})
+    return {
+        "topic_whitelist": rx(a["subscribe"]),
+        "client_topic_whitelist": rx(publish),
+        "service_whitelist": rx(s for s in a["services"] if s != "/rosapi/nodes"),
+        "param_whitelist": ["(?!)"],          # matches nothing (an empty list does not pass as a string array)
+        "capabilities": ["clientPublish", "services"],
+        "address": "127.0.0.1",
+        "sysinfo": False,
+        "include_hidden": False,
+    }
+
+
 def node_parameters(enabled=()):
     """(rosbridge_websocket, rosapi): rosapi does not declare actions_glob."""
     ws = launch_arguments(enabled)
