@@ -672,7 +672,7 @@ class _Log:
         self.lines = []
 
     def info(self, m): self.lines.append(m)
-    warn = error = info
+    warning = warn = error = info
 
 
 def _fake_node(now=0.0, ready=True):
