@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>r2_imu_bno085_cpp</name>
+  <version>0.1.0</version>
+  <description>The BNO085 IMU node in C++: the same as r2_imu_bno085 (topics, services, parameters, settings file), with less CPU</description>
+  <maintainer email="BeskarCode@users.noreply.github.com">NandoMadrid</maintainer>
+  <url type="website">https://www.astromechspain.com</url>
+  <author>NandoMadrid</author>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>tf2_msgs</depend>
+  <depend>rcl_interfaces</depend>
+  <depend>yaml_cpp_vendor</depend>
+  <depend>ament_index_cpp</depend>
+
+  <exec_depend>r2_imu_bno085</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
