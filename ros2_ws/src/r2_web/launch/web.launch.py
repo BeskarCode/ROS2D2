@@ -4,7 +4,7 @@ server's same-origin relay, ws://<pi>:8080/rosbridge), the page server (http :80
 (http :8081), which sends the cameras' JPEG pictures to the browser as MJPEG without
 re-encoding them: far lighter than passing them through rosbridge.
 
-web_bridge:=rosbridge (default) or foxglove picks the bridge: foxglove_bridge is C++ and passes the
+web_bridge:=foxglove (default) or rosbridge picks the bridge: foxglove_bridge is C++ and passes the
 messages on as CDR without turning them into JSON (Live: ~9 % of a Pi 4 core instead of ~40 %); the
 pages speak either (www/rosbridge.js asks GET /api/bridge). Only one runs, on the same port.
 
@@ -73,7 +73,7 @@ def generate_launch_description():
         DeclareLaunchArgument("http_port", default_value="8080"),
         DeclareLaunchArgument("ws_port", default_value="9090"),
         DeclareLaunchArgument("video_port", default_value="8081"),
-        DeclareLaunchArgument("web_bridge", default_value="rosbridge", choices=["foxglove", "rosbridge"],
+        DeclareLaunchArgument("web_bridge", default_value="foxglove", choices=["foxglove", "rosbridge"],
                               description="the pages' bridge to ROS: foxglove_bridge (C++) or rosbridge"),
         OpaqueFunction(function=_bridge),
         Node(

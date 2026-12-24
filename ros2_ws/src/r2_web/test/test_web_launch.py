@@ -62,7 +62,7 @@ def test_extensions_reach_foxglove_too():
 
 def test_web_bridge_arg():
     web = (SRC / "r2_web/launch/web.launch.py").read_text(encoding="utf-8")
-    decl = 'DeclareLaunchArgument("web_bridge", default_value="rosbridge", choices=["foxglove", "rosbridge"]'
+    decl = 'DeclareLaunchArgument("web_bridge", default_value="foxglove", choices=["foxglove", "rosbridge"]'
     assert decl in web
     assert 'package="foxglove_bridge"' in web and "foxglove_parameters(" in web
     assert '"bridge": LaunchConfiguration("web_bridge")' in web
@@ -70,4 +70,4 @@ def test_web_bridge_arg():
     assert decl in bringup
     assert '"web_bridge": LaunchConfiguration("web_bridge")' in bringup
     service = (SRC.parent.parent / "setup/r2d2.service").read_text(encoding="utf-8")
-    assert 'R2D2_ARGS="web_bridge:=foxglove"' in service
+    assert 'R2D2_ARGS="web_bridge:=rosbridge"' in service
