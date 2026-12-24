@@ -8,6 +8,9 @@ const NONE = '—';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n) => String(n).padStart(2, '0');
 const ok = (x) => x != null && Number.isFinite(x);
+// min/max by a loop: Math.min(...v) overflows the stack past ~100 000 values (an hour of every sensor)
+const lo = (v) => v.reduce((a, b) => (b < a ? b : a), Infinity);
+const hi = (v) => v.reduce((a, b) => (b > a ? b : a), -Infinity);
 
 /** The graphs' two colours (asked / measured), from palette.js. */
 export const SERIES_COLOURS = { ...RUN_SERIES };
@@ -67,8 +70,8 @@ export function runRow(run) {
     The axis takes in 0 (a speed or a distance reads from 0); nothing at all gives 0..1. */
 export function scale(values, height) {
   const vs = values.filter(ok);
-  let min = vs.length ? Math.min(0, ...vs) : 0;
-  let max = vs.length ? Math.max(0, ...vs) : 1;
+  let min = vs.length ? Math.min(0, lo(vs)) : 0;
+  let max = vs.length ? Math.max(0, hi(vs)) : 1;
   if (max === min) max = min + 1;
   return { min, max, y: (v) => height - ((v - min) / (max - min)) * height };
 }
@@ -114,4 +117,91 @@ export function nearestRange(ranges, n) {
     out.push(vs.length ? Math.min(...vs) : null);
   }
   return out;
+}
+
+/** The navigator's states that mean R2 is not driving (as run_summary.py's STOP_STATES). */
+export const STOP_STATES = ['waiting', 'stuck', 'gave up', 'sensor lost', 'no data', 'stop', 'localization lost'];
+
+/** The decision strip: runs of the same nav state as sample index ranges (no state -> no segment). */
+export function decisionSegments(ts, navState) {
+  const out = [];
+  const st = navState || [];
+  for (let i = 0; i < Math.min(ts.length, st.length); i++) {
+    const s = st[i];
+    const last = out[out.length - 1];
+    if (s && last && last.state === s && last.i1 === i - 1) last.i1 = i;
+    else if (s) out.push({ i0: i, i1: i, state: s, stop: STOP_STATES.includes(s) });
+  }
+  return out;
+}
+
+/** The navigator's decision in force at t: the last nav/stop event at or before it, or null. */
+export function decisionAt(events, t) {
+  let best = null;
+  for (const e of events || []) if ((e.kind === 'nav' || e.kind === 'stop') && e.t <= t + 1e-9) best = e;
+  return best;
+}
+
+/** The decision panel's table: every distance sensor (and the lidar when the decision lists it).
+ *  raw from the series at i; filtered and limit (where that sensor stops R2: /nav/state's stops,
+ *  0 = never) from the decision; limits = the sensor whose reading (filtered, else raw) is under its
+ *  stop distance, the deepest under it when several; inside = raw inside the safety radius.
+ *  floors: the sensors that look down at the floor (never "inside"; they also stop R2 when they read
+ *  more than FLOOR_FAR_X times their stop distance: no floor). Lidar first, then by name. */
+export const FLOOR_FAR_X = 1.75;     // a floor sensor also stops R2 above this times its stop distance (nav_core FLOOR_FAR / FLOOR_NEAR)
+
+export function sensorRows(decision, ranges, i, radius, floors = new Set()) {
+  const stops = decision?.stops || {}, filtered = decision?.filtered || {};
+  const names = Object.keys(ranges || {});
+  if ('lidar' in stops && !names.includes('lidar')) names.push('lidar');
+  names.sort((a, b) => (a === 'lidar' ? -1 : b === 'lidar' ? 1 : a.localeCompare(b)));
+  const num = (v) => (ok(v) ? v : null);
+  const rows = names.map((name) => {
+    const raw = num(ranges?.[name]?.[i]);
+    const floor = floors.has(name);
+    return { name, raw, filtered: num(filtered[name]), limit: num(stops[name]), limits: false, floor,
+      inside: !floor && raw != null && ok(radius) && raw < radius };
+  });
+  const reading = (r) => r.filtered ?? r.raw;
+  const under = rows.filter((r) => r.limit > 0 && reading(r) != null
+    && (reading(r) < r.limit || (r.floor && reading(r) > r.limit * FLOOR_FAR_X)));
+  if (under.length) under.reduce((a, b) => (reading(b) - b.limit < reading(a) - a.limit ? b : a)).limits = true;
+  return rows;
+}
+
+/** The lidar sample nearest t, as points in R2's frame (x ahead, y left), or null without a scan. */
+export function scanAt(scan, t) {
+  if (!scan?.t?.length) return null;
+  const i = indexAt(scan.t, t);
+  const a0 = scan.angle_min[i], step = scan.angle_step[i];
+  const points = [];
+  (scan.ranges[i] || []).forEach((r, k) => {
+    if (!ok(r) || r <= 0) return;
+    const a = a0 + k * step;
+    points.push([r * Math.cos(a), r * Math.sin(a)]);
+  });
+  return { i, points };
+}
+
+/** R2-frame points -> the odometry frame at pose (x, y, yaw). */
+export function toWorld(points, x, y, yaw) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return points.map(([px, py]) => [x + c * px - s * py, y + s * px + c * py]);
+}
+
+/** The play button's clock: from t0 at `speed` times real time, stopping at t1. */
+export function playClock(t0, t1, speed) {
+  let startMs = 0;
+  const at = (nowMs) => Math.min(t1, t0 + ((nowMs - startMs) / 1000) * speed);
+  return { start(nowMs) { startMs = nowMs; }, at, done: (nowMs) => at(nowMs) >= t1 };
+}
+
+/** The top view's square box (m) round R2's path: at least minM a side, 10 % margin; null without a path. */
+export function fitBox(xs, ys, minM = 3) {
+  const px = [], py = [];
+  for (let i = 0; i < Math.min(xs.length, ys.length); i++) if (ok(xs[i]) && ok(ys[i])) { px.push(xs[i]); py.push(ys[i]); }
+  if (!px.length) return null;
+  const [x0, x1, y0, y1] = [lo(px), hi(px), lo(py), hi(py)];
+  const size = Math.max(minM, Math.max(x1 - x0, y1 - y0) * 1.2);
+  return { x0: (x0 + x1) / 2 - size / 2, y0: (y0 + y1) / 2 - size / 2, size };
 }

@@ -371,3 +371,32 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .runevents li[data-kind="stop"] i { color: var(--amber); }
 .runevents li[data-kind="end"] i { color: var(--red); }
 .runevents li.near { background: var(--line); }
+.runtools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+.runtools .muted { font-size: var(--fs-s); }
+.runview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 8px; }
+@media (max-width: 900px) { .runview { grid-template-columns: 1fr; } }
+.rundecision { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: var(--fs-s); grid-column: -2; }
+.rundecision h4 { margin: 0 0 4px; }
+.rundecision p { margin: 2px 0; }
+.runsensors { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.runsensors th, .runsensors td { text-align: right; padding: 1px 6px; border-bottom: 1px solid var(--line); }
+.runsensors th:first-child, .runsensors td:first-child { text-align: left; }
+.runsensors tr.lim { font-weight: 700; }
+.runsensors tr.in td { color: var(--red); }
+.runstrip { display: flex; gap: 2px; margin-bottom: 6px; }
+.runseg { flex: 1 1 0; min-width: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 2px 4px; font-size: var(--fs-s);
+  background: var(--line); border: 1px solid var(--line2); border-radius: 4px; color: var(--text); text-transform: capitalize; }
+.runseg.stop { background: var(--led-off); border-color: var(--red); color: var(--red); }
+.runtoggle { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.runtoggle[aria-pressed="false"] { opacity: 0.4; text-decoration: line-through; }
+.runradius { stroke: var(--red); stroke-width: 1; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.runtop { margin: 0; background: var(--canvas); border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+.runtop.empty { display: flex; align-items: center; justify-content: center; min-height: 120px; background: var(--panel); }
+.runtop figcaption { font-size: var(--fs-s); margin-top: 2px; }
+.runtopsvg { display: block; width: 100%; aspect-ratio: 1; max-height: 340px; }
+.runtopgrid { stroke: var(--line); stroke-width: 1; fill: none; vector-effect: non-scaling-stroke; }
+.runtoppath { stroke: var(--muted); stroke-width: 1.5; fill: none; opacity: 0.6; vector-effect: non-scaling-stroke; }
+.runtoplidar { stroke: var(--s-lidar); stroke-width: 0.05; stroke-linecap: round; fill: none; }
+.runtopbody { fill: var(--line2); stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.runtopheading { stroke: var(--yellow); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.runtopsafe { fill: none; stroke: var(--red); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }

@@ -791,17 +791,35 @@ anduvo, cuánto ocupa y **por qué terminó** (cogiste el mando, se apagó con e
 Mega, empezó otro modo, o el motivo de la propia navegación). *sim* marca una ejecución en el
 simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved — Setup → Runs**.
 
-![Setup → Runs: un Avanzar de un minuto, con el cursor sobre las gráficas](media/manual/runs.png)
+![Setup → Runs: un Avanzar con el cursor fijo en 9,2 s: R2 visto desde arriba con el lidar, lo que decidió el navegador y lo que medía cada sensor](media/manual/runs.png)
 
-Elige una para abrirla. Cuatro gráficas comparten el mismo eje de tiempo: **Speed** (lo que pidió la
-navegación, azul, y lo que midió el lidar, naranja), **Turn** (lo pedido y lo que midió la IMU),
-**Motor units** (avance y giro que se mandan a los pies) y **Distance ahead** (el punto más cercano del
-lidar en ±30° y el sensor de distancia más cercano). Un hueco en una línea es un momento sin medida
-(por ejemplo, sin la odometría del lidar), no un cero. Al pasar el ratón por encima, una línea cruza
-las cuatro en el mismo instante, un recuadro da todos los valores de ese momento (cada sensor por su
-nombre) y se iluminan los eventos cercanos en **What happened**, debajo: los estados de la navegación y
-sus motivos, sus paradas, los avisos de los lazos, lo que se mandó al Mega y sus líneas AUTO y ERR, y
-el final. Un clic en un evento pone la línea en él.
+Elige una para abrirla. Todo sigue a **un solo cursor**: pasa el ratón por las gráficas para mirar,
+haz clic para fijar un momento, **←** / **→** avanzan una muestra y **Play** (1x o 2x) reproduce la
+ejecución a velocidad real.
+
+- **Desde arriba** (izquierda): el camino entero de R2 en tenue, R2 en el instante del cursor
+  (amarillo: hacia dónde mira; rojo discontinuo: el círculo de seguridad) y los puntos del lidar del
+  barrido más cercano a ese momento (el resumen guarda uno por segundo). Las ejecuciones grabadas antes
+  de esta vista lo dicen.
+- **La decisión** (derecha): el tiempo y el estado del navegador, su motivo en palabras, la velocidad
+  y el giro que eligió frente a lo que hizo R2, y una tabla con cada sensor de distancia: **Raw** (lo
+  que leyó), **Filtered** (lo que creyó el navegador) y **Stops at** (dónde para a R2 ese sensor;
+  *never* para el lidar, que lo para con el círculo de seguridad; en un sensor de suelo, por debajo es
+  algo bajo y por encima falta suelo). En **negrita**: el sensor que está por debajo de su distancia de
+  parada, el que paró a R2. En **rojo**: un sensor que lee dentro del círculo de seguridad (los de suelo
+  nunca). Las ejecuciones antiguas no tienen ni lectura filtrada ni distancia de parada.
+- **La franja** encima de las gráficas: cada decisión del navegador como un tramo, las paradas en
+  rojo; al pasar el ratón da su motivo, y un clic pone el cursor en su inicio: lo que leían los sensores
+  justo antes de decidir.
+- **Las gráficas** comparten el eje de tiempo: **Speed** (lo que pidió la navegación, azul, y lo que
+  midió el lidar, naranja), **Turn** (lo pedido y lo que midió la IMU), **Motor units** (avance y giro
+  que se mandan a los pies), **Distance ahead** (el punto más cercano del lidar en ±30° y el sensor de
+  distancia más cercano) y **Sensors (raw)**, una curva por sensor con el radio de seguridad
+  discontinuo; un clic en el nombre de un sensor oculta o muestra su curva. Un hueco en una línea es un
+  momento sin medida (por ejemplo, sin la odometría del lidar), no un cero.
+- **What happened**, debajo: los estados de la navegación y sus motivos, sus paradas, los avisos de los
+  lazos, lo que se mandó al Mega y sus líneas AUTO y ERR, y el final. Se iluminan los eventos cercanos
+  al cursor; un clic en uno pone el cursor en él.
 
 - **Download bag** descarga la grabación entera (`.mcap`): se reproduce en un PC con
   `tools/replay_run.py` ([cómo](tools/README_replay.md#repetir-una-ejecución-en-el-pc)), o se abre en [Lichtblick](https://github.com/lichtblick-suite/lichtblick) (gratis, sin cuenta): [cómo, y cómo ayuda a afinar la navegación](tools/lichtblick/README_es.md).

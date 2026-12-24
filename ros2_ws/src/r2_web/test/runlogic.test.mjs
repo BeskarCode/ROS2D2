@@ -1,7 +1,8 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runRow, endText, scale, polyline, indexAt, eventsNear, SERIES_COLOURS } from '../www/runlogic.js';
+import { runRow, endText, scale, polyline, indexAt, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt,
+  sensorRows, scanAt, toWorld, playClock, fitBox } from '../www/runlogic.js';
 
 const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
   duration_s: 125, end_reason: 'stick', distance_m: 1.234, sim: true, keep: true, bytes: 3_500_000, ready: true };
@@ -123,4 +124,121 @@ test('the Runs tab reads api.js answers as { ok, data, error } (they never throw
 
 test('the Runs tooltip never shows "null" (replaceChildren turns a null into that text)', () => {
   assert.doesNotMatch(src('runs.js'), /: null\)/);
+});
+
+test('decision segments merge equal states and mark stops', () => {
+  assert.deepEqual(decisionSegments([0, 0.2, 0.4, 0.6], ['forward', 'forward', 'waiting', null]),
+    [{ i0: 0, i1: 1, state: 'forward', stop: false }, { i0: 2, i1: 2, state: 'waiting', stop: true }]);
+  assert.deepEqual(decisionSegments([], undefined), []);
+  assert.ok(STOP_STATES.includes('stuck'));
+});
+
+test('the decision in force is the last one before t', () => {
+  const ev = [{ t: 0, kind: 'nav' }, { t: 1, kind: 'tx' }, { t: 2, kind: 'stop' }];
+  assert.equal(decisionAt(ev, 1.5).t, 0);
+  assert.equal(decisionAt(ev, 2).kind, 'stop');
+  assert.equal(decisionAt([], 1), null);
+});
+
+test('sensor rows: raw from the series, filtered and stop distance from the decision, the one under its stop marked', () => {
+  const d = { stops: { lidar: 0.0, sonar_front: 0.45, tof_left: 0.25 }, filtered: { sonar_front: 0.40, tof_left: 0.6 } };
+  const rows = sensorRows(d, { sonar_front: [0.25], tof_left: [null] }, 0, 0.55);
+  assert.deepEqual(rows.map((r) => r.name), ['lidar', 'sonar_front', 'tof_left']);
+  assert.equal(rows[1].limits, true);
+  assert.equal(rows[0].limits, false);          // 0 = the lidar never stops R2 this way
+  assert.equal(rows[2].limits, false);          // 0.6 is past its 0.25
+  assert.equal(rows[1].limit, 0.45);
+  assert.equal(rows[1].inside, true);
+  assert.equal(sensorRows(null, { a: [1] }, 0, null)[0].inside, false);
+});
+
+test('sensor rows: with no filtered value the raw reading decides, and of two under their stop the nearer one', () => {
+  const d = { stops: { a: 0.5, b: 0.5 } };
+  const rows = sensorRows(d, { a: [0.45], b: [0.2] }, 0, null);
+  assert.deepEqual(rows.map((r) => r.limits), [false, true]);
+});
+
+test('sensor rows of an old summary (no snapshot, no radius) never throw', () => {
+  const rows = sensorRows({ t: 0, kind: 'nav' }, { sonar_front: [0.3] }, 0, null);
+  assert.deepEqual(rows, [{ name: 'sonar_front', raw: 0.3, filtered: null, limit: null, limits: false, floor: false, inside: false }]);
+  assert.deepEqual(sensorRows(null, undefined, 0, 0.5), []);
+});
+
+test('scanAt picks the nearest sample and skips nulls', () => {
+  const sc = { t: [0, 1], angle_min: [0, 0], angle_step: [Math.PI / 2, Math.PI / 2], ranges: [[1, null, 2, null], [3, 3, 3, 3]] };
+  const s = scanAt(sc, 0.4);
+  assert.equal(s.i, 0);
+  assert.equal(s.points.length, 2);
+  assert.ok(Math.abs(s.points[1][0] + 2) < 1e-9);
+  assert.equal(scanAt(sc, 0.9).i, 1);
+  assert.equal(scanAt(undefined, 1), null);
+});
+
+test('toWorld turns and moves R2-frame points to the pose', () => {
+  const [p] = toWorld([[1, 0]], 2, 3, Math.PI / 2);
+  assert.ok(Math.abs(p[0] - 2) < 1e-9 && Math.abs(p[1] - 4) < 1e-9);
+});
+
+test('play clock advances at its speed and stops at the end', () => {
+  const c = playClock(2, 4, 2);
+  c.start(1000);
+  assert.equal(c.at(1500), 3);
+  assert.equal(c.at(9000), 4);
+  assert.equal(c.done(1500), false);
+  assert.equal(c.done(9000), true);
+});
+
+test('Runs draws the decision strip, the decision panel and one curve per sensor', () => {
+  const js = src('runs.js');
+  for (const s of ['decisionSegments(', 'decisionAt(', 'sensorRows(', 'runstrip', 'rundecision', 'Sensors (raw)',
+    "getJson('api/nav')", 'ArrowRight', 'playClock(', 'onCursor']) assert.ok(js.includes(s), s);
+});
+
+test('a summary without the new keys still draws (no scan, no why, no snapshot)', () => {
+  assert.ok(src('runs.js').includes('recorded before the decisions were kept'));
+});
+
+test('the safety radius is only drawn when the nav settings were read', () => {
+  assert.match(src('runs.js'), /radius != null/);
+});
+
+test('the top view box fits the path and is at least 3 m', () => {
+  const b = fitBox([0, 1], [0, 0.5]);
+  assert.ok(b.size >= 3 && b.x0 <= 0 && b.x0 + b.size >= 1 && b.y0 <= 0 && b.y0 + b.size >= 0.5);
+  assert.ok(fitBox([0, 10], [0, 0]).size >= 10);
+  assert.ok(fitBox([0, null, 2], [0, null, 0]).size >= 3);
+  assert.equal(fitBox([], []), null);
+  assert.equal(fitBox([null], [null]), null);
+});
+
+test('Runs shows the top view, or says it was recorded before it', () => {
+  const js = src('runs.js'), top = src('runtop.js');
+  assert.ok(js.includes('makeTopView(') && top.includes('recorded before the top view'));
+  assert.match(top, /export function makeTopView\(series, scan, radius\)/);
+});
+
+test('a floor sensor is never "inside" and stops R2 below its stop distance or far above it (no floor)', () => {
+  const d = { stops: { tof_floor: 0.32, tof_table: 0.42 } };
+  const floors = new Set(['tof_floor', 'tof_table']);
+  let rows = sensorRows(d, { tof_floor: [0.39], tof_table: [0.5] }, 0, 0.55, floors);
+  assert.deepEqual(rows.map((r) => [r.floor, r.inside, r.limits]), [[true, false, false], [true, false, false]]);
+  rows = sensorRows(d, { tof_floor: [0.6], tof_table: [0.5] }, 0, 0.55, floors);     // 0.6 > 0.32 * 1.75: a step down
+  assert.equal(rows[0].limits, true);
+  assert.equal(sensorRows(d, { tof_floor: [0.39] }, 0, 0.55)[0].floor, false);       // without the set: a plain sensor
+});
+
+test('Runs reads which sensors look at the floor', () => {
+  assert.ok(src('runs.js').includes("getJson('api/sensors')"));
+});
+
+test('scale takes the values of an hour-long run with every sensor (162 000) without overflowing', () => {
+  const vs = Array.from({ length: 162_000 }, (_, i) => (i % 500) / 100);
+  const sc = scale(vs, 90);
+  assert.equal(sc.min, 0);
+  assert.equal(sc.max, 4.99);
+});
+
+test('fitBox takes an hour-long path (18 000 poses)', () => {
+  const xs = Array.from({ length: 200_000 }, (_, i) => i / 1000);
+  assert.ok(fitBox(xs, xs.map(() => 0)).size >= 200);
 });
