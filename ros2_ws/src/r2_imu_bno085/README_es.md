@@ -14,6 +14,10 @@ Datos del modo UART-RVC sacados de la hoja de datos de CEVA (BNO08X, 1000-3927 v
 el chip** y en este modo no se usa la brújula (no se calibra el magnetómetro), lo que nos viene
 bien: dentro de R2 los motores y las baterías la engañarían.
 
+El droide corre el mismo nodo escrito en C++, [`r2_imu_bno085_cpp`](../r2_imu_bno085_cpp) (2 % de CPU
+en la Pi 4 en vez de 10 %); `imu_impl:=python` arranca este. Este código de Python sigue siendo la
+referencia: el de C++ se comprueba contra él.
+
 ## Conexión
 
 | BNO085 (Adafruit 4754) | Raspberry Pi 4 |

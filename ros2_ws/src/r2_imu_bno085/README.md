@@ -14,6 +14,10 @@ UART-RVC facts from CEVA's datasheet (BNO08X, 1000-3927 v1.17, section 1.2.5): 1
 use the compass (the magnetometer is not calibrated), which suits us: inside R2 the motors and
 batteries would fool it.
 
+The droid runs the same node written in C++, [`r2_imu_bno085_cpp`](../r2_imu_bno085_cpp) (2 % CPU on
+the Pi 4 instead of 10 %); `imu_impl:=python` runs this one. This Python code stays the reference:
+the C++ one is checked against it.
+
 ## Wiring
 
 | BNO085 (Adafruit 4754) | Raspberry Pi 4 |
