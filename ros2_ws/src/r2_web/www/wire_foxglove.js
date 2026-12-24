@@ -58,7 +58,11 @@ export function makeFoxgloveWire({ send, sendBinary, deliver, resolve, nodes, la
     if (j.op === 'advertise') {
       for (const ch of j.channels) {
         const old = channels.get(ch.topic);
-        if (old) byChannel.delete(old.id);
+        if (old && old.id !== ch.id) {                // a new channel for the topic: the old one is gone
+          byChannel.delete(old.id);
+          const sub = subOf.get(ch.topic);
+          if (sub !== undefined) { subOf.delete(ch.topic); topicOfSub.delete(sub); }
+        }
         channels.set(ch.topic, ch);
         byChannel.set(ch.id, ch.topic);
         if (want.has(ch.topic)) startSub(ch.topic);

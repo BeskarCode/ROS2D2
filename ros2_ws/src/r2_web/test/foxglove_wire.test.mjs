@@ -246,3 +246,16 @@ test('after a reconnect the channels are learned again and the subscriptions sen
   w2.message(s.id, STRING);
   assert.equal(got.length, 1);
 });
+
+test('a channel advertised again with a new id, without an unadvertise, is followed on its new id', () => {
+  const w = fox();
+  const got = [];
+  rb.subscribe('/come/state', 'std_msgs/msg/String', (m) => got.push(m.data));
+  w.advertise(60, '/come/state', STRING);
+  assert.equal(w.subscribed(60).length, 1);
+  w.advertise(61, '/come/state', STRING);
+  const s = w.subscribed(61);
+  assert.equal(s.length, 1);
+  w.message(s[0].id, STRING);
+  assert.equal(got.length, 1);
+});

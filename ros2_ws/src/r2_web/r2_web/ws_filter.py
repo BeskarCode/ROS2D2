@@ -13,6 +13,13 @@ import struct
 MAX_FRAME = 1 << 20       # a page's message: a command, a JSON setting; nothing near a megabyte
 
 
+def _no_repeats(pairs):
+    keys = [k for k, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ValueError("repeated key")
+    return dict(pairs)
+
+
 class PublishFilter:
     def __init__(self, allowed_regexes, max_frame=MAX_FRAME):
         self.allowed = [re.compile(r) for r in allowed_regexes]
@@ -69,8 +76,8 @@ class PublishFilter:
         mask = raw[at:at + 4] if raw[1] & 0x80 else b"\x00\x00\x00\x00"
         body = bytes(c ^ mask[i % 4] for i, c in enumerate(raw[at + 4 if raw[1] & 0x80 else at:]))
         try:
-            msg = json.loads(body.decode("utf-8"))
-        except ValueError:
+            msg = json.loads(body.decode("utf-8"), object_pairs_hook=_no_repeats)
+        except ValueError:            # also a repeated key: Python and the bridge might read it differently
             return False
         if not isinstance(msg, dict):
             return False

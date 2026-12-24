@@ -90,3 +90,11 @@ def test_the_relay_cuts_a_page_that_advertises_outside_the_list():
     page.sendall(advertise("/r2/mode"))
     assert bridge.recv(4096) == b""                         # closed, and the advertise never got there
     assert page.recv(4096) == b""                           # the page's side closed too
+
+
+def test_a_repeated_key_closes():
+    # Python keeps the last "op", the bridge (Rust) may read the first or fail: never let them disagree
+    sneaky = '{"op": "advertise", "channels": [{"id": 1, "topic": "/r2/mode", "encoding": "json", "schemaName": "x"}], "op": "subscribe"}'
+    assert PublishFilter(ALLOWED).feed(frame(sneaky)) is None
+    nested = '{"op": "advertise", "channels": [{"id": 1, "topic": "/pad/foot", "topic": "/r2/mode"}]}'
+    assert PublishFilter(ALLOWED).feed(frame(nested)) is None
