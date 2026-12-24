@@ -1,7 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runRow, endText, scale, polyline, indexAt, sampleFrom, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt,
+import { runRow, endText, scale, polyline, indexAt, sampleFrom, limitsText, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt,
   sensorRows, scanAt, toWorld, playClock, fitBox } from '../www/runlogic.js';
 
 const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
@@ -278,4 +278,14 @@ test('a run with many stops does not make the page wider than the screen', () =>
   const rules = [...src('console.css').matchAll(/\.runcols \{[^}]*grid-template-columns: ([^;]*);/g)].map((m) => m[1]);
   assert.equal(rules.length, 2);
   for (const r of rules) assert.match(r, /minmax\(0, 1fr\)$/);      // a bare 1fr grows to its widest content
+});
+
+test('the limits line says how many runs count and how much they take', () => {
+  assert.equal(limitsText({ runs: 12, bytes: 300_000_000, kept: 2 }), '12 runs, 300 MB now, and 2 kept');
+  assert.equal(limitsText({ runs: 1, bytes: 1_500_000_000, kept: 0 }), '1 run, 1.5 GB now');
+});
+
+test('Runs asks before lowering the limits removes anything', () => {
+  const s = src('runs.js');
+  assert.ok(s.includes("postJson('api/runs/limits'") && s.includes('would_remove') && s.includes('CONFIRM.trimRuns('));
 });

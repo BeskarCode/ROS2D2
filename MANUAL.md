@@ -811,8 +811,10 @@ click to pin a moment, **←** / **→** step one sample, and **Play** (1x or 2x
 - **Delete** removes it from the Pi (it asks first; it cannot be undone). The run being recorded
   cannot be deleted.
 
-The Pi keeps the newest 50 runs and at most 5 GB of them (kept runs do not count and are never
-removed); older ones go by themselves. With less than 2 GB free on the card nothing is recorded.
+**Keep the newest … runs, at most … GB** (over the list): how many the Pi keeps, 50 runs and 5 GB at
+first; whichever is reached first counts. After each run the older ones go by themselves; kept runs do not
+count and are never removed. Beside it, what they take now. If a lower limit means deleting runs, **Save**
+first says how many and from when, and does nothing if you cancel. With less than 2 GB free on the card nothing is recorded.
 
 ### Setup → Advanced
 

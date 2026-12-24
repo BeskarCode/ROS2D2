@@ -850,8 +850,10 @@ ejecución a velocidad real.
 - **Delete** la borra de la Pi (pregunta antes; no se puede deshacer). La que se está grabando no se
   puede borrar.
 
-La Pi guarda las 50 ejecuciones más nuevas y como mucho 5 GB (las guardadas con Keep no cuentan y
-nunca se borran); las más viejas se van solas. Con menos de 2 GB libres en la tarjeta no se graba.
+**Keep the newest … runs, at most … GB** (encima de la lista): cuántas guarda la Pi, al principio 50
+ejecuciones y 5 GB; manda el límite que se alcance antes. Después de cada ejecución, las más viejas se van
+solas; las guardadas con Keep no cuentan y nunca se borran. Al lado, lo que ocupan ahora. Si un límite más
+bajo supone borrar ejecuciones, **Save** dice antes cuántas y de cuándo, y no hace nada si cancelas. Con menos de 2 GB libres en la tarjeta no se graba.
 
 ### Setup → Advanced
 

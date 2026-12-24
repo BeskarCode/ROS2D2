@@ -9,7 +9,7 @@ import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { formatCm, formatCmPerS } from './units.js';
-import { SERIES_COLOURS, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, sampleFrom, nearestRange, playClock, polyline,
+import { SERIES_COLOURS, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
   runRow, scale, sensorRows, FLOOR_FAR_X } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
 import { isFloor } from './sensormath.js';
@@ -39,7 +39,15 @@ export function createRunsTab() {
   const root = $('runs');
   const list = el('div', { class: 'runlist', role: 'list' });
   const detail = el('div', { class: 'rundetail' }, el('p', { class: 'muted' }, 'Pick a run on the left.'));
-  root.replaceChildren(el('div', { class: 'runcols' }, list, detail));
+  // how many runs the Pi keeps (recorder.yaml): the older ones go by themselves after each run
+  const maxRuns = el('input', { type: 'number', class: 'num', min: '1', max: '1000', step: '1', 'aria-label': 'Runs to keep' });
+  const maxGb = el('input', { type: 'number', class: 'num', min: '0.1', max: '50', step: '0.5', 'aria-label': 'GB at most' });
+  const saveLimits = el('button', { disabled: true, onclick: () => applyLimits() }, el('i', { class: 'fa-solid fa-floppy-disk' }), 'Save');
+  const used = el('span', { class: 'muted' });
+  for (const i of [maxRuns, maxGb]) i.addEventListener('input', () => { saveLimits.disabled = false; });
+  const limitsRow = el('div', { class: 'runlimits', hidden: true, title: 'Older runs are deleted by themselves; the ones marked Keep never' },
+    'Keep the newest', maxRuns, 'runs, at most', maxGb, 'GB', saveLimits, used);
+  root.replaceChildren(limitsRow, el('div', { class: 'runcols' }, list, detail));
   let runs = [], openId = null, visible = false, radius = null;   // radius: nav's safety_radius, null when unread
   let floors = new Set();                                          // the sensors that look down at the floor
 
@@ -50,11 +58,41 @@ export function createRunsTab() {
       return;
     }
     runs = res.data.runs || [];
+    drawLimits(res.data.limits);
     const nav = await getJson('api/nav');
     radius = Number.isFinite(nav.data?.nav?.safety_radius) ? nav.data.nav.safety_radius : null;
     const sens = await getJson('api/sensors');
     floors = new Set(Object.entries(sens.data?.sensors || {}).filter(([, s]) => isFloor(s)).map(([n]) => n));
     drawList();
+  }
+
+  function drawLimits(l) {
+    limitsRow.hidden = !l;
+    if (!l) return;
+    used.textContent = limitsText(l);
+    if (saveLimits.disabled) { maxRuns.value = l.max_runs; maxGb.value = l.max_gb; }     // not over what is being typed
+  }
+
+  async function applyLimits() {
+    const want = { max_runs: maxRuns.value === '' ? null : Number(maxRuns.value), max_gb: maxGb.value === '' ? null : Number(maxGb.value) };
+    let remove = [];
+    saveLimits.disabled = true;
+    for (;;) {                                 // asked again if one more run came in while the question was open
+      const res = await postJson('api/runs/limits', { ...want, remove });
+      if (!res.ok) { saveLimits.disabled = false; return toast(res.error, 'bad', 6000); }
+      if (!res.data.would_remove) {
+        const gone = res.data.removed;
+        toast(gone.length ? `Saved: ${gone.length} old run${gone.length === 1 ? '' : 's'} deleted` : 'Saved');
+        if (gone.includes(openId)) { openId = null; detail.replaceChildren(el('p', { class: 'muted' }, 'Deleted.')); }
+        return load();
+      }
+      remove = res.data.would_remove;           // newest first
+      const day = (id) => runRow(runs.find((r) => r.id === id) || { id }).when;
+      if (!await confirmDialog(CONFIRM.trimRuns(remove.length, day(remove.at(-1)), day(remove[0])))) {
+        saveLimits.disabled = false;
+        return undefined;
+      }
+    }
   }
 
   function drawList() {

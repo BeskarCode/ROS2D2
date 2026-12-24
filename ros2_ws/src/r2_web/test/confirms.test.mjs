@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONFIRM } from '../www/confirms.js';
 
-test('the five confirmations', () => {
-  assert.deepEqual(Object.keys(CONFIRM), ['restart', 'navDefaults', 'resetRoom', 'slam', 'deleteRun']);
+test('the six confirmations', () => {
+  assert.deepEqual(Object.keys(CONFIRM), ['restart', 'navDefaults', 'resetRoom', 'slam', 'trimRuns', 'deleteRun']);
+  assert.equal(CONFIRM.trimRuns(3, 'a', 'b').ok, 'Save and delete 3'); assert.match(CONFIRM.trimRuns(1, 'a', 'a').warn, /cannot be undone/);
   assert.equal(CONFIRM.deleteRun.ok, 'Delete'); assert.match(CONFIRM.deleteRun.warn, /cannot be undone/);
   assert.equal(CONFIRM.restart.title, 'Save and restart ROS2D2?'); assert.equal(CONFIRM.restart.ok, 'Save and restart');
   assert.match(CONFIRM.restart.warn, /automatic mode/);
