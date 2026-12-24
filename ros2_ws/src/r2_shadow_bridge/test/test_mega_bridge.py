@@ -151,9 +151,9 @@ def test_nothing_is_sent_until_the_mega_says_it_booted(tmp_path):
         b.spin_until(lambda: False, 0.5)
         assert "ROS:BIND" not in _sent(b) and "ROS:AUTO:?" not in _sent(b)
         b.send(b"Entering Loop.AUTO OFF boot\r\nTRACK OFF boot\r\n")
-        assert b.spin_until(lambda: "ROS:BIND:CLEAR" in _sent(b))
+        assert b.spin_until(lambda: "ROS:PAD:?" in _sent(b))       # the hello's last line
         out = _sent(b)
-        assert "ROS:AUTO:?" in out and "ROS:PAD:?" in out and "ROS:BIND:FOOT_PS_L2," in out
+        assert "ROS:AUTO:?" in out and "ROS:BIND:CLEAR" in out and "ROS:BIND:FOOT_PS_L2," in out
     finally:
         b.close()
         rclpy.shutdown()
