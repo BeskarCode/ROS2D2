@@ -1,0 +1,116 @@
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+"""replay_core: a recorded run fed again through nav_core, with the same or other settings."""
+import json
+import math
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(__file__))
+world_mod = pytest.importorskip("r2_sim.world")
+pytest.importorskip("r2_shadow_bridge.protocol")
+from closed_loop import DRIVE, MAX_ANG, MAX_LIN, TURN  # noqa: E402
+from r2_nav.lidar_gate import LidarGate, motor_policy  # noqa: E402
+from r2_nav.nav_core import Navigator, parse_nav  # noqa: E402
+from r2_nav.replay_core import differences, replay  # noqa: E402
+from r2_nav.shaping import SensorInputs, lidar_pose, shape  # noqa: E402
+from r2_sensors.config import load_sensors  # noqa: E402
+from r2_shadow_bridge.protocol import twist_to_units, units_to_twist  # noqa: E402
+
+SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml"))
+T0 = 1_798_100_000.0
+
+
+class _Scan:
+    def __init__(self, d):
+        self.__dict__.update(d)
+
+
+def record_forward(cfg, seconds=25.0, dt=0.1):
+    """What the droid's bag would hold for Go forward down a corridor towards a box: the navigator
+    node's own sequence (inputs, lidar gate, step, shape) and the messages it reads and writes."""
+    w = world_mod.World.preset("corridor")
+    w.apply({"op": "add", "kind": "box", "x": 1.6, "y": 0.0, "w": 0.3, "h": 0.6, "height": 0.9})
+    w.pose = [0.0, 0.0, 0.0]
+    sim = world_mod.SensorSim(1)
+    lidar = next(s for s in SENSORS.values() if s["type"] == "rplidar_c1")
+    nav = Navigator(cfg, SENSORS)
+    gate = LidarGate(motor_policy(SENSORS))
+    inputs = SensorInputs()
+    msgs = [("/r2/mode", T0, {"data": "forward"}), ("/r2/auto_mode", T0, {"data": True})]
+    out, t, started = (0.0, 0.0), 0.0, False
+    while t < seconds:
+        now = T0 + t
+        x, y, th = w.pose
+        odom = {"pose": {"pose": {"position": {"x": x, "y": y, "z": 0.0},
+                                  "orientation": {"x": 0.0, "y": 0.0, "z": math.sin(th / 2), "w": math.cos(th / 2)}}},
+                "twist": {"twist": {"linear": {"x": out[0]}, "angular": {"z": out[1]}}}}
+        msgs.append(("/odom", now, odom))
+        a0, inc, rs = sim.scan(w, (x, y, th), lidar, 1.0)
+        scan = {"ranges": list(rs), "angle_min": a0, "angle_increment": inc, "range_min": 0.05, "range_max": 12.0}
+        msgs.append(("/scan", now, scan))
+        inputs.on_scan_msg(now, _Scan(scan), lidar_pose(lidar))
+        gate.on_scan(now)
+        for n, s in SENSORS.items():
+            if s["type"] != "rplidar_c1":
+                r = sim.range_of(w, (x, y, th), s)
+                msgs.append((f"/range/{n}", now, {"range": r if r is not None else float("inf")}))
+                inputs.on_range(n, now, r, cfg["filter"])
+        if not started:
+            nav.on_mode_change()
+            inputs.arm(now)
+            nav.start_forward(th)
+            started = True
+        gate.update(now, True)
+        auto = gate.ready(now)
+        snap = inputs.snapshot(now)
+        d = nav.step(now, (x, y, th), snap.scan_xy, snap.ranges, auto, speed=out[0], lost=snap.lost)
+        out = (0.0, 0.0) if not auto else shape(out, d.v, d.w, d.hard_stop, cfg, dt)
+        msgs.append(("/nav/state", now, {"data": json.dumps({"state": d.state, "why": d.why, "v": round(d.v, 3),
+                                                             "w": round(d.w, 3)})}))
+        du, tu = twist_to_units(out[0], out[1], DRIVE, TURN, MAX_LIN, MAX_ANG)
+        v, wz = units_to_twist(du, tu, DRIVE, TURN)
+        w.pose = list(world_mod.step_pose(w.pose, v, wz, dt))
+        t = round(t + dt, 3)
+    msgs.append(("/r2/mode", T0 + seconds, {"data": ""}))
+    return msgs
+
+
+def test_replay_with_the_same_settings_matches_the_recording():
+    cfg = parse_nav("")
+    rows = replay(record_forward(cfg), cfg, SENSORS)
+    assert len(rows) > 200
+    assert all(r["new_state"] == r["rec_state"] for r in rows)
+    assert max(abs(r["new_v"] - r["rec_v"]) for r in rows) < 1e-3
+    assert differences(rows)["diverged_at"] is None
+
+
+def test_a_bigger_safety_radius_stops_earlier():
+    cfg = parse_nav("")
+    msgs = record_forward(cfg)
+    bigger = parse_nav("safety_radius: 0.75\n")
+    rows = replay(msgs, bigger, SENSORS)
+    rec_stop = next(r["t"] for r in rows if r["rec_state"] != "forward" and r["t"] > 1.0)
+    new_stop = next(r["t"] for r in rows if r["new_state"] != "forward" and r["t"] > 1.0)
+    assert new_stop < rec_stop
+    assert differences(rows)["diverged_at"] <= new_stop
+
+
+def test_differences_reports_the_first_divergence():
+    rows = [{"t": 0.1 * i, "rec_state": "forward", "new_state": "forward", "rec_v": 0.2, "new_v": 0.2,
+             "rec_w": 0.0, "new_w": 0.0} for i in range(10)]
+    for r in rows[4:7]:
+        r["new_state"], r["new_v"] = "waiting", 0.0
+    rows[8]["new_w"] = 0.5
+    out = differences(rows)
+    assert out["diverged_at"] == pytest.approx(0.4)
+    spans = out["spans"]
+    assert spans[0]["start"] == pytest.approx(0.4) and spans[0]["end"] == pytest.approx(0.6)
+    assert "state forward -> waiting" in spans[0]["what"] and "v" in spans[0]["what"]
+    assert spans[1]["start"] == pytest.approx(0.8) and "w" in spans[1]["what"]
+
+
+def test_no_nav_state_gives_nothing_to_compare():
+    assert replay([("/r2/mode", T0, {"data": "follow"})], parse_nav(""), SENSORS) == []
+    assert differences([]) == {"diverged_at": None, "spans": []}

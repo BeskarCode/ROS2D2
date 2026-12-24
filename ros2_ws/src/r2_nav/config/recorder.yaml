@@ -23,6 +23,11 @@ topics:
   - /map_nav/state
   - /nav/path_goal
   - /nav/plan
+  # what the navigator reads from the other nodes (tools/replay_run.py needs them)
+  - /wander/heading
+  - /wander/hold
+  - /nav/route
+  - /map_nav/localized
   # what was ordered
   - /foot/cmd_vel
   - /nav2/cmd_vel

@@ -140,7 +140,8 @@ def test_the_default_config_lists_the_spec_topics():
     import yaml
     cfg = yaml.safe_load(Path(__file__).parents[1].joinpath("config/recorder.yaml").read_text(encoding="utf-8"))
     for t in ("/scan", "/odom", "/odom_rf2o", "/imu/data", "/nav/state", "/foot/loop", "/mega/tx", "/mega/log",
-              "/r2/mode", "/r2/auto_mode/reason", "/foot/cmd_vel", "/tf", "/tf_static", "/sim/world"):
+              "/r2/mode", "/r2/auto_mode/reason", "/foot/cmd_vel", "/tf", "/tf_static", "/sim/world",
+              "/wander/heading", "/wander/hold", "/nav/route", "/map_nav/localized"):          # replay_core needs these
         assert t in cfg["topics"], t
     assert "/ranges" not in cfg["topics"] and "/scan_raw" not in cfg["topics"]
     assert cfg["regex"] == "^/range/.*"

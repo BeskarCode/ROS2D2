@@ -801,7 +801,7 @@ sus motivos, sus paradas, los avisos de los lazos, lo que se mandó al Mega y su
 el final. Un clic en un evento pone la línea en él.
 
 - **Download bag** descarga la grabación entera (`.mcap`): se reproduce en un PC con
-  `tools/replay_run.py`, o se abre en Foxglove.
+  `tools/replay_run.py` ([cómo](tools/README_replay.md#repetir-una-ejecución-en-el-pc)), o se abre en Foxglove.
 - **Keep** salva una ejecución de la limpieza automática; **Unkeep** la devuelve.
 - **Delete** la borra de la Pi (pregunta antes; no se puede deshacer). La que se está grabando no se
   puede borrar.
