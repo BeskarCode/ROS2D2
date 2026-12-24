@@ -251,3 +251,29 @@ def test_follower_uses_the_bridge_units():
         return max(abs(d.w) for d in ds)
     assert top_turn(None) > 0.5 + 1e-6                   # 30 / 30 = 1 rad/s: 34 deg/s (0.59) is the limit
     assert top_turn(BridgeUnits(turn_per_radps=60.0)) <= 0.5 + 1e-9
+
+
+# ---------- which sensor stopped it ----------
+
+def test_follow_names_the_floor_sensor_at_a_step():
+    f = follower()
+    run(f, 5, scan=person(3.0))
+    d = run(f, 1, scan=person(3.0), ranges=clear_ranges(tof_floor=None), t0=0.5)[-1]
+    assert d.v == 0 and d.stopped_by["sensor"] == "tof_floor" and d.stopped_by["why"] == "no floor"
+    lo, hi = d.floor["tof_floor"]
+    assert d.stopped_by["limits"] == [lo, hi] and lo < FLOOR < hi
+
+
+def test_follow_names_the_lidar_inside_the_circle():
+    d = run(follower(), 5, scan=person(3.0) + [(0.45, 0.1)])[-1]
+    assert d.v == 0 and d.stopped_by["sensor"] == "lidar" and d.stopped_by["why"] == "inside the safety circle"
+
+
+def test_follow_names_the_front_sensor_that_is_too_close():
+    d = run(follower(), 5, scan=person(3.0), ranges=clear_ranges(tof_front=0.2))[-1]
+    assert d.v == 0 and d.stopped_by["sensor"] == "tof_front" and d.stopped_by["why"] == "too close"
+
+
+def test_follow_without_obstacle_has_no_stopped_by():
+    assert run(follower(), 20, scan=person(3.0))[-1].stopped_by is None
+    assert run(follower(distance=1.5), 20, scan=person(1.55))[-1].stopped_by is None     # waiting beside them
