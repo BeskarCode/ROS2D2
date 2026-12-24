@@ -333,7 +333,7 @@ class MapNavNode(Node):
                 # restart while the map -> odom transform comes up): the same goal again a little later
                 self.unsent = (seq, self.pending_goal[0], self.pending_goal[1], self.pending_goal[2])
                 return
-            self.get_logger().warn(f"Nav2 refused the goal for {NAV2_START_S:.0f} s: given up")
+            self.get_logger().warning(f"Nav2 refused the goal for {NAV2_START_S:.0f} s: given up")
             self.mn.on_action_result("ABORTED")       # refused: as if it gave up
             return
         self.goal_handle = handle
