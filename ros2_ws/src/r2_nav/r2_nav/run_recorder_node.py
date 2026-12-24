@@ -242,6 +242,7 @@ def main(args=None):
     from std_msgs.msg import String
 
     from r2_nav.bag_reader import read_bag
+    from r2_nav.spin import spin
     import rosbag2_py  # noqa: F401  (loaded once here, 0.8 s on the Pi 4, not when a mode starts)
 
     class RunRecorderNode(Node):
@@ -251,7 +252,7 @@ def main(args=None):
             self.declare_parameter("config", default)
             self.declare_parameter("sim", False)
             cfg = load_config(self.get_parameter("config").value)
-            self.reason, self.off_at = "", None
+            self.reason, self.off_timer = "", None
             self.lock = threading.Lock()
 
             def launch(cmd):
@@ -266,8 +267,7 @@ def main(args=None):
             latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.create_subscription(String, "/r2/mode", self._on_mode, latched)
             self.create_subscription(String, "/r2/auto_mode/reason", self._on_reason, latched)
-            self.create_timer(0.1, self._tick)
-            self.check_at = 0.0
+            self.create_timer(1.0, self._check)      # at rest only this: a dead bag noted (cheap on the Pi 4)
             self.get_logger().info(f"recording every automatic run in {cfg['root']}")
 
         def _summarize_later(self, run_dir, meta):
@@ -289,27 +289,33 @@ def main(args=None):
         def _on_reason(self, msg):
             self.reason = msg.data
 
+        def _cancel_off(self):
+            if self.off_timer is not None:
+                self.off_timer.cancel()
+                self.destroy_timer(self.off_timer)
+                self.off_timer = None
+
         def _on_mode(self, msg):
             with self.lock:
                 if msg.data:
-                    self.off_at = None
+                    self._cancel_off()
                     self.rec.on_mode(msg.data, "")
-                elif self.rec.tracker.current and self.off_at is None:
-                    self.off_at = time.monotonic()
+                elif self.rec.tracker.current and self.off_timer is None:
+                    # once, half a second later: the reason comes just after "" and goes in the bag too
+                    self.off_timer = self.create_timer(OFF_DELAY_S, self._off_due)
 
-        def _tick(self):
-            now = time.monotonic()
+        def _off_due(self):
             with self.lock:
-                if self.off_at is not None and now - self.off_at >= OFF_DELAY_S:
-                    self.off_at = None
-                    self.rec.on_mode("", self.reason)
-                if now - self.check_at >= 1.0:
-                    self.check_at = now
-                    err = self.rec.cur and self.rec.cur["meta"].get("recorder_error")
-                    self.rec.check()
-                    new = self.rec.cur and self.rec.cur["meta"].get("recorder_error")
-                    if new and new != err:
-                        self.get_logger().error(new)
+                self._cancel_off()
+                self.rec.on_mode("", self.reason)
+
+        def _check(self):
+            with self.lock:
+                err = self.rec.cur and self.rec.cur["meta"].get("recorder_error")
+                self.rec.check()
+                new = self.rec.cur and self.rec.cur["meta"].get("recorder_error")
+                if new and new != err:
+                    self.get_logger().error(new)
 
         def close(self):
             with self.lock:
@@ -318,7 +324,7 @@ def main(args=None):
     rclpy.init(args=args)
     node = RunRecorderNode()
     try:
-        rclpy.spin(node)
+        spin(node)
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:

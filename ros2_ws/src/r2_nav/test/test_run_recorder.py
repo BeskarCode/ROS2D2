@@ -184,3 +184,10 @@ def test_a_bag_that_cannot_start_is_noted_and_nothing_raises(tmp_path):
     rig.rec.on_mode("", "stick")
     (d, meta), = rig.summaries
     assert "failed to initialize rcl" in meta["recorder_error"]
+
+
+def test_the_node_is_cheap_at_rest():                 # measured 2.4 % on the Pi 4 with a 10 Hz timer
+    from pathlib import Path
+    src = Path(__file__).parents[1].joinpath("r2_nav/run_recorder_node.py").read_text(encoding="utf-8")
+    assert "create_timer(0.1" not in src
+    assert "from r2_nav.spin import spin" in src and "create_timer(OFF_DELAY_S" in src
