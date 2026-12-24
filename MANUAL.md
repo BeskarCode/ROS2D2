@@ -754,16 +754,33 @@ long, how far, how big, and **why it ended** (you took the stick, switched off w
 Mega was disconnected, another mode started, or the navigation's own reason). *sim* marks a run in
 the simulator and *kept* one you keep. When a mode ends, Live says **Run saved — Setup → Runs**.
 
-![Setup → Runs: a Go forward of one minute, the cursor on the graphs](media/manual/runs.png)
+![Setup → Runs: a Go forward run, the cursor pinned at 9.2 s: R2 from above with the lidar, what the navigator decided and what each sensor measured](media/manual/runs.png)
 
-Pick a run to open it. Four graphs share one time axis: **Speed** (what the navigation asked, blue,
-and what the lidar measured, orange), **Turn** (asked and what the IMU measured), **Motor units**
-(drive and turn sent to the feet) and **Distance ahead** (the lidar's nearest point within ±30° and
-the nearest distance sensor). A gap in a line is a moment with no measure (for example the lidar's
-odometry missing), not a zero. Move the mouse over them: one line crosses all four at the same instant,
-a box gives every value there (each sensor by name), and the events near it light up in **What
-happened** below: the navigation's states and reasons, its stops, the loops' warnings, what went to
-the Mega and its AUTO and ERR lines, and the end. Click an event to put the line on it.
+Pick a run to open it. Everything follows **one cursor**: move the mouse over the graphs to look,
+click to pin a moment, **←** / **→** step one sample, and **Play** (1x or 2x) runs the run in real time.
+
+- **From above** (left): R2's whole path faint, R2 at the cursor (yellow: where it faces; dashed red:
+  the safety circle) and the lidar points of the scan nearest that moment (the summary keeps one a
+  second). Runs recorded before this view say so.
+- **The decision** (right): the time and the navigator's state, its reason in words, the speed and
+  turn it chose against what R2 did, and a table of every distance sensor: **Raw** (what it read),
+  **Filtered** (what the navigator believed) and **Stops at** (where that sensor stops R2; *never* for
+  the lidar, which stops it through the safety circle; for a floor sensor, below it means something
+  low and above it no floor). **Bold**: the sensor under its stop distance, the one that stopped R2.
+  **Red**: a sensor reading inside the safety circle (floor sensors never). Older runs have no
+  filtered value nor stop distance.
+- **The strip** above the graphs: each decision of the navigator as a segment, stops in red; hover
+  gives its reason, a click puts the cursor at its start: what the sensors read just before it
+  decided.
+- **The graphs** share one time axis: **Speed** (what the navigation asked, blue, and what the lidar
+  measured, orange), **Turn** (asked and what the IMU measured), **Motor units** (drive and turn sent
+  to the feet), **Distance ahead** (the lidar's nearest point within ±30° and the nearest distance
+  sensor) and **Sensors (raw)**, one curve per sensor with the safety radius dashed; click a sensor's
+  name to hide or show its curve. A gap in a line is a moment with no measure (for example the
+  lidar's odometry missing), not a zero.
+- **What happened** below: the navigation's states and reasons, its stops, the loops' warnings, what
+  went to the Mega and its AUTO and ERR lines, and the end. The events near the cursor light up; a
+  click puts the cursor on one.
 
 - **Download bag** saves the whole recording (`.mcap`): replay it on a PC with
   `tools/replay_run.py` ([how](tools/README_replay.md)), or open it in [Lichtblick](https://github.com/lichtblick-suite/lichtblick) (free, no account): [how, and how it helps tune the navigation](tools/lichtblick/README.md).
