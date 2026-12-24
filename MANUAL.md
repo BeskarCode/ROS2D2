@@ -501,8 +501,9 @@ looking ahead, the console warns you: R2 will not move.
   whether it is calibrated; until then R2 works it out from the height and the angle. Move or tilt the
   sensor and it asks you to calibrate again. With R2 still, it also warns when the reading drifts.
 
-R2 remembers a step for 30 s, so in Go forward, Patrol and Free roam it does not come back to it while no
-sensor is looking. **One floor sensor in the centre only sees ahead of the centre**: moving along an edge, a
+R2 remembers a step for 30 s, so it does not come back to it while no sensor is looking. In Follow and Come
+here it does not forget one within 1 m however long it waits: it stays *blocked* until the person is on its
+own side. A false one (a shiny floor) goes away by switching the mode off and on. **One floor sensor in the centre only sees ahead of the centre**: moving along an edge, a
 foot can still reach it. Do not leave R2 alone near stairs.
 
 **The lidar's card** also sets the lidar itself:

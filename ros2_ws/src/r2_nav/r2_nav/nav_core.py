@@ -571,6 +571,7 @@ def points_from(scan_xy, ranges, sensors):
 
 
 DROP_MEMORY_S = 30.0      # s a step down is remembered: longer than a whole search turn, and steps do not walk away
+DROP_HOLD_M = 1.0         # m: Follow and Come here do not forget a step down this near, however long they wait there
 DROP_ACROSS = (-0.2, -0.1, 0.0, 0.1, 0.2)   # m: an edge is a line, not the one point the beam found
 
 
@@ -579,6 +580,31 @@ def floor_point(s):
     h = s["z"] / math.tan(math.radians(s["pitch_deg"]))
     a = math.radians(s["yaw_deg"])
     return (s["x"] + h * math.cos(a), s["y"] + h * math.sin(a))
+
+
+class DropMemory(ObstacleMemory):
+    """Where a floor sensor found no floor (a step down), for DROP_MEMORY_S: turning away, nothing sees the
+    edge any more, and R2 came back to it from the side, closer each time. The navigator, Follow and Come
+    here each keep one.
+    hold_m: one this near R2 does not get old. Follow waits at the edge for as long as the person stands
+    beyond it, and after the 30 s it went on towards them (2026-12-24)."""
+
+    def __init__(self, size_m=4.0, cell_m=0.10, hold_m=0.0):
+        super().__init__(size_m, cell_m, DROP_MEMORY_S)
+        self.hold_m = hold_m
+
+    def see(self, now, pose, sensors, ranges, floor_seen):
+        """Keeps what these readings say, then all it remembers (N x 2, base_link). No pose: nothing."""
+        if pose is None:
+            return np.zeros((0, 2))
+        for n, s in sensors.items():
+            if is_floor(s) and n in floor_seen and n in ranges and floor_problem(s, ranges[n]) == "no floor":
+                (x, y), a = floor_point(s), math.radians(s["yaw_deg"])
+                self.add(now, pose, [(x - k * math.sin(a), y + k * math.cos(a)) for k in DROP_ACROSS])
+        self._expire(now)
+        if self.hold_m and self.any:
+            self.t[(self.src != 0) & (np.hypot(self.hx - pose[0], self.hy - pose[1]) <= self.hold_m)] = now
+        return self.points(now, pose)
 
 
 OPEN_RELS = [math.radians(a) for a in range(-90, 91, 30)]   # the ways Decision.open measures (item 9)
@@ -795,7 +821,7 @@ class Navigator:
         # what only the sonars / ToF saw (item 8), and the bridge's calibration (the node keeps it up
         # to date): both last for the navigator's life, not one try
         self.memory = ObstacleMemory(hw["memory_size_m"], hw["memory_cell_m"], cfg["memory_s"])
-        self.drops = ObstacleMemory(hw["memory_size_m"], hw["memory_cell_m"], DROP_MEMORY_S)
+        self.drops = DropMemory(hw["memory_size_m"], hw["memory_cell_m"])
         self.units = BridgeUnits()
         self.goal = None
         self.goal_source = "odom"      # "odom" (set_goal), "map" (set_path_goal, light tier) or "nav2"
@@ -1077,17 +1103,6 @@ class Navigator:
         c = clearances(pts, OPEN_RELS, self.cfg["half_width"])
         return [(wrap(th + rel), float(c[k]) if self._sees(rel) else UNKNOWN_CLEAR) for k, rel in enumerate(OPEN_RELS)]
 
-    def _remember_drops(self, now, pose, ranges):
-        """Where a floor sensor found no floor (a step down), for DROP_MEMORY_S: turning to look for a way
-        out, nothing sees the edge any more, and it came back to it from the side, closer each time."""
-        if pose is None:
-            return np.zeros((0, 2))
-        for n, s in self.sensors.items():
-            if is_floor(s) and n in self.floor_seen and n in ranges and floor_problem(s, ranges[n]) == "no floor":
-                (x, y), a = floor_point(s), math.radians(s["yaw_deg"])
-                self.drops.add(now, pose, [(x - k * math.sin(a), y + k * math.cos(a)) for k in DROP_ACROSS])
-        return self.drops.points(now, pose)
-
     def _remember(self, now, pose, scan_xy, ranges):
         """Obstacle memory (item 8): keep what only a sonar / ToF saw, then give back all it keeps.
         A sensor that now sees past what it put there takes it back (free)."""
@@ -1126,7 +1141,7 @@ class Navigator:
         kept = self._remember(now, pose, scan_xy, ranges)
         if kept is not None and len(kept):
             pts = np.vstack((pts, kept))
-        drops = self._remember_drops(now, pose, ranges)
+        drops = self.drops.see(now, pose, self.sensors, ranges, self.floor_seen)
         if len(drops):
             pts = np.vstack((pts, drops))
         self.cause = stop_cause(self.sensors, ranges, stops, scan_xy, pts, self.cfg, self.brake, self.floor_seen)

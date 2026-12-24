@@ -494,3 +494,20 @@ def test_the_stare_preview_shares_the_units():
     u = BridgeUnits(turn_per_radps=60.0)
     p.units = u
     assert p.comer.units is u and p.comer.follower.units is u
+
+
+def test_a_step_seen_in_one_call_is_remembered_in_the_next():
+    c = comer()
+    face = (0.0, 0.0, FACE_M / (2 * 3.0 * math.tan(math.radians(HFOV / 2))), True, 0.5, 0.4)     # 3 m away
+    pose = (0.0, 0.0, 0.0)
+    pts = [(3.0, y / 100) for y in range(-20, 21, 4)]
+    c.call(0.0, face)
+    c.step(0.1, [(0.1, *face[1:])], 0.0, pts, clear_ranges(), pose=pose)
+    c.step(0.2, [(0.2, *face[1:])], 0.0, pts, clear_ranges(tof_floor=0.9), pose=pose)
+    before = c.follower
+    c._go("waiting", 0.3)
+    c.call(0.3, face)
+    c.step(0.4, [(0.4, *face[1:])], 0.0, pts, clear_ranges(), pose=pose)
+    assert c.follower is not before and len(c.follower.edges)
+    c.start(1.0)                                          # the mode switched on again: from nothing
+    assert not len(c.drops.points(1.0, pose))
