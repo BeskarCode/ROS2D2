@@ -524,8 +524,9 @@ reiniciar. Si no queda ningún sensor en uso mirando hacia delante, la consola a
   calibrado; hasta entonces R2 la calcula con la altura y el ángulo. Si mueves o inclinas el sensor, te
   pide calibrar otra vez. Con R2 quieto, también avisa si la lectura se va desviando.
 
-R2 recuerda un escalón durante 30 s, así que en Go forward, Patrol y Free roam no vuelve hacia él cuando
-ningún sensor lo mira. **Un solo sensor de suelo en el centro solo ve delante del centro**: yendo a lo
+R2 recuerda un escalón durante 30 s, así que no vuelve hacia él cuando ningún sensor lo mira. En Follow y
+Come here no olvida el que tenga a menos de 1 m, por mucho que espere: se queda *blocked* hasta que la persona
+esté en su lado. Uno falso (un suelo brillante) se quita apagando y encendiendo el modo. **Un solo sensor de suelo en el centro solo ve delante del centro**: yendo a lo
 largo de un borde, un foot aún puede llegar a él. No dejes a R2 solo cerca de unas escaleras.
 
 **La tarjeta del lidar** también ajusta el propio lidar:

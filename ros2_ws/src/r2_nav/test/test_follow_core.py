@@ -277,3 +277,47 @@ def test_follow_names_the_front_sensor_that_is_too_close():
 def test_follow_without_obstacle_has_no_stopped_by():
     assert run(follower(), 20, scan=person(3.0))[-1].stopped_by is None
     assert run(follower(distance=1.5), 20, scan=person(1.55))[-1].stopped_by is None     # waiting beside them
+
+
+def test_a_step_down_is_remembered_after_turning_to_the_person():
+    f = follower()
+    front, left = (0.0, 0.0, 0.0), (0.0, 0.0, math.pi / 2)
+    f.step(0.0, marker(0.0), person(3.0), clear_ranges(), pose=front)
+    d = f.step(0.1, marker(0.1), person(3.0), clear_ranges(tof_floor=0.9), pose=front)
+    assert d.v == 0 and d.stopped_by["sensor"] == "tof_floor"
+    # turned 45 deg to the left: the floor sensor sees floor again, the edge is still ahead on the right
+    d = f.step(0.2, marker(0.2), person(3.0), clear_ranges(), pose=(0.1, 0.0, math.pi / 4))
+    assert d.v == 0 and d.stopped_by["sensor"] == "memory"
+    assert f.step(0.3, marker(0.3), person(3.0), clear_ranges(), pose=left).stopped_by is None   # beside it: the way is free
+
+
+def test_the_step_is_remembered_while_the_person_is_out_of_sight():
+    f = follower()
+    p = (0.0, 0.0, 0.0)
+    f.step(0.0, marker(0.0), person(3.0), clear_ranges(), pose=p)
+    f.step(5.0, None, [], clear_ranges(tof_floor=0.9), pose=p)                   # lost: it looks round
+    f.step(5.1, marker(5.1), person(3.0), clear_ranges(), pose=p)
+    assert len(f.edges)
+
+
+def test_a_step_near_r2_is_never_forgotten_and_one_left_behind_is_after_30_s():
+    """The person stands still beyond the edge: after 30 s R2 went on towards it."""
+    f = follower()
+    near, away = (0.0, 0.0, 0.0), (-2.0, 0.0, 0.0)
+    f.step(0.0, marker(0.0), person(3.0), clear_ranges(), pose=near)
+    f.step(0.1, marker(0.1), person(3.0), clear_ranges(tof_floor=0.9), pose=near)
+    for t in range(1, 100, 5):
+        f.step(t, marker(t), person(3.0), clear_ranges(), pose=near)
+        assert len(f.edges), t
+    f.step(100.0, marker(100.0), person(3.0), clear_ranges(), pose=away)
+    f.step(125.0, marker(125.0), person(3.0), clear_ranges(), pose=away)
+    f.step(128.0, marker(128.0), person(3.0), clear_ranges(), pose=away)
+    assert not len(f.edges)
+
+
+def test_without_odometry_it_works_as_before():
+    for pose in (None, (math.nan, 0.0, 0.0)):
+        f = follower()
+        f.step(0.0, marker(0.0), person(3.0), clear_ranges(), pose=pose)
+        assert f.step(0.1, marker(0.1), person(3.0), clear_ranges(tof_floor=0.9), pose=pose).v == 0
+        assert f.step(0.2, marker(0.2), person(3.0), clear_ranges(), pose=pose).stopped_by is None

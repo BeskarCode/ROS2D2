@@ -1,7 +1,8 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 """Follow a colour, without ROS: drive towards the colour marker the dome camera sees (/marker)
 and stay `distance` m behind it. Same safety as the navigator (nav_core): the safety circle,
-slowing down from slow_from, the front sensors' stop distances plus braking, the floor sensor.
+slowing down from slow_from, the front sensors' stop distances plus braking, the floor sensor and,
+with odometry, where it found a step down (nav_core.DropMemory).
 It never backs up. If the camera misses the marker for a moment (under TRACK_S) it keeps after the
 lidar points where the person was ("tracking"). Lost for longer, it stops, turns its body towards
 where the person was last seen, looks around with the dome for search_s seconds (that side first,
@@ -18,7 +19,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from r2_nav.bridge_units import BridgeUnits
-from r2_nav.nav_core import (SIDE_SLOW_MIN, as_points, braking, choose_heading,
+from r2_nav.nav_core import (DROP_HOLD_M, SIDE_SLOW_MIN, DropMemory, as_points, braking, choose_heading,
                              clearance, floor_bands, floor_problem, inside_ahead, is_floor, is_lidar, nearest_ahead, points_from,
                              sees, stop_cause, wrap, stop_distances, TURN_ROOM, turn_room, reaction_of)  # noqa: F401  (TURN_ROOM: older code imports it from here)
 from r2_nav.shaping import shape
@@ -81,7 +82,9 @@ class FollowDecision:
 
 
 class Follower:
-    def __init__(self, follow_cfg, nav_cfg, sensors):
+    def __init__(self, follow_cfg, nav_cfg, sensors, drops=None):
+        """drops: the steps down it already knows (Come here's outlive its Follower)."""
+        self.drops = DropMemory(hold_m=DROP_HOLD_M) if drops is None else drops
         self.fcfg, self.cfg, self.sensors = follow_cfg, nav_cfg, sensors
         self.units = BridgeUnits()   # the bridge's calibration (the node, or Comer, keeps it up to date)
         self.v = self.w = 0.0
@@ -90,6 +93,7 @@ class Follower:
         self.blocked_since = None
         self.next_blocked = None     # when the next "blocked" event is due
         self.floor_seen = set()
+        self.edges = np.zeros((0, 2))   # base_link: the steps down it remembers now
         self.offset = 0.0            # DM: units x s it has turned the dome away from the front
         self.dome = 0                # what it asked of the dome last step
         self.wiggle_since = None     # dome side to side after saying it is blocked
@@ -108,6 +112,8 @@ class Follower:
     def reconfigure(self, follow_cfg=None, nav_cfg=None, sensors=None):
         self.fcfg = follow_cfg or self.fcfg
         self.cfg = nav_cfg or self.cfg
+        if sensors is not None and sensors != self.sensors:
+            self.drops.clear()         # as the navigator: a sensor moved or changed
         self.sensors = self.sensors if sensors is None else sensors   # {} = every sensor ignored
 
     def _front(self):
@@ -161,13 +167,18 @@ class Follower:
         """The dome is not facing forward: a bearing from before is not relative to the body."""
         return self.dt > 0 and round(self.offset / self.dt) != 0
 
-    def step(self, now, marker, scan_xy, ranges, lost=()):
+    def step(self, now, marker, scan_xy, ranges, lost=(), pose=None):
         """One decision. marker: the /marker dict or None; scan_xy: lidar points in base_link or
         None when the lidar is silent; ranges: {name: metres | None} of the sensors reporting;
-        lost: sensors that reported and went silent (a front or floor one, or the lidar, stops it)."""
+        lost: sensors that reported and went silent (a front or floor one, or the lidar, stops it);
+        pose: (x, y, heading) in odom, or None: no odometry, no memory of the steps down."""
         dt = 0.1 if self.last_t is None else max(0.0, min(0.5, now - self.last_t))
         self.last_t, self.dt = now, dt
         self.offset += self.dome * dt
+        self.floor_seen.update(n for n, s in self.sensors.items() if is_floor(s) and ranges.get(n) is not None)
+        if pose is not None and not all(math.isfinite(v) for v in pose):
+            pose = None
+        self.edges = self.drops.see(now, pose, self.sensors, ranges, self.floor_seen)
         front = self._front()
         if any(n in self.sensors and (is_lidar(self.sensors[n]) or is_floor(self.sensors[n]) or n in front) for n in lost):
             d = self._stop(FollowDecision(), "sensor lost")
@@ -198,6 +209,8 @@ class Follower:
         # ---- lost: stop, look around with the dome, then wait still
         seen = marker is not None and marker.get("seen") and now - marker.get("t", -math.inf) <= STALE
         pts = points_from(scan_xy, ranges, self.sensors)
+        if len(self.edges):
+            pts = np.vstack((pts, self.edges))
         wm = min(math.radians(cfg["max_turn_deg"]), cfg["max_turn_power"] / self.units.turn_per_radps)
         tracked = None
         if (not seen and self.lost_since is None and self.wiggle_since is None and self.last_seen_t is not None
@@ -269,8 +282,6 @@ class Follower:
                 stops[n] += brake + (react if self.sensors[n].get("type") == "hcsr04" else 0.0)
         too_close = any(ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n] for n in front)
         for n, s in self.sensors.items():
-            if is_floor(s) and ranges.get(n) is not None:
-                self.floor_seen.add(n)
             if is_floor(s) and n in self.floor_seen and n in ranges and floor_problem(s, ranges[n]):
                 too_close = True
         # anything inside the safety circle ahead (not only straight ahead) stops it, as the navigator

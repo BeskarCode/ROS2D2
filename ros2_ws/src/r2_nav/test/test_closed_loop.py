@@ -268,3 +268,40 @@ def test_forward_keeps_away_from_a_step_down(heading, seed):
     trace = drive(w, SENSORS, None, seconds=90, seed=seed)
     assert max(r[3] for r in trace) > edge - 0.9                   # it did get to it
     assert max(r[3] for r in trace) < edge - EDGE_ROOM, max(trace, key=lambda r: r[3])
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_follow_keeps_away_from_a_step_down_it_has_seen(seed):
+    """The person walks beyond the edge: R2 stops at it, turns after them and must not go over it from the
+    side (its centre got to 0.11 m from the edge before Follow remembered it)."""
+    w = world_mod.World.preset("step")
+    edge = w.drops[0][0]
+    w.pose = [-0.6, -1.0, 0.0]
+    w.apply({"op": "add", "kind": "post", "x": 2.6, "y": -1.0, "r": 0.15, "height": 1.7, "marker": True})
+
+    def person(t):                                       # still 6 s, then to (1.3, 1.8) at 0.25 m/s
+        k = min(1.0, max(0.0, t - 6) * 0.25 / math.hypot(1.3, 2.8))
+        return 2.6 - 1.3 * k, -1.0 + 2.8 * k
+    trace = follow(w, SENSORS, person, seconds=60, seed=seed)
+    assert max(r[2] for r in trace) > edge - 0.9                   # it did get to it
+    assert max(r[2] for r in trace) < edge - EDGE_ROOM, max(trace, key=lambda r: r[2])
+
+
+def test_follow_leaves_a_step_behind_when_the_person_comes_back():
+    """Remembering the edge must not hold R2 there once the person is on its own side."""
+    w = world_mod.World.preset("step")
+    w.pose = [-0.6, -1.0, 0.0]
+    w.apply({"op": "add", "kind": "post", "x": 2.6, "y": -1.0, "r": 0.15, "height": 1.7, "marker": True})
+    way = [(2.6, -1.0), (1.8, 0.6), (-0.4, 1.0), (-1.6, 1.4)]
+
+    def person(t):
+        d = max(0.0, t - 10) * 0.2
+        for (x0, y0), (x1, y1) in zip(way, way[1:]):
+            n = math.hypot(x1 - x0, y1 - y0)
+            if d <= n:
+                return x0 + (x1 - x0) * d / n, y0 + (y1 - y0) * d / n
+            d -= n
+        return way[-1]
+    trace = follow(w, SENSORS, person, seconds=60)
+    assert max(r[2] for r in trace) < w.drops[0][0] - EDGE_ROOM
+    assert trace[-1][2] < 0.1 and trace[-1][3] > -0.3, trace[-1]    # it went after them, away from the edge

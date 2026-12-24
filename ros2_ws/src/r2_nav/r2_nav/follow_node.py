@@ -9,6 +9,8 @@ a controller combo pressed on the virtual Navs, or Come here to the face beside 
   in   /marker            std_msgs/String            JSON {seen, bearing, area, cx, cy, t} (color_marker)
   in   /scan              sensor_msgs/LaserScan      the lidar, already cut to what R2 does not hide
   in   /range/<name>      sensor_msgs/Range          each distance sensor of sensors.yaml
+  in   /odom              nav_msgs/Odometry          where R2 is, only while one of its modes is on: a step
+                                                    down is remembered there for 30 s
   in   /cameras/<come.camera>/faces, camera_info   the faces, only for the camera of modes.yaml come
                                                     (gestures.camera while the mode is gestures)
   in   /cameras/<gestures.camera>/hands  vision_msgs/Detection2DArray  the hands and their gesture
@@ -46,6 +48,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.serialization import deserialize_message
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
@@ -65,11 +68,12 @@ from r2_nav.modes import drives_in, load_modes, modes_path
 from r2_nav.pad_press import PadPresser
 from r2_nav.nav_core import NavConfigError, config_path, is_lidar, load_nav, stop_json
 from r2_nav.shaping import SensorInputs, lidar_pose
-from r2_nav.navigator_node import read_range
+from r2_nav.navigator_node import ODOM_STALE, read_pose, read_range
 from r2_nav.spin import run
 from r2_nav.wander_node import dome_settings
 from r2_sensors.config import Reloader, in_use
 from r2_sensors.config import config_path as sensors_path
+from r2_sensors.latest import Latest
 
 
 HANDS_LIVE_S = 1.0   # s: hands messages older than this: the camera is not searching gestures (yet)
@@ -100,6 +104,7 @@ class FollowNode(Node):
         sensors_default = os.path.join(get_package_share_directory("r2_sensors"), "config", "sensors.yaml")
         self.sensors_reloader = Reloader(lambda: sensors_path(sensors_default))
         self.sensors = self.sensors_reloader.poll() or {}
+        self.odom_in, self.odom_sub, self.odom = Latest(Odometry, lambda data, _t: read_pose(data)), None, None
         self.follower = Follower(self.follow_cfg, self.nav_cfg, in_use(self.sensors))
         self.comer = Comer(self.come_cfg, self.nav_cfg, in_use(self.sensors), self._come_cam()[1], gains)
         self.units = BridgeUnits()                 # the bridge's calibration, shared by Follow and Come here
@@ -205,6 +210,22 @@ class FollowNode(Node):
             self.range_subs[name] = self.create_subscription(
                 Range, f"/range/{name}", lambda m, n=name: self._on_range(n, m), qos_profile_sensor_data, raw=True)
 
+    def _subscribe_odom(self):
+        """/odom only in the modes this node drives: it remembers a step down where it was."""
+        on = drives_in(self.mode, "follow")
+        if on and self.odom_sub is None:
+            self.odom_sub = self.create_subscription(Odometry, "/odom", lambda b: self.odom_in.put(self._now(), b), 10, raw=True)
+        elif not on and self.odom_sub is not None:
+            self.destroy_subscription(self.odom_sub)
+            self.odom_sub, self.odom = None, None
+
+    def _pose(self, now):
+        """(x, y, heading) in odom, or None when /odom is silent."""
+        got = self.odom_in.take()
+        if got is not None:
+            self.odom = got
+        return self.odom[1] if self.odom is not None and now - self.odom[0] < ODOM_STALE else None
+
     def _faces_camera(self):
         """The camera whose faces Come here uses: gestures.camera in gestures, else come.camera."""
         return self.gestures_cfg["camera"] if self.mode == "gestures" else self.come_cfg["camera"]
@@ -262,6 +283,7 @@ class FollowNode(Node):
 
     def _on_mode(self, m):
         self.mode = m.data
+        self._subscribe_odom()
         self._subscribe_faces()                   # into / out of gestures: its camera's faces and hands
         if self.active and self.mode != self.active:
             # leaving follow or come (or follow <-> come): the zeros now, before the next mode's first
@@ -338,7 +360,7 @@ class FollowNode(Node):
         if self.active == "gestures":
             self._tick_gestures(now, snap)
             return
-        d = self.follower.step(now, self.marker, snap.scan_xy, snap.ranges, lost=snap.lost)
+        d = self.follower.step(now, self.marker, snap.scan_xy, snap.ranges, lost=snap.lost, pose=self._pose(now))
 
         t = Twist()
         t.linear.x, t.angular.z = max(0.0, d.v), d.w         # never backwards
@@ -427,7 +449,7 @@ class FollowNode(Node):
 
     def _tick_come(self, now, snap):
         faces, why = faces_for_comer(self.faces, self.dome_at, now)
-        d = self.comer.step(now, faces, self.dome_deg, snap.scan_xy, snap.ranges, lost=snap.lost)
+        d = self.comer.step(now, faces, self.dome_deg, snap.scan_xy, snap.ranges, lost=snap.lost, pose=self._pose(now))
         d.why = why if why and d.why in ("", "no face") else d.why
         t = Twist()
         t.linear.x, t.angular.z = max(0.0, d.v), d.w         # never backwards

@@ -97,6 +97,7 @@ def follow(world, sensors, person_at, seconds=40.0, seed=1, dt=0.1, cfg=None, fc
     lidar = next(s for s in sensors.values() if s["type"] == "rplidar_c1")
     person = next(o for o in world.obstacles if o.get("marker"))
     fol.start(0.0)
+    inputs = SensorInputs()
     trace = []
     t = 0.0
     while t < seconds:
@@ -104,8 +105,11 @@ def follow(world, sensors, person_at, seconds=40.0, seed=1, dt=0.1, cfg=None, fc
         pose = tuple(world.pose)
         view = world.marker_view(pose)
         marker = None if view is None else dict(view, t=t)
-        ranges = {n: sim.range_of(world, pose, s) for n, s in sensors.items() if s["type"] != "rplidar_c1"}
-        d = fol.step(t, marker, lidar_points(sim, world, pose, lidar), ranges)
+        for n, s in sensors.items():                             # filtered, as the follow node takes them
+            if s["type"] != "rplidar_c1":
+                inputs.on_range(n, t, sim.range_of(world, pose, s), cfg["filter"])
+        ranges = inputs.snapshot(t).ranges
+        d = fol.step(t, marker, lidar_points(sim, world, pose, lidar), ranges, pose=pose)
         drive_u, turn_u = twist_to_units(d.v, d.w, DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)
         nxt = step_pose(world.pose, v, w, dt)
@@ -180,6 +184,7 @@ def come_run(world, sensors, person, seconds=20.0, seed=1, dt=0.1, hfov=60.0, cc
     dome.angle = dome_deg
     lidar = next(s for s in sensors.values() if s["type"] == "rplidar_c1")
     com.start(0.0)
+    inputs = SensorInputs()
     rows = []
     t = 0.0
     while t < seconds:
@@ -193,8 +198,11 @@ def come_run(world, sensors, person, seconds=20.0, seed=1, dt=0.1, hfov=60.0, cc
         if abs(rel) <= hfov / 2:
             size = FACE_M / (2 * dist * math.tan(math.radians(hfov / 2)))
             faces = [(t, bearing, size, True, 0.5 + rel / hfov, 0.4)]
-        ranges = {n: sim.range_of(world, pose, s) for n, s in sensors.items() if s["type"] != "rplidar_c1"}
-        d = com.step(t, faces, dome.angle, lidar_points(sim, world, pose, lidar), ranges)
+        for n, s in sensors.items():                             # filtered, as the follow node takes them
+            if s["type"] != "rplidar_c1":
+                inputs.on_range(n, t, sim.range_of(world, pose, s), cfg["filter"])
+        ranges = inputs.snapshot(t).ranges
+        d = com.step(t, faces, dome.angle, lidar_points(sim, world, pose, lidar), ranges, pose=pose)
         drive_u, turn_u = twist_to_units(d.v, d.w, DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)
         dome.update(d.dome, True, dt)

@@ -34,7 +34,7 @@ from dataclasses import dataclass, field, replace
 from r2_dome_tracker.control import REF_HALF_FOV, DomeTracker, FaceLock, Gains, SoundGate
 from r2_nav.follow_core import CONE, NEAR, STALE, Follower, sweep
 from r2_nav.bridge_units import BridgeUnits
-from r2_nav.nav_core import as_points, floor_bands
+from r2_nav.nav_core import DROP_HOLD_M, DropMemory, as_points, floor_bands
 
 FACE_M = 0.16               # m: about how wide a face is
 ALIGN_DOME_DEG = 6.0        # the turn is done with the dome this near the front ...
@@ -85,6 +85,8 @@ class Comer:
         self.tracker = DomeTracker(replace(gains or Gains(), deadzone=DEADZONE))
         self.gates = {}
         self._units = BridgeUnits()
+        self.drops = DropMemory(hold_m=DROP_HOLD_M)   # the steps down: one for every call while the mode is on
+        self.pose = None
         self.start(0.0)
 
     @property
@@ -102,7 +104,8 @@ class Comer:
         self.state = "waiting"
         self.lock.reset()
         self.tracker.reset()
-        self.follower = Follower(self._follow_cfg(), self.nav_cfg, self.sensors)
+        self.drops.clear()
+        self.follower = Follower(self._follow_cfg(), self.nav_cfg, self.sensors, self.drops)
         self.follower.units = self._units
         self.stare = 0.0
         self.anchor = None          # (since, bearing, cy) of the face when the stare began: it must stay there
@@ -217,11 +220,12 @@ class Comer:
         wm = min(c["max_turn_deg"], math.degrees(c["max_turn_power"] / self.units.turn_per_radps))
         return TURN_TIMEOUT + abs(self.target or 0.0) / max(wm, 1e-6)
 
-    def step(self, now, faces, dome_deg, scan_xy, ranges, lost=()):
+    def step(self, now, faces, dome_deg, scan_xy, ranges, lost=(), pose=None):
         dt = 0.1 if self.last_t is None else max(0.0, min(0.5, now - self.last_t))
         self.last_t = now
         face, err, fresh = self._see(now, faces, dome_deg, dt)
         self._watch_away(now, face)
+        self.pose = pose
         d = getattr(self, "_" + self.state)(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
         d.state, d.stare = self.state, self.stare
         d.floor = floor_bands(self.sensors)
@@ -265,14 +269,14 @@ class Comer:
     def _called(self, now, face, err, fresh, dome_deg, scan_xy, ranges, lost):
         self._go("turning", now)
         self.turn_limit = self._turn_limit()
-        self.follower = Follower(self._follow_cfg(), self.nav_cfg, self.sensors)   # fresh ramps
+        self.follower = Follower(self._follow_cfg(), self.nav_cfg, self.sensors, self.drops)   # fresh ramps
         self.follower.units = self._units                                        # same calibration
         return self._turning(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
 
     def _drive(self, now, face, scan_xy, ranges, lost):
         """One Follower step towards self.target; the dome stays on the face unless the Follower
         moves it (its side to side when blocked)."""
-        fd = self.follower.step(now, self._marker(now, face), scan_xy, ranges, lost)
+        fd = self.follower.step(now, self._marker(now, face), scan_xy, ranges, lost, self.pose)
         d = ComeDecision(v=fd.v, w=fd.w, dome=fd.dome or self.tracker.speed(now), stopped_by=fd.stopped_by)
         if fd.state not in ("following", "waiting"):
             d.why = fd.state
