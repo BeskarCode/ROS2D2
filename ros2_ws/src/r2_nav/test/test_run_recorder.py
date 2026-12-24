@@ -192,3 +192,44 @@ def test_the_node_is_cheap_at_rest():                 # measured 2.4 % on the Pi
     src = Path(__file__).parents[1].joinpath("r2_nav/run_recorder_node.py").read_text(encoding="utf-8")
     assert "create_timer(0.1" not in src
     assert "from r2_nav.spin import spin" in src and "create_timer(OFF_DELAY_S" in src
+
+
+def test_a_run_cut_short_by_a_power_off_gets_its_summary_at_the_next_start(tmp_path):
+    """The battery went mid-run: the folder has a bag and "recording", no summary.json. The console
+    would show it as "recording…" for ever; at the next start it is summarized, with the reason."""
+    root = tmp_path / "runs"
+    cut = root / "20261224-100000_forward"
+    (cut / "bag").mkdir(parents=True)
+    (cut / "recording").write_text("")
+    done = root / "20261224-090000_patrol"
+    done.mkdir()
+    (done / "summary.json").write_text("{}")
+    rig = Rig(tmp_path)
+    assert rig.rec.recover() == ["20261224-100000_forward"]
+    assert [os.path.basename(d) for d, _ in rig.summaries] == ["20261224-100000_forward"]
+    meta = rig.summaries[0][1]
+    assert meta["mode"] == "forward" and meta["end_reason"] == "power off"
+    assert "recorder_error" in meta
+
+
+def test_write_summary_reads_the_bag_as_it_goes_and_keeps_what_came_before_a_cut(tmp_path):
+    """A bag cut short by a power off opens, gives some messages, then fails: those messages still make
+    the summary. And the bag is read as it goes (an hour of /scan never all in memory on the Pi 4)."""
+    import json
+    from r2_nav.run_recorder_node import write_summary
+    run = tmp_path / "20261224-100000_forward"
+    (run / "bag").mkdir(parents=True)
+    seen = []
+
+    def read(_path):
+        for i in range(3):
+            seen.append(i)
+            yield "/foot/loop", 100.0 + i * 0.2, {"data": json.dumps({"want": 0.2, "seen": 0.18, "warning": ""})}
+        raise RuntimeError("truncated chunk")
+
+    reads = read(str(run / "bag"))
+    write_summary(str(run), {"mode": "forward", "end_reason": "power off"}, lambda p: reads)
+    out = json.loads((run / "summary.json").read_text())
+    assert seen == [0, 1, 2]
+    assert out["series"]["v_want"] and max(v for v in out["series"]["v_want"] if v is not None) > 0.1
+    assert "truncated chunk" in out["header"]["recorder_error"]

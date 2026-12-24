@@ -120,6 +120,24 @@ class Recorder:
             if valid_run_id(rid) and os.path.exists(mark):
                 os.remove(mark)
 
+    def recover(self):
+        """At start: a run cut short (the battery went, or the recorder died) has its "recording"
+        marker and no summary.json. Summarized now, so the console does not show it as recording
+        for ever. Call once, before any mode."""
+        out = []
+        for rid in sorted(os.listdir(self.root)):
+            path = os.path.join(self.root, rid)
+            if (not valid_run_id(rid) or not os.path.isdir(path)
+                    or os.path.exists(os.path.join(path, "summary.json"))):
+                continue
+            meta = {"mode": rid.split("_", 1)[1], "version": version(), "host": socket.gethostname(),
+                    "sim": bool(self.sim), "end_reason": "power off",
+                    "recorder_error": "the run was cut short (power off or the recorder stopped): "
+                                      "summarized at the next start"}
+            self.summarize_later(path, meta)
+            out.append(rid)
+        return out
+
     def command(self, bag_dir):
         cmd = ["ros2", "bag", "record", "-s", "mcap", "-o", bag_dir, "--topics", *self.cfg.get("topics", [])]
         if self.cfg.get("regex"):
@@ -217,12 +235,22 @@ def write_summary(run_dir, meta, read):
     """summary.json from the run's bag (read: path -> messages); an unreadable bag still gives one."""
     from r2_nav.run_summary import summarize
     bag = os.path.join(run_dir, "bag")
-    try:
-        msgs = list(read(bag)) if os.path.isdir(bag) else []
-    except Exception as e:                      # a bag cut short (power off) may not open
-        msgs = []
-        meta = dict(meta, recorder_error=meta.get("recorder_error") or f"the bag could not be read: {e}")
-    out = summarize(msgs, meta)
+    failed = []
+
+    def messages():
+        """Read as it goes (an hour of /scan never all in memory); a bag cut short (power off) gives
+        what it has up to the cut."""
+        if not os.path.isdir(bag):
+            return
+        try:
+            yield from read(bag)
+        except Exception as e:
+            failed.append(e)
+
+    out = summarize(messages(), meta)
+    if failed:
+        out["header"]["recorder_error"] = (meta.get("recorder_error") + "; " if meta.get("recorder_error") else "") + \
+            f"the bag could not be read to the end: {failed[0]}"
     tmp = os.path.join(run_dir, "summary.json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(out, f, allow_nan=False, separators=(",", ":"))
@@ -269,6 +297,9 @@ def main(args=None):
             self.create_subscription(String, "/r2/auto_mode/reason", self._on_reason, latched)
             self.create_timer(1.0, self._check)      # at rest only this: a dead bag noted (cheap on the Pi 4)
             self.get_logger().info(f"recording every automatic run in {cfg['root']}")
+            cut = self.rec.recover()
+            if cut:
+                self.get_logger().warning(f"runs cut short, summarized now: {', '.join(cut)}")
 
         def _summarize_later(self, run_dir, meta):
             def work():

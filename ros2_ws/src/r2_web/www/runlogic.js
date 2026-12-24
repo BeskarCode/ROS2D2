@@ -18,6 +18,7 @@ const ENDS = {
   disconnected: 'the Mega was disconnected',
   switched: 'another mode started',
   boot: 'the Mega restarted',
+  'power off': 'cut short: power off, or the recorder stopped',
   unknown: 'not known',
 };
 

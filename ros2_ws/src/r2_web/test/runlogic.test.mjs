@@ -27,6 +27,7 @@ test('runRow of a run still being recorded', () => {
 
 test('endText explains each reason', () => {
   assert.equal(endText('stick'), 'you took the stick');
+  assert.equal(endText('power off'), 'cut short: power off, or the recorder stopped');
   assert.equal(endText('button'), 'switched off with the button');
   assert.equal(endText('disconnected'), 'the Mega was disconnected');
   assert.equal(endText('switched'), 'another mode started');
