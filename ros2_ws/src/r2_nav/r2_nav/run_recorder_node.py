@@ -1,0 +1,277 @@
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+"""run_recorder: every automatic run recorded, by itself, for Setup -> Runs and to replay on a PC.
+
+  in   /r2/mode               std_msgs/String  (latched) the mode on, "" when off
+  in   /r2/auto_mode/reason   std_msgs/String  (latched) why it went off (the bridge sends it just after "")
+
+A mode on starts `ros2 bag record -s mcap` with the topics of config/recorder.yaml (+ the user's
+~/.config/ros2d2/recorder.yaml) into ~/r2_runs/<YYYYMMDD-HHMMSS_mode>/bag/; a mode off (half a
+second later, so the reason arrives and is in the bag too) stops it with SIGINT. Then, in a thread at
+low priority, the bag is read (bag_reader) and summarized (run_summary) into summary.json, and the
+oldest runs go (run_core.to_delete: 50 runs, 5 GB, kept ones never). "recording" in the run's folder
+marks it as not finished (the console will not delete it). With less than 2 GB free nothing is
+recorded and the run's summary says why; a `ros2 bag` that dies is noted the same way.
+The recorder is its own process: a slow disk never holds up the navigation."""
+import json
+import os
+import shutil
+import signal
+import socket
+import threading
+import time
+
+import yaml
+
+from r2_nav.run_core import RunTracker, can_record, run_id, to_delete, valid_run_id
+
+GB = 1024 ** 3
+OFF_DELAY_S = 0.5               # a mode off waits this long for /r2/auto_mode/reason
+USER_CONFIG = os.path.expanduser("~/.config/ros2d2/recorder.yaml")
+
+
+def load_config(default_path, user_path=USER_CONFIG):
+    with open(default_path, encoding="utf-8") as f:
+        cfg = yaml.safe_load(f) or {}
+    try:
+        with open(user_path, encoding="utf-8") as f:
+            cfg.update(yaml.safe_load(f) or {})
+    except (OSError, yaml.YAMLError):
+        pass
+    cfg["root"] = os.path.expanduser(cfg.get("root", "~/r2_runs"))
+    return cfg
+
+
+def version():
+    try:
+        with open(os.path.expanduser("~/r2_ws/VERSION"), encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("commit="):
+                    return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return ""
+
+
+class Recorder:
+    """The recorder's work, without ROS: launch(cmd) starts `ros2 bag` and returns a process (poll,
+    send_signal, wait); summarize_later(run_dir, meta) makes summary.json, after the bag is closed."""
+
+    def __init__(self, cfg, launch, now, free_bytes, summarize_later, sim=False):
+        self.cfg, self.launch, self.now = cfg, launch, now
+        self.free_bytes, self.summarize_later, self.sim = free_bytes, summarize_later, sim
+        self.root = cfg["root"]
+        self.tracker = RunTracker()
+        self.cur = None                       # {"dir", "proc", "meta"} of the run being recorded
+        os.makedirs(self.root, exist_ok=True)
+        for rid in os.listdir(self.root):      # a recorder that died mid-run left its marker
+            mark = os.path.join(self.root, rid, "recording")
+            if valid_run_id(rid) and os.path.exists(mark):
+                os.remove(mark)
+
+    def command(self, bag_dir):
+        cmd = ["ros2", "bag", "record", "-s", "mcap", "-o", bag_dir, "--topics", *self.cfg.get("topics", [])]
+        if self.cfg.get("regex"):
+            cmd += ["--regex", self.cfg["regex"]]
+        return cmd + ["--node-name", "run_recorder_bag"]
+
+    def on_mode(self, value, reason=""):
+        for action, arg in self.tracker.mode(value, self.now(), reason):
+            if action == "stop":
+                self._stop(arg)
+            else:
+                self._start(arg)
+
+    def _start(self, mode):
+        wall = self.now()
+        stamp = wall
+        run_dir = os.path.join(self.root, run_id(mode, stamp))
+        while os.path.exists(run_dir):        # two runs in one second: the next free second, never a shared folder
+            stamp += 1
+            run_dir = os.path.join(self.root, run_id(mode, stamp))
+        os.makedirs(run_dir)
+        meta = {"mode": mode, "version": version(), "host": socket.gethostname(), "sim": bool(self.sim),
+                "recorder_start": wall}
+        self.cur = {"dir": run_dir, "proc": None, "meta": meta}
+        free = self.free_bytes(self.root)
+        if not can_record(free):
+            meta["recorder_error"] = (f"only {free / GB:.1f} GB free on the card: nothing recorded "
+                                      f"(needs {self.cfg.get('min_free_gb', 2)} GB)")
+            return
+        open(os.path.join(run_dir, "recording"), "w").close()
+        try:
+            self.cur["proc"] = self.launch(self.command(os.path.join(run_dir, "bag")))
+        except OSError as e:
+            meta["recorder_error"] = f"ros2 bag did not start: {e}"
+
+    def check(self):
+        """Every second: a `ros2 bag` that exited by itself is noted (once)."""
+        if not self.cur or not self.cur["proc"]:
+            return
+        code = self.cur["proc"].poll()
+        if code is not None:
+            self.cur["meta"]["recorder_error"] = f"ros2 bag exited with {code}"
+            self.cur["proc"] = None
+
+    def _stop(self, reason):
+        cur, self.cur = self.cur, None
+        if not cur:
+            return
+        proc = cur["proc"]
+        if proc and proc.poll() is None:
+            proc.send_signal(signal.SIGINT)
+            try:
+                proc.wait(10)
+            except Exception:                  # subprocess.TimeoutExpired: it would not close the bag
+                kill = getattr(proc, "kill", None)
+                if kill:
+                    kill()
+                cur["meta"]["recorder_error"] = "ros2 bag did not stop in 10 s: killed"
+        cur["meta"]["end_reason"] = reason or "unknown"
+        cur["meta"]["recorder_end"] = self.now()
+        self.summarize_later(cur["dir"], cur["meta"])
+
+    def trim(self):
+        """The oldest runs out (never the one being recorded, never a kept one)."""
+        try:
+            ids = sorted((n for n in os.listdir(self.root) if valid_run_id(n) and os.path.isdir(os.path.join(self.root, n))),
+                         reverse=True)
+        except OSError:
+            return []
+        busy = os.path.basename(self.cur["dir"]) if self.cur else None
+        runs = []
+        for rid in ids:
+            if rid == busy:
+                continue
+            path = os.path.join(self.root, rid)
+            runs.append({"id": rid, "keep": os.path.exists(os.path.join(path, "keep")), "bytes": _size(path)})
+        gone = to_delete(runs, self.cfg.get("max_runs", 50), self.cfg.get("max_gb", 5) * GB)
+        for rid in gone:
+            shutil.rmtree(os.path.join(self.root, rid), ignore_errors=True)
+        return gone
+
+
+def _size(path):
+    total = 0
+    for base, _, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(base, f))
+            except OSError:
+                pass
+    return total
+
+
+def write_summary(run_dir, meta, read):
+    """summary.json from the run's bag (read: path -> messages); an unreadable bag still gives one."""
+    from r2_nav.run_summary import summarize
+    bag = os.path.join(run_dir, "bag")
+    try:
+        msgs = list(read(bag)) if os.path.isdir(bag) else []
+    except Exception as e:                      # a bag cut short (power off) may not open
+        msgs = []
+        meta = dict(meta, recorder_error=meta.get("recorder_error") or f"the bag could not be read: {e}")
+    out = summarize(msgs, meta)
+    tmp = os.path.join(run_dir, "summary.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(out, f, allow_nan=False, separators=(",", ":"))
+    os.replace(tmp, os.path.join(run_dir, "summary.json"))
+    mark = os.path.join(run_dir, "recording")
+    if os.path.exists(mark):
+        os.remove(mark)
+
+
+def main(args=None):
+    import subprocess
+
+    import rclpy
+    from ament_index_python.packages import get_package_share_directory
+    from rclpy.node import Node
+    from rclpy.qos import DurabilityPolicy, QoSProfile
+    from std_msgs.msg import String
+
+    from r2_nav.bag_reader import read_bag
+
+    class RunRecorderNode(Node):
+        def __init__(self):
+            super().__init__("run_recorder")
+            default = os.path.join(get_package_share_directory("r2_nav"), "config", "recorder.yaml")
+            self.declare_parameter("config", default)
+            self.declare_parameter("sim", False)
+            cfg = load_config(self.get_parameter("config").value)
+            self.reason, self.off_at = "", None
+            self.lock = threading.Lock()
+
+            def launch(cmd):
+                log = open(os.path.join(os.path.dirname(cmd[cmd.index("-o") + 1]), "bag.log"), "wb")
+                return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                        start_new_session=True)    # its own group: a Ctrl-C reaches it once, from us
+
+            self.rec = Recorder(cfg, launch, time.time, lambda p: shutil.disk_usage(p).free, self._summarize_later,
+                                sim=self.get_parameter("sim").value)
+            latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+            self.create_subscription(String, "/r2/mode", self._on_mode, latched)
+            self.create_subscription(String, "/r2/auto_mode/reason", self._on_reason, latched)
+            self.create_timer(0.1, self._tick)
+            self.check_at = 0.0
+            self.get_logger().info(f"recording every automatic run in {cfg['root']}")
+
+        def _summarize_later(self, run_dir, meta):
+            def work():
+                try:
+                    os.nice(10)                  # this thread only: the navigation comes first
+                except OSError:
+                    pass
+                try:
+                    write_summary(run_dir, meta, read_bag)
+                    with self.lock:
+                        gone = self.rec.trim()
+                    if gone:
+                        self.get_logger().info(f"old runs removed: {', '.join(gone)}")
+                except Exception as e:           # never takes the node down
+                    self.get_logger().error(f"summary of {os.path.basename(run_dir)} failed: {e}")
+            threading.Thread(target=work, daemon=True).start()
+
+        def _on_reason(self, msg):
+            self.reason = msg.data
+
+        def _on_mode(self, msg):
+            with self.lock:
+                if msg.data:
+                    self.off_at = None
+                    self.rec.on_mode(msg.data, "")
+                elif self.rec.tracker.current and self.off_at is None:
+                    self.off_at = time.monotonic()
+
+        def _tick(self):
+            now = time.monotonic()
+            with self.lock:
+                if self.off_at is not None and now - self.off_at >= OFF_DELAY_S:
+                    self.off_at = None
+                    self.rec.on_mode("", self.reason)
+                if now - self.check_at >= 1.0:
+                    self.check_at = now
+                    err = self.rec.cur and self.rec.cur["meta"].get("recorder_error")
+                    self.rec.check()
+                    new = self.rec.cur and self.rec.cur["meta"].get("recorder_error")
+                    if new and new != err:
+                        self.get_logger().error(new)
+
+        def close(self):
+            with self.lock:
+                self.rec.on_mode("", "shutdown")
+
+    rclpy.init(args=args)
+    node = RunRecorderNode()
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
+        pass
+    finally:
+        node.close()
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

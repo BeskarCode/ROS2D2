@@ -25,6 +25,7 @@ setup(
     entry_points={
         "console_scripts": [
             "navigator = r2_nav.navigator_node:main",
+            "run_recorder = r2_nav.run_recorder_node:main",
             "follow = r2_nav.follow_node:main",
             "wander = r2_nav.wander_node:main",
             "dead_reckoning = r2_nav.dead_reckoning_node:main",

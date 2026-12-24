@@ -13,7 +13,7 @@ from ament_index_python.packages import PackageNotFoundError, get_package_share_
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, NotSubstitution
 from launch_ros.actions import Node
 from r2_nav.nav2_plan import twist_stamped
 
@@ -66,5 +66,9 @@ def generate_launch_description():
              respawn=True, respawn_delay=2.0, condition=IfCondition(LaunchConfiguration("map_nav")),
              parameters=[{"config": LaunchConfiguration("nav_config"),
                           "slam": LaunchConfiguration("slam"), "map": LaunchConfiguration("map")}]),
+        # every automatic run recorded (a bag + its summary, Setup -> Runs), in a process of its own
+        Node(package="r2_nav", executable="run_recorder", name="run_recorder", output="screen",
+             respawn=True, respawn_delay=2.0,
+             parameters=[{"sim": NotSubstitution(LaunchConfiguration("dead_reckoning"))}]),
         *rf2o,
     ])
