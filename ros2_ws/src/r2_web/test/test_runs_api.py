@@ -95,7 +95,8 @@ def test_bag_path_points_inside_the_run(api):
 
 
 def test_a_missing_root_is_an_empty_list(tmp_path):
-    assert RunsApi(str(tmp_path / "nothing")).list() == (200, {"runs": []})
+    code, out = RunsApi(str(tmp_path / "nothing"), user=str(tmp_path / "none.yaml")).list()
+    assert code == 200 and out["runs"] == [] and out["limits"]["max_runs"] == 50 and out["limits"]["runs"] == 0
 
 
 from r2_web.runs_api import runs_route
@@ -125,3 +126,82 @@ def test_an_empty_bag_is_no_bag(tmp_path):
     assert a.bag_path(OLD)[0] == 404
     runs = {r["id"]: r for r in a.list()[1]["runs"]}
     assert runs[OLD]["bag"] is False and runs[NEW]["bag"] is True
+
+
+# ---------- how many runs are kept (max_runs, max_gb in recorder.yaml) ----------
+IDS = [f"202612{d:02d}-100000_forward" for d in range(5, 0, -1)]      # newest first
+
+
+@pytest.fixture
+def lim(tmp_path):
+    root = tmp_path / "runs"
+    for rid in IDS:
+        make_run(root, rid)
+    default = tmp_path / "default.yaml"
+    default.write_text("max_runs: 50   # the newest\nmax_gb: 5\n")
+    user = tmp_path / "conf" / "recorder.yaml"
+    return RunsApi(str(root), str(default), str(user)), root, user
+
+
+def left(root):
+    return sorted((p.name for p in root.iterdir()), reverse=True)
+
+
+def test_the_list_says_the_limits_and_what_counts_for_them(lim):
+    a, root, _ = lim
+    (root / IDS[0] / "keep").write_text("")
+    out = a.list()[1]
+    one = next(r["bytes"] for r in out["runs"] if r["id"] == IDS[1])
+    assert out["limits"] == {"max_runs": 50, "max_gb": 5, "runs": 4, "bytes": 4 * one, "kept": 1}
+
+
+def test_limits_that_remove_nothing_are_saved_at_once(lim):
+    a, root, user = lim
+    assert a.set_limits({"max_runs": 20, "max_gb": 2.5}) == (200, {"ok": True, "removed": []})
+    assert a.list()[1]["limits"]["max_runs"] == 20 and a.list()[1]["limits"]["max_gb"] == 2.5
+    assert left(root) == IDS
+
+
+def test_lower_limits_say_what_would_go_and_touch_nothing_until_confirmed(lim):
+    a, root, user = lim
+    (root / IDS[4] / "keep").write_text("")
+    (root / IDS[3] / "recording").write_text("")                        # never one being recorded
+    code, body = a.set_limits({"max_runs": 1, "max_gb": 5})
+    assert code == 200 and body == {"ok": False, "would_remove": [IDS[1], IDS[2]]}
+    assert left(root) == IDS and not user.exists()
+    code, body = a.set_limits({"max_runs": 1, "max_gb": 5, "remove": body["would_remove"]})
+    assert code == 200 and body == {"ok": True, "removed": [IDS[1], IDS[2]]}
+    assert left(root) == [IDS[0], IDS[3], IDS[4]]
+
+
+def test_only_what_was_confirmed_is_removed(lim):
+    a, root, user = lim
+    code, body = a.set_limits({"max_runs": 1, "max_gb": 5, "remove": [IDS[4]]})   # more would go now: ask again
+    assert body == {"ok": False, "would_remove": IDS[1:]} and left(root) == IDS and not user.exists()
+
+
+def test_bad_limits_are_refused(lim):
+    a, root, user = lim
+    for bad in ({}, [], {"max_runs": 0, "max_gb": 5}, {"max_runs": 1001, "max_gb": 5}, {"max_runs": 2.5, "max_gb": 5},
+                {"max_runs": True, "max_gb": 5}, {"max_runs": 5, "max_gb": 0}, {"max_runs": 5, "max_gb": 51},
+                {"max_runs": 5, "max_gb": "2"}, {"max_runs": 5, "max_gb": float("nan")},
+                {"max_runs": 1, "max_gb": 5, "remove": "all"}):
+        assert a.set_limits(bad)[0] == 400, bad
+    assert not user.exists() and left(root) == IDS
+
+
+def test_saving_keeps_the_rest_of_recorder_yaml(lim):
+    a, _, user = lim
+    user.parent.mkdir()
+    user.write_text("# mine\nmin_free_gb: 3\nmax_runs: 40  # few\ntopics:\n  - /scan")
+    assert a.set_limits({"max_runs": 30, "max_gb": 4})[0] == 200
+    assert user.read_text() == "# mine\nmin_free_gb: 3\nmax_runs: 30\ntopics:\n  - /scan\nmax_gb: 4\n"
+    user.write_text("max_runs: [")
+    code, body = a.set_limits({"max_runs": 30, "max_gb": 4})
+    assert code == 400 and "recorder.yaml" in body["error"] and user.read_text() == "max_runs: ["
+
+
+def test_the_server_wires_the_limits():
+    from pathlib import Path
+    src = Path(__file__).parents[1].joinpath("r2_web/web_server_node.py").read_text(encoding="utf-8")
+    assert '"/api/runs/limits"' in src and "runs.set_limits(" in src

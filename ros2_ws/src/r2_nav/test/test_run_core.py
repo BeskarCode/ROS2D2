@@ -70,3 +70,11 @@ def test_no_recording_below_2_gb():
     assert MIN_FREE_BYTES == 2 * GB
     assert not can_record(2 * GB - 1)
     assert can_record(2 * GB)
+
+
+def test_limits_come_from_the_config_and_a_bad_value_is_the_default():
+    from r2_nav.run_core import limits
+    assert limits({"max_runs": 20, "max_gb": 1.5}) == (20, 1.5)
+    assert limits({}) == (50, 5)
+    for bad in ("many", None, True, -1, float("nan"), float("inf"), [3]):
+        assert limits({"max_runs": bad, "max_gb": bad}) == (50, 5)

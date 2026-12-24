@@ -43,7 +43,7 @@ topics:
   - /r2/auto_mode/reason
 regex: "^/range/.*"
 root: ~/r2_runs
-max_runs: 50          # the newest runs kept (those marked Keep do not count)
+max_runs: 50          # the newest runs kept (those marked Keep do not count); Setup -> Runs changes these two
 max_gb: 5             # and at most this much of them
 min_free_gb: 2        # no recording with less free on the card
 # true: the bag is written by rosbag2_py inside run_recorder (first message ~0.2 s after the mode on the

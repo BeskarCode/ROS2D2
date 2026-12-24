@@ -19,6 +19,12 @@ export const CONFIRM = {
     title: 'Restart ROS2D2 to change the map?', icon: 'fa-map', ok: 'Restart',
     lines: ['ROS2D2 restarts to switch mapping or localization; the page reconnects by itself.'],
   },
+  trimRuns: (n, oldest, newest) => ({
+    title: `Delete ${n} old run${n === 1 ? '' : 's'}?`, icon: 'fa-trash', ok: `Save and delete ${n}`,
+    lines: [n === 1 ? `With these limits the run of ${oldest} does not fit.` : `With these limits ${n} runs do not fit, from ${oldest} to ${newest}.`,
+      'The runs marked Keep stay.'],
+    warn: 'This cannot be undone: press Cancel and Keep the ones you want first.',
+  }),
   deleteRun: {
     title: 'Delete this run?', icon: 'fa-trash', ok: 'Delete',
     lines: ['Its recording and its summary are removed from the Pi.'],

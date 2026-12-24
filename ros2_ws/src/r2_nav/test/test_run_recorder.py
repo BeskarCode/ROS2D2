@@ -262,3 +262,17 @@ def test_a_bag_left_without_its_end_is_repaired_at_the_next_start(tmp_path):
     rig.rec.repair_later = repaired.append
     assert rig.rec.recover() == []
     assert repaired == [str(root / "20261224-120117_forward" / "bag")]     # not the good one, nor the empty one
+
+
+def test_new_limits_count_without_restarting(tmp_path):
+    rig = Rig(tmp_path, max_runs=50)
+    root = tmp_path / "runs"
+    for day in (1, 2, 3):
+        (root / f"2026120{day}-100000_forward").mkdir(parents=True)
+    assert rig.rec.trim() == []
+    rig.rec.reload = lambda: {"max_runs": 1, "max_gb": 5}      # saved from the console meanwhile
+    assert rig.rec.trim() == ["20261202-100000_forward", "20261201-100000_forward"]
+    def broken():
+        raise OSError("half written")
+    rig.rec.reload = broken
+    assert rig.rec.trim() == []                                # the ones it started with

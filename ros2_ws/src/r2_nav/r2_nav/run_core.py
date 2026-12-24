@@ -2,10 +2,12 @@
 """The run history's rules, without ROS: when an automatic run starts and stops (from /r2/mode),
 its id (the folder under ~/r2_runs/), which old runs are removed, and whether there is room to
 record. run_recorder_node.py does the work; the web console's runs_api.py checks ids the same way."""
+import math
 import re
 import time
 
 MIN_FREE_BYTES = 2 * 1024 ** 3          # no recording with less than 2 GB free on the card
+MAX_RUNS, MAX_GB = 50, 5                # recorder.yaml says others (Setup -> Runs)
 RUN_ID = re.compile(r"^\d{8}-\d{6}_[a-z]+$")
 
 
@@ -38,6 +40,14 @@ def run_id(mode, wall):
 def valid_run_id(text):
     """Only ids run_id() makes: no slashes, dots or anything that leaves ~/r2_runs/."""
     return isinstance(text, str) and RUN_ID.match(text) is not None
+
+
+def limits(cfg):
+    """(max_runs, max_gb) of a recorder.yaml; the default for one that is not a number of 0 or more."""
+    def ok(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
+    runs, gb = cfg.get("max_runs"), cfg.get("max_gb")
+    return (runs if ok(runs) else MAX_RUNS), (gb if ok(gb) else MAX_GB)
 
 
 def to_delete(runs, max_runs=50, max_bytes=5 * 1024 ** 3):

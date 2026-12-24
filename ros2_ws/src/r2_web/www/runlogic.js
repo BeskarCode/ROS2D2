@@ -48,7 +48,7 @@ function when(run) {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-const size = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round((b || 0) / 1e3))} kB`);
+const size = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round((b || 0) / 1e3))} kB`);
 
 /** A run of /api/runs as the list shows it. */
 export function runRow(run) {
@@ -104,6 +104,12 @@ export function indexAt(ts, t) {
   let best = 0;
   for (let i = 1; i < ts.length; i++) if (Math.abs(ts[i] - t) < Math.abs(ts[best] - t)) best = i;
   return best;
+}
+
+/** What the recorded runs take now, against the limits (/api/runs "limits"). */
+export function limitsText({ runs, bytes, kept }) {
+  const take = bytes >= 1e6 && bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : size(bytes);
+  return `${runs} run${runs === 1 ? '' : 's'}, ${take} now${kept ? `, and ${kept} kept` : ''}`;
 }
 
 /** The index of the first sample at or after t (the last one past the end, -1 with no samples). */

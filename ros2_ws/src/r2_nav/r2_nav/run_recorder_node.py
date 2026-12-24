@@ -8,7 +8,7 @@ A mode on starts a bag (rosbag2_py in this process; `ros2 bag record -s mcap` wi
 ~/.config/ros2d2/recorder.yaml) into ~/r2_runs/<YYYYMMDD-HHMMSS_mode>/bag/; a mode off (half a
 second later, so the reason arrives and is in the bag too) stops it. Then, in a thread at
 low priority, the bag is read (bag_reader) and summarized (run_summary) into summary.json, and the
-oldest runs go (run_core.to_delete: 50 runs, 5 GB, kept ones never). "recording" in the run's folder
+oldest runs go (run_core.to_delete: 50 runs, 5 GB, or what Setup -> Runs saved; kept ones never). "recording" in the run's folder
 marks it as not finished (the console will not delete it). With less than 2 GB free nothing is
 recorded and the run's summary says why; a `ros2 bag` that dies is noted the same way.
 The recorder is its own process: a slow disk never holds up the navigation."""
@@ -22,7 +22,7 @@ import time
 
 import yaml
 
-from r2_nav.run_core import RunTracker, can_record, run_id, to_delete, valid_run_id
+from r2_nav.run_core import RunTracker, can_record, limits, run_id, to_delete, valid_run_id
 
 GB = 1024 ** 3
 OFF_DELAY_S = 0.5               # a mode off waits this long for /r2/auto_mode/reason
@@ -126,7 +126,8 @@ class Recorder:
     """The recorder's work, without ROS: launch(cmd) starts `ros2 bag` and returns a process (poll,
     send_signal, wait); summarize_later(run_dir, meta) makes summary.json, after the bag is closed."""
 
-    def __init__(self, cfg, launch, now, free_bytes, summarize_later, sim=False, repair_later=None):
+    def __init__(self, cfg, launch, now, free_bytes, summarize_later, sim=False, repair_later=None, reload=None):
+        self.reload = reload            # () -> recorder.yaml as it is now: the limits may have been changed in the console
         self.cfg, self.launch, self.now = cfg, launch, now
         self.repair_later = repair_later      # (bag_dir): rewrite a bag left without its end
         self.free_bytes, self.summarize_later, self.sim = free_bytes, summarize_later, sim
@@ -247,7 +248,12 @@ class Recorder:
                 continue
             path = os.path.join(self.root, rid)
             runs.append({"id": rid, "keep": os.path.exists(os.path.join(path, "keep")), "bytes": _size(path)})
-        gone = to_delete(runs, self.cfg.get("max_runs", 50), self.cfg.get("max_gb", 5) * GB)
+        try:
+            cfg = self.reload() if self.reload else self.cfg
+        except Exception:                      # a file half edited: the limits it started with
+            cfg = self.cfg
+        max_runs, max_gb = limits(cfg)
+        gone = to_delete(runs, max_runs, max_gb * GB)
         for rid in gone:
             shutil.rmtree(os.path.join(self.root, rid), ignore_errors=True)
         return gone
@@ -324,7 +330,8 @@ def main(args=None):
                                         start_new_session=True)    # its own group: a Ctrl-C reaches it once, from us
 
             self.rec = Recorder(cfg, launch, time.time, lambda p: shutil.disk_usage(p).free, self._summarize_later,
-                                sim=self.get_parameter("sim").value, repair_later=self._repair_later)
+                                sim=self.get_parameter("sim").value, repair_later=self._repair_later,
+                                reload=lambda: load_config(self.get_parameter("config").value))
             latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.create_subscription(String, "/r2/mode", self._on_mode, latched)
             self.create_subscription(String, "/r2/auto_mode/reason", self._on_reason, latched)

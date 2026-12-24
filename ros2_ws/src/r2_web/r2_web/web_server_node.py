@@ -61,7 +61,8 @@ serves files and a small HTTP API for what ROS topics cannot do:
                       ROS2D2); refused while an automatic mode drives
   GET  /api/runs      the automatic runs run_recorder saved (~/r2_runs/), newest first; /api/runs/<id>
                       its summary; /api/runs/<id>/bag its .mcap (download); POST /api/runs/<id>/keep
-                      {"keep": bool} and /api/runs/<id>/delete (runs_api.py)
+                      {"keep": bool} and /api/runs/<id>/delete; POST /api/runs/limits how many
+                      are kept (runs_api.py)
   POST /api/system/clock   {"t": browser time, s}: sets the Pi's clock when it is a minute or more off
                       (root script r2-clock, setup/install_power.sh); not while an automatic mode drives
   POST /api/system/power   {"action": "poweroff"|"reboot"}: shut the Pi down or restart it (root script
@@ -489,6 +490,12 @@ class Handler(SimpleHTTPRequestHandler):
             except (ValueError, KeyError, TypeError, AttributeError) as e:
                 return self._json(400, {"error": f"not done: {e}"})
             return self._json(*self.slam.request(slam, name))
+        if route == "/api/runs/limits":
+            try:
+                body = json.loads(raw)
+            except ValueError as e:
+                return self._json(400, {"error": f"not saved: {e}"})
+            return self._json(*Handler.runs.set_limits(body))
         runs = runs_route(route)
         if runs is not None and runs[1] in ("keep", "delete"):
             rid, action = runs
@@ -595,7 +602,7 @@ class WebServerNode(Node):
         Handler.stop_lidar_motor = staticmethod(self._stop_lidar_motor)
         Handler.power = PowerJob(autonomous=self._autonomous, stop_motor=self._stop_lidar_motor)
         Handler.clock = ClockJob(autonomous=self._autonomous)
-        Handler.runs = RunsApi()
+        Handler.runs = RunsApi(default=os.path.join(get_package_share_directory("r2_nav"), "config", "recorder.yaml"))
         Handler.autonomous = staticmethod(self._autonomous)
         Handler.read_range = staticmethod(self._read_range)
         switch = Switch()           # one restart at a time: the mode and the map both rewrite R2D2_ARGS
