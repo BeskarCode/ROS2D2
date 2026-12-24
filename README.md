@@ -95,6 +95,14 @@ click; set the lidar (motor, scan mode, blind sectors) and read what it says abo
 | ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | ![Come here](ros2_ws/src/r2_web/www/img/modes/come.svg) |
 | ![Gestures](ros2_ws/src/r2_web/www/img/modes/gestures.svg) | |
 
+**Setup → Runs**: every automatic run is recorded. Download its bag and open it in
+[Lichtblick](https://github.com/lichtblick-suite/lichtblick) (free, no account) to see the run on a
+timeline: R2 and the lidar in 3D, the speed and turn asked against what R2 really did, every distance
+sensor and why the navigator decided each thing. The layout, R2's 3D model and a guide to tune the
+navigation with it: [tools/lichtblick](https://github.com/BeskarCode/ROS2D2/tree/main/tools/lichtblick).
+
+[![A run in Lichtblick: R2 and the lidar in 3D, speed and turn asked against measured, the Pico sensors and the navigator's reason](media/lichtblick-run.gif)](https://github.com/BeskarCode/ROS2D2/tree/main/tools/lichtblick)
+
 ## Hardware
 
 What ROS2D2 adds to a ShadowMD droid, how it connects and the bill of materials: [HARDWARE.md](HARDWARE.md).
