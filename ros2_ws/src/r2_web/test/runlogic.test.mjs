@@ -140,15 +140,22 @@ test('the decision in force is the last one before t', () => {
   assert.equal(decisionAt([], 1), null);
 });
 
-test('sensor rows: raw from the series, filtered and limit from the decision, the smallest limit marked', () => {
-  const d = { stops: { lidar: 0.9, sonar_front: 0.0 }, filtered: { sonar_front: 0.45 } };
+test('sensor rows: raw from the series, filtered and stop distance from the decision, the one under its stop marked', () => {
+  const d = { stops: { lidar: 0.0, sonar_front: 0.45, tof_left: 0.25 }, filtered: { sonar_front: 0.40, tof_left: 0.6 } };
   const rows = sensorRows(d, { sonar_front: [0.25], tof_left: [null] }, 0, 0.55);
   assert.deepEqual(rows.map((r) => r.name), ['lidar', 'sonar_front', 'tof_left']);
   assert.equal(rows[1].limits, true);
-  assert.equal(rows[0].limits, false);
+  assert.equal(rows[0].limits, false);          // 0 = the lidar never stops R2 this way
+  assert.equal(rows[2].limits, false);          // 0.6 is past its 0.25
+  assert.equal(rows[1].limit, 0.45);
   assert.equal(rows[1].inside, true);
-  assert.equal(rows[2].filtered, null);
   assert.equal(sensorRows(null, { a: [1] }, 0, null)[0].inside, false);
+});
+
+test('sensor rows: with no filtered value the raw reading decides, and of two under their stop the nearer one', () => {
+  const d = { stops: { a: 0.5, b: 0.5 } };
+  const rows = sensorRows(d, { a: [0.45], b: [0.2] }, 0, null);
+  assert.deepEqual(rows.map((r) => r.limits), [false, true]);
 });
 
 test('sensor rows of an old summary (no snapshot, no radius) never throw', () => {

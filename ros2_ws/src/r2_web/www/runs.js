@@ -202,12 +202,12 @@ export function createRunsTab() {
         why ? el('p', {}, why) : null,
         el('p', { class: 'muted' }, `Chose ${val(formatCmPerS, chose[0])}, ${deg(chose[1])} · did ${val(formatCmPerS, se.v_seen?.[i] ?? null)}, ${deg(se.w_gyro?.[i] ?? null)}`),
         rows.length ? el('table', { class: 'runsensors' },
-          el('thead', {}, el('tr', {}, el('th', {}, 'Sensor'), el('th', {}, 'Raw'), el('th', {}, 'Filtered'), el('th', {}, 'Limit'))),
+          el('thead', {}, el('tr', {}, el('th', {}, 'Sensor'), el('th', {}, 'Raw'), el('th', {}, 'Filtered'), el('th', {}, 'Stops at'))),
           el('tbody', {}, ...rows.map((r) => el('tr', { class: `${r.limits ? 'lim' : ''}${r.inside ? ' in' : ''}`.trim() || null,
-            title: r.limits ? 'This one set the limit' : r.inside ? 'Inside the safety radius' : null },
+            title: r.limits ? 'Under its stop distance: this one stops R2' : r.inside ? 'Inside the safety radius' : null },
           el('td', {}, r.name), el('td', {}, val(formatCm, r.raw)), el('td', {}, val(formatCm, r.filtered)),
-          el('td', {}, val(formatCm, r.limit)))))) : null,
-        old ? el('p', { class: 'muted' }, 'Filtered and limit: recorded before the decisions were kept.') : null,
+          el('td', {}, r.limit === 0 ? 'never' : val(formatCm, r.limit)))))) : null,
+        old ? el('p', { class: 'muted' }, 'Filtered and stop distance: recorded before the decisions were kept.') : null,
       ].filter(Boolean));   // replaceChildren would write a null as "null"
     };
 

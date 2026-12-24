@@ -139,9 +139,11 @@ export function decisionAt(events, t) {
   return best;
 }
 
-/** The decision panel's table: every distance sensor (and the lidar when the decision limited by it).
- *  raw from the series at i; filtered and limit from the decision; limits = the smallest limit;
- *  inside = raw inside the safety radius. Lidar first, then by name. */
+/** The decision panel's table: every distance sensor (and the lidar when the decision lists it).
+ *  raw from the series at i; filtered and limit (where that sensor stops R2: /nav/state's stops,
+ *  0 = never) from the decision; limits = the sensor whose reading (filtered, else raw) is under its
+ *  stop distance, the deepest under it when several; inside = raw inside the safety radius.
+ *  Lidar first, then by name. */
 export function sensorRows(decision, ranges, i, radius) {
   const stops = decision?.stops || {}, filtered = decision?.filtered || {};
   const names = Object.keys(ranges || {});
@@ -153,8 +155,9 @@ export function sensorRows(decision, ranges, i, radius) {
     return { name, raw, filtered: num(filtered[name]), limit: num(stops[name]), limits: false,
       inside: raw != null && ok(radius) && raw < radius };
   });
-  const lim = rows.filter((r) => r.limit != null);
-  if (lim.length) lim.reduce((a, b) => (b.limit < a.limit ? b : a)).limits = true;
+  const reading = (r) => r.filtered ?? r.raw;
+  const under = rows.filter((r) => r.limit > 0 && reading(r) != null && reading(r) < r.limit);
+  if (under.length) under.reduce((a, b) => (reading(b) - b.limit < reading(a) - a.limit ? b : a)).limits = true;
   return rows;
 }
 
