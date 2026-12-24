@@ -156,3 +156,31 @@ def test_two_runs_in_one_second_get_their_own_folders(tmp_path):
     assert a != b and a.endswith("_forward") and b.endswith("_forward")
     from r2_nav.run_core import valid_run_id
     assert valid_run_id(a) and valid_run_id(b)
+
+
+def test_bag_args_reads_the_command_back():
+    from r2_nav.run_recorder_node import bag_args
+    cmd = ["ros2", "bag", "record", "-s", "mcap", "-o", "/r/x/bag", "--topics", "/a", "/b",
+           "--regex", "^/range/.*", "--node-name", "run_recorder_bag"]
+    assert bag_args(cmd) == ("/r/x/bag", ["/a", "/b"], "^/range/.*", "run_recorder_bag")
+    assert bag_args(["ros2", "bag", "record", "-s", "mcap", "-o", "/o", "--topics", "/a", "--node-name", "n"]) == \
+        ("/o", ["/a"], "", "n")
+
+
+def test_the_default_config_records_in_process():
+    from pathlib import Path
+    import yaml
+    cfg = yaml.safe_load(Path(__file__).parents[1].joinpath("config/recorder.yaml").read_text(encoding="utf-8"))
+    assert cfg["in_process"] is True
+
+
+def test_a_bag_that_cannot_start_is_noted_and_nothing_raises(tmp_path):
+    rig = Rig(tmp_path)
+
+    def broken(cmd):
+        raise RuntimeError("failed to initialize rcl")
+    rig.rec.launch = broken
+    rig.rec.on_mode("forward", "")
+    rig.rec.on_mode("", "stick")
+    (d, meta), = rig.summaries
+    assert "failed to initialize rcl" in meta["recorder_error"]

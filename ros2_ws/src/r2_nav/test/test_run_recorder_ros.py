@@ -4,6 +4,7 @@ recorder, in its own domain, into a temporary folder: the ROS2D2 service is not 
 import glob
 import json
 import os
+import signal
 import subprocess
 import time
 
@@ -23,7 +24,8 @@ def test_a_forward_run_gives_a_bag_and_its_summary(tmp_path):
     (tmp_path / "rec.yaml").write_text(yaml.safe_dump(cfg))
     env = dict(os.environ, ROS_DOMAIN_ID=os.environ.get("ROS_DOMAIN_ID", "77"))
     rec = subprocess.Popen(["ros2", "run", "r2_nav", "run_recorder", "--ros-args", "-p", f"config:={tmp_path / 'rec.yaml'}"],
-                           env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+                           env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+                           start_new_session=True)     # `ros2 run` does not pass a SIGINT on: the group gets it
     rclpy.init()
     node = rclpy.create_node("run_recorder_test")
     latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -60,5 +62,5 @@ def test_a_forward_run_gives_a_bag_and_its_summary(tmp_path):
     finally:
         node.destroy_node()
         rclpy.shutdown()
-        rec.send_signal(2)
+        os.killpg(rec.pid, signal.SIGINT)
         rec.wait(15)
