@@ -921,6 +921,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
 
   return {
     load,
+    select(name) { selected = name; if (sensors.some((s) => s.name === name)) { renderList(); redraw(); } },
     show() {
       visible = true; $('save').disabled = locked; view3d.resize(); redraw();
       subscribe('/scan_raw', 'sensor_msgs/msg/LaserScan', onScanRaw, 500);

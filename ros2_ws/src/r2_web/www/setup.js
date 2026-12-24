@@ -492,7 +492,10 @@ modesTab.load();
 // setup.html#<tab>[/<section>] opens it (the header's icons link here; old addresses like #imu or #file too)
 function panelOf(hash) {
   const { tab, section: sec } = setupRoute(hash);
-  if (tab === 'sensors') return [sec === 'imu' ? 'imu' : 'sensors'];
+  if (tab === 'sensors') {
+    if (sec && sec !== 'imu') sensorsTab.select(sec);      // setup.html#sensors/tof_floor: that sensor's card
+    return [sec === 'imu' ? 'imu' : 'sensors'];
+  }
   if (tab === 'cameras') return [sec === 'dome' ? 'dome' : 'cameras'];
   if (tab === 'advanced') return [sec === 'sim' ? 'sim' : 'file'];
   return [tab, sec];

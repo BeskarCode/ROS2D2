@@ -13,6 +13,7 @@ import { SERIES_COLOURS, decisionAt, decisionSegments, duration, endText, events
   runRow, scale, sensorRows, FLOOR_FAR_X } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
 import { isFloor } from './sensormath.js';
+import { stoppedText } from './livelogic.js';
 import { makeTopView } from './runtop.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -194,6 +195,10 @@ export function createRunsTab() {
     const decision = el('section', { class: 'rundecision', 'aria-live': 'polite' },
       el('p', { class: 'muted' }, 'Move over the graphs, or pick a decision, to see what R2 saw then.'));
     const val = (fmt, v) => (v == null ? '—' : fmt(v));
+    // where to change what stopped it: the sensor's card, or the safety circle for the lidar and the memory
+    const adjustLink = (name) => (name === 'lidar' || name === 'memory'
+      ? el('a', { href: 'setup.html#motion' }, 'Adjust the safety circle in Setup → Motion')
+      : el('a', { href: `setup.html#sensors/${name}` }, 'Adjust in Setup → Sensors'));
     const drawDecision = (i) => {
       const t = ts[i];
       const d = decisionAt(events, t);
@@ -204,13 +209,14 @@ export function createRunsTab() {
       decision.replaceChildren(...[
         el('h4', {}, `${t.toFixed(1)} s · ${se.nav_state?.[i] || '—'}`),
         why ? el('p', {}, why) : null,
+        d?.stopped_by ? el('p', { class: 'runby' }, stoppedText(d.stopped_by), ' ', adjustLink(d.stopped_by.sensor)) : null,
         el('p', { class: 'muted' }, `Chose ${val(formatCmPerS, chose[0])}, ${deg(chose[1])} · did ${val(formatCmPerS, se.v_seen?.[i] ?? null)}, ${deg(se.w_gyro?.[i] ?? null)}`),
         rows.length ? el('table', { class: 'runsensors' },
           el('thead', {}, el('tr', {}, el('th', {}, 'Sensor'), el('th', {}, 'Raw'), el('th', {}, 'Filtered'), el('th', {}, 'Stops at'))),
           el('tbody', {}, ...rows.map((r) => el('tr', { class: `${r.limits ? 'lim' : ''}${r.inside ? ' in' : ''}`.trim() || null,
-            title: r.limits ? 'Under its stop distance: this one stops R2' : r.inside ? 'Inside the safety radius' : null },
+            title: r.limits ? 'This one stops R2' : r.inside ? 'Inside the safety radius' : null },
           el('td', {}, r.name), el('td', {}, val(formatCm, r.raw)), el('td', {}, val(formatCm, r.filtered)),
-          el('td', {}, r.limit === 0 ? 'never' : r.floor && r.limit != null ? `< ${formatCm(r.limit)} or > ${formatCm(r.limit * FLOOR_FAR_X)}` : val(formatCm, r.limit)))))) : null,
+          el('td', {}, r.limit === 0 ? 'never' : r.band ? `< ${formatCm(r.band[0])} or > ${formatCm(r.band[1])}` : r.floor && r.limit != null ? `< ${formatCm(r.limit)} or > ${formatCm(r.limit * FLOOR_FAR_X)}` : val(formatCm, r.limit)))))) : null,
         old ? el('p', { class: 'muted' }, 'Filtered and stop distance: recorded before the decisions were kept.') : null,
       ].filter(Boolean));   // replaceChildren would write a null as "null"
     };

@@ -198,8 +198,8 @@ def test_a_snapshot_with_null_or_odd_values_keeps_none():
     json.dumps(out, allow_nan=False)
 
 
-def test_summary_version_is_2():
-    assert summarize([], {})["header"]["summary_version"] == 2
+def test_summary_version_is_3():
+    assert summarize([], {})["header"]["summary_version"] == 3
 
 
 def test_pose_series_from_odom():
@@ -245,3 +245,36 @@ def test_a_16_s_run_summary_stays_small():
     msgs = [scan(i * 0.1, [2.0] * 360) for i in range(160)] + [odom(i * 0.1, i * 0.01) for i in range(160)]
     msgs.sort(key=lambda m: m[1])
     assert len(json.dumps(summarize(msgs, {}), allow_nan=False)) < 80_000
+
+
+BY = {"sensor": "tof_floor", "why": "no floor", "reading": None, "limits": [0.36, 0.45]}
+
+
+def test_each_decision_keeps_who_stopped_it_and_the_floor_limits():
+    st = {"state": "stop", "why": "STOP: tof_floor", "stopped_by": BY, "floor": {"tof_floor": [0.36, 0.45]}}
+    out = summarize([nav(0, "forward", "clear"), s("/nav/state", 1, json.dumps(st)),
+                     s("/nav/state", 2, json.dumps({**st, "stopped_by": {**BY, "sensor": "tof_front", "reading": 0.2, "limits": 0.32}})),
+                     s("/nav/state", 3, json.dumps({**st, "stopped_by": None}))], {})
+    ev = [e for e in out["events"] if e["kind"] in ("nav", "stop")]
+    assert ev[0]["stopped_by"] is None and ev[0]["floor"] == {}
+    assert ev[1]["stopped_by"] == BY and ev[1]["floor"] == {"tof_floor": [0.36, 0.45]}
+    assert len(ev) == 3 and ev[2]["stopped_by"]["limits"] == 0.32          # another sensor: another decision; none: not
+
+
+def test_follow_state_changes_are_decisions_too():
+    f = {"state": "following", "v": 0.3, "w": 0.0, "stopped_by": None, "floor": {"tof_floor": [0.36, 0.45]}}
+    for topic in ("/follow/state", "/come/state"):
+        out = summarize([s(topic, 0, json.dumps(f)), s(topic, 0.2, json.dumps(f)),
+                         s(topic, 1, json.dumps({**f, "state": "waiting", "v": 0.0})),
+                         s(topic, 2, json.dumps({**f, "state": "waiting", "v": 0.0, "stopped_by": BY}))], {})
+        ev = [e for e in out["events"] if e["kind"] in ("nav", "stop")]
+        assert [e["kind"] for e in ev] == ["nav", "nav", "stop"]           # waiting beside the person is no stop
+        assert ev[2]["stopped_by"]["sensor"] == "tof_floor" and ev[0]["v"] == 0.3
+        assert out["series"]["nav_state"][0] == "following"
+
+
+def test_an_odd_stopped_by_does_not_break_the_summary():
+    for bad in (3, "x", {"why": "no floor"}, {"sensor": "a", "limits": "x", "reading": "y"}):
+        out = summarize([s("/nav/state", 0, json.dumps({"state": "stop", "stopped_by": bad, "floor": {"a": 3, "b": [1, 2]}}))], {})
+        json.dumps(out, allow_nan=False)
+        assert out["events"][0]["floor"] == {"b": [1, 2]}

@@ -147,8 +147,10 @@ export function decisionAt(events, t) {
  *  0 = never) from the decision; limits = the sensor whose reading (filtered, else raw) is under its
  *  stop distance, the deepest under it when several; inside = raw inside the safety radius.
  *  floors: the sensors that look down at the floor (never "inside"; they also stop R2 when they read
- *  more than FLOOR_FAR_X times their stop distance: no floor). Lidar first, then by name. */
-export const FLOOR_FAR_X = 1.75;     // a floor sensor also stops R2 above this times its stop distance (nav_core FLOOR_FAR / FLOOR_NEAR)
+ *  more than FLOOR_FAR_X times their stop distance: no floor). Lidar first, then by name.
+ *  A run that says it itself wins over all that: decision.stopped_by (who stopped R2, null: nobody) and
+ *  decision.floor (each floor sensor's own limits then: the row's band). */
+export const FLOOR_FAR_X = 1.75;     // runs from before 2026-12-24 (no floor limits in them): the ratio R2 used then
 
 export function sensorRows(decision, ranges, i, radius, floors = new Set()) {
   const stops = decision?.stops || {}, filtered = decision?.filtered || {};
@@ -158,10 +160,15 @@ export function sensorRows(decision, ranges, i, radius, floors = new Set()) {
   const num = (v) => (ok(v) ? v : null);
   const rows = names.map((name) => {
     const raw = num(ranges?.[name]?.[i]);
-    const floor = floors.has(name);
+    const band = decision?.floor?.[name];
+    const floor = !!band || floors.has(name);
     return { name, raw, filtered: num(filtered[name]), limit: num(stops[name]), limits: false, floor,
-      inside: !floor && raw != null && ok(radius) && raw < radius };
+      inside: !floor && raw != null && ok(radius) && raw < radius, ...(band ? { band } : {}) };
   });
+  if (decision && 'stopped_by' in decision) {
+    for (const r of rows) r.limits = r.name === decision.stopped_by?.sensor;
+    return rows;
+  }
   const reading = (r) => r.filtered ?? r.raw;
   const under = rows.filter((r) => r.limit > 0 && reading(r) != null
     && (reading(r) < r.limit || (r.floor && reading(r) > r.limit * FLOOR_FAR_X)));
