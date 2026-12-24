@@ -85,9 +85,9 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
-from std_msgs.msg import Empty, String
+from std_msgs.msg import Bool, Empty, String
 from std_srvs.srv import Empty as EmptySrv, SetBool
 
 from r2_camera.config import USER_CONFIG, config_path, load_cameras, usb_cameras
@@ -111,7 +111,9 @@ from r2_web.domecam_api import domecams_payload
 from r2_web.domecam_ota import MAX_FIRMWARE, DomecamOta, base_url
 from r2_web.http_body import MAX_BODY, BadBody, body_length, origin_ok, own_names
 from r2_web.http_cache import GzipCache, cache_control, etag, wants_gzip
-from r2_web.ws_probe import probe
+from r2_web.ws_probe import probe, probe_foxglove
+from r2_web.bridge_api import bridge_payload, node_names
+from r2_web.rosbridge_allow import LATCH_PREFIX, LATCHED
 from r2_web.ws_relay import PATH as RELAY_PATH, relay, upgrade_ok, upstream_request
 from r2_web.heartbeat import heartbeat_json
 from r2_web import wifi_api
@@ -159,7 +161,9 @@ class Handler(SimpleHTTPRequestHandler):
     # Content-Length: _json, the files, the errors); an idle connection is closed after 30 s
     protocol_version = "HTTP/1.1"
     timeout = 30
-    ws_port = 9090          # rosbridge, inside the Pi: GET /rosbridge relays to it
+    ws_port = 9090          # rosbridge or foxglove_bridge, inside the Pi: GET /rosbridge relays to it
+    bridge = "rosbridge"    # which one (web_bridge:= of the launch): GET /api/bridge
+    nodes = staticmethod(lambda: {"nodes": []})
     default_config = ""
     sensors_default = ""
     nav_default = ""
@@ -303,6 +307,10 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] == RELAY_PATH:
             return self._rosbridge()
+        if self.path.split("?")[0] == "/api/bridge":
+            return self._json(200, bridge_payload(Handler.bridge))
+        if self.path.split("?")[0] == "/api/nodes":
+            return self._json(200, Handler.nodes())
         if self.path.split("?")[0] == "/api/nav":
             return self._json(200, nav_payload(self.nav_default, NAV_USER_CONFIG))
         if self.path.split("?")[0] == "/api/modes":
@@ -548,6 +556,12 @@ class WebServerNode(Node):
         # still passes it on (it can stay alive and silent after an rclpy race when a page closes)
         self.declare_parameter("ws_port", 9090)
         Handler.ws_port = self.get_parameter("ws_port").value
+        self.declare_parameter("bridge", "rosbridge")
+        self.bridge = bridge_payload(self.get_parameter("bridge").value)["bridge"]
+        Handler.bridge = self.bridge
+        Handler.nodes = staticmethod(lambda: node_names(self.get_node_names_and_namespaces()))
+        if self.bridge == "foxglove":
+            self._latch_copies()
         self.pub_heartbeat = self.create_publisher(String, "/web/heartbeat", 1)
         # The heartbeat also says how long ago the last /scan came, for the status bar's lidar pill:
         # the pages subscribed to /scan just for that, and rosbridge deserialized all 10 scans a
@@ -611,23 +625,41 @@ class WebServerNode(Node):
         fut.add_done_callback(lambda _: done.set())
         return done.wait(5.0) and fut.result() is not None and fut.result().success
 
+    def _latch_copies(self):
+        """foxglove_bridge publishes what a page sends as VOLATILE: a page that wants a topic
+        latched sends it to LATCH_PREFIX + topic, and here it is published on the topic itself with
+        TRANSIENT_LOCAL, so a node that starts later still gets the last one (as rosbridge's latch)."""
+        kinds = {"std_msgs/msg/Bool": Bool, "std_msgs/msg/String": String}
+        keep = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.latch_pubs = {}
+        for topic, type_name in LATCHED.items():
+            cls = kinds[type_name]
+            pub = self.create_publisher(cls, topic, keep)
+            self.latch_pubs[topic] = pub
+            self.create_subscription(cls, LATCH_PREFIX + topic, lambda m, p=pub: p.publish(m), 10)
+
     def _watch_rosbridge(self):
         port = self.get_parameter("ws_port").value
+        foxglove = self.bridge == "foxglove"
+        name = "foxglove_bridge" if foxglove else "rosbridge"
+        pattern = "^/opt/ros/[a-z]+/lib/foxglove_bridge/foxglove_bridge" if foxglove \
+            else "^python3 .*rosbridge_server/rosbridge_websocket"
         time.sleep(30)            # let it start
         misses = 0
         while rclpy.ok():
             try:
-                ok = probe("/web/heartbeat", "std_msgs/msg/String", port=port, wait=3.0)
+                ok = probe_foxglove("/web/heartbeat", port=port, wait=3.0) if foxglove \
+                    else probe("/web/heartbeat", "std_msgs/msg/String", port=port, wait=3.0)
             except ConnectionRefusedError:   # not listening (starting, or respawning): not a silent one
                 ok, misses = True, 0
             except OSError:       # it took the connection but never answered (a timeout): frozen
                 ok = False
             misses = 0 if ok else misses + 1
             if misses >= 2:
-                self.get_logger().error("rosbridge passes no messages any more: restarting it")
-                subprocess.run(["pkill", "-f", "^python3 .*rosbridge_server/rosbridge_websocket"], check=False)
+                self.get_logger().error(f"{name} passes no messages any more: restarting it")
+                subprocess.run(["pkill", "-f", pattern], check=False)
                 time.sleep(2)
-                subprocess.run(["pkill", "-KILL", "-f", "^python3 .*rosbridge_server/rosbridge_websocket"], check=False)   # if it ignored it
+                subprocess.run(["pkill", "-KILL", "-f", pattern], check=False)   # if it ignored it
                 misses = 0
                 time.sleep(20)    # launch respawns it
             # every 5 s; a miss is checked again at once, so a frozen one is back in ~10 s. It freezes

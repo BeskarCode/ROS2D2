@@ -27,6 +27,13 @@ SERVICES = (
     "/cameras/*/face_detector/set_parameters", "/cameras/*/camera/set_parameters", "/navigator/set_parameters",
     "/wander/set_parameters", "/rosapi/nodes", "/lidar/auto_align",
 )
+# foxglove_bridge publishes what a page sends as VOLATILE, so with web_bridge:=foxglove a page that
+# wants a topic latched sends it to LATCH_PREFIX + topic and web_console publishes it on the topic
+# with TRANSIENT_LOCAL (www/wire_foxglove.js has the same prefix; test/test_bridge_api.py checks both
+# and that these are exactly the topics the pages latch).
+LATCH_PREFIX = "/web/latched"
+LATCHED = {"/r2/track_mode": "std_msgs/msg/Bool", "/nav/route": "std_msgs/msg/String"}
+
 # patterns that match nothing: an empty list would not stop advertising actions in rosbridge 2.7.1
 NO_PARAMS = ("/r2_web/no_params",)
 NO_ACTIONS = ("/r2_web/no_actions",)

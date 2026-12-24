@@ -4,7 +4,7 @@ import socket
 import struct
 import threading
 
-from r2_web.ws_probe import frame, probe, read_frame
+from r2_web.ws_probe import foxglove_subscription, frame, handshake, probe, read_frame
 
 
 def reader(data):
@@ -70,3 +70,19 @@ def test_probe_times_out_on_a_server_that_never_answers_the_handshake():
         probe("/web/heartbeat", "std_msgs/msg/String", port=srv.getsockname()[1], wait=1.0)
     assert not isinstance(e.value, ConnectionRefusedError)
     srv.close()
+
+
+def test_foxglove_subscription_picks_the_channel():
+    adv = {"op": "advertise", "channels": [{"id": 4, "topic": "/odom"}, {"id": 9, "topic": "/web/heartbeat"}]}
+    assert foxglove_subscription(adv, "/web/heartbeat", 1) == {"op": "subscribe", "subscriptions": [{"id": 1, "channelId": 9}]}
+
+
+def test_foxglove_subscription_none_when_not_advertised():
+    assert foxglove_subscription({"op": "advertise", "channels": [{"id": 4, "topic": "/odom"}]}, "/web/heartbeat", 1) is None
+    assert foxglove_subscription({"op": "serverInfo"}, "/web/heartbeat", 1) is None
+
+
+def test_foxglove_handshake_asks_the_subprotocol():
+    req = handshake("127.0.0.1", 9090, "k==", protocol="foxglove.sdk.v1")
+    assert b"Sec-WebSocket-Protocol: foxglove.sdk.v1\r\n" in req
+    assert b"Sec-WebSocket-Protocol" not in handshake("127.0.0.1", 9090, "k==")
