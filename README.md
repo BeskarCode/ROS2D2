@@ -62,6 +62,11 @@ proof of concept split into ROS 2 nodes:
  camera ──image_raw──> face detector ──faces──> dome tracker ──/dome/speed_cmd──> Mega bridge ──DM:<speed>──> Mega
 ```
 
+How the whole thing fits together today, every node and the topics between them down to the
+Mega's serial port: [SOFTWARE.md](SOFTWARE.md).
+
+[![How the ROS2D2 software fits together](media/software.png)](SOFTWARE.md)
+
 ## The web console
 
 ROS2D2 has its own web console, served by the Pi (`http://<pi>:8080`), to watch and set up the droid
