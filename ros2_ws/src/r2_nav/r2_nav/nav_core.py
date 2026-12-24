@@ -354,8 +354,23 @@ def state_json(d, goal, heading_odom, filtered, raw, ignored=(), mode="goto", so
         "lost": list(d.lost), "sources": {k: (None if v is None else round(v, 2)) for k, v in (sources or {}).items()},
         "stamp": r(stamp), "odom_quality": odom_quality,
         "open": [[round(h, 3), round(c, 2)] for h, c in d.open],
-        "goal_source": goal_source,
+        "goal_source": goal_source, **stop_json(d),
     })
+
+
+def stop_json(d):
+    """stopped_by and floor of a decision, rounded: the same keys in /nav/state, /follow/state and
+    /come/state."""
+    r = lambda v: None if v is None else round(float(v), 3)   # noqa: E731
+    by = d.stopped_by
+    if by is not None:
+        lim = by["limits"]
+        by = {**by, "reading": r(by["reading"]), "limits": [r(v) for v in lim] if isinstance(lim, list) else r(lim)}
+    return {"stopped_by": by, "floor": {n: [r(v) for v in lim] for n, lim in d.floor.items()}}
+
+
+def floor_bands(sensors):
+    return {n: list(floor_limits(s)) for n, s in sensors.items() if is_floor(s)}
 
 
 def parse_path_goal(text):
@@ -645,6 +660,45 @@ def inside_ahead(points, radius, cone_deg=90):
     return (float(x[i]), float(y[i]), float(d[i]))
 
 
+def stop_cause(sensors, ranges, stops, scan_xy, pts, cfg, brake, floor_seen):
+    """Which sensor stops R2 now and why (Decision.stopped_by), or None. When several do: a floor
+    sensor first, then the front sensor deepest under its stop distance, then what is inside the
+    safety circle ahead (or, less than search_near outside it, in the way). That last one is the
+    lidar's if a lidar point is there, else the distance sensor's that sees it, else "memory": the
+    obstacle memory keeps it and no sensor sees it now. stops: with the braking distance added."""
+    for n, s in sensors.items():
+        if is_floor(s) and n in floor_seen and n in ranges:
+            why = floor_problem(s, ranges[n])
+            if why:
+                return {"sensor": n, "why": why, "reading": ranges[n], "limits": list(floor_limits(s))}
+    close = [(ranges[n] - stops[n], n) for n, s in sensors.items()
+             if not is_lidar(s) and not is_floor(s) and abs(s["yaw_deg"]) < 90
+             and ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n]]
+    if close:
+        n = min(close)[1]
+        return {"sensor": n, "why": "too close", "reading": ranges[n], "limits": stops[n]}
+    R = cfg["safety_radius"] + brake
+
+    def ahead(p):
+        """(why, distance, limit) of the nearest of these points that holds it, or None."""
+        hit = inside_ahead(p, R, cfg["safety_cone_deg"])
+        if hit is not None:
+            return "inside the safety circle", hit[2], R
+        c = clearance(p, 0.0, cfg["half_width"])
+        return ("too close", c, R + cfg["search_near"]) if c < R + cfg["search_near"] else None
+
+    if ahead(pts) is None:
+        return None
+    lidar = next((n for n, s in sensors.items() if is_lidar(s)), "lidar")
+    seen = [(lidar, () if scan_xy is None else scan_xy)]
+    seen += [(n, points_from(None, {n: v}, sensors)) for n, v in ranges.items()]
+    for n, p in seen + [("memory", pts)]:
+        hit = ahead(p) if len(p) else None
+        if hit is not None:
+            return {"sensor": n, "why": hit[0], "reading": hit[1], "limits": hit[2]}
+    return None
+
+
 OPEN_LOOK = 2.5      # m: free further than this counts the same (Go forward and wandering)
 OPEN_WEIGHT = 0.5    # 2.5 m free 30 deg off beats 1.2 m straight on (2026-12-19: it drove at the harder way)
 
@@ -692,6 +746,8 @@ class Decision:
     hard_stop: bool = False           # stop now: the node cuts the forward speed without a ramp
     lost: list = field(default_factory=list)   # sensors that went silent and stop it
     open: list = field(default_factory=list)   # wandering: [(heading in odom, clearance m)] -90..90 deg (item 9)
+    stopped_by: dict | None = None    # the sensor an obstacle stop comes from (stop_cause)
+    floor: dict = field(default_factory=dict)  # {floor sensor: [low, high]} m: the readings it takes as floor
 
 
 def reaction_time(sensors):
@@ -714,6 +770,10 @@ def turn_room(pts, room=TURN_ROOM):
     if not len(pts):
         return True
     return bool(np.hypot(pts[:, 0], pts[:, 1]).min() > room)
+
+
+# standing still (or turning) on purpose, even with something near: no sensor stopped it
+NOT_AN_OBSTACLE = ("holding", "no request", "nav2", "going", "avoiding", "forward")
 
 
 class Navigator:
@@ -751,6 +811,7 @@ class Navigator:
         self.tries = 0
         self.last_t = None
         self.last_obstacle = -1e9
+        self.cause = None              # stop_cause() of this step (None: it did not look, or nothing stops it)
         self.floor_seen = set()        # floor sensors that have given a reading since start-up
         self.forward_th = None         # Go forward: the heading it travels along (odom), or None
         self.wandering = False         # Patrol / Free roam: Go forward on the wander node's course, at wander.max_speed
@@ -1038,12 +1099,13 @@ class Navigator:
         kept = self._remember(now, pose, scan_xy, ranges)
         if kept is not None and len(kept):
             pts = np.vstack((pts, kept))
+        # first: a floor sensor that reads for the first time while a front one stops it counts as seen
+        self.floor_seen.update(n for n, s in self.sensors.items() if is_floor(s) and ranges.get(n) is not None)
+        self.cause = stop_cause(self.sensors, ranges, stops, scan_xy, pts, self.cfg, self.brake, self.floor_seen)
         too_close = next((n for n in front if ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n]), None)
         floor_why = None
         if too_close is None:
             for n, s in self.sensors.items():
-                if is_floor(s) and ranges.get(n) is not None:
-                    self.floor_seen.add(n)
                 # no echo before the first reading is the filter starting up, not a drop
                 if is_floor(s) and n in self.floor_seen and n in ranges and floor_problem(s, ranges[n]):
                     too_close, floor_why = n, floor_problem(s, ranges[n])
@@ -1271,6 +1333,7 @@ class Navigator:
         if v < 0 and not self._rear_free(pts, ranges, stops):
             v, d.hard_stop, state = 0.0, True, "stop"
             why = "STOP: no free view behind (Nav2 asked to back up)"
+            self.cause = None                            # what is ahead is not what stops it
         if v > 0:
             v = min(v, vmax * max(0.0, min(1.0, (clear - R) / cfg["slow_from"])))
         d.v, d.w, d.state, d.why = v, w, state, why
@@ -1307,7 +1370,11 @@ class Navigator:
         self._sees = lambda b: sees(self.sensors, b, scan_xy is not None, ranges)   # noqa: E731
         if pose is not None and not all(math.isfinite(v) for v in pose):
             pose = None          # a NaN pose is no odometry: it stops (it threw from the obstacle memory before)
+        self.cause = None
         d = self._step(now, pose, scan_xy, ranges, auto_on, speed, lost)
+        d.floor = floor_bands(self.sensors)
+        if d.v <= 0 and d.state not in NOT_AN_OBSTACLE:
+            d.stopped_by = self.cause
         for blind, why in ((d.v > 0 and not self._sees(0.0), NO_VIEW_AHEAD), (d.v < 0 and not self._sees(math.pi), NO_VIEW_BEHIND)):
             if blind:
                 d.v, d.hard_stop, d.why = 0.0, True, why
