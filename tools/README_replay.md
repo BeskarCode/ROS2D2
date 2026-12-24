@@ -8,6 +8,8 @@ would R2 have decided with other settings?"*.
 
 1. **Get the bag:** Setup → Runs → pick the run → **Download bag** (a `.mcap` file).
 2. **Install the reader** (once): `pip install mcap mcap-ros2-support pyyaml numpy`
+   (if `lz4` fails to build, as on Python 3.15: `pip install --no-deps mcap mcap-ros2-support` and
+   `pip install zstandard pyyaml numpy`; the droid's bags are zstd, not lz4)
 3. **Run it** from the repository's folder:
 
        python tools/replay_run.py 20261224-103005_forward.mcap
@@ -40,6 +42,8 @@ habría decidido R2 con otros ajustes?"*.
 
 1. **Descarga el bag:** Setup → Runs → elige la ejecución → **Download bag** (un archivo `.mcap`).
 2. **Instala el lector** (una vez): `pip install mcap mcap-ros2-support pyyaml numpy`
+   (si `lz4` no compila, como en Python 3.15: `pip install --no-deps mcap mcap-ros2-support` y
+   `pip install zstandard pyyaml numpy`; los bags del droide van en zstd, no en lz4)
 3. **Lánzalo** desde la carpeta del repositorio:
 
        python tools/replay_run.py 20261224-103005_forward.mcap

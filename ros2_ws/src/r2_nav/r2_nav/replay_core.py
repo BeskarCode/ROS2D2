@@ -139,7 +139,8 @@ def replay(msgs, cfg, sensors, period=0.1, hw=None):
             out = (0.0, 0.0) if not auto else shape(out, dec.v, dec.w, dec.hard_stop, cfg, dt)
             rows.append({"t": round(now - first, 3), "rec_state": rec.get("state", ""),
                          "rec_v": _num(rec.get("v")), "rec_w": _num(rec.get("w")),
-                         "new_state": dec.state, "new_v": round(dec.v, 3), "new_w": round(dec.w, 3),
+                         # (v, w) after the node's ramps, as /nav/state carries them
+                         "new_state": dec.state, "new_v": round(out[0], 3), "new_w": round(out[1], 3),
                          "why": dec.why})
     return rows
 

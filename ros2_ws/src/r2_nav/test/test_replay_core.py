@@ -67,8 +67,9 @@ def record_forward(cfg, seconds=25.0, dt=0.1):
         snap = inputs.snapshot(now)
         d = nav.step(now, (x, y, th), snap.scan_xy, snap.ranges, auto, speed=out[0], lost=snap.lost)
         out = (0.0, 0.0) if not auto else shape(out, d.v, d.w, d.hard_stop, cfg, dt)
-        msgs.append(("/nav/state", now, {"data": json.dumps({"state": d.state, "why": d.why, "v": round(d.v, 3),
-                                                             "w": round(d.w, 3)})}))
+        # = navigator_node: /nav/state carries the shaped (v, w), what went to the feet
+        msgs.append(("/nav/state", now, {"data": json.dumps({"state": d.state, "why": d.why, "v": round(out[0], 3),
+                                                             "w": round(out[1], 3)})}))
         du, tu = twist_to_units(out[0], out[1], DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, wz = units_to_twist(du, tu, DRIVE, TURN)
         w.pose = list(world_mod.step_pose(w.pose, v, wz, dt))
@@ -84,6 +85,8 @@ def test_replay_with_the_same_settings_matches_the_recording():
     assert all(r["new_state"] == r["rec_state"] for r in rows)
     assert max(abs(r["new_v"] - r["rec_v"]) for r in rows) < 1e-3
     assert differences(rows)["diverged_at"] is None
+    first = rows[0]
+    assert first["new_v"] < 0.05                       # the start ramp, as the node publishes it (0.025 / tick)
 
 
 def test_a_bigger_safety_radius_stops_earlier():
