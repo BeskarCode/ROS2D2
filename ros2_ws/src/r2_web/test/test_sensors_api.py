@@ -150,8 +150,17 @@ def test_calibration_refuses_fewer_than_10_readings(readings):
     assert code == 422 and "readings" in body["error"]
 
 
-def test_calibration_refuses_a_spread_over_2_cm():
-    code, body = calibration([0.39, 0.41, 0.43] * 10, FLOOR40, False)
+def test_calibration_takes_a_tof_s_own_noise():
+    import random
+    from statistics import median
+    rng = random.Random(1)                                         # 1.5 cm: the simulator's ToF noise
+    readings = [0.41 + rng.gauss(0, 0.015) for _ in range(60)]
+    code, body = calibration(readings, FLOOR40, False)
+    assert code == 200 and abs(body["floor_normal"] - 0.41) < 0.005 and body["floor_normal"] == round(median(readings), 3)
+
+
+def test_calibration_refuses_a_spread_over_5_cm():
+    code, body = calibration([0.38, 0.41, 0.44] * 10, FLOOR40, False)
     assert code == 422 and "spread" in body["error"]
 
 

@@ -91,7 +91,9 @@ def set_enabled(default, user, name, enabled):
 
 # ---- a floor sensor's normal reading, and a look at a free one: readings are m, or None for no echo
 MIN_READINGS = 10
-MAX_SPREAD = 0.02         # m: more than this and it is not looking at one still, flat floor
+# m: more than this and it is not looking at one still, flat floor. A VL53L0X's own noise (about 1.5 cm)
+# already spreads 4 cm; the median of a few dozen readings is still good to a few mm
+MAX_SPREAD = 0.05
 MAX_OFF = 0.5             # of the computed floor: farther than this, the height or the angle is wrong
 
 
