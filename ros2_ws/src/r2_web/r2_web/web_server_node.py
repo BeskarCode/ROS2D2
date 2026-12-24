@@ -55,6 +55,9 @@ serves files and a small HTTP API for what ROS topics cannot do:
   GET/POST /api/system/slam   {"slam": "off"|"mapping"|"localize", "map": name}: the map now (and the saved
                       maps), and turn it on or off (r2-mode sets slam:= and map:= in R2D2_ARGS and restarts
                       ROS2D2); refused while an automatic mode drives
+  GET  /api/runs      the automatic runs run_recorder saved (~/r2_runs/), newest first; /api/runs/<id>
+                      its summary; /api/runs/<id>/bag its .mcap (download); POST /api/runs/<id>/keep
+                      {"keep": bool} and /api/runs/<id>/delete (runs_api.py)
   POST /api/system/clock   {"t": browser time, s}: sets the Pi's clock when it is a minute or more off
                       (root script r2-clock, setup/install_power.sh); not while an automatic mode drives
   POST /api/system/power   {"action": "poweroff"|"reboot"}: shut the Pi down or restart it (root script
@@ -100,6 +103,7 @@ from r2_web.lidar_api import lidar_needs_restart
 from r2_web.lidar_usb_api import set_usb, usb_state
 from r2_web.mode_api import ModeJob, SlamJob, Switch
 from r2_web.clock_api import ClockJob
+from r2_web.runs_api import RunsApi, runs_route
 from r2_web.power_api import PowerJob
 from r2_web.restart_api import RestartJob
 from r2_web.cameras_api import ModesCache, save_cameras
@@ -217,6 +221,29 @@ class Handler(SimpleHTTPRequestHandler):
             return None
         return super().do_GET()
 
+    def _send_bag(self, rid):
+        """A run's .mcap as a download, in 64 KB pieces (a run can be tens of MB)."""
+        code, path = Handler.runs.bag_path(rid)
+        if code != 200:
+            return self._json(code, path)
+        try:
+            size = os.path.getsize(path)
+            f = open(path, "rb")
+        except OSError as e:
+            return self._json(404, {"error": str(e)})
+        with f:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", f'attachment; filename="{rid}.mcap"')
+            self.send_header("Content-Length", str(size))
+            self.end_headers()
+            while True:
+                chunk = f.read(65536)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+        return None
+
     def _json(self, code, obj):
         body = json.dumps(obj).encode()
         self.send_response(code)
@@ -307,6 +334,16 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(*self.mode.get())
         if self.path.split("?")[0] == "/api/system/slam":
             return self._json(*self.slam.get())
+        runs = runs_route(self.path)
+        if runs is not None:
+            rid, action = runs
+            if not rid:
+                return self._json(*Handler.runs.list())
+            if action == "bag":
+                return self._send_bag(rid)
+            if action:
+                return self._json(405, {"error": "use POST"})
+            return self._json(*Handler.runs.summary(rid))
         if self.path.split("?")[0] == "/api/ping":
             # every open page, every 4 s: alive, and the Pi's wall clock (each page works out from it
             # how old every stamped message is: telemetry held up on the way must not look current)
@@ -407,6 +444,18 @@ class Handler(SimpleHTTPRequestHandler):
             except (ValueError, KeyError, TypeError, AttributeError) as e:
                 return self._json(400, {"error": f"not done: {e}"})
             return self._json(*self.slam.request(slam, name))
+        runs = runs_route(route)
+        if runs is not None and runs[1] in ("keep", "delete"):
+            rid, action = runs
+            if action == "delete":
+                return self._json(*Handler.runs.delete(rid))
+            try:
+                on = json.loads(raw)["keep"]
+            except (ValueError, KeyError, TypeError) as e:
+                return self._json(400, {"error": f"not done: {e}"})
+            if not isinstance(on, bool):
+                return self._json(400, {"error": "keep must be true or false"})
+            return self._json(*Handler.runs.keep(rid, on))
         if route == "/api/system/clock":
             try:
                 t = json.loads(raw)["t"]
@@ -490,6 +539,7 @@ class WebServerNode(Node):
         Handler.stop_lidar_motor = staticmethod(self._stop_lidar_motor)
         Handler.power = PowerJob(autonomous=self._autonomous, stop_motor=self._stop_lidar_motor)
         Handler.clock = ClockJob(autonomous=self._autonomous)
+        Handler.runs = RunsApi()
         switch = Switch()           # one restart at a time: the mode and the map both rewrite R2D2_ARGS
         Handler.mode = ModeJob(autonomous=self._autonomous, switch=switch)
         Handler.slam = SlamJob(autonomous=self._autonomous, switch=switch)
