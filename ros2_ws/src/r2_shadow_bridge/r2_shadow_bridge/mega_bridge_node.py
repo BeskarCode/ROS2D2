@@ -72,7 +72,7 @@ from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
-                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, SpeedLoop, SpeedWatch, turn_ask, parse_pad_report,
+                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, BootGate, SpeedLoop, SpeedWatch, turn_ask, parse_pad_report,
                                        parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units)
 
@@ -84,6 +84,8 @@ class MegaBridgeNode(Node):
         p("port", "/dev/r2-mega")
         p("baud", 115200)
         p("open_wait", 3.0)          # the Mega resets when the port opens
+        p("boot_timeout", 8.0)       # s to wait for the Mega's boot line before the hello goes anyway
+        p("line_gap", 0.01)          # s between the hello's lines: no burst into the Mega's 64-byte buffer
         p("reconnect_sec", 5.0)
         p("rate_hz", 15.0)           # dome and foot commands per second while fresh
         p("cmd_timeout", 0.3)        # a dome command older than this is stale
@@ -125,6 +127,7 @@ class MegaBridgeNode(Node):
         self.loop_log_t = 0.0
         self.loop_said = None        # the last thing the loop logged (stuck / no odometry), once each
         self.bind_watch = BindWatch()    # the combos again until the Mega confirms them
+        self.boot_gate = BootGate(self.param("boot_timeout"))   # nothing to the Mega until it has booted
         self.foot_sent_stop = True
         self.auto_on = False
         self.auto_reason = None
@@ -200,13 +203,27 @@ class MegaBridgeNode(Node):
         # The Mega has just restarted (the port opening resets it): both modes are off
         self._set_auto(False, "boot")
         self._set_track(False, "boot")
-        self._write("ROS:AUTO:?\n")
-        self._write("ROS:TRACK:?\n")
-        self._send_bindings(fresh=True)
         self._set_pads(F="none", D="none", supported=None, mega=True)
+        # The hello waits for the Mega's boot line (_on_line) or boot_timeout (_tick): sent while it
+        # boots it overran its buffer and the binding arrived cut (2026-12-24, "ERR unknown mode")
+        self.boot_gate.opened(time.monotonic())
+        return True
+
+    def _hello(self):
+        """The queries and the combos, once the Mega listens: line by line, line_gap apart."""
+        self.boot_gate.release()
+        self._write("ROS:AUTO:?\n")
+        self._paced()
+        self._write("ROS:TRACK:?\n")
+        self._paced()
+        self._send_bindings(fresh=True)
         self.pad_asked_at = time.monotonic()
         self._write("ROS:PAD:?\n")
-        return True
+
+    def _paced(self):
+        gap = self.param("line_gap")
+        if gap > 0:
+            time.sleep(gap)
 
     def _lost(self, why):
         with self.lock:
@@ -281,8 +298,11 @@ class MegaBridgeNode(Node):
 
     def _on_line(self, line):
         self.pub_log.publish(String(data=line))
-        if lines_for_mega_line(line, {}):   # the Mega just booted: the combos again, counted afresh
-            self._send_bindings(fresh=True)
+        if lines_for_mega_line(line, {}):   # the Mega just booted
+            if self.boot_gate.booted():
+                self._hello()                # first boot line after opening: the whole hello
+            else:
+                self._send_bindings(fresh=True)   # it booted again: the combos again, counted afresh
         bind = parse_bind_reply(line)
         if bind is not None:
             self.bind_watch.reply(bind)
@@ -340,7 +360,8 @@ class MegaBridgeNode(Node):
     def _pad_tick(self):
         """Send the newest packet of each Nav once (never repeated), at most 25 a second each.
         Firmware with no virtual Nav does not answer ROS:PAD:? : after 3 s it says so."""
-        if self.pads["supported"] is None and self.ser is not None and time.monotonic() - self.pad_asked_at > 3.0:
+        if (self.pads["supported"] is None and self.ser is not None and not self.boot_gate.waiting
+                and time.monotonic() - self.pad_asked_at > 3.0):
             self._set_pads(supported=False)
         if self.pad_owner.expire(time.monotonic()):
             self._set_pads(owner=None)                     # the page that drove went quiet: free
@@ -382,6 +403,7 @@ class MegaBridgeNode(Node):
             return
         for line in bind_lines(self.bindings):
             self._write(line)
+            self._paced()
         self.bind_watch.sent(time.monotonic(), self.bindings, fresh=fresh)
 
     def _mode_sound(self, key, mode):
@@ -498,6 +520,10 @@ class MegaBridgeNode(Node):
             self.get_logger().warning(f"Mega not connected, dropped: {cmd}")
 
     def _tick(self):
+        if self.ser is not None and self.boot_gate.due(time.monotonic()):
+            self.get_logger().warning(f"the Mega printed no boot line in {self.boot_gate.timeout_s:.0f} s: "
+                                      "sending the hello anyway")
+            self._hello()
         if self.bind_watch.due(time.monotonic()):
             self._send_bindings()
             if self.bind_watch.gave_up():

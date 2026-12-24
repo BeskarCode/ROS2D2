@@ -445,3 +445,32 @@ def test_lost_replies_are_retried():
     w = BindWatch(retry_s=2.0, tries=8)
     w.sent(0.0, B, fresh=True)                           # nothing came back
     assert w.due(2.0)
+
+
+from r2_shadow_bridge.protocol import BootGate
+
+
+def test_after_the_port_opens_nothing_goes_until_the_mega_says_it_booted():
+    # 2026-12-24 on the lab Mega: 76 bytes sent 3 s after opening, while the Mega still booted (~5 s),
+    # overran its 64-byte buffer; the cut "ROS:BIND:FOOT_PS_L2,forwa" joined the next line -> ERR unknown mode
+    g = BootGate(timeout_s=8.0)
+    g.opened(0.0)
+    assert g.waiting
+    assert not g.due(7.9)
+    assert g.booted() is True                   # "AUTO OFF boot": time to say hello
+    assert not g.waiting
+    assert g.booted() is False                  # a later boot line (the answer to ROS:AUTO:?) is not a new hello
+
+
+def test_a_mega_that_never_says_it_booted_gets_the_hello_after_the_timeout():
+    # a Mega that did not reset when the port opened prints no boot banner
+    g = BootGate(timeout_s=8.0)
+    g.opened(0.0)
+    assert g.due(8.0)
+    g.release()
+    assert not g.waiting and not g.due(20.0)
+
+
+def test_before_any_port_the_gate_is_not_waiting():
+    g = BootGate()
+    assert not g.waiting and not g.due(100.0) and g.booted() is False

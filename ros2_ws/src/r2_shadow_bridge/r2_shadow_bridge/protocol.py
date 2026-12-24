@@ -397,6 +397,33 @@ class BindWatch:
                 and self.count < self.tries)
 
 
+class BootGate:
+    """Opening the port resets the Mega, and it boots for ~5 s (USB, Sabertooth bus). Nothing goes
+    until it says it booted ("AUTO OFF boot"), or timeout_s after the port opened when it says nothing
+    (a Mega that did not reset). 2026-12-24: the hello (76 bytes) sent 3 s after opening overran the
+    booting Mega's 64-byte buffer; the cut binding joined the next line -> "ERR unknown mode"."""
+
+    def __init__(self, timeout_s=8.0):
+        self.timeout_s = timeout_s
+        self.waiting, self.at = False, None
+
+    def opened(self, now):
+        self.waiting, self.at = True, now
+
+    def due(self, now):
+        """The Mega said nothing in timeout_s: say hello anyway."""
+        return self.waiting and now - self.at >= self.timeout_s
+
+    def booted(self):
+        """The Mega's boot line: True once (time for the hello), False when not waiting for it."""
+        was = self.waiting
+        self.waiting = False
+        return was
+
+    def release(self):
+        self.waiting = False
+
+
 SILENT_OFF_REASONS = ("boot", "disconnected")
 
 

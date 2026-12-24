@@ -136,3 +136,36 @@ def test_turn_rate_from_odom_feeds_the_turn_loop(bench):
         assert b.node.gyro == pytest.approx(0.4)
         assert b.node.gyro_t is not None
         assert b.node.speed_watch.poses            # and the pose still feeds the drive's loop
+
+
+def _sent(bench):
+    return b"".join(bench.rx).decode("ascii", "replace")
+
+
+def test_nothing_is_sent_until_the_mega_says_it_booted(tmp_path):
+    # 2026-12-24: the hello burst (76 bytes) overran the booting Mega's 64-byte buffer -> ERR unknown mode
+    rclpy.init()
+    b = Bench(tmp_path)
+    try:
+        assert b.spin_until(lambda: b.node.ser is not None)
+        b.spin_until(lambda: False, 0.5)
+        assert "ROS:BIND" not in _sent(b) and "ROS:AUTO:?" not in _sent(b)
+        b.send(b"Entering Loop.AUTO OFF boot\r\nTRACK OFF boot\r\n")
+        assert b.spin_until(lambda: "ROS:BIND:CLEAR" in _sent(b))
+        out = _sent(b)
+        assert "ROS:AUTO:?" in out and "ROS:PAD:?" in out and "ROS:BIND:FOOT_PS_L2," in out
+    finally:
+        b.close()
+        rclpy.shutdown()
+
+
+def test_the_hello_goes_anyway_when_the_mega_prints_no_boot_line(tmp_path):
+    rclpy.init()
+    b = Bench(tmp_path)
+    b.node.boot_gate.timeout_s = 0.6
+    try:
+        assert b.spin_until(lambda: b.node.ser is not None)
+        assert b.spin_until(lambda: "ROS:BIND:CLEAR" in _sent(b), 3.0)
+    finally:
+        b.close()
+        rclpy.shutdown()
