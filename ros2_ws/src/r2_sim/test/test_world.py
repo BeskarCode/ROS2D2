@@ -292,3 +292,36 @@ def test_drifting_odom_resyncs_only_on_a_world_change_that_happened():   # B10 r
     exact = DriftingOdom((0.0, 0.0, 0.0))
     exact.after_cmd("place", None, (3.0, 0.0, 0.0))         # no drift: always the true pose
     assert exact.pose == (3.0, 0.0, 0.0)
+
+
+# ---------- the floor: a step down, and floor sensors by their mode ----------
+
+def test_a_floor_sensor_over_a_drop_reads_longer():
+    s, w = SENSORS["tof_floor"], World.empty()
+    flat = s["z"] / math.sin(math.radians(40))
+    ahead = s["x"] + s["z"] / math.tan(math.radians(40))             # where its beam meets the floor
+    w.drops = [(ahead - 0.1, -0.5, ahead + 0.5, 0.5, 0.10)]
+    assert SensorSim(seed=1).range_of(w, ORIGIN, s) == pytest.approx((s["z"] + 0.10) / math.sin(math.radians(40)))
+    assert SensorSim(seed=1).range_of(w, (-1.0, 0.0, 0.0), s) == pytest.approx(flat)          # not there yet
+    assert SensorSim(seed=1).range_of(w, (0.0, 0.0, math.pi), s) == pytest.approx(flat)       # looking away
+    # something low before the edge still cuts it short
+    w.apply({"op": "add", "kind": "low", "x": ahead - 0.05, "y": 0.0, "w": 0.1})
+    assert SensorSim(seed=1).range_of(w, ORIGIN, s) < flat
+
+
+def test_a_20_degree_sensor_in_floor_mode_reads_the_floor():
+    s = {**SENSORS["tof_floor"], "pitch_deg": 20.0, "mode": "floor"}
+    assert SensorSim(seed=1).range_of(World.empty(), ORIGIN, s) == pytest.approx(s["z"] / math.sin(math.radians(20)))
+    free = {**SENSORS["tof_floor"], "mode": "free"}
+    assert SensorSim(seed=1).range_of(World.empty(), ORIGIN, free) is None
+
+
+def test_a_room_has_a_step_down():
+    w = World.preset("step")
+    assert w.drops and all(d[4] == 0.10 for d in w.drops)
+    again = World.from_json(w.to_json())                              # a saved scene keeps it
+    assert [tuple(d) for d in again.drops] == [tuple(d) for d in w.drops]
+    assert World.from_json(World.default().to_json()).drops == []
+    d = World.default()
+    d.apply({"op": "room", "name": "step"})
+    assert d.drops == w.drops

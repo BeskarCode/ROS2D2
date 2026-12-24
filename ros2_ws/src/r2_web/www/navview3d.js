@@ -65,6 +65,12 @@ export function createNavView3d(container) {
       m.rotation.y = Math.atan2(by - ay, bx - ax);
       room.add(m);
     }
+    for (const [ax, ay, bx, by] of w.drops || []) {        // a step down, marked on the floor
+      const m = new THREE.Mesh(new THREE.BoxGeometry(by - ay, 0.01, bx - ax),
+        new THREE.MeshStandardMaterial({ color: '#d29922', transparent: true, opacity: 0.35 }));
+      m.position.copy(V((ax + bx) / 2, (ay + by) / 2, 0.005));
+      room.add(m);
+    }
     for (const o of w.obstacles) {
       const mat = new THREE.MeshStandardMaterial({ color: o.kind === 'low' ? STATE_COLOURS.bad : o.kind === 'wall' ? '#c9d1d9' : o.kind === 'post' && o.r > 0.1 ? '#8b949e' : '#6e7681' });
       const m = o.kind === 'post' ? new THREE.Mesh(new THREE.CylinderGeometry(o.r, o.r, o.height, 20), mat)
@@ -146,7 +152,7 @@ export function createNavView3d(container) {
     // the room: each /sim/world is a new object (once a second, and after each change); built again only if it differs
     if (st.world !== keys.worldRef || opts.room !== keys.room) {
       keys.worldRef = st.world;
-      const wk = st.world ? JSON.stringify([st.world.room, st.world.obstacles]) : '';
+      const wk = st.world ? JSON.stringify([st.world.room, st.world.obstacles, st.world.drops]) : '';
       if (wk !== keys.world || opts.room !== keys.room) { keys.world = wk; keys.room = opts.room; buildRoom(opts.room ? st.world : null); dirty = true; }
     }
     if (st.sensors !== keys.sensors) { keys.sensors = st.sensors; keys.readings = null; buildCones(st.sensors); }

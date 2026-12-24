@@ -73,6 +73,13 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     if (st.world) {
       const [x0, x1, y0, y1] = st.world.room;
       g.strokeStyle = '#8b949e'; g.lineWidth = 3; g.strokeRect(...P(x0, y1), (x1 - x0) * S(), (y1 - y0) * S());
+      for (const [dx0, dy0, dx1, dy1, depth] of st.world.drops || []) {        // a step down: the floor is lower there
+        g.fillStyle = 'rgba(210,153,34,.18)'; g.strokeStyle = 'rgba(210,153,34,.8)'; g.lineWidth = 1.5;
+        const [x, y] = P(dx0, dy1), w = (dx1 - dx0) * S(), h = (dy1 - dy0) * S();
+        g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
+        g.fillStyle = '#d29922'; g.font = '12px sans-serif'; g.textAlign = 'center';
+        g.fillText(`step down ${Math.round(depth * 100)} cm`, x + w / 2, y + h / 2); g.textAlign = 'start';
+      }
       for (const o of st.world.obstacles) {
         const sel = o.id === st.selected;
         g.fillStyle = o.kind === 'low' ? 'rgba(248,81,73,.35)' : o.kind === 'wall' ? '#8b949e' : '#2b3340';
