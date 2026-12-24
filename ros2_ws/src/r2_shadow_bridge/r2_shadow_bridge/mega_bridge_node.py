@@ -22,6 +22,10 @@ Topics:
   in   /mega/command          std_msgs/String     MD:/S1:/S3: commands (sounds, panels, lights...)
   out  /mega/connected        std_msgs/Bool       serial port open or not
   out  /mega/log              std_msgs/String     every line the Mega prints
+  out  /foot/loop             std_msgs/String     what the speed and turn loops did, JSON {"want", "seen",
+                                                  "drive_u", "drive", "w_want", "gyro", "turn_u", "turn",
+                                                  "warning"}, 5 a second while a mode is on, and each
+                                                  loop warning (no odometry, no IMU, stuck, runaway...)
   out  /mega/tx               std_msgs/String     every line sent to the Mega; "(not sent) ..." when
                                                   the port is closed
   out  /r2/auto_mode          std_msgs/Bool       autonomous mode on or off (latched)
@@ -72,7 +76,7 @@ from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
-                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, BootGate, SpeedLoop, SpeedWatch, turn_ask, parse_pad_report,
+                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, BootGate, loop_json, SpeedLoop, SpeedWatch, turn_ask, parse_pad_report,
                                        parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units)
 
@@ -141,6 +145,7 @@ class MegaBridgeNode(Node):
         self.pub_connected = self.create_publisher(Bool, "/mega/connected", latched)
         self.pub_log = self.create_publisher(String, "/mega/log", 50)
         self.pub_tx = self.create_publisher(String, "/mega/tx", 50)
+        self.pub_loop = self.create_publisher(String, "/foot/loop", 10)   # the loops, 5 a second in a mode (run history)
         self.pub_auto = self.create_publisher(Bool, "/r2/auto_mode", latched)
         self.pub_auto_reason = self.create_publisher(String, "/r2/auto_mode/reason", latched)
         self.pub_mode = self.create_publisher(String, "/r2/mode", latched)
@@ -434,6 +439,7 @@ class MegaBridgeNode(Node):
         if text != self.loop_said:
             self.loop_said = text
             self.get_logger().error(text)
+            self._publish_loop_warning(text)
 
     def _loop_gave_up(self, why):
         """A speed loop gave up: the mode off (it sat in the mode doing nothing otherwise)."""
@@ -441,6 +447,11 @@ class MegaBridgeNode(Node):
         self.turn_loop.reset()
         off = self._stop_auto()
         self.get_logger().error(why + (": autonomous mode off" if off else ""))
+        self._publish_loop_warning(why)
+
+    def _publish_loop_warning(self, text):
+        """A loop warning on /foot/loop too, so the run history shows it on its timeline."""
+        self.pub_loop.publish(String(data=loop_json(None, None, None, None, None, None, None, None, warning=text)))
 
     def _stop_sound(self):
         cmd = self.param("stop_sound")
@@ -546,6 +557,7 @@ class MegaBridgeNode(Node):
             self._stop_auto()
             self.get_logger().error(f"runaway: R2 at {v:.2f} m/s, asked {asked:.2f} (the lidar's odometry): "
                                     "autonomous mode off")
+            self._publish_loop_warning(f"runaway: R2 at {v:.2f} m/s, asked {asked:.2f}")
             return
         if not cal_fresh:            # the navigation's speed, held by what the lidar measures; calibration is exact
             want = self.asked_mps if (fresh and self.auto_on) else 0.0
@@ -580,6 +592,8 @@ class MegaBridgeNode(Node):
                 self.get_logger().info(f"loop: want {want:+.2f} seen {measured if measured is not None else float('nan'):+.2f} "
                                        f"u {self.loop.u:.1f} drive {drive} | w {w_want:+.2f} gyro {self.gyro:+.2f} "
                                        f"u {self.turn_loop.u:.1f} turn {turn}")
+                self.pub_loop.publish(String(data=loop_json(want, measured, self.loop.u, drive, w_want, self.gyro,
+                                                            self.turn_loop.u, turn)))
         line, self.foot_sent_stop = foot_tick(fresh, self.auto_on, *foot, self.foot_sent_stop)
         if line:
             self._write(line)

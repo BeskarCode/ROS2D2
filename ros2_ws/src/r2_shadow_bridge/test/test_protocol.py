@@ -474,3 +474,28 @@ def test_a_mega_that_never_says_it_booted_gets_the_hello_after_the_timeout():
 def test_before_any_port_the_gate_is_not_waiting():
     g = BootGate()
     assert not g.waiting and not g.due(100.0) and g.booted() is False
+
+
+import json as _json
+
+from r2_shadow_bridge.protocol import loop_json
+
+
+def test_loop_json_has_the_journal_fields():
+    d = _json.loads(loop_json(0.2, 0.18, 21.4, 21, 0.5, 0.45, 30.2, 30))
+    assert d == {"want": 0.2, "seen": 0.18, "drive_u": 21.4, "drive": 21, "w_want": 0.5, "gyro": 0.45,
+                 "turn_u": 30.2, "turn": 30, "warning": ""}
+
+
+def test_loop_json_without_a_measure_has_seen_null():
+    d = _json.loads(loop_json(0.2, float("nan"), 0.0, 0, 0.0, None, 0.0, 0, warning="no lidar odometry"))
+    assert d["seen"] is None and d["gyro"] is None and d["warning"] == "no lidar odometry"
+
+
+def test_the_bridge_publishes_foot_loop_with_the_journal_line():   # wiring, read as text
+    from pathlib import Path
+    src = Path(__file__).parents[1].joinpath("r2_shadow_bridge/mega_bridge_node.py").read_text(encoding="utf-8")
+    assert '"/foot/loop"' in src
+    block = src[src.index("if self.auto_on and now - self.loop_log_t >= 0.2"):]
+    assert "self.pub_loop.publish(" in block[:1200]
+    assert "_publish_loop_warning(" in src[src.index("def _loop_log"):src.index("def _stop_sound")]

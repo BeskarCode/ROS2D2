@@ -424,6 +424,20 @@ class BootGate:
         self.waiting = False
 
 
+def loop_json(want, seen, drive_u, drive, w_want, gyro, turn_u, turn, warning=""):
+    """/foot/loop: what the speed and turn loops did (the journal's "loop:" line), for the run
+    history. A missing or non-finite measure is null."""
+    import json
+
+    def r(v):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            return None
+        return round(v, 3)
+    return json.dumps({"want": r(want), "seen": r(seen), "drive_u": r(drive_u), "drive": r(drive),
+                       "w_want": r(w_want), "gyro": r(gyro), "turn_u": r(turn_u), "turn": r(turn),
+                       "warning": warning})
+
+
 SILENT_OFF_REASONS = ("boot", "disconnected")
 
 
