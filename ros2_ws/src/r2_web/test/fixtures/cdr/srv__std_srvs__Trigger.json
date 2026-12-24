@@ -1,0 +1,26 @@
+{
+ "cases": [
+  {
+   "request_cdr_b64": "AAEAAAA=",
+   "request_json": {},
+   "response_cdr_b64": "AAEAAAEAAAAGAAAAb2sgw7EA",
+   "response_json": {
+    "message": "ok ñ",
+    "success": true
+   }
+  }
+ ],
+ "request": {
+  "encoding": "cdr",
+  "schema": "",
+  "schemaEncoding": "ros2msg",
+  "schemaName": "std_srvs/srv/Trigger_Request"
+ },
+ "response": {
+  "encoding": "cdr",
+  "schema": "bool success   # indicate successful run of triggered service\nstring message # informational, e.g. for error messages",
+  "schemaEncoding": "ros2msg",
+  "schemaName": "std_srvs/srv/Trigger_Response"
+ },
+ "type": "std_srvs/srv/Trigger"
+}

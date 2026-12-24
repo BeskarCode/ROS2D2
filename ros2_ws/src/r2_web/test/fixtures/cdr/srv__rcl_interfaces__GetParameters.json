@@ -1,0 +1,55 @@
+{
+ "cases": [
+  {
+   "request_cdr_b64": "AAEAAAIAAAAIAAAAY2FtZXJhcwAJAAAAaGZvdl9kZWcA",
+   "request_json": {
+    "names": [
+     "cameras",
+     "hfov_deg"
+    ]
+   },
+   "response_cdr_b64": "AAEAAAIAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAoAAABjYW0xLGNhbTIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAJqZmZmZGU9AAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+   "response_json": {
+    "values": [
+     {
+      "bool_array_value": [],
+      "bool_value": false,
+      "byte_array_value": [],
+      "double_array_value": [],
+      "double_value": 0.0,
+      "integer_array_value": [],
+      "integer_value": 0,
+      "string_array_value": [],
+      "string_value": "cam1,cam2",
+      "type": 4
+     },
+     {
+      "bool_array_value": [],
+      "bool_value": false,
+      "byte_array_value": [],
+      "double_array_value": [],
+      "double_value": 62.2,
+      "integer_array_value": [],
+      "integer_value": 0,
+      "string_array_value": [],
+      "string_value": "",
+      "type": 3
+     }
+    ]
+   }
+  }
+ ],
+ "request": {
+  "encoding": "cdr",
+  "schema": "# TODO(wjwwood): Decide on the rules for grouping, nodes, and parameter \"names\"\n# in general, then link to that.\n#\n# For more information about parameters and naming rules, see:\n# https://design.ros2.org/articles/ros_parameters.html\n# https://github.com/ros2/design/pull/241\n\n# A list of parameter names to get.\nstring[] names",
+  "schemaEncoding": "ros2msg",
+  "schemaName": "rcl_interfaces/srv/GetParameters_Request"
+ },
+ "response": {
+  "encoding": "cdr",
+  "schema": "# List of values which is the same length and order as the provided names. If a\n# parameter was not yet set, the value will have PARAMETER_NOT_SET as the\n# type.\nParameterValue[] values\n================================================================================\nMSG: rcl_interfaces/ParameterValue\n# Used to determine which of the next *_value fields are set.\n# ParameterType.PARAMETER_NOT_SET indicates that the parameter was not set\n# (if gotten) or is uninitialized.\n# Values are enumerated in `ParameterType.msg`.\n\n# The type of this parameter, which corresponds to the appropriate field below.\nuint8 type\n\n# \"Variant\" style storage of the parameter value. Only the value corresponding\n# the type field will have valid information.\n\n# Boolean value, can be either true or false.\nbool bool_value\n\n# Integer value ranging from -9,223,372,036,854,775,808 to\n# 9,223,372,036,854,775,807.\nint64 integer_value\n\n# A double precision floating point value following IEEE 754.\nfloat64 double_value\n\n# A textual value with no practical length limit.\nstring string_value\n\n# An array of bytes, used for non-textual information.\nbyte[] byte_array_value\n\n# An array of boolean values.\nbool[] bool_array_value\n\n# An array of 64-bit integer values.\nint64[] integer_array_value\n\n# An array of 64-bit floating point values.\nfloat64[] double_array_value\n\n# An array of string values.\nstring[] string_array_value\n",
+  "schemaEncoding": "ros2msg",
+  "schemaName": "rcl_interfaces/srv/GetParameters_Response"
+ },
+ "type": "rcl_interfaces/srv/GetParameters"
+}

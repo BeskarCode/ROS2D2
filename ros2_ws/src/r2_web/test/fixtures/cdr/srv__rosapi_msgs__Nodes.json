@@ -1,0 +1,28 @@
+{
+ "cases": [
+  {
+   "request_cdr_b64": "AAEAAAA=",
+   "request_json": {},
+   "response_cdr_b64": "AAEAAAIAAAAMAAAAL2Zha2VfbGlkYXIACwAAAC9zaW1fd29ybGQA",
+   "response_json": {
+    "nodes": [
+     "/fake_lidar",
+     "/sim_world"
+    ]
+   }
+  }
+ ],
+ "request": {
+  "encoding": "cdr",
+  "schema": "",
+  "schemaEncoding": "ros2msg",
+  "schemaName": "rosapi_msgs/srv/Nodes_Request"
+ },
+ "response": {
+  "encoding": "cdr",
+  "schema": "string[] nodes",
+  "schemaEncoding": "ros2msg",
+  "schemaName": "rosapi_msgs/srv/Nodes_Response"
+ },
+ "type": "rosapi_msgs/srv/Nodes"
+}

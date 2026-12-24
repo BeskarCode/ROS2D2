@@ -1,0 +1,10 @@
+{
+ "cdr_b64": "AAEAANT+AAA=",
+ "rosbridge": {
+  "data": -300
+ },
+ "schema": "# This was originally provided as an example message.\n# It is deprecated as of Foxy\n# It is recommended to create your own semantically meaningful message.\n# However if you would like to continue using this please use the equivalent in example_msgs.\n\nint16 data\n",
+ "schemaEncoding": "ros2msg",
+ "schemaName": "std_msgs/msg/Int16",
+ "type": "std_msgs/msg/Int16"
+}

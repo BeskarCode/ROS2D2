@@ -1,0 +1,73 @@
+{
+ "cases": [
+  {
+   "request_cdr_b64": "AAEAAAQAAAAHAAAAcm90YXRlAAIAAAAAAAAAALQAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAHlhd19kZWcAAwAAAAAAAAAAAAAAAAAAAAAAAAAAACnAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkAAABwaXhlbGF0ZQABAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAYm94AAQAAAAAAAAAAAAAAAAAAAAAAAAACQAAAHN0YW5kaW5nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "request_json": {
+    "parameters": [
+     {
+      "name": "rotate",
+      "value": {
+       "integer_value": 180,
+       "type": 2
+      }
+     },
+     {
+      "name": "yaw_deg",
+      "value": {
+       "double_value": -12.5,
+       "type": 3
+      }
+     },
+     {
+      "name": "pixelate",
+      "value": {
+       "bool_value": true,
+       "type": 1
+      }
+     },
+     {
+      "name": "box",
+      "value": {
+       "string_value": "standing",
+       "type": 4
+      }
+     }
+    ]
+   },
+   "response_cdr_b64": "AAEAAAQAAAABAAAAAQAAAAAAAAANAAAAb3V0IG9mIHJhbmdlAAEAAAEAAAAAAAAADQAAAG91dCBvZiByYW5nZQA=",
+   "response_json": {
+    "results": [
+     {
+      "reason": "",
+      "successful": true
+     },
+     {
+      "reason": "out of range",
+      "successful": false
+     },
+     {
+      "reason": "",
+      "successful": true
+     },
+     {
+      "reason": "out of range",
+      "successful": false
+     }
+    ]
+   }
+  }
+ ],
+ "request": {
+  "encoding": "cdr",
+  "schema": "# A list of parameters to set.\nParameter[] parameters\n================================================================================\nMSG: rcl_interfaces/Parameter\n# This is the message to communicate a parameter. It is an open struct with an enum in\n# the descriptor to select which value is active.\n\n# The full name of the parameter.\nstring name\n\n# The parameter's value which can be one of several types, see\n# `ParameterValue.msg` and `ParameterType.msg`.\nParameterValue value\n\n================================================================================\nMSG: rcl_interfaces/ParameterValue\n# Used to determine which of the next *_value fields are set.\n# ParameterType.PARAMETER_NOT_SET indicates that the parameter was not set\n# (if gotten) or is uninitialized.\n# Values are enumerated in `ParameterType.msg`.\n\n# The type of this parameter, which corresponds to the appropriate field below.\nuint8 type\n\n# \"Variant\" style storage of the parameter value. Only the value corresponding\n# the type field will have valid information.\n\n# Boolean value, can be either true or false.\nbool bool_value\n\n# Integer value ranging from -9,223,372,036,854,775,808 to\n# 9,223,372,036,854,775,807.\nint64 integer_value\n\n# A double precision floating point value following IEEE 754.\nfloat64 double_value\n\n# A textual value with no practical length limit.\nstring string_value\n\n# An array of bytes, used for non-textual information.\nbyte[] byte_array_value\n\n# An array of boolean values.\nbool[] bool_array_value\n\n# An array of 64-bit integer values.\nint64[] integer_array_value\n\n# An array of 64-bit floating point values.\nfloat64[] double_array_value\n\n# An array of string values.\nstring[] string_array_value\n",
+  "schemaEncoding": "ros2msg",
+  "schemaName": "rcl_interfaces/srv/SetParameters_Request"
+ },
+ "response": {
+  "encoding": "cdr",
+  "schema": "# Indicates whether setting each parameter succeeded or not and why.\nSetParametersResult[] results\n================================================================================\nMSG: rcl_interfaces/SetParametersResult\n# A true value of the same index indicates that the parameter was set\n# successfully. A false value indicates the change was rejected.\nbool successful\n\n# Reason why the setting was a failure. On success, the contents of this field\n# are undefined.  This should only be used for logging and user interfaces.\nstring reason\n",
+  "schemaEncoding": "ros2msg",
+  "schemaName": "rcl_interfaces/srv/SetParameters_Response"
+ },
+ "type": "rcl_interfaces/srv/SetParameters"
+}
