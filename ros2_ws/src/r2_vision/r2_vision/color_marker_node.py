@@ -49,7 +49,7 @@ from r2_vision.color_marker import ColorModel, Marker, find_marker, match_mask, 
 from r2_vision.image_utils import image_to_bgr
 from r2_vision.camera_commands import STALE_SEC, CameraCommander, marker_stale
 from r2_vision.marker_logic import (GESTURES_RETRY_S, camera_jobs, frontal_pct, gestures_retry, marker_json, parse_pick,
-                                    pick_result, wants_video)
+                                    pick_result, preview_live, wants_video)
 from r2_vision.remote_faces import control_url, faces_url
 
 MASK_PERIOD = 0.2   # at most 5 mask pictures per second
@@ -67,6 +67,7 @@ class ColorMarkerNode(Node):
                              history=HistoryPolicy.KEEP_LAST, depth=1)
         self.mode = ""
         self.preview = False
+        self._preview_at = None      # when the last /marker/preview true came
         self.follow = None           # the follow section of modes.yaml
         self.come = None             # the come section
         self.gestures = None         # the gestures section
@@ -214,6 +215,10 @@ class ColorMarkerNode(Node):
         not blind, and ask the camera to take the colour again. In gestures, no hands for a while:
         ask the camera for gestures again."""
         now = self.get_clock().now().nanoseconds / 1e9
+        if self.preview and not preview_live(self._preview_at, now):
+            self.get_logger().info("colour preview: the console stopped asking for it: camera video off")
+            self.preview = False
+            self._update_subscription()
         cam = (self.gestures or {}).get("camera")
         if gestures_retry(self.mode, cam is not None and self._on_camera(cam), self._last_hands, now,
                           self._gestures_asked, self._commander.idle()):
@@ -233,6 +238,7 @@ class ColorMarkerNode(Node):
             self._commander.follow(self.camera, self._model)
 
     def _on_preview(self, msg):
+        self._preview_at = self.get_clock().now().nanoseconds / 1e9 if msg.data else None
         self.preview = bool(msg.data)
         self._update_subscription()
 

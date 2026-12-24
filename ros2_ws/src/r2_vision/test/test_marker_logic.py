@@ -5,7 +5,7 @@ import numpy as np
 from r2_vision.color_marker import Marker
 from r2_vision.color_marker import ColorModel
 from r2_vision.marker_logic import (camera_jobs, color_controls, colour_on_camera_result, detect_value,
-                                   frontal_pct, marker_json, parse_pick, pick_result, wants_video)
+                                   frontal_pct, marker_json, parse_pick, pick_result, preview_live, wants_video)
 
 
 def orange_picture():
@@ -120,3 +120,21 @@ def test_gestures_asked_again_when_its_lines_stop():
     assert not gestures_retry("gestures", True, 6.0, 10.0, since=0.0, idle=False)    # a job is running
     assert not gestures_retry("follow", True, 6.0, 10.0, since=0.0, idle=True)
     assert not gestures_retry("gestures", False, 6.0, 10.0, since=0.0, idle=True)    # no /control
+
+
+def test_preview_lasts_while_the_console_keeps_asking():
+    # Setup -> Modes sends /marker/preview true every second while it shows; a page that went away
+    # without its false (a closed tab, a locked phone) must not keep the camera and the colour
+    # finder working for nobody (35 % of a Pi 4 core, 2026-12-24)
+    from r2_vision.marker_logic import PREVIEW_TTL_S
+    assert PREVIEW_TTL_S == 3.0
+    assert preview_live(100.0, 100.0) and preview_live(100.0, 102.9)
+    assert not preview_live(100.0, 103.1)
+    assert not preview_live(None, 100.0)              # never asked, or a false came
+
+
+def test_the_node_lets_a_forgotten_preview_go():
+    import pathlib
+    t = (pathlib.Path(__file__).resolve().parents[1] / "r2_vision/color_marker_node.py").read_text(encoding="utf-8")
+    wd = t[t.index("def _watchdog"):t.index("\n    def ", t.index("def _watchdog") + 10)]
+    assert "preview_live(" in wd and "self._update_subscription()" in wd

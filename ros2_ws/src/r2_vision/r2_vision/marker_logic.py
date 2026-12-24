@@ -14,6 +14,16 @@ def wants_video(mode, preview, color_on_camera=False):
     return (mode == "follow" and not color_on_camera) or bool(preview)
 
 
+PREVIEW_TTL_S = 3.0   # s: Setup -> Modes asks again every second; a page gone without its false lets go
+
+
+def preview_live(asked_at, now, ttl=PREVIEW_TTL_S):
+    """The console's colour preview is on: a /marker/preview true came less than ttl ago. A page
+    that went away without sending false (a closed tab, a locked phone) must not keep the camera
+    and the colour finder working for nobody."""
+    return asked_at is not None and now - asked_at <= ttl
+
+
 def detect_value(old_mode, new_mode, detect_on_camera):
     """What to tell a dome camera that searches itself when the mode changes: 2 (look for the
     colour) on entering follow, 1 (back to faces) on leaving it, None for nothing (other camera
