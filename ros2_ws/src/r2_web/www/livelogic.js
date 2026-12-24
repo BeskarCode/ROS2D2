@@ -20,6 +20,16 @@ export function whyLine(st, th, free) {
   return { text, detail: parts.join(' · ') };
 }
 
+/** Which sensor stopped R2 and why (stopped_by of /nav/state, /follow/state or /come/state), or ''. */
+export function stoppedText(by) {
+  if (!by) return '';
+  const who = by.sensor === 'memory' ? 'something it saw a moment ago and no sensor sees now' : by.sensor;
+  const read = by.reading == null ? 'no echo' : formatCm(by.reading);
+  const lim = Array.isArray(by.limits) ? `the floor is ${Math.round(by.limits[0] * 100)} to ${formatCm(by.limits[1])}`
+    : `stops under ${formatCm(by.limits)}`;
+  return `Stopped by ${who}: ${by.why} (${read}; ${lim})`;
+}
+
 /** The speed asked for and the one measured (/odom twist; null: not known), m/s, and the turn, rad/s, as
  *  the console shows them (cm/s and °/s). */
 export function motionLine(asked, seen, w) {

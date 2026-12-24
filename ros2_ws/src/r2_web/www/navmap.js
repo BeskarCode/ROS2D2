@@ -6,7 +6,7 @@
 // the trail. Click the floor = goal; drag an obstacle = move it; right-click = remove it.
 // Draws only when something it shows changed (drawkeys.js), or after redraw().
 import { sameFrame } from './drawkeys.js';
-import { R2, freeText, lidarPointColours, splitScan } from './sensormath.js';
+import { R2, freeText, isFloor, lidarPointColours, splitScan } from './sensormath.js';
 import { radiusCircle } from './wanderview.js';
 import { SENSOR_COLOURS, STATE_COLOURS } from './palette.js';
 import { mapToCanvas, mapToOdom } from './maplogic.js';
@@ -128,11 +128,11 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
       for (const [name, s] of Object.entries(st.sensors)) {
         if (s.type === 'rplidar_c1') continue;
         const d = st.readings[name], stop = st.stops[name] || 0;
-        const floor = s.pitch_deg > 30;
-        const len = floor ? 0.2 : d ?? Math.min(s.range_max, 1.5);
+        const floor = isFloor(s), stopped = name === st.stoppedBy;
+        const len = floor && !stopped ? 0.2 : floor ? 0.45 : d ?? Math.min(s.range_max, 1.5);
         const [sx, sy] = toOdom(pose, s.x, s.y);
         const a = pose.th + rad(s.yaw_deg), h = rad(s.fov_deg) / 2;
-        g.fillStyle = (d != null && stop && d < stop ? STATE_COLOURS.bad : COL[s.type]) + (d != null && !floor ? '55' : '22');
+        g.fillStyle = (stopped || (d != null && stop && d < stop) ? STATE_COLOURS.bad : COL[s.type]) + (stopped ? '88' : d != null && !floor ? '55' : '22');
         g.beginPath(); g.moveTo(...P(sx, sy)); g.arc(...P(sx, sy), len * S(), -(a + h), -(a - h)); g.closePath(); g.fill();
       }
     }

@@ -5,6 +5,7 @@
 import { formatCm } from './units.js';
 import { SENSOR_COLOURS as COL, STATE_COLOURS } from './palette.js';
 import { P, scanCurrent, stateCurrent } from './navdata.js';
+import { floorProblem, isFloor } from './sensormath.js';
 
 export function createReadings(box, { onSwitch = null } = {}) {
   function build() {
@@ -43,7 +44,7 @@ export function createReadings(box, { onSwitch = null } = {}) {
       const gone = lost.includes(n), age = sources[n];
       const b = el.querySelector('b');
       b.textContent = s.enabled === false ? 'ignored' : old ? 'not current' : (ignored ? 'ignored · ' : '') + (gone ? `LOST · ${age == null ? '?' : age.toFixed(1)} s`
-        : !reporting ? 'not responding' : s.pitch_deg > 30 ? 'floor ok'
+        : !reporting ? 'not responding' : isFloor(s) ? (floorProblem(s, d) || 'floor ok')
         : d == null || !Number.isFinite(d) ? 'clear' : formatCm(d));
       b.style.color = gone || old ? 'var(--red)' : '';
       el.classList.toggle('old', old);
@@ -55,7 +56,7 @@ export function createReadings(box, { onSwitch = null } = {}) {
       mk.style.display = stop ? '' : 'none';
       mk.style.left = `${frac(stop) * 100}%`;
       const rw = el.querySelector('.raw'), r0 = raw[n];
-      rw.style.display = lidar || r0 == null || s.pitch_deg > 30 ? 'none' : '';
+      rw.style.display = lidar || r0 == null || isFloor(s) ? 'none' : '';
       if (r0 != null) rw.style.left = `${frac(r0) * 100}%`;
     }
   }

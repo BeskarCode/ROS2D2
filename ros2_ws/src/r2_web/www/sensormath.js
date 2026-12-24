@@ -58,6 +58,57 @@ export const connectorPins = (type, name) => ({ ...CONNECTORS[type].find(([n]) =
 export const isLidar = (s) => s.type === 'rplidar_c1';
 
 const rad = (d) => d * Math.PI / 180;
+
+// ---------- the floor rule: r2_sensors/floor.py in JS (both run r2_sensors/test/floor_cases.json) ----------
+// A floor sensor looks down at the floor: shorter than its floor = something low, longer or no echo = a
+// step down. Margins in cm of height, turned into reading with the angle. Every page asks here.
+export const MARGIN_CM = 3;
+export const FLOOR_MIN_PITCH = 10;
+/** The mode a sensor has when sensors.yaml does not say one. */
+export const modeForAngle = (pitch) => ((pitch || 0) > 30 ? 'floor' : 'free');
+export const isFloor = (s) => (s.mode || modeForAngle(s.pitch_deg)) === 'floor';
+/** What it reads on a flat floor, from its height and angle (m). */
+export const computedFloor = (s) => s.z / Math.sin(rad(s.pitch_deg));
+/** It has a floor_normal made where it is now. */
+export const calibrated = (s) => s.floor_normal != null && !!s.floor_at
+  && Math.abs(s.floor_at.z - s.z) <= 0.005 && Math.abs(s.floor_at.pitch_deg - s.pitch_deg) <= 0.5;
+export const floorNormal = (s) => (calibrated(s) ? s.floor_normal : computedFloor(s));
+/** [low, high]: the readings (m) between which the floor is normal. */
+export function floorLimits(s) {
+  const k = Math.sin(rad(s.pitch_deg)), n = floorNormal(s);
+  return [n - (s.obstacle_cm ?? MARGIN_CM) / 100 / k, n + (s.step_cm ?? MARGIN_CM) / 100 / k];
+}
+/** 'something low' | 'no floor' | null, for a reading (null or Infinity: no echo). */
+export function floorProblem(s, d) {
+  const [lo, hi] = floorLimits(s);
+  if (d == null || d > hi) return 'no floor';
+  return d < lo ? 'something low' : null;
+}
+/** The card's line about its calibration. */
+export function floorText(s) {
+  const by = `${formatCm(computedFloor(s))} from its height and angle`;
+  if (calibrated(s)) return `calibrated: ${formatCm(s.floor_normal)} (${by})`;
+  return s.floor_normal != null ? `calibrated at another angle: calibrate again (using ${by})` : `not calibrated: using ${by}`;
+}
+/** Outside its limits for 5 s with R2 still: what to tell, else ''. st: this sensor's own {} (since when);
+ *  d: m, Infinity for no echo, undefined when it is not reporting. */
+export function driftText(st, s, d, still, now) {
+  const why = still && d !== undefined ? floorProblem(s, d) : null;
+  if (!why) { st.since = null; return ''; }
+  if (st.since == null) st.since = now;
+  if (now - st.since < 5000) return '';
+  return `${Number.isFinite(d) ? `reads ${formatCm(d)}` : 'no echo'} with R2 still (${why}): if the floor is flat and clear there, calibrate again`;
+}
+/** The mode after tilting it from `was` degrees: it follows the angle when that crosses from one to the other. */
+export function modeAfterTilt(s, was) {
+  const now = modeForAngle(s.pitch_deg);
+  if (now !== modeForAngle(was)) return now;
+  return isFloor(s) && s.pitch_deg < FLOOR_MIN_PITCH ? 'free' : (s.mode || now);
+}
+/** Fields sensors.yaml does not need: the ones that say what it already means without them. */
+export const impliedField = (s, k) => (k === 'mode' && s.mode === modeForAngle(s.pitch_deg))
+  || ((k === 'step_cm' || k === 'obstacle_cm') && (!isFloor(s) || s[k] === MARGIN_CM));
+
 const deg = (r) => r * 180 / Math.PI;
 /** Angle in (-180, 180]. */
 export const norm = (a) => { const n = ((a % 360) + 540) % 360 - 180; return n === -180 ? 180 : n; };
@@ -116,14 +167,14 @@ export function freeRadius(points) {
 /**
  * Where each distance sensor sees something: [[x, y], ...] in base_link, from the sensor's own
  * place and direction (its reading is measured from the sensor, not from the droid's centre).
- * Left out: the lidar (it has its own points), floor sensors (tilted down more than 30 deg: they
+ * Left out: the lidar (it has its own points), floor sensors (isFloor: they
  * watch the floor, not obstacles), ignored sensors and those that see nothing.
  * readings: { name: metres or null }, as the navigator's /nav/state "filtered".
  */
 export function sensorHits(sensors, readings) {
   const hits = [];
   for (const [key, s] of Object.entries(sensors || {})) {   // { name: sensor } or [sensor with .name]
-    if (isLidar(s) || s.enabled === false || (s.pitch_deg || 0) > 30) continue;
+    if (isLidar(s) || s.enabled === false || isFloor(s)) continue;
     const d = readings ? readings[s.name ?? key] : null;
     if (typeof d !== 'number' || !Number.isFinite(d)) continue;
     const yaw = rad(s.yaw_deg || 0), flat = d * Math.cos(rad(s.pitch_deg || 0));
@@ -230,7 +281,7 @@ export function defaultName(s, taken) {
   let base = prefix;
   if (!isLidar(s)) {
     let site;
-    if (s.pitch_deg > 30) site = 'floor';
+    if (isFloor(s)) site = 'floor';
     else {
       const a = Math.abs(norm(s.yaw_deg)) >= 10 ? norm(s.yaw_deg) : norm(deg(Math.atan2(s.y, s.x)));
       site = SITES.find(([lim]) => Math.abs(a) < lim)[1];
@@ -334,13 +385,14 @@ export function sensorColour(s) {
 }
 
 export function lidarYamlValue(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) return `{${Object.entries(v).map(([k, x]) => `${k}: ${x}`).join(', ')}}`;
   return Array.isArray(v) ? JSON.stringify(v).replace(/,/g, ', ') : String(v);
 }
 
 /** Ignoring sensor `name` leaves nothing in use looking ahead (no lidar, no sensor within 90 deg of ahead)? */
 export function lastFrontInUse(sensors, name) {
-  // a floor sensor (tilted down more than 30 deg) does not count: navigation does not see ahead with it
-  const ahead = (s) => isLidar(s) || ((s.pitch_deg || 0) <= 30 && Math.abs(((((s.yaw_deg || 0) + 180) % 360) + 360) % 360 - 180) < 90);
+  // a floor sensor does not count: navigation does not see ahead with it
+  const ahead = (s) => isLidar(s) || (!isFloor(s) && Math.abs(((((s.yaw_deg || 0) + 180) % 360) + 360) % 360 - 180) < 90);
   const target = sensors.find((s) => s.name === name);
   if (!target || !ahead(target)) return false;
   return !sensors.some((s) => s.name !== name && s.enabled !== false && ahead(s));

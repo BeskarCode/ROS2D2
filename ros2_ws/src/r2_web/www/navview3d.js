@@ -98,12 +98,12 @@ export function createNavView3d(container) {
     }
   }
   // each cone as long as what it reads (red inside its stop distance), faint while it reads nothing
-  function updateCones(sensors, readings, stops) {
+  function updateCones(sensors, readings, stops, stoppedBy) {
     for (const [name, m] of cones) {
       const s = sensors[name], d = readings[name], stop = stops[name] || 0;
       m.scale.setScalar(Math.max(d ?? Math.min(s.range_max, 1.5), 1e-4));   // the radius grows with the length
-      m.material.color.set(d != null && stop && d < stop ? STATE_COLOURS.bad : COL[s.type]);
-      m.material.opacity = d != null ? 0.3 : 0.08;
+      m.material.color.set(name === stoppedBy || (d != null && stop && d < stop) ? STATE_COLOURS.bad : COL[s.type]);
+      m.material.opacity = name === stoppedBy ? 0.5 : d != null ? 0.3 : 0.08;
     }
   }
 
@@ -156,8 +156,8 @@ export function createNavView3d(container) {
       if (wk !== keys.world || opts.room !== keys.room) { keys.world = wk; keys.room = opts.room; buildRoom(opts.room ? st.world : null); dirty = true; }
     }
     if (st.sensors !== keys.sensors) { keys.sensors = st.sensors; keys.readings = null; buildCones(st.sensors); }
-    if (!sameRef(st.readings, keys.readings) || !sameRef(st.stops, keys.stops)) {
-      keys.readings = st.readings; keys.stops = st.stops; updateCones(st.sensors, st.readings, st.stops); dirty = true;
+    if (!sameRef(st.readings, keys.readings) || !sameRef(st.stops, keys.stops) || st.stoppedBy !== keys.stoppedBy) {
+      keys.readings = st.readings; keys.stops = st.stops; keys.stoppedBy = st.stoppedBy; updateCones(st.sensors, st.readings, st.stops, st.stoppedBy); dirty = true;
     }
     if (!sameRef(st.scan, keys.scan) || st.sensors !== keys.cloudSensors || st.radius !== keys.cloudRadius) {
       keys.scan = st.scan; keys.cloudSensors = st.sensors; keys.cloudRadius = st.radius;

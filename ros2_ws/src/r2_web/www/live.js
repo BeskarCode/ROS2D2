@@ -12,12 +12,12 @@ import { connect, scope } from './rosbridge.js';
 import { MODELS } from './models.js';
 import { createNavMap } from './navmap.js';
 import { createNavView3d } from './navview3d.js';
-import { P, comeNow, frameState, freeNow, interpolatedPose, loadFiles, onNav, poseText, start, wanderNow } from './navdata.js';
+import { P, comeNow, frameState, freeNow, interpolatedPose, loadFiles, onNav, poseText, start, stoppedByNow, wanderNow } from './navdata.js';
 import { createReadings } from './navreadings.js';
 import { comeLabel, headLabel } from './wanderview.js';
 import { lateNotice, piClock } from './piclock.js';
 import { formatCm } from './units.js';
-import { Alerts, GESTURE_ICON, Tally, motionLine, whyLine } from './livelogic.js';
+import { Alerts, GESTURE_ICON, Tally, motionLine, stoppedText, whyLine } from './livelogic.js';
 import { createMegaLog } from './megalog.js';
 import { INFO_THROTTLE_MS, fpsText, tileOffline, tileTopic } from './camtile.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
@@ -88,6 +88,7 @@ function doing() {
   $('why').textContent = w.text;
   $('why').className = `big ${current ? ({ stop: 'bad', 'gave up': 'bad', 'no odom': 'bad', 'sensor lost': 'bad', 'no data': 'bad', waiting: 'warn', avoiding: 'warn', searching: 'warn', turning: 'warn', reversing: 'warn' }[st.state] || (isGo(st) ? 'ok' : '')) : ''}`;
   $('detail').textContent = w.detail;
+  $('stoppedby').textContent = stoppedText(stoppedByNow());
   $('motion').textContent = current ? motionLine(st.v, P.seenV, st.w) : '';
   const head = wanderNow(), come = comeNow();
   $('modeline').textContent = [come ? `Come here: ${comeLabel(come)}` : '',

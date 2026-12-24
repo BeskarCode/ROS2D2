@@ -12,6 +12,7 @@ import { formatCm, formatCmPerS } from './units.js';
 import { SERIES_COLOURS, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, nearestRange, playClock, polyline,
   runRow, scale, sensorRows, FLOOR_FAR_X } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
+import { isFloor } from './sensormath.js';
 import { makeTopView } from './runtop.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -51,7 +52,7 @@ export function createRunsTab() {
     const nav = await getJson('api/nav');
     radius = Number.isFinite(nav.data?.nav?.safety_radius) ? nav.data.nav.safety_radius : null;
     const sens = await getJson('api/sensors');
-    floors = new Set(Object.entries(sens.data?.sensors || {}).filter(([, s]) => s.pitch_deg > 30).map(([n]) => n));
+    floors = new Set(Object.entries(sens.data?.sensors || {}).filter(([, s]) => isFloor(s)).map(([n]) => n));
     drawList();
   }
 

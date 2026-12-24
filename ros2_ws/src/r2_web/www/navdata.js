@@ -16,7 +16,7 @@ export const P = {
   // so the lidar and the sensors still show with R2 on the bench
   sensors: {}, nav: {}, navDefaults: {}, navSaved: false, navError: '', world: null, simSensors: null,
   pose: { x: 0, y: 0, th: 0 }, prevPose: null, poseAt: 0, seenV: null,
-  scan: [], state: {}, wander: null, wanderAt: 0, come: null, comeAt: 0, trail: [], stateTimes: [],
+  scan: [], state: {}, wander: null, wanderAt: 0, come: null, comeAt: 0, follow: null, followAt: 0, trail: [], stateTimes: [],
   // the map: map_nav's state, the map image, map -> odom, R2's last odom poses, the route (map)
   mapNav: null, map: null, mapTf: null, odomSeen: [], route: [], routeAt: 0,
 };
@@ -93,6 +93,11 @@ export function start() {
     const c = json(m);
     if (c) { P.come = c; P.comeAt = performance.now(); tell('come'); }
   });
+  // Follow a colour (the follow node): only who stopped it, only while it publishes
+  bus.subscribe('/follow/state', 'std_msgs/msg/String', (m) => {
+    const f = json(m);
+    if (f) { P.follow = f; P.followAt = performance.now(); }
+  });
   // slam_toolbox's map, at most every 5 s: made into an image once per message, drawn from it every frame
   bus.subscribe('/map', 'nav_msgs/msg/OccupancyGrid', (m) => {
     const img = gridToImageData(m.info, m.data);
@@ -148,6 +153,9 @@ export const scanCurrent = () => fresh(P.scanAt) && !P.scanLate;
 export const stateCurrent = () => fresh(P.stateAt) && P.stateDelay != null && P.stateDelay <= STALE_S;
 export const wanderNow = () => (P.wander && performance.now() - P.wanderAt < 1000 ? P.wander : null);
 export const comeNow = () => (P.come && performance.now() - P.comeAt < 1000 ? P.come : null);
+/** The sensor that holds R2 now ({ sensor, why, reading, limits }), whatever mode drives, or null. */
+export const stoppedByNow = () => (stateCurrent() && P.state.stopped_by)
+  || (fresh(P.followAt) && P.follow.stopped_by) || (comeNow() && comeNow().stopped_by) || null;
 // current by its own Pi stamp: a late map_nav state is no state (not localized, transform not used)
 export const mapNavNow = () => mapStateNow(P.mapNav);
 export const mapTfNow = () => (mapNavNow() ? P.mapTf : null);
@@ -174,7 +182,7 @@ export function frameState(view = {}) {
   return {
     world: P.world, pose: interpolatedPose(), scan: scanCurrent() ? P.scan : [], free: freeNow(), near: nearNow(), sensors: inUseSensors(P.sensors),
     readings: stateCurrent() ? P.state.filtered || {} : {},
-    stops: P.state.stops || {}, radius: P.nav.safety_radius, goal: P.state.goal, heading: P.state.heading, wander: wanderNow(),
+    stoppedBy: stoppedByNow()?.sensor ?? null, stops: P.state.stops || {}, radius: P.nav.safety_radius, goal: P.state.goal, heading: P.state.heading, wander: wanderNow(),
     state: P.state.state, v: P.state.v, selected: view.selected ?? null, trail: P.trail,
     map: mapOn ? P.map : null, mapTf: mapOn ? mapTfNow() : null, route: mapOn ? P.route : [], routeI: mapOn && mapNavNow() ? mapNavNow().route_i : null,
     showRays: view.showRays !== false, showTrail: view.showTrail !== false,

@@ -104,3 +104,27 @@ test('Live: warnings and the Mega log share a fixed bottom panel with two tabs (
   const j = readFileSync(new URL('../www/live.js', import.meta.url), 'utf8');
   assert.match(j, /function showBottom\(which\)/);
 });
+
+// ---------- which sensor stopped it ----------
+import { stoppedText } from '../www/livelogic.js';
+
+test('stoppedText: the sensor, why, and what it read against its limits', () => {
+  assert.equal(stoppedText(null), '');
+  assert.equal(stoppedText({ sensor: 'tof_floor', why: 'no floor', reading: 0.6, limits: [0.36, 0.45] }),
+    'Stopped by tof_floor: no floor (60 cm; the floor is 36 to 45 cm)');
+  assert.equal(stoppedText({ sensor: 'tof_floor', why: 'no floor', reading: null, limits: [0.36, 0.45] }),
+    'Stopped by tof_floor: no floor (no echo; the floor is 36 to 45 cm)');
+  assert.equal(stoppedText({ sensor: 'tof_front', why: 'too close', reading: 0.25, limits: 0.32 }),
+    'Stopped by tof_front: too close (25 cm; stops under 32 cm)');
+  assert.equal(stoppedText({ sensor: 'memory', why: 'inside the safety circle', reading: 0.5, limits: 0.55 }),
+    'Stopped by something it saw a moment ago and no sensor sees now: inside the safety circle (50 cm; stops under 55 cm)');
+});
+
+test('Live shows it and lights that sensor, in the navigator\'s modes, Follow and Come here', () => {
+  const s = (f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8');
+  assert.match(s('live.js'), /stoppedText\(stoppedByNow\(\)\)/);
+  assert.match(s('navdata.js'), /'\/follow\/state'/);
+  assert.match(s('navdata.js'), /stoppedBy: stoppedByNow\(\)/);
+  assert.match(s('navmap.js'), /stoppedBy/);
+  assert.match(s('navview3d.js'), /stoppedBy/);
+});

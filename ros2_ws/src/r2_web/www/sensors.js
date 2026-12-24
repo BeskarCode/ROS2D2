@@ -14,6 +14,7 @@ import { piClock, rangesOf, stampOf } from './piclock.js';   // piClock.late: ho
 import { createSensorView3d } from './sensorview3d.js';
 import { OFF_COLOUR, isConnected, liveName, sensorBadge } from './picostate.js';
 import { LIDAR_MOTOR, LIDAR_POINTS, adjustBlocked, applyAutoAlign, proposalText, lastFrontInUse, lidarInfoText, lidarModes, lidarYamlValue, PALETTE, sensorColour } from './sensormath.js';
+import { FLOOR_MIN_PITCH, MARGIN_CM, driftText, floorLimits, floorText, impliedField, isFloor, modeAfterTilt } from './sensormath.js';
 import { CONNECTORS, PICO_GPIO, R2, TYPES, beamDefaults, circleStop, connectorOf, connectorPins, coverage, freeConnector, defaultName, isLidar, nearestPoint, rayCounts, sensorHits, sees, sideText, stopText, uniqueName } from './sensormath.js';
 
 const OBJECTS = {
@@ -206,6 +207,96 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
     renderList();
   });
 
+  // ---------- free / floor: what each sensor normally sees, and its calibration ----------
+  const notes = {};          // savedName -> { text, cls }: the last answer of Calibrate floor or Check
+  const drift = {};          // savedName -> driftText's own memory
+  let busyWith = null;       // the sensor being measured (3 s)
+  let movingAt = 0;          // when /odom last said R2 moves (no odometry: taken as still)
+  function onOdom(m) {
+    const t = m.twist.twist;
+    if (Math.abs(t.linear.x) > 0.02 || Math.abs(t.angular.z) > 0.05) movingAt = Date.now();
+  }
+  const cmInput = (s, k, label, title) => `<label class="pin" title="${title}">${label} <input type="number" class="num cm" data-cm="${k}" min="0.5" max="20" step="0.5" value="${s[k] ?? MARGIN_CM}"> cm</label>`;
+  function modeRows(s) {
+    const floor = isFloor(s), id = `sn-${s.name}-mode`;
+    const head = `<div class="row"><label for="${id}"><i class="fa-solid fa-bullseye"></i>normally sees</label><select class="smode" id="${id}" title="What it reads when all is well: nothing (it watches for obstacles), or the floor in front (steps and low things)">
+        <option value="free"${floor ? '' : ' selected'}>nothing: free</option><option value="floor"${floor ? ' selected' : ''}>the floor</option></select></div>`;
+    const button = floor ? '<button class="calib" title="Measures 3 s: R2 still, on a flat floor, nothing in front"><i class="fa-solid fa-crosshairs"></i>Calibrate floor</button>'
+      : '<button class="check" title="Measures 3 s: with nothing in front it should see nothing"><i class="fa-solid fa-magnifying-glass"></i>Check</button>';
+    return `${head}
+          ${floor ? `<div class="row"><span class="lbl"><i class="fa-solid fa-stairs"></i>stops for</span><span class="pins">
+            ${cmInput(s, 'step_cm', 'a step of', 'A step down this deep, or deeper, stops R2')}${cmInput(s, 'obstacle_cm', 'a thing of', 'Something on the floor this tall, or taller, stops R2')}</span></div>` : ''}
+          <div class="row"><span></span><span>${button}${floor ? ' <span class="sub atonce">saves at once</span>' : ''}</span></div>
+          ${floor ? '<div class="row"><span></span><span class="sub floorline"></span></div>' : ''}
+          <div class="row"><span></span><span class="sub snote"></span></div>`;
+  }
+  function floorLine(s) {
+    const r = reading(liveName(s), Date.now()), [lo, hi] = floorLimits(s);
+    const now = !r || r.ageMs > 2000 ? 'no reading' : Number.isFinite(r.range) ? `reads ${formatCm(r.range)}` : 'no echo';
+    return `${now} · stops R2 below ${formatCm(lo)} or above ${formatCm(hi)} · ${floorText(s)}`;
+  }
+  /** The lines that change by themselves: the reading, the last answer, and a floor that is not where it was. */
+  function modeLines() {
+    for (const s of sensors) {
+      if (isLidar(s)) continue;
+      const key = s.savedName || s.name, now = Date.now(), r = reading(liveName(s), now);
+      const off = isFloor(s) ? driftText(drift[key] ||= {}, s, r && r.ageMs < 2000 ? r.range : undefined, now - movingAt > 1000, now) : '';
+      const card = document.querySelector(`#sensors .sensor[data-name="${s.name}"]`);
+      if (!card) continue;
+      const line = card.querySelector('.floorline'), note = card.querySelector('.snote');
+      if (line) line.textContent = floorLine(s);
+      const n = busyWith === key ? { text: 'measuring 3 s…', cls: '' } : off ? { text: off, cls: 'warn' } : notes[key] || { text: '', cls: '' };
+      note.textContent = n.text;
+      note.className = `sub snote ${n.cls}`;
+      card.querySelectorAll('.calib, .check').forEach((b) => { b.disabled = locked || !!busyWith; });
+    }
+  }
+  /** Calibrate floor and Check measure with the saved file: unsaved changes go first. */
+  async function measure(s, url, answer) {
+    if (busyWith) return;
+    if (changed) { toast('Save your changes first: it measures with the saved settings.', 'warn', 5000); return; }
+    const key = s.savedName || s.name;
+    busyWith = key;
+    modeLines();
+    const sent = await postJson(url, { name: key });
+    busyWith = null;
+    notes[key] = sent.ok ? answer(sent.data) : { text: sent.error, cls: 'bad' };
+    if (sent.ok) drift[key] = {};
+    renderList(); redraw();
+  }
+  const calibrateFloor = (s) => measure(s, 'api/sensors/calibrate', (r) => {
+    // the list may have been loaded again meanwhile; the file already has it: nothing to save
+    const t = sensors.find((o) => o.savedName === s.savedName) || s;
+    Object.assign(t, { floor_normal: r.floor_normal, floor_spread: r.floor_spread, floor_at: r.floor_at });
+    loaded = { ...loaded, file: r.file, saved: true, yaml: r.yaml };
+    return { text: `saved: the floor is at ${formatCm(r.floor_normal)} (${r.count} readings, within ${(r.floor_spread * 100).toFixed(1)} cm)`, cls: 'ok' };
+  });
+  const checkFree = (s) => measure(s, 'api/sensors/check', (r) => (!r.count ? { text: 'no readings: is it connected?', cls: 'bad' }
+    : r.sees ? { text: `it sees something at ${formatCm(r.median)}: the floor, R2 itself or something in front. Turn or tilt it, or clear the way`, cls: 'warn' }
+      : { text: 'clear: it sees nothing, as it should', cls: 'ok' }));
+  function wireMode(el, s) {
+    el.querySelector('.smode').addEventListener('change', (e) => {
+      if (e.target.value === 'floor' && s.pitch_deg < FLOOR_MIN_PITCH) {
+        e.target.value = 'free';
+        status(`${s.name}: to see the floor it must look down at least ${FLOOR_MIN_PITCH}°. Tilt it first.`, 'bad');
+        return;
+      }
+      s.mode = e.target.value;
+      rename(s);
+      renderList();
+      touched();
+    });
+    el.querySelectorAll('input.cm').forEach((inp) => inp.addEventListener('change', () => {
+      const v = Number(inp.value);
+      if (inp.value === '' || !Number.isFinite(v)) { inp.value = s[inp.dataset.cm] ?? MARGIN_CM; return; }
+      s[inp.dataset.cm] = Math.max(0.5, Math.min(20, v));
+      inp.value = s[inp.dataset.cm];
+      touched();
+    }));
+    el.querySelector('.calib')?.addEventListener('click', () => calibrateFloor(s));
+    el.querySelector('.check')?.addEventListener('click', () => checkFree(s));
+  }
+
   // ---------- state ----------
   const taken = (except) => new Set(sensors.filter((t) => t !== except).map((t) => t.name));
   function rename(s) {
@@ -241,6 +332,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       stats(cov);
       readings(hits);
       badges();
+      modeLines();
     });
   }
 
@@ -332,6 +424,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
   function unsubscribeLive() {
     unsubscribe('/ranges', onRanges);
     unsubscribe('/scan_raw', onScanRaw);
+    unsubscribe('/odom', onOdom);
   }
 
   function stats(cov) {
@@ -439,7 +532,8 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
           ${slider(s, 'fov_deg', `<i class="fa-solid fa-eye"></i>${isLidar(s) ? 'not hidden by R2' : 'field of view'}`, T.fov[0], T.fov[1], 1, FMT.fov_deg)}
           ${slider(s, 'range_max', '<i class="fa-solid fa-ruler"></i>range', T.range[0], T.range[1], 0.05, FMT.range_max)}
           ${slider(s, 'z', '<i class="fa-solid fa-arrows-up-down"></i>height', 0.03, 1.0, 0.005, FMT.z)}
-          ${isLidar(s) ? '' : slider(s, 'stop_distance', '<span title="R2 stops for this sensor at the larger of its own distance and the safety circle; the lidar always uses the circle"><i class="fa-solid fa-hand"></i>stop when closer</span>', 0, Math.min(0.8, s.range_max - 0.01), 0.01, (v) => FMT.stop_distance(v, s))}
+          ${isLidar(s) ? '' : modeRows(s)}
+          ${isLidar(s) || isFloor(s) ? '' : slider(s, 'stop_distance', '<span title="R2 stops for this sensor at the larger of its own distance and the safety circle; the lidar always uses the circle"><i class="fa-solid fa-hand"></i>stop when closer</span>', 0, Math.min(0.8, s.range_max - 0.01), 0.01, (v) => FMT.stop_distance(v, s))}
           ${isLidar(s) ? `<div class="row"><span class="lbl"><i class="fa-brands fa-usb"></i>port</span><span class="sub port"></span></div>
             ${lidarRows(s)}`
             : connectorRow(s, used)}
@@ -487,9 +581,10 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
         e.preventDefault(); pick(); document.querySelector(`#sensors .sensor[data-name="${s.name}"]`)?.focus();
       });
       el.querySelectorAll('input[type=range]').forEach((inp) => inp.addEventListener('input', () => {
-        const k = inp.dataset.k;
+        const k = inp.dataset.k, was = s.pitch_deg;
         s[k] = r3(Number(inp.value) * Number(inp.dataset.scale));
         inp.parentElement.querySelector('b').textContent = FMT[k](s[k], s);
+        if (k === 'pitch_deg') s.mode = modeAfterTilt(s, was);
         const num = inp.parentElement.querySelector('input.num');
         if (num && document.activeElement !== num) num.value = inp.value;
         if (k === 'yaw_deg' || k === 'pitch_deg') {
@@ -502,6 +597,10 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
         if (k === 'range_max') s.stop_distance = Math.min(s.stop_distance, r3(s.range_max - 0.01));
         touched();
       }));
+      // tilted past the angle where it starts (or stops) seeing the floor: its rows change once let go
+      el.querySelector('input[data-k=pitch_deg]')?.addEventListener('change', () => {
+        if (el.querySelector('.smode').value !== s.mode) renderList();
+      });
       // typed degrees: kept within the slider's range, then applied as if the slider moved
       el.querySelectorAll('input.num').forEach((num) => num.addEventListener('change', () => {
         const range = el.querySelector(`input[data-k=${num.dataset.for}]`);
@@ -510,6 +609,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
         num.value = Math.max(Number(range.min), Math.min(Number(range.max), Math.round(v)));
         range.value = num.value;
         range.dispatchEvent(new Event('input'));
+        range.dispatchEvent(new Event('change'));
       }));
       el.querySelectorAll('.snaps button').forEach((b) => b.addEventListener('click', () => {
         const yaw = el.querySelector('input[data-k=yaw_deg]');
@@ -517,7 +617,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
         yaw.dispatchEvent(new Event('input'));
       }));
       el.querySelector('.eye.use').addEventListener('click', () => setInUse(s, s.enabled === false));
-      if (isLidar(s)) wireLidar(el, s);
+      if (isLidar(s)) wireLidar(el, s); else wireMode(el, s);
       el.querySelector('select.conn')?.addEventListener('change', (e) => {
         const n = e.target.value;
         s.noBoard = !n;                 // on screen only (never written to sensors.yaml)
@@ -745,7 +845,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       out += `${s.name}:\n`;
       const keys = [...FIELDS, ...Object.keys(s).filter((k) => !FIELDS.includes(k) && !['name', 'savedName', 'nameEdited', 'found', 'noBoard'].includes(k))];
       for (const k of keys) {
-        if (s[k] === undefined) continue;
+        if (s[k] === undefined || impliedField(s, k)) continue;
         if (isLidar(s) && ['pitch_deg', 'stop_distance', 'pico'].includes(k)) continue;
         if (k === 'enabled' && s[k] !== false) continue;      // written only when ignored
         if (k === 'pico') out += `  pico: {${Object.entries(s.pico).map(([p, g]) => `${p}: ${g}`).join(', ')}}\n`;
@@ -825,6 +925,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
       visible = true; $('save').disabled = locked; view3d.resize(); redraw();
       subscribe('/scan_raw', 'sensor_msgs/msg/LaserScan', onScanRaw, 500);
       subscribe('/ranges', 'std_msgs/msg/String', onRanges, 100);
+      subscribe('/odom', 'nav_msgs/msg/Odometry', onOdom, 500);
     },
     hide() {
       if (visible) unsubscribeLive();
