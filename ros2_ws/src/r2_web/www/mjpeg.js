@@ -29,6 +29,10 @@ export function showStream(img, url, everyMs = 3000) {
   img.dataset.stream = url;
   streams.add(img);
   if (paused || offScreen(img)) return;   // it opens when the page or its panel shows
+  if (img.isConnected === false) {        // built off the page (setup.js render): decide once it is in
+    setTimeout(() => { if (img.dataset.stream === url && img.isConnected) showStream(img, url, everyMs); }, 0);
+    return;
+  }
   img.src = url;
   let tries = 0;
   const check = () => {

@@ -16,7 +16,10 @@ test('streams are compressed by default', async () => {
 
 // an <img> in a panel that can be hidden (setup.js shows one tab and hides the others)
 function fakeImg(panel) {
-  return { dataset: {}, src: '', naturalWidth: 1, isConnected: true, closest: (sel) => (sel === '[hidden]' && panel.hidden ? panel : null) };
+  // as in a browser: off the page, closest() only sees the <img>'s own detached tree
+  const img = { dataset: {}, src: '', naturalWidth: 1, isConnected: true };
+  img.closest = (sel) => (sel === '[hidden]' && img.isConnected && panel.hidden ? panel : null);
+  return img;
 }
 
 test('a stream in a hidden panel stays closed until the panel shows', async () => {
@@ -50,4 +53,16 @@ test('setup.js syncs the streams when it changes tab', async () => {
   const t = readFileSync(new URL('../www/setup.js', import.meta.url), 'utf8');
   const body = t.slice(t.indexOf('function showTab('), t.indexOf('\n}\n', t.indexOf('function showTab(')));
   assert.ok(body.includes('syncStreams()'), 'showTab must call syncStreams() after hiding/showing the panels');
+});
+
+test('a card built off the page and then put in a hidden panel does not open its stream', async () => {
+  // setup.js render(): showStream on the new card's <img>, then the card goes into #cams
+  const { showStream } = await import('../www/mjpeg.js');
+  const panel = { hidden: true };
+  const img = fakeImg(panel);
+  img.isConnected = false;
+  showStream(img, 'http://r2:8081/stream?topic=/cameras/cam1/faces/image', 10);
+  img.isConnected = true;                         // appended, into the hidden Cameras tab
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(img.src, '');
 });
