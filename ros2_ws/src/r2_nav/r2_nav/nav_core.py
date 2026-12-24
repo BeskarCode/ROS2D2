@@ -119,9 +119,7 @@ NAV2_MODES = ("goto", "patrol")   # the modes Nav2 may drive in (through the nav
 REPEAT_ARRIVAL_S = 0.5   # s after reaching a map goal: a plan goal on the same spot is the old one, in flight
 # the Mega bridge's units (m/s and rad/s to foot units): bridge_units.BridgeUnits, kept calibrated by the nodes
 SIDE_SLOW_MIN = 0.3        # things beside the path slow R2 down to this fraction at most
-FLOOR_NEAR = 0.8         # floor sensor reading below 80% of the floor: something low in the way
 WANDER_DETOUR_S = 5.0    # s Patrol / Free roam keep the way out of a search before the head's course counts again
-FLOOR_FAR = 1.4          # above 140% of the floor (or no echo): a step down or a hole
 REAR_ROOM = 0.15         # m behind the body that must be free (and seen) to back up
 NO_VIEW_AHEAD = "no sensor looks ahead (lidar or front sensor reporting): not moving where it cannot see"
 NO_VIEW_BEHIND = "no sensor looks behind: not backing up where it cannot see"
@@ -416,21 +414,10 @@ def wrap(a):
     return math.atan2(math.sin(a), math.cos(a))
 
 
-def is_floor(s):
-    return s.get("pitch_deg", 0) > 30
-
-
-def floor_distance(s):
-    """What a sensor looking down at the floor reads on a flat floor."""
-    return s["z"] / math.sin(math.radians(s["pitch_deg"]))
-
-
-def floor_problem(s, d):
-    """'something low' / 'no floor' / None for a floor sensor's reading (None = no echo)."""
-    e = floor_distance(s)
-    if d is None or d > e * FLOOR_FAR:
-        return "no floor"
-    return "something low" if d < e * FLOOR_NEAR else None
+# the floor rule (mode, calibration, 3 cm margins) is r2_sensors.floor's, shared with the simulator and
+# the console; floor_distance is what a floor sensor reads on a flat floor (calibrated, else computed)
+from r2_sensors.floor import floor_limits, floor_problem, is_floor  # noqa: E402,F401
+from r2_sensors.floor import floor_normal as floor_distance  # noqa: E402,F401
 
 
 def is_lidar(s):
@@ -500,7 +487,8 @@ def nearest_ahead(points):
 
 def stop_distances(sensors, cfg):
     """{name: metres}: where each sensor stops the droid. 0 = never (lidar). A floor sensor stops
-    it when it reads less than this (something low) or much more (no floor).
+    it when it reads less than this (something low) or more than its high limit (no floor):
+    floor_limits().
 
     A distance sensor stops it at the larger of where the safety circle falls along its beam and
     its own stop_distance: a sensor may stop R2 earlier than the circle, never later. A smaller
@@ -511,7 +499,7 @@ def stop_distances(sensors, cfg):
             out[name] = 0.0
             continue
         if is_floor(s):
-            out[name] = floor_distance(s) * FLOOR_NEAR
+            out[name] = floor_limits(s)[0]
             continue
         out[name] = max(to_circle(s, cfg["safety_radius"]), s.get("stop_distance", 0.0))
     return out

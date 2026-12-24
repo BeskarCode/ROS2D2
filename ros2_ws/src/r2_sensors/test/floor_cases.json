@@ -1,0 +1,248 @@
+[
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0
+  },
+  "reading": 0.4,
+  "problem": null,
+  "low": 0.357816,
+  "high": 0.45116
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0
+  },
+  "reading": 0.35,
+  "problem": "something low",
+  "low": 0.357816,
+  "high": 0.45116
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0
+  },
+  "reading": 0.36,
+  "problem": null,
+  "low": 0.357816,
+  "high": 0.45116
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0
+  },
+  "reading": 0.45,
+  "problem": null,
+  "low": 0.357816,
+  "high": 0.45116
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0
+  },
+  "reading": 0.46,
+  "problem": "no floor",
+  "low": 0.357816,
+  "high": 0.45116
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0
+  },
+  "reading": null,
+  "problem": "no floor",
+  "low": 0.357816,
+  "high": 0.45116
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0,
+   "floor_normal": 0.45,
+   "floor_at": {
+    "z": 0.26,
+    "pitch_deg": 40.0
+   }
+  },
+  "reading": 0.45,
+  "problem": null,
+  "low": 0.403328,
+  "high": 0.496672
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0,
+   "floor_normal": 0.45,
+   "floor_at": {
+    "z": 0.26,
+    "pitch_deg": 40.0
+   }
+  },
+  "reading": 0.4,
+  "problem": "something low",
+  "low": 0.403328,
+  "high": 0.496672
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0,
+   "floor_normal": 0.45,
+   "floor_at": {
+    "z": 0.26,
+    "pitch_deg": 40.0
+   }
+  },
+  "reading": 0.5,
+  "problem": "no floor",
+  "low": 0.403328,
+  "high": 0.496672
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0,
+   "floor_normal": 0.45,
+   "floor_at": {
+    "z": 0.26,
+    "pitch_deg": 35.0
+   }
+  },
+  "reading": 0.45,
+  "problem": null,
+  "low": 0.357816,
+  "high": 0.45116
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 40.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0,
+   "floor_normal": 0.45,
+   "floor_at": {
+    "z": 0.26,
+    "pitch_deg": 35.0
+   }
+  },
+  "reading": 0.4,
+  "problem": null,
+  "low": 0.357816,
+  "high": 0.45116
+ },
+ {
+  "sensor": {
+   "z": 0.2,
+   "pitch_deg": 20.0,
+   "mode": "floor",
+   "step_cm": 5.0,
+   "obstacle_cm": 2.0
+  },
+  "reading": 0.58,
+  "problem": null,
+  "low": 0.526285,
+  "high": 0.730951
+ },
+ {
+  "sensor": {
+   "z": 0.2,
+   "pitch_deg": 20.0,
+   "mode": "floor",
+   "step_cm": 5.0,
+   "obstacle_cm": 2.0
+  },
+  "reading": 0.53,
+  "problem": null,
+  "low": 0.526285,
+  "high": 0.730951
+ },
+ {
+  "sensor": {
+   "z": 0.2,
+   "pitch_deg": 20.0,
+   "mode": "floor",
+   "step_cm": 5.0,
+   "obstacle_cm": 2.0
+  },
+  "reading": 0.75,
+  "problem": "no floor",
+  "low": 0.526285,
+  "high": 0.730951
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 60.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0
+  },
+  "reading": 0.3,
+  "problem": null,
+  "low": 0.265581,
+  "high": 0.334863
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 60.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0
+  },
+  "reading": 0.26,
+  "problem": "something low",
+  "low": 0.265581,
+  "high": 0.334863
+ },
+ {
+  "sensor": {
+   "z": 0.26,
+   "pitch_deg": 60.0,
+   "mode": "floor",
+   "step_cm": 3.0,
+   "obstacle_cm": 3.0
+  },
+  "reading": 0.34,
+  "problem": "no floor",
+  "low": 0.265581,
+  "high": 0.334863
+ }
+]

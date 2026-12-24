@@ -91,7 +91,19 @@ def test_stop_from_circle():
     s = stop_distances(SENSORS, cfg())
     assert s["tof_front"] == pytest.approx(0.32, abs=0.005)
     assert s["sonar_front_left"] == pytest.approx(0.35)            # its own, larger
-    assert s["tof_floor"] == pytest.approx(FLOOR * 0.8) and s["lidar"] == 0     # shorter = something low
+    assert s["lidar"] == 0
+
+
+def test_stop_distance_of_a_floor_sensor_is_its_low_limit():
+    # shorter than the floor by 3 cm of height (at 40 deg: 4.7 cm of reading) = something low
+    s = stop_distances(SENSORS, cfg())
+    assert s["tof_floor"] == pytest.approx(FLOOR - 0.03 / math.sin(math.radians(40)))
+
+
+def test_a_calibrated_floor_sensor_stops_at_its_own_floor():
+    sensors = {**SENSORS, "tof_floor": {**SENSORS["tof_floor"], "floor_normal": 0.50,
+                                         "floor_at": {"z": SENSORS["tof_floor"]["z"], "pitch_deg": 40.0}}}
+    assert stop_distances(sensors, cfg())["tof_floor"] == pytest.approx(0.50 - 0.03 / math.sin(math.radians(40)))
 
 
 def test_own_stop_below_circle_changes_nothing():
