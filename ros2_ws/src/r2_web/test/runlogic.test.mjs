@@ -180,3 +180,17 @@ test('play clock advances at its speed and stops at the end', () => {
   assert.equal(c.done(1500), false);
   assert.equal(c.done(9000), true);
 });
+
+test('Runs draws the decision strip, the decision panel and one curve per sensor', () => {
+  const js = src('runs.js');
+  for (const s of ['decisionSegments(', 'decisionAt(', 'sensorRows(', 'runstrip', 'rundecision', 'Sensors (raw)',
+    "getJson('api/nav')", 'ArrowRight', 'playClock(', 'onCursor']) assert.ok(js.includes(s), s);
+});
+
+test('a summary without the new keys still draws (no scan, no why, no snapshot)', () => {
+  assert.ok(src('runs.js').includes('recorded before the decisions were kept'));
+});
+
+test('the safety radius is only drawn when the nav settings were read', () => {
+  assert.match(src('runs.js'), /radius != null/);
+});

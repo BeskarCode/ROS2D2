@@ -9,7 +9,9 @@ import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { formatCm, formatCmPerS } from './units.js';
-import { SERIES_COLOURS, duration, endText, eventsNear, indexAt, nearestRange, polyline, runRow, scale } from './runlogic.js';
+import { SERIES_COLOURS, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, nearestRange, playClock, polyline,
+  runRow, scale, sensorRows } from './runlogic.js';
+import { SENSOR_PALETTE } from './palette.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const W = 600, H = 90;                       // each graph's drawing box (the SVG scales to the panel's width)
@@ -35,7 +37,7 @@ export function createRunsTab() {
   const list = el('div', { class: 'runlist', role: 'list' });
   const detail = el('div', { class: 'rundetail' }, el('p', { class: 'muted' }, 'Pick a run on the left.'));
   root.replaceChildren(el('div', { class: 'runcols' }, list, detail));
-  let runs = [], openId = null, visible = false;
+  let runs = [], openId = null, visible = false, radius = null;   // radius: nav's safety_radius, null when unread
 
   async function load() {
     const res = await getJson('api/runs');
@@ -44,6 +46,8 @@ export function createRunsTab() {
       return;
     }
     runs = res.data.runs || [];
+    const nav = await getJson('api/nav');
+    radius = Number.isFinite(nav.data?.nav?.safety_radius) ? nav.data.nav.safety_radius : null;
     drawList();
   }
 
@@ -107,7 +111,8 @@ export function createRunsTab() {
   function drawDetail(run, sum) {
     const h = sum.header || {}, se = sum.series || {}, events = sum.events || [];
     const ts = se.t || [];
-    const data = { ...se, _near: nearestRange(se.ranges, ts.length) };
+    const ranges = se.ranges || {};
+    const data = { ...se, _near: nearestRange(ranges, ts.length) };
     const head = el('div', { class: 'runhead' },
       el('h3', {}, `${runRow(run).when} · ${h.mode || run.mode}`),
       el('p', {}, el('b', {}, 'Ended: '), endText(h.end_reason, h.last_why)),
@@ -116,66 +121,174 @@ export function createRunsTab() {
       h.recorder_error ? el('p', { class: 'warn' }, `Recorder: ${h.recorder_error}`) : null,
       buttons(run));
 
-    const cursors = [], tip = el('div', { class: 'runtip', hidden: true });
+    const cursors = [], listeners = [], tip = el('div', { class: 'runtip', hidden: true });
+    const onCursor = (fn) => listeners.push(fn);
     const timeline = el('ol', { class: 'runevents' }, ...events.map((e) => el('li', { dataset: { t: e.t, kind: e.kind } },
       el('i', { class: `fa-solid ${KIND_ICON[e.kind] || 'fa-circle'}` }),
       el('span', { class: 'runt' }, `${e.t.toFixed(1)} s`), el('span', {}, e.text))));
+    const span = (ts[ts.length - 1] - ts[0]) || 1;
+    const xOf = (i) => ((ts[i] - ts[0]) / span) * W;
+    const key = (name, colour) => el('span', { class: 'runkey' }, el('i', { class: 'runswatch', style: { background: colour } }), name);
+    const graph = (label) => svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'rungraph', role: 'img', 'aria-label': label });
+    const withCursor = (g) => {
+      const cur = svg('line', { y1: 0, y2: H, class: 'runcursor', visibility: 'hidden' });
+      g.append(cur);
+      cursors.push(cur);
+      return g;
+    };
+
+    // The decision strip: one segment per navigator state, stops in red; a click goes to its start.
+    const segs = decisionSegments(ts, se.nav_state);
+    const strip = el('div', { class: 'runstrip', role: 'list', 'aria-label': 'What the navigator decided, in order' },
+      ...segs.map((s) => el('button', { class: `runseg${s.stop ? ' stop' : ''}`, role: 'listitem',
+        style: { flexGrow: String(s.i1 - s.i0 + 1) }, title: `${s.state}${se.why?.[s.i0] ? `: ${se.why[s.i0]}` : ''}`,
+        onclick: () => pin(s.i0) }, s.state)));
 
     const panels = PANELS.map((p) => {
       const a = data[p.asked[0]] || [], m = data[p.measured[0]] || [];
       const sc = scale([...a, ...m], H);
-      const g = svg('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'rungraph', role: 'img',
-        'aria-label': `${p.title}: ${p.asked[1]} and ${p.measured[1]} over the run` });
+      const g = graph(`${p.title}: ${p.asked[1]} and ${p.measured[1]} over the run`);
       if (sc.min < 0) g.append(svg('line', { x1: 0, x2: W, y1: sc.y(0), y2: sc.y(0), class: 'runzero' }));
       for (const [vals, colour] of [[a, SERIES_COLOURS.asked], [m, SERIES_COLOURS.measured]]) {
         for (const pts of polyline(ts, vals, W, H, sc)) g.append(svg('polyline', { points: pts, stroke: colour, class: 'runline' }));
       }
-      const cur = svg('line', { y1: 0, y2: H, class: 'runcursor', visibility: 'hidden' });
-      g.append(cur);
-      cursors.push(cur);
-      const key = (name, colour) => el('span', { class: 'runkey' }, el('i', { class: 'runswatch', style: { background: colour } }), name);
       return el('figure', { class: 'runpanel' },
         el('figcaption', {}, el('b', {}, p.title),
           key(p.asked[1], SERIES_COLOURS.asked), key(p.measured[1], SERIES_COLOURS.measured),
           el('span', { class: 'muted' }, `${p.fmt(sc.min)} … ${p.fmt(sc.max)}`)),
-        g);
+        withCursor(g));
     });
 
+    // One curve per distance sensor, the safety radius dashed; the legend switches each one.
+    const names = Object.keys(ranges).sort();
+    if (names.length) {
+      const all = names.flatMap((n) => ranges[n]);
+      const sc = scale(radius != null ? [...all, 0, radius] : [...all, 0], H);
+      const g = graph('Each distance sensor over the run');
+      if (radius != null) g.append(svg('line', { x1: 0, x2: W, y1: sc.y(radius), y2: sc.y(radius), class: 'runradius' }));
+      const legend = names.map((n, k) => {
+        const colour = SENSOR_PALETTE[k % SENSOR_PALETTE.length];
+        const grp = svg('g', {});
+        for (const pts of polyline(ts, ranges[n], W, H, sc)) grp.append(svg('polyline', { points: pts, stroke: colour, class: 'runline' }));
+        g.append(grp);
+        const b = el('button', { class: 'runkey runtoggle', 'aria-pressed': 'true', onclick: () => {
+          const on = b.getAttribute('aria-pressed') !== 'true';
+          b.setAttribute('aria-pressed', String(on));
+          grp.setAttribute('visibility', on ? 'visible' : 'hidden');
+        } }, el('i', { class: 'runswatch', style: { background: colour } }), n);
+        return b;
+      });
+      panels.push(el('figure', { class: 'runpanel' },
+        el('figcaption', {}, el('b', {}, 'Sensors (raw)'), ...legend,
+          radius != null ? el('span', { class: 'muted' }, `dashed: safety radius ${formatCm(radius)}`) : null,
+          el('span', { class: 'muted' }, `${formatCm(sc.min)} … ${formatCm(sc.max)}`)),
+        withCursor(g)));
+    }
+
+    // The decision panel: what the navigator decided at the cursor and what each sensor measured.
+    const decision = el('section', { class: 'rundecision', 'aria-live': 'polite' },
+      el('p', { class: 'muted' }, 'Move over the graphs, or pick a decision, to see what R2 saw then.'));
+    const val = (fmt, v) => (v == null ? '—' : fmt(v));
+    const drawDecision = (i) => {
+      const t = ts[i];
+      const d = decisionAt(events, t);
+      const why = se.why?.[i] ?? d?.text ?? '';
+      const chose = d && 'v' in d ? [d.v, d.w] : [se.v_want?.[i] ?? null, se.w_want?.[i] ?? null];
+      const rows = sensorRows(d, ranges, i, radius);
+      const old = !d || !('raw' in d);
+      decision.replaceChildren(...[
+        el('h4', {}, `${t.toFixed(1)} s · ${se.nav_state?.[i] || '—'}`),
+        why ? el('p', {}, why) : null,
+        el('p', { class: 'muted' }, `Chose ${val(formatCmPerS, chose[0])}, ${deg(chose[1])} · did ${val(formatCmPerS, se.v_seen?.[i] ?? null)}, ${deg(se.w_gyro?.[i] ?? null)}`),
+        rows.length ? el('table', { class: 'runsensors' },
+          el('thead', {}, el('tr', {}, el('th', {}, 'Sensor'), el('th', {}, 'Raw'), el('th', {}, 'Filtered'), el('th', {}, 'Limit'))),
+          el('tbody', {}, ...rows.map((r) => el('tr', { class: `${r.limits ? 'lim' : ''}${r.inside ? ' in' : ''}`.trim() || null,
+            title: r.limits ? 'This one set the limit' : r.inside ? 'Inside the safety radius' : null },
+          el('td', {}, r.name), el('td', {}, val(formatCm, r.raw)), el('td', {}, val(formatCm, r.filtered)),
+          el('td', {}, val(formatCm, r.limit)))))) : null,
+        old ? el('p', { class: 'muted' }, 'Filtered and limit: recorded before the decisions were kept.') : null,
+      ].filter(Boolean));   // replaceChildren would write a null as "null"
+    };
+
+    // One cursor for everything: hover previews, a click pins, arrows step, play runs it.
+    let pinned = null, cur = null, playing = null;
+    function setCursor(i) {
+      if (i < 0 || i >= ts.length) return;
+      cur = i;
+      const x = xOf(i);
+      for (const c of cursors) { c.setAttribute('x1', x); c.setAttribute('x2', x); c.setAttribute('visibility', 'visible'); }
+      const near = new Set(eventsNear(events, ts[i]));
+      timeline.querySelectorAll('li').forEach((li, k) => li.classList.toggle('near', near.has(events[k])));
+      drawDecision(i);
+      for (const fn of listeners) fn(i);
+    }
+    function pin(i) { stopPlay(); pinned = i; setCursor(i); }
+
     const graphs = el('div', { class: 'rungraphs' }, ...panels, tip);
-    const span = (ts[ts.length - 1] - ts[0]) || 1;
     const at = (clientX) => {
       const box = graphs.querySelector('svg').getBoundingClientRect();
       return ts[0] + Math.min(1, Math.max(0, (clientX - box.left) / box.width)) * span;
     };
     graphs.addEventListener('pointermove', (ev) => {
+      if (playing) return;
       const i = indexAt(ts, at(ev.clientX));
       if (i < 0) return;
-      const x = ((ts[i] - ts[0]) / span) * W;
-      for (const c of cursors) { c.setAttribute('x1', x); c.setAttribute('x2', x); c.setAttribute('visibility', 'visible'); }
-      const near = new Set(eventsNear(events, ts[i]));
-      timeline.querySelectorAll('li').forEach((li, k) => li.classList.toggle('near', near.has(events[k])));
+      setCursor(i);
       const rows = PANELS.map((p) => `${p.title}: ${p.fmt(data[p.asked[0]]?.[i] ?? null)} / ${p.fmt(data[p.measured[0]]?.[i] ?? null)}`);
-      const sensors = Object.entries(se.ranges || {}).map(([n, v]) => `${n} ${formatCm(v[i])}`);
       tip.replaceChildren(el('b', {}, `${ts[i].toFixed(1)} s${se.nav_state?.[i] ? ` · ${se.nav_state[i]}` : ''}`),
-        ...rows.map((r) => el('div', {}, r)), ...(sensors.length ? [el('div', { class: 'muted' }, sensors.join(' · '))] : []));
+        ...rows.map((r) => el('div', {}, r)));
       tip.hidden = false;
       const gb = graphs.getBoundingClientRect();
       const left = ev.clientX - gb.left;
       tip.classList.toggle('flip', left > gb.width * 0.6);
       tip.style.setProperty('--x', `${left}px`);
     });
+    graphs.addEventListener('click', (ev) => { const i = indexAt(ts, at(ev.clientX)); if (i >= 0) pin(i); });
     graphs.addEventListener('pointerleave', () => {
-      for (const c of cursors) c.setAttribute('visibility', 'hidden');
       tip.hidden = true;
+      if (playing) return;
+      if (pinned != null) return setCursor(pinned);
+      for (const c of cursors) c.setAttribute('visibility', 'hidden');
       timeline.querySelectorAll('li.near').forEach((li) => li.classList.remove('near'));
     });
     timeline.addEventListener('click', (ev) => {
       const li = ev.target.closest('li');
-      if (!li) return;
-      const x = ((Number(li.dataset.t) - ts[0]) / span) * W;
-      for (const c of cursors) { c.setAttribute('x1', x); c.setAttribute('x2', x); c.setAttribute('visibility', 'visible'); }
+      if (li) pin(indexAt(ts, Number(li.dataset.t)));
     });
-    detail.replaceChildren(head, graphs, el('h3', {}, 'What happened'), timeline);
+
+    const speed = el('select', { 'aria-label': 'Play speed' }, el('option', { value: '1' }, '1x'), el('option', { value: '2' }, '2x'));
+    const play = el('button', { onclick: () => (playing ? stopPlay() : startPlay()) }, el('i', { class: 'fa-solid fa-play' }), 'Play');
+    function startPlay() {
+      if (!ts.length) return;
+      const from = cur != null && cur < ts.length - 1 ? ts[cur] : ts[0];
+      const clock = playClock(from, ts[ts.length - 1], Number(speed.value));
+      clock.start(performance.now());
+      play.replaceChildren(el('i', { class: 'fa-solid fa-pause' }), 'Pause');
+      const step = (now) => {
+        if (!playing) return;
+        pinned = indexAt(ts, clock.at(now));
+        setCursor(pinned);
+        if (clock.done(now)) return stopPlay();
+        playing = requestAnimationFrame(step);
+      };
+      playing = requestAnimationFrame(step);
+    }
+    function stopPlay() {
+      if (playing) cancelAnimationFrame(playing);
+      playing = null;
+      play.replaceChildren(el('i', { class: 'fa-solid fa-play' }), 'Play');
+    }
+    const tools = el('div', { class: 'runtools' }, play, speed,
+      el('span', { class: 'muted' }, 'Click to pin a moment · ← → step one sample'));
+    const view = el('div', { class: 'runview' }, decision);
+    detail.tabIndex = 0;
+    detail.onkeydown = (ev) => {
+      if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+      ev.preventDefault();
+      pin(Math.min(ts.length - 1, Math.max(0, (cur ?? -1) + (ev.key === 'ArrowRight' ? 1 : -1))));
+    };
+    detail.replaceChildren(head, tools, view, strip, graphs, el('h3', {}, 'What happened'), timeline);
+    return { onCursor, view };
   }
 
   return {
