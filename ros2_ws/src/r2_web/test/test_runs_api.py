@@ -115,3 +115,13 @@ def test_the_server_wires_the_runs_routes():          # read as text, like the o
     src = Path(__file__).parents[1].joinpath("r2_web/web_server_node.py").read_text(encoding="utf-8")
     assert "runs_route(" in src and "RunsApi(" in src and "_send_bag(" in src
     assert "GET  /api/runs" in src
+
+
+def test_an_empty_bag_is_no_bag(tmp_path):
+    """A run cut before anything was written leaves a 0-byte .mcap: no download for it."""
+    make_run(tmp_path, OLD, mcap=b"")
+    make_run(tmp_path, NEW)
+    a = RunsApi(root=str(tmp_path))
+    assert a.bag_path(OLD)[0] == 404
+    runs = {r["id"]: r for r in a.list()[1]["runs"]}
+    assert runs[OLD]["bag"] is False and runs[NEW]["bag"] is True

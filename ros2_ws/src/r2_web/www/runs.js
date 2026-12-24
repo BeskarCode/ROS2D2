@@ -101,7 +101,7 @@ export function createRunsTab() {
     const bag = el('a', { class: 'btn', href: `api/runs/${run.id}/bag`, download: `${run.id}.mcap`,
       title: 'The whole recording (.mcap): replay it on a PC with tools/replay_run.py, or open it in Lichtblick (free, no account)' },
     el('i', { class: 'fa-solid fa-download' }), 'Download bag');
-    return el('div', { class: 'runbtns' }, bag, keep, del);
+    return el('div', { class: 'runbtns' }, run.bag === false ? null : bag, keep, del);   // empty bag: nothing to download
   }
 
   function drawDetail(run, sum) {

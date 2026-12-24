@@ -103,6 +103,11 @@ test('the Runs tab uses the runs API and its buttons', () => {
   for (const s of ["'api/runs'", '/keep', '/delete', '/bag', 'Download bag', 'Keep', 'Unkeep', 'Delete']) assert.ok(js.includes(s), s);
 });
 
+test('a run with an empty bag offers no download (the API says bag: false)', () => {
+  const js = src('runs.js');
+  assert.ok(js.includes("run.bag === false ? null : bag"));
+});
+
 test('Live says where a finished run went', () => {
   assert.match(src('live.js'), /Run saved — Setup → Runs/);
 });

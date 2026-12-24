@@ -41,7 +41,9 @@ class RunsApi:
             names = sorted(n for n in os.listdir(bag) if n.endswith(".mcap"))
         except OSError:
             return None
-        return os.path.join(bag, names[0]) if names else None
+        if not names or os.path.getsize(os.path.join(bag, names[0])) == 0:
+            return None                  # cut before anything was written: nothing to download
+        return os.path.join(bag, names[0])
 
     @staticmethod
     def _bytes(path):
@@ -73,7 +75,8 @@ class RunsApi:
                          "start": head.get("start"), "duration_s": head.get("duration_s"),
                          "end_reason": head.get("end_reason"), "distance_m": head.get("distance_m"),
                          "last_why": head.get("last_why", ""), "sim": head.get("sim"), "keep": os.path.exists(os.path.join(path, "keep")),
-                         "bytes": self._bytes(path), "ready": ready})
+                         "bytes": self._bytes(path), "ready": ready,
+                         "bag": self._mcap(path) is not None})
         return 200, {"runs": runs}
 
     def summary(self, rid):

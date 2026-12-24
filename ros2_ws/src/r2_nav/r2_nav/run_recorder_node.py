@@ -104,12 +104,31 @@ def version():
     return ""
 
 
+MCAP_MAGIC = b"\x89MCAP0\r\n"
+
+
+def mcap_complete(path):
+    """A .mcap that was closed: its magic at the start and at the end (a recorder killed mid-run
+    leaves no footer, and libmcap readers such as Lichtblick refuse the file)."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(8)
+            f.seek(0, os.SEEK_END)
+            if f.tell() < 16:
+                return False
+            f.seek(-8, os.SEEK_END)
+            return head == MCAP_MAGIC and f.read(8) == MCAP_MAGIC
+    except OSError:
+        return False
+
+
 class Recorder:
     """The recorder's work, without ROS: launch(cmd) starts `ros2 bag` and returns a process (poll,
     send_signal, wait); summarize_later(run_dir, meta) makes summary.json, after the bag is closed."""
 
-    def __init__(self, cfg, launch, now, free_bytes, summarize_later, sim=False):
+    def __init__(self, cfg, launch, now, free_bytes, summarize_later, sim=False, repair_later=None):
         self.cfg, self.launch, self.now = cfg, launch, now
+        self.repair_later = repair_later      # (bag_dir): rewrite a bag left without its end
         self.free_bytes, self.summarize_later, self.sim = free_bytes, summarize_later, sim
         self.root = cfg["root"]
         self.tracker = RunTracker()
@@ -127,8 +146,10 @@ class Recorder:
         out = []
         for rid in sorted(os.listdir(self.root)):
             path = os.path.join(self.root, rid)
-            if (not valid_run_id(rid) or not os.path.isdir(path)
-                    or os.path.exists(os.path.join(path, "summary.json"))):
+            if not valid_run_id(rid) or not os.path.isdir(path):
+                continue
+            if os.path.exists(os.path.join(path, "summary.json")):
+                self._repair_if_cut(os.path.join(path, "bag"))
                 continue
             meta = {"mode": rid.split("_", 1)[1], "version": version(), "host": socket.gethostname(),
                     "sim": bool(self.sim), "end_reason": "power off",
@@ -137,6 +158,18 @@ class Recorder:
             self.summarize_later(path, meta)
             out.append(rid)
         return out
+
+    def _repair_if_cut(self, bag_dir):
+        """A summarized run whose .mcap has no end (the recorder was killed): rewritten, so it
+        opens in Lichtblick too. An empty one has nothing to save."""
+        try:
+            names = [n for n in os.listdir(bag_dir) if n.endswith(".mcap")]
+        except OSError:
+            return
+        cut = [n for n in names if os.path.getsize(os.path.join(bag_dir, n)) > 0
+               and not mcap_complete(os.path.join(bag_dir, n))]
+        if cut and self.repair_later:
+            self.repair_later(bag_dir)
 
     def command(self, bag_dir):
         cmd = ["ros2", "bag", "record", "-s", "mcap", "-o", bag_dir, "--topics", *self.cfg.get("topics", [])]
@@ -269,7 +302,7 @@ def main(args=None):
     from rclpy.qos import DurabilityPolicy, QoSProfile
     from std_msgs.msg import String
 
-    from r2_nav.bag_reader import read_bag
+    from r2_nav.bag_reader import read_bag, repair_bag
     from r2_nav.spin import spin
     import rosbag2_py  # noqa: F401  (loaded once here, 0.8 s on the Pi 4, not when a mode starts)
 
@@ -291,7 +324,7 @@ def main(args=None):
                                         start_new_session=True)    # its own group: a Ctrl-C reaches it once, from us
 
             self.rec = Recorder(cfg, launch, time.time, lambda p: shutil.disk_usage(p).free, self._summarize_later,
-                                sim=self.get_parameter("sim").value)
+                                sim=self.get_parameter("sim").value, repair_later=self._repair_later)
             latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.create_subscription(String, "/r2/mode", self._on_mode, latched)
             self.create_subscription(String, "/r2/auto_mode/reason", self._on_reason, latched)
@@ -301,6 +334,20 @@ def main(args=None):
             if cut:
                 self.get_logger().warning(f"runs cut short, summarized now: {', '.join(cut)}")
 
+        def _repair_later(self, bag_dir):
+            """A bag left without its end (the recorder was killed): rewritten in the background."""
+            def work():
+                try:
+                    os.nice(10)
+                except OSError:
+                    pass
+                try:
+                    n = repair_bag(bag_dir)
+                    self.get_logger().info(f"bag of {os.path.basename(os.path.dirname(bag_dir))} repaired: {n} messages")
+                except Exception as e:           # never takes the node down
+                    self.get_logger().error(f"repair of {bag_dir} failed: {e}")
+            threading.Thread(target=work, daemon=True).start()
+
         def _summarize_later(self, run_dir, meta):
             def work():
                 try:
@@ -308,6 +355,11 @@ def main(args=None):
                 except OSError:
                     pass
                 try:
+                    if meta.get("end_reason") == "power off":    # cut short: give the bag its end first
+                        try:
+                            repair_bag(os.path.join(run_dir, "bag"))
+                        except Exception as e:
+                            self.get_logger().warning(f"bag of {os.path.basename(run_dir)} not repaired: {e}")
                     write_summary(run_dir, meta, read_bag)
                     with self.lock:
                         gone = self.rec.trim()

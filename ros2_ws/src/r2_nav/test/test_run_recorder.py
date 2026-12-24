@@ -233,3 +233,32 @@ def test_write_summary_reads_the_bag_as_it_goes_and_keeps_what_came_before_a_cut
     assert seen == [0, 1, 2]
     assert out["series"]["v_want"] and max(v for v in out["series"]["v_want"] if v is not None) > 0.1
     assert "truncated chunk" in out["header"]["recorder_error"]
+
+
+MAGIC = b"\x89MCAP0\r\n"
+
+
+def test_a_complete_mcap_starts_and_ends_with_its_magic(tmp_path):
+    from r2_nav.run_recorder_node import mcap_complete
+    good, cut, empty = tmp_path / "g.mcap", tmp_path / "c.mcap", tmp_path / "e.mcap"
+    good.write_bytes(MAGIC + b"records" + MAGIC)
+    cut.write_bytes(MAGIC + b"records cut by a SIGKILL")
+    empty.write_bytes(b"")
+    assert mcap_complete(str(good)) and not mcap_complete(str(cut)) and not mcap_complete(str(empty))
+    assert not mcap_complete(str(tmp_path / "missing.mcap"))
+
+
+def test_a_bag_left_without_its_end_is_repaired_at_the_next_start(tmp_path):
+    """Lichtblick (libmcap) refuses a .mcap with no footer: a run killed mid-recording (SIGKILL,
+    2026-12-24 on the Pi 5) was summarized but its bag stayed cut. At start it is rewritten."""
+    root = tmp_path / "runs"
+    for rid, data in (("20261224-120117_forward", MAGIC + b"cut"), ("20261224-110528_forward", MAGIC + b"ok" + MAGIC),
+                      ("20261224-115857_forward", b"")):
+        (root / rid / "bag").mkdir(parents=True)
+        (root / rid / "bag" / "bag_0.mcap").write_bytes(data)
+        (root / rid / "summary.json").write_text("{}")
+    rig = Rig(tmp_path)
+    repaired = []
+    rig.rec.repair_later = repaired.append
+    assert rig.rec.recover() == []
+    assert repaired == [str(root / "20261224-120117_forward" / "bag")]     # not the good one, nor the empty one
