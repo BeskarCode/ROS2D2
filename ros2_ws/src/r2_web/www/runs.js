@@ -99,7 +99,7 @@ export function createRunsTab() {
       return load();
     } }, el('i', { class: 'fa-solid fa-trash' }), 'Delete');
     const bag = el('a', { class: 'btn', href: `api/runs/${run.id}/bag`, download: `${run.id}.mcap`,
-      title: 'The whole recording (.mcap): replay it on a PC with tools/replay_run.py, or open it in Foxglove' },
+      title: 'The whole recording (.mcap): replay it on a PC with tools/replay_run.py, or open it in Lichtblick (free, no account)' },
     el('i', { class: 'fa-solid fa-download' }), 'Download bag');
     return el('div', { class: 'runbtns' }, bag, keep, del);
   }

@@ -766,7 +766,7 @@ happened** below: the navigation's states and reasons, its stops, the loops' war
 the Mega and its AUTO and ERR lines, and the end. Click an event to put the line on it.
 
 - **Download bag** saves the whole recording (`.mcap`): replay it on a PC with
-  `tools/replay_run.py` ([how](tools/README_replay.md)), or open it in Foxglove.
+  `tools/replay_run.py` ([how](tools/README_replay.md)), or open it in [Lichtblick](https://github.com/lichtblick-suite/lichtblick) (free, no account): File → Open.
 - **Keep** saves a run from the clean-up; **Unkeep** gives it back.
 - **Delete** removes it from the Pi (it asks first; it cannot be undone). The run being recorded
   cannot be deleted.
