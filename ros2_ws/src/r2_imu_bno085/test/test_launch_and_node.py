@@ -19,8 +19,8 @@ def imu_node_block(t):
 
 
 def check_imu_impl(t):
-    """imu_impl:=python (the default) or cpp picks the package; the same node and parameters."""
-    assert 'DeclareLaunchArgument("imu_impl", default_value="python", choices=["python", "cpp"]' in t
+    """imu_impl:=cpp (the default, less CPU on the Pi 4) or python picks the package; the same node and parameters."""
+    assert 'DeclareLaunchArgument("imu_impl", default_value="cpp", choices=["python", "cpp"]' in t
     block = imu_node_block(t)
     assert "'r2_imu_bno085_cpp' if" in block and "else 'r2_imu_bno085'" in block and 'LaunchConfiguration("imu_impl")' in block
     assert 'name="imu"' in block

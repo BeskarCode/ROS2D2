@@ -73,8 +73,8 @@ def generate_launch_description():
                               description="off: no map; mapping: build one; localize: on the saved map 'map'"),
         DeclareLaunchArgument("map", default_value="",
                               description="saved map name (~/.config/ros2d2/maps/<name>), for slam:=localize"),
-        DeclareLaunchArgument("imu_impl", default_value="python", choices=["python", "cpp"],
-                              description="The IMU node: python (r2_imu_bno085) or cpp (r2_imu_bno085_cpp, less CPU)"),
+        DeclareLaunchArgument("imu_impl", default_value="cpp", choices=["python", "cpp"],
+                              description="The IMU node: cpp (r2_imu_bno085_cpp, 2 % CPU on the Pi 4) or python (r2_imu_bno085, 10 %)"),
 
         IncludeLaunchDescription(PythonLaunchDescriptionSource(
             share("r2_camera", "launch", "cameras.launch.py"))),
@@ -156,7 +156,8 @@ def generate_launch_description():
         # the BNO085 IMU, always the real board, also in the simulation (to see it and level it there;
         # nothing in the simulation uses it): with no board its /imu/status says "not connected" and the
         # console's Setup → IMU can still set it up. Never a pretend IMU here: it looked like the real one
-        # imu_impl:=cpp runs the C++ node (r2_imu_bno085_cpp): the same topics, services and settings
+        # the C++ node (r2_imu_bno085_cpp) by default, imu_impl:=python the Python one: the same topics,
+        # services and settings
         Node(
             package=PythonExpression(["'r2_imu_bno085_cpp' if '", LaunchConfiguration("imu_impl"),
                                       "' == 'cpp' else 'r2_imu_bno085'"]),
