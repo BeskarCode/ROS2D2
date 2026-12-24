@@ -338,7 +338,7 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .runlimits[hidden] { display: none; }
 .runlimits input { width: 72px; }
 .runlimits .muted { color: var(--muted); }
-.runlist { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 160px); overflow: auto; }
+.runlist { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 205px); overflow: auto; }
 .runrow { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; text-align: left; background: var(--panel); }
 .runrow.sel { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
 .runrow .runwhen { font-weight: 700; }
