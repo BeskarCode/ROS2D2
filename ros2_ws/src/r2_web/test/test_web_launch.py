@@ -4,7 +4,7 @@
 import re
 from pathlib import Path
 
-from r2_web.rosbridge_allow import (LATCH_PREFIX, LATCHED, PUBLISH, SERVICES, SUBSCRIBE, foxglove_parameters,
+from r2_web.rosbridge_allow import (LATCHED, PUBLISH, SERVICES, SUBSCRIBE, foxglove_parameters,
                                     glob_to_regex)
 
 SRC = Path(__file__).resolve().parent.parent.parent
@@ -29,8 +29,8 @@ def test_foxglove_lists_match_rosbridge_lists():
     for name in SUBSCRIBE:
         assert matches(example(name), p["topic_whitelist"]), name
     for name in PUBLISH:
-        want = LATCH_PREFIX + name if name in LATCHED else name
-        assert matches(example(want), p["client_topic_whitelist"]), name
+        if name not in LATCHED:
+            assert matches(example(name), p["client_topic_whitelist"]), name
     for name in SERVICES:
         if name != "/rosapi/nodes":
             assert matches(example(name), p["service_whitelist"]), name
@@ -41,9 +41,9 @@ def test_foxglove_lists_match_rosbridge_lists():
 
 def test_foxglove_page_publishes_latched_through_web():
     p = foxglove_parameters()
-    for topic in LATCHED:
-        assert matches(LATCH_PREFIX + topic, p["client_topic_whitelist"])
+    for topic in LATCHED:                       # POST /api/latched instead: web_console publishes them
         assert not matches(topic, p["client_topic_whitelist"]), topic
+    assert not any("latched" in r for r in p["client_topic_whitelist"])
 
 
 def test_foxglove_is_closed_and_local():

@@ -22,10 +22,12 @@ globalThis.document = { addEventListener: (t, fn) => { (docListeners[t] ||= []).
 const winListeners = {};
 globalThis.window = { addEventListener: (type, fn) => { (winListeners[type] ||= []).push(fn); } };
 const fetched = [];
-globalThis.fetch = async (url) => {
+const posted = [];
+globalThis.fetch = async (url, opts = {}) => {
   fetched.push(url);
   if (url === '/api/bridge') return { ok: true, json: async () => ({ bridge: 'foxglove' }) };
   if (url === '/api/nodes') return { ok: true, json: async () => ({ nodes: ['/fake_lidar', '/web_console'] }) };
+  if (url === '/api/latched') { posted.push(JSON.parse(opts.body)); return { ok: true, json: async () => ({ ok: true }) }; }
   return { ok: true, json: async () => ({}) };
 };
 const tick = () => new Promise((r) => realSetTimeout(r, 0));
@@ -153,12 +155,14 @@ test('publish advertises a json channel once and sends op 1 with its id', () => 
   assert.deepEqual(JSON.parse(new TextDecoder().decode(last.subarray(5))), { data: 'b' });
 });
 
-test('a latched publish goes to /web/latched + topic', () => {
+test('a latched publish is posted to the web server, not sent to the bridge', async () => {
   const w = fox();
+  rb.advertise('/r2/track_mode', 'std_msgs/msg/Bool', { latch: true });
   rb.publish('/r2/track_mode', 'std_msgs/msg/Bool', { data: true }, { latch: true });
+  await tick();
+  assert.deepEqual(posted.at(-1), { topic: '/r2/track_mode', msg: { data: true } });
   const topics = w.text.filter((m) => m.op === 'advertise').flatMap((m) => m.channels).map((c) => c.topic);
-  assert.ok(topics.includes('/web/latched/r2/track_mode'));
-  assert.ok(!topics.includes('/r2/track_mode'));
+  assert.ok(!topics.some((t) => t.includes('track_mode')));
 });
 
 const advertiseServices = (w) => w.json({ op: 'advertiseServices', services: [

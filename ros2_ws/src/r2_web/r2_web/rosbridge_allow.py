@@ -27,11 +27,9 @@ SERVICES = (
     "/cameras/*/face_detector/set_parameters", "/cameras/*/camera/set_parameters", "/navigator/set_parameters",
     "/wander/set_parameters", "/rosapi/nodes", "/lidar/auto_align",
 )
-# foxglove_bridge publishes what a page sends as VOLATILE, so with web_bridge:=foxglove a page that
-# wants a topic latched sends it to LATCH_PREFIX + topic and web_console publishes it on the topic
-# with TRANSIENT_LOCAL (www/wire_foxglove.js has the same prefix; test/test_bridge_api.py checks both
-# and that these are exactly the topics the pages latch).
-LATCH_PREFIX = "/web/latched"
+# foxglove_bridge publishes what a page sends as VOLATILE (and the first message after an advertise
+# was lost), so with web_bridge:=foxglove a page POSTs these to /api/latched and web_console
+# publishes them TRANSIENT_LOCAL (test/test_bridge_api.py: exactly the topics the pages latch).
 LATCHED = {"/r2/track_mode": "std_msgs/msg/Bool", "/nav/route": "std_msgs/msg/String"}
 
 # patterns that match nothing: an empty list would not stop advertising actions in rosbridge 2.7.1
@@ -93,10 +91,10 @@ def glob_to_regex(pattern):
 
 def foxglove_parameters(enabled=()):
     """foxglove_bridge's parameters for web_bridge:=foxglove: the same allow list as rosbridge's,
-    the latched topics through web_console (LATCH_PREFIX), no rosapi (web_console answers
+    the latched topics through web_console (POST /api/latched), no rosapi (web_console answers
     /api/nodes), no parameters and nothing of Foxglove's own (cloud, assets, graph), inside the Pi only."""
     a = allowed(enabled)
-    publish = [LATCH_PREFIX + t if t in LATCHED else t for t in a["publish"]]
+    publish = [t for t in a["publish"] if t not in LATCHED]
     rx = lambda names: sorted({glob_to_regex(n) for n in names})
     return {
         "topic_whitelist": rx(a["subscribe"]),

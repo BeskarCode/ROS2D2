@@ -5,18 +5,19 @@
 // as rosbridge-shaped objects (cdr.js); what the page publishes goes as JSON; service requests go
 // in CDR (the bridge takes no JSON for them).
 //   makeFoxgloveWire({ send(obj) -> bool, sendBinary(u8) -> bool, deliver(topic, msg),
-//                      resolve(id, values | null), nodes() -> Promise<{nodes} | null> })
+//                      resolve(id, values | null), nodes() -> Promise<{nodes} | null>,
+//                      latched(topic, msg)) })
 import { decode, encode } from './cdr.js';
 
-/** foxglove_bridge publishes what a page sends as VOLATILE: nothing stays for a node that starts
- *  later. A "latched" topic goes to LATCH_PREFIX + topic instead, and web_console publishes the
- *  kept copy on the topic itself (r2_web/rosbridge_allow.py LATCHED). */
-export const LATCH_PREFIX = '/web/latched';
+/* foxglove_bridge publishes what a page sends as VOLATILE: nothing stays for a node that starts
+ * later, and the first message after an advertise was lost (Pi 5, 2026-12-24). A "latched" topic
+ * goes to web_console instead (latched(): POST /api/latched), which publishes it TRANSIENT_LOCAL
+ * (r2_web/rosbridge_allow.py LATCHED). */
 const OP_MESSAGE = 1, OP_CALL = 2, OP_RESPONSE = 3;
 
 const u32 = (v, at, n) => v.setUint32(at, n, true);
 
-export function makeFoxgloveWire({ send, sendBinary, deliver, resolve, nodes }) {
+export function makeFoxgloveWire({ send, sendBinary, deliver, resolve, nodes, latched }) {
   let channels, byChannel, subOf, topicOfSub, services, clientChan, calls, waiting, nextSub, nextChan, nextCall;
   const want = new Set();
   let warned = false;
@@ -121,15 +122,14 @@ export function makeFoxgloveWire({ send, sendBinary, deliver, resolve, nodes }) 
       send({ op: 'unsubscribe', subscriptionIds: [sub] });
     },
     advertise(topic, type, latch) {
-      const t = latch ? LATCH_PREFIX + topic : topic;
-      if (clientChan.has(t)) return;
+      if (latch || clientChan.has(topic)) return;
       const id = nextChan++;
-      if (send({ op: 'advertise', channels: [{ id, topic: t, encoding: 'json', schemaName: type }] })) clientChan.set(t, id);
+      if (send({ op: 'advertise', channels: [{ id, topic, encoding: 'json', schemaName: type }] })) clientChan.set(topic, id);
     },
     publish(topic, type, msg, latch) {
-      const t = latch ? LATCH_PREFIX + topic : topic;
-      this.advertise(topic, type, latch);
-      const id = clientChan.get(t);
+      if (latch) { latched(topic, msg); return; }
+      this.advertise(topic, type, false);
+      const id = clientChan.get(topic);
       if (id === undefined) return;
       const body = new TextEncoder().encode(JSON.stringify(msg));
       const b = new Uint8Array(5 + body.length);

@@ -28,7 +28,7 @@ def advertise(*topics):
 
 def test_an_allowed_advertise_and_its_messages_pass_unchanged():
     f = PublishFilter(ALLOWED)
-    data = advertise("/pad/foot", "/web/latched/r2/track_mode") + binary(b"\x01\x00\x00\x00\x00{}")
+    data = advertise("/pad/foot", "/pad/dome") + binary(b"\x01\x00\x00\x00\x00{}")
     assert f.feed(data) == data
 
 

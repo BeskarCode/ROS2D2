@@ -112,8 +112,8 @@ from r2_web.domecam_ota import MAX_FIRMWARE, DomecamOta, base_url
 from r2_web.http_body import MAX_BODY, BadBody, body_length, origin_ok, own_names
 from r2_web.http_cache import GzipCache, cache_control, etag, wants_gzip
 from r2_web.ws_probe import probe, probe_foxglove
-from r2_web.bridge_api import bridge_payload, node_names
-from r2_web.rosbridge_allow import EXTENSIONS, LATCH_PREFIX, LATCHED, foxglove_parameters
+from r2_web.bridge_api import bridge_payload, latched_message, node_names
+from r2_web.rosbridge_allow import EXTENSIONS, LATCHED, foxglove_parameters
 from r2_web.ws_filter import PublishFilter
 from r2_web.ws_relay import PATH as RELAY_PATH, relay, upgrade_ok, upstream_request
 from r2_web.heartbeat import heartbeat_json
@@ -176,6 +176,7 @@ class Handler(SimpleHTTPRequestHandler):
     bridge = "rosbridge"    # which one (web_bridge:= of the launch): GET /api/bridge
     nodes = staticmethod(lambda: {"nodes": []})
     publish_allowed = ()    # with foxglove_bridge: the topics a page may publish (the relay checks them)
+    publish_latched = None  # with foxglove_bridge: (topic, data) -> publish it TRANSIENT_LOCAL
     default_config = ""
     sensors_default = ""
     nav_default = ""
@@ -413,6 +414,17 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(400, {"error": str(e)})
         if len(raw) < n:                         # the client went before sending it all
             self.close_connection = True
+        if route == "/api/latched":
+            if Handler.publish_latched is None:
+                return self._json(409, {"error": "only with web_bridge:=foxglove"})
+            try:
+                body = json.loads(raw)
+            except ValueError as e:
+                return self._json(400, {"error": str(e)})
+            code, answer, what = latched_message(body)
+            if what:
+                Handler.publish_latched(*what)
+            return self._json(code, answer)
         if route == "/api/restart":
             # answers first (restarting stops this very server); refused while a mode drives
             return self._json(*Handler.restart.request())
@@ -647,17 +659,20 @@ class WebServerNode(Node):
         return done.wait(5.0) and fut.result() is not None and fut.result().success
 
     def _latch_copies(self):
-        """foxglove_bridge publishes what a page sends as VOLATILE: a page that wants a topic
-        latched sends it to LATCH_PREFIX + topic, and here it is published on the topic itself with
+        """foxglove_bridge publishes what a page sends as VOLATILE (and lost the first message after
+        an advertise): a page POSTs a latched value to /api/latched and it is published here with
         TRANSIENT_LOCAL, so a node that starts later still gets the last one (as rosbridge's latch)."""
         kinds = {"std_msgs/msg/Bool": Bool, "std_msgs/msg/String": String}
         keep = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.latch_pubs = {}
         for topic, type_name in LATCHED.items():
             cls = kinds[type_name]
-            pub = self.create_publisher(cls, topic, keep)
-            self.latch_pubs[topic] = pub
-            self.create_subscription(cls, LATCH_PREFIX + topic, lambda m, p=pub: p.publish(m), 10)
+            self.latch_pubs[topic] = (self.create_publisher(cls, topic, keep), cls)
+
+        def publish(topic, data):
+            pub, cls = self.latch_pubs[topic]
+            pub.publish(cls(data=data))
+        Handler.publish_latched = staticmethod(publish)
 
     def _watch_rosbridge(self):
         port = self.get_parameter("ws_port").value

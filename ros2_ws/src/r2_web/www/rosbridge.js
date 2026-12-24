@@ -37,9 +37,12 @@ function resolve(id, values) {
 }
 const deliver = (topic, msg) => wants.deliver(topic, msg, performance.now());
 const nodes = () => fetch('/api/nodes').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const latchedPost = (topic, msg) => fetch('/api/latched', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic, msg }),
+}).catch(() => {});
 const WIRES = {
   rosbridge: () => makeRosbridgeWire({ send, deliver, resolve }),
-  foxglove: () => makeFoxgloveWire({ send, sendBinary, deliver, resolve, nodes }),
+  foxglove: () => makeFoxgloveWire({ send, sendBinary, deliver, resolve, nodes, latched: latchedPost }),
 };
 
 // Which bridge: the one the page last found (so the socket opens with the right subprotocol at
