@@ -41,9 +41,22 @@ def _num(v, default=0.0):
     return v if isinstance(v, (int, float)) and math.isfinite(v) else default
 
 
+def _odom_pose(d):
+    p = ((d.get("pose") or {}).get("pose") or {})
+    pos, q = p.get("position") or {}, p.get("orientation") or {}
+    return (_num(pos.get("x")), _num(pos.get("y")), _yaw(q))
+
+
 def replay(msgs, cfg, sensors, period=0.1, hw=None):
     """[{"t", "rec_state", "rec_v", "rec_w", "new_state", "new_v", "new_w", "why"}] one per recorded
-    navigator tick (t: seconds from the first message)."""
+    navigator tick (t: seconds from the first message).
+
+    The bag starts a few ms after the mode: the navigator may tick before the bag's first /odom or
+    /wander/heading, which the droid already had from before. Then the bag's first one stands in."""
+    msgs = list(msgs)
+    first_odom = next((m for m in msgs if m[0] == "/odom"), None)
+    first_course = next((m for m in msgs if m[0] == "/wander/heading"
+                         and isinstance(m[2].get("data"), (int, float)) and math.isfinite(m[2]["data"])), None)
     nav = Navigator(cfg, {n: s for n, s in sensors.items() if s.get("enabled", True)}, hw)
     lidar = next((s for s in sensors.values() if is_lidar(s)), None)
     lidar_name = next((n for n, s in sensors.items() if is_lidar(s)), None)
@@ -54,6 +67,25 @@ def replay(msgs, cfg, sensors, period=0.1, hw=None):
     course, hold, quality = None, False, None
     out, last, first = (0.0, 0.0), None, None
     rows = []
+    first_sensor, seen = {}, set()
+    for m in msgs:
+        if (m[0] == "/scan" or m[0].startswith("/range/")) and m[0] not in first_sensor:
+            first_sensor[m[0]] = m
+
+    def feed(topic, now, d):
+        """A sensor message into the inputs, as the navigator node takes it."""
+        seen.add(topic)
+        if topic == "/scan":
+            if lidar is not None and lidar.get("enabled", True):
+                inputs.on_scan_msg(now, _Msg(d), lidar_pose(lidar))
+                gate.on_scan(now)
+            return
+        name = topic[len("/range/"):]
+        if name in sensors and sensors[name].get("enabled", True):
+            r = d.get("range")
+            inputs.on_range(name, now, r if isinstance(r, (int, float)) and math.isfinite(r) else None,
+                            cfg["filter"])
+
     for topic, now, d in msgs:
         first = now if first is None else first
         if topic == "/r2/mode":
@@ -61,20 +93,11 @@ def replay(msgs, cfg, sensors, period=0.1, hw=None):
         elif topic == "/r2/auto_mode":
             auto_on = bool(d.get("data"))
         elif topic == "/odom":
-            p = ((d.get("pose") or {}).get("pose") or {})
-            pos, q = p.get("position") or {}, p.get("orientation") or {}
-            pose = (_num(pos.get("x")), _num(pos.get("y")), _yaw(q))
+            pose = _odom_pose(d)
             seen_v = _num((((d.get("twist") or {}).get("twist") or {}).get("linear") or {}).get("x"))
             odom_t = now
-        elif topic == "/scan" and lidar is not None and lidar.get("enabled", True):
-            inputs.on_scan_msg(now, _Msg(d), lidar_pose(lidar))
-            gate.on_scan(now)
-        elif topic.startswith("/range/"):
-            name = topic[len("/range/"):]
-            if name in sensors and sensors[name].get("enabled", True):
-                r = d.get("range")
-                inputs.on_range(name, now, r if isinstance(r, (int, float)) and math.isfinite(r) else None,
-                                cfg["filter"])
+        elif topic == "/scan" or topic.startswith("/range/"):
+            feed(topic, now, d)
         elif topic == "/nav/goal":
             pos = ((d.get("pose") or {}).get("position") or {})
             if (d.get("header") or {}).get("frame_id") != "map":
@@ -104,6 +127,12 @@ def replay(msgs, cfg, sensors, period=0.1, hw=None):
                 running, last = None, None
                 gate.update(now, False)
                 continue
+            if not rows:
+                for t2, m in first_sensor.items():
+                    if t2 not in seen and m[1] - now < inputs.stale:
+                        feed(t2, now, m[2])                         # the bag's first, see above
+            if pose is None and first_odom is not None and first_odom[1] - now < ODOM_STALE:
+                pose, odom_t = _odom_pose(first_odom[2]), now          # the bag's first, see above
             dt = period if last is None else max(0.01, min(0.5, now - last))
             last = now
             auto = auto_on
@@ -122,7 +151,12 @@ def replay(msgs, cfg, sensors, period=0.1, hw=None):
                         nav.start_forward(pose[2])
                     elif mine in WANDER_MODES:
                         course = None
+                        if not rows and first_course is not None and first_course[1] - now < COURSE_STALE:
+                            course = (now, first_course[2]["data"])    # the bag's first, see above
             gate.update(now, auto)
+            moving = not rows and auto and bool(_num(rec.get("v")) or _num(rec.get("w")))
+            if moving:
+                gate.seen = True        # the bag starts with R2 already moving: the lidar was spinning
             if auto and not gate.ready(now):
                 auto = False
             if mine in WANDER_MODES and auto:
@@ -137,6 +171,9 @@ def replay(msgs, cfg, sensors, period=0.1, hw=None):
             dec = nav.step(now, pose if odom_ok else None, snap.scan_xy, snap.ranges, auto,
                            speed=brake_speed(out[0], seen_v), lost=snap.lost)
             out = (0.0, 0.0) if not auto else shape(out, dec.v, dec.w, dec.hard_stop, cfg, dt)
+            if moving:
+                # ...after a switch from another mode: carry on from the speed it had, not from a standstill
+                out = (_num(rec.get("v")), _num(rec.get("w")))
             rows.append({"t": round(now - first, 3), "rec_state": rec.get("state", ""),
                          "rec_v": _num(rec.get("v")), "rec_w": _num(rec.get("w")),
                          # (v, w) after the node's ramps, as /nav/state carries them

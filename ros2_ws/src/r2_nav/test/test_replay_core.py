@@ -117,3 +117,28 @@ def test_differences_reports_the_first_divergence():
 def test_no_nav_state_gives_nothing_to_compare():
     assert replay([("/r2/mode", T0, {"data": "follow"})], parse_nav(""), SENSORS) == []
     assert differences([]) == {"diverged_at": None, "spans": []}
+
+
+def test_a_run_that_starts_moving_replays_from_that_speed():
+    """After a switch (Forward -> Patrol) the new bag starts with R2 already moving: the replay starts
+    from the recorded speed, the lidar already spinning, not from a standstill."""
+    cfg = parse_nav("")
+    msgs = record_forward(cfg)
+    cut = T0 + 3.0
+    tail = [("/r2/mode", cut, {"data": "forward"}), ("/r2/auto_mode", cut, {"data": True})]
+    tail += [m for m in msgs if m[1] > cut and m[0] not in ("/r2/mode", "/r2/auto_mode")]
+    rows = replay(tail, cfg, SENSORS)
+    assert rows[0]["rec_v"] > 0.1
+    assert abs(rows[0]["new_v"] - rows[0]["rec_v"]) < 0.05
+    assert rows[0]["new_state"] == rows[0]["rec_state"]
+
+
+def test_a_bag_whose_first_tick_comes_before_the_first_odom_and_scan():
+    """The bag starts a few ms after the mode: the navigator's first tick may come before the first
+    /odom in it (the droid had one from before). The replay takes the bag's first /odom then."""
+    cfg = parse_nav("")
+    late = ("/odom", "/scan") + tuple(f"/range/{n}" for n in SENSORS)
+    msgs = [m for m in record_forward(cfg) if not (m[0] in late and m[1] < T0 + 0.05)]
+    rows = replay(msgs, cfg, SENSORS)
+    assert rows[0]["new_state"] == "forward"
+    assert differences(rows)["diverged_at"] is None
