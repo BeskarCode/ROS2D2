@@ -753,6 +753,8 @@ long, how far, how big, and **why it ended** (you took the stick, switched off w
 Mega was disconnected, another mode started, or the navigation's own reason). *sim* marks a run in
 the simulator and *kept* one you keep. When a mode ends, Live says **Run saved — Setup → Runs**.
 
+![Setup → Runs: a Go forward of one minute, the cursor on the graphs](media/manual/runs.png)
+
 Pick a run to open it. Four graphs share one time axis: **Speed** (what the navigation asked, blue,
 and what the lidar measured, orange), **Turn** (asked and what the IMU measured), **Motor units**
 (drive and turn sent to the feet) and **Distance ahead** (the lidar's nearest point within ±30° and

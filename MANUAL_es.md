@@ -790,6 +790,8 @@ anduvo, cuánto ocupa y **por qué terminó** (cogiste el mando, se apagó con e
 Mega, empezó otro modo, o el motivo de la propia navegación). *sim* marca una ejecución en el
 simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved — Setup → Runs**.
 
+![Setup → Runs: un Avanzar de un minuto, con el cursor sobre las gráficas](media/manual/runs.png)
+
 Elige una para abrirla. Cuatro gráficas comparten el mismo eje de tiempo: **Speed** (lo que pidió la
 navegación, azul, y lo que midió el lidar, naranja), **Turn** (lo pedido y lo que midió la IMU),
 **Motor units** (avance y giro que se mandan a los pies) y **Distance ahead** (el punto más cercano del
