@@ -1,0 +1,175 @@
+# ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+"""A recorded automatic run -> the summary the web console shows (Setup -> Runs), without ROS.
+
+The messages come already read from the bag as (topic, time s, dict): run_recorder_node reads them
+on the Pi with rosbag2_py, tools/replay_run.py on a PC with the mcap library, and both turn each
+message into plain dicts with msg_to_dict(). The summary has
+  header  what ran, when, for how long, how it ended, how far R2 went
+  series  5 samples a second of what the console draws (the newest value at each instant)
+  events  what happened, in order: the navigation's states, stops, loop warnings, what went to
+          the Mega and its AUTO/ERR/TRACK lines, and the end
+Nothing in it is NaN or infinite (None instead), so json.dumps(..., allow_nan=False) works.
+"""
+import array
+import json
+import math
+
+RATE_HZ = 5
+STEP = 1.0 / RATE_HZ
+FRONT_DEG = 30                       # front_m: the lidar's nearest point within +-30 deg ahead
+STOP_STATES = ("waiting", "stuck", "gave up", "sensor lost", "no data", "stop", "localization lost")
+MEGA_PREFIXES = ("AUTO", "ERR", "TRACK")
+LOOP_KEYS = {"v_want": "want", "v_seen": "seen", "w_want": "w_want", "drive": "drive", "turn": "turn"}
+
+
+def msg_to_dict(m):
+    """A ROS message object (rclpy's, rosbag2_py's or mcap_ros2's) -> plain dicts and lists."""
+    if isinstance(m, (str, bytes, bool, int, float)) or m is None:
+        return m
+    if isinstance(m, (list, tuple, array.array)):
+        return [msg_to_dict(v) for v in m]
+    if hasattr(m, "tolist"):                                   # numpy arrays
+        return m.tolist()
+    if hasattr(m, "get_fields_and_field_types"):
+        names = list(m.get_fields_and_field_types())
+    elif hasattr(m, "__slots__"):
+        names = [n.lstrip("_") for n in m.__slots__]
+    else:
+        names = list(vars(m))
+    return {n: msg_to_dict(getattr(m, n)) for n in names}
+
+
+def _num(v):
+    """A finite float, or None."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        return None
+    return v
+
+
+def _r(v, nd=3):
+    v = _num(v)
+    return None if v is None else round(v, nd)
+
+
+def _json(d):
+    try:
+        out = json.loads(d.get("data", ""))
+    except (TypeError, ValueError):
+        return {}
+    return out if isinstance(out, dict) else {}
+
+
+def _front(scan):
+    """The nearest lidar point within +-FRONT_DEG of straight ahead (angle 0), or None."""
+    rs, a0, inc = scan.get("ranges") or [], scan.get("angle_min"), scan.get("angle_increment")
+    if a0 is None or not inc:
+        return None
+    lim = math.radians(FRONT_DEG)
+    best = None
+    for i, r in enumerate(rs):
+        a = math.atan2(math.sin(a0 + i * inc), math.cos(a0 + i * inc))
+        r = _num(r)
+        if r is not None and r > 0 and abs(a) <= lim + 1e-9 and (best is None or r < best):
+            best = r
+    return best
+
+
+class _Track:
+    """One series: (t, value) changes, sampled later on the 5 Hz grid."""
+
+    def __init__(self):
+        self.points = []
+
+    def put(self, t, v):
+        self.points.append((t, v))
+
+    def sample(self, grid):
+        out, i, cur = [], 0, None
+        for g in grid:
+            while i < len(self.points) and self.points[i][0] <= g + 1e-9:
+                cur = self.points[i][1]
+                i += 1
+            out.append(cur)
+        return out
+
+
+def summarize(msgs, meta):
+    """msgs: iterable of (topic, t, dict) in the bag's order. meta: what the recorder knows
+    (mode, version, host, sim, recorder_error, end_reason...), copied over the header."""
+    tracks = {k: _Track() for k in ("v_want", "v_seen", "w_want", "w_gyro", "drive", "turn",
+                                    "front_m", "odom_quality", "nav_state")}
+    ranges, events = {}, []
+    first, rel_prev = None, 0.0
+    mode, reason, last_why, nav_prev, loop_prev = "", None, "", None, ""
+    dist, max_v, last_xy = 0.0, 0.0, None
+
+    for topic, stamp, d in msgs:
+        if first is None:
+            first = stamp
+        t = round(max(rel_prev, stamp - first), 3)          # a clock jump back never goes back in t
+        rel_prev = t
+        if topic == "/r2/mode":
+            if d.get("data") and not mode:
+                mode = d["data"]
+        elif topic == "/r2/auto_mode/reason":
+            reason = d.get("data") or reason
+        elif topic == "/nav/state":
+            st = _json(d)
+            state, why = st.get("state", ""), st.get("why", "")
+            tracks["nav_state"].put(t, state)
+            last_why = why or last_why
+            if (state, why) != nav_prev:
+                nav_prev = (state, why)
+                events.append({"t": t, "kind": "stop" if state in STOP_STATES else "nav",
+                               "text": f"{state}: {why}" if why else state})
+        elif topic == "/foot/loop":
+            lp = _json(d)
+            for key, src in LOOP_KEYS.items():
+                tracks[key].put(t, _r(lp.get(src)))
+            warning = lp.get("warning") or ""
+            if warning and warning != loop_prev:
+                events.append({"t": t, "kind": "loop", "text": warning})
+            loop_prev = warning
+        elif topic == "/imu/data":
+            tracks["w_gyro"].put(t, _r((d.get("angular_velocity") or {}).get("z")))
+        elif topic == "/odom":
+            pos = ((d.get("pose") or {}).get("pose") or {}).get("position") or {}
+            x, y = _num(pos.get("x")), _num(pos.get("y"))
+            if x is not None and y is not None:
+                if last_xy is not None:
+                    dist += math.hypot(x - last_xy[0], y - last_xy[1])
+                last_xy = (x, y)
+            vx = _num((((d.get("twist") or {}).get("twist") or {}).get("linear") or {}).get("x"))
+            if vx is not None:
+                max_v = max(max_v, abs(vx))
+        elif topic == "/odom/quality":
+            tracks["odom_quality"].put(t, _json(d).get("quality"))
+        elif topic == "/scan":
+            tracks["front_m"].put(t, _r(_front(d)))
+        elif topic.startswith("/range/"):
+            ranges.setdefault(topic[len("/range/"):], _Track()).put(t, _r(d.get("range")))
+        elif topic == "/mega/tx":
+            text = (d.get("data") or "").strip()
+            if text and not text.startswith("ROS:PAD"):
+                events.append({"t": t, "kind": "tx", "text": text})
+        elif topic == "/mega/log":
+            text = (d.get("data") or "").strip()
+            if text.startswith(MEGA_PREFIXES):
+                events.append({"t": t, "kind": "mega", "text": text})
+
+    duration = rel_prev
+    n = int(round(duration / STEP))
+    grid = [round(i * STEP, 3) for i in range(n + 1)]
+    end_reason = meta.get("end_reason") or reason or "unknown"
+    events.append({"t": duration, "kind": "end", "text": end_reason})
+    events.sort(key=lambda e: e["t"])
+
+    header = {"mode": mode, "start": first, "end": None if first is None else round(first + duration, 3),
+              "duration_s": duration, "end_reason": end_reason, "last_why": last_why,
+              "distance_m": round(dist, 3), "max_speed_mps": round(max_v, 3)}
+    header.update(meta)
+    header["end_reason"] = end_reason
+    series = {"t": grid}
+    series.update({k: tr.sample(grid) for k, tr in tracks.items()})
+    series["ranges"] = {name: tr.sample(grid) for name, tr in sorted(ranges.items())}
+    return {"header": header, "series": series, "events": events}
