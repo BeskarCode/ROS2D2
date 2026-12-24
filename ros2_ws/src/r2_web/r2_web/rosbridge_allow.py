@@ -27,6 +27,11 @@ SERVICES = (
     "/cameras/*/face_detector/set_parameters", "/cameras/*/camera/set_parameters", "/navigator/set_parameters",
     "/wander/set_parameters", "/rosapi/nodes", "/lidar/auto_align",
 )
+# foxglove_bridge publishes what a page sends as VOLATILE (and the first message after an advertise
+# was lost), so with web_bridge:=foxglove a page POSTs these to /api/latched and web_console
+# publishes them TRANSIENT_LOCAL (test/test_bridge_api.py: exactly the topics the pages latch).
+LATCHED = {"/r2/track_mode": "std_msgs/msg/Bool", "/nav/route": "std_msgs/msg/String"}
+
 # patterns that match nothing: an empty list would not stop advertising actions in rosbridge 2.7.1
 NO_PARAMS = ("/r2_web/no_params",)
 NO_ACTIONS = ("/r2_web/no_actions",)
@@ -76,6 +81,30 @@ def launch_arguments(enabled=()):
         "services_glob": glob_string(a["services"]),
         "params_glob": glob_string(NO_PARAMS),
         "actions_glob": glob_string(NO_ACTIONS),
+    }
+
+
+def glob_to_regex(pattern):
+    """rosbridge's glob (`*` = one name part) as one of foxglove_bridge's regexes, whole name only."""
+    return "^" + "[^/]+".join(re.escape(part) for part in pattern.split("*")) + "$"
+
+
+def foxglove_parameters(enabled=()):
+    """foxglove_bridge's parameters for web_bridge:=foxglove: the same allow list as rosbridge's,
+    the latched topics through web_console (POST /api/latched), no rosapi (web_console answers
+    /api/nodes), no parameters and nothing of Foxglove's own (cloud, assets, graph), inside the Pi only."""
+    a = allowed(enabled)
+    publish = [t for t in a["publish"] if t not in LATCHED]
+    rx = lambda names: sorted({glob_to_regex(n) for n in names})
+    return {
+        "topic_whitelist": rx(a["subscribe"]),
+        "client_topic_whitelist": rx(publish),
+        "service_whitelist": rx(s for s in a["services"] if s != "/rosapi/nodes"),
+        "param_whitelist": ["(?!)"],          # matches nothing (an empty list does not pass as a string array)
+        "capabilities": ["clientPublish", "services"],
+        "address": "127.0.0.1",
+        "sysinfo": False,
+        "include_hidden": False,
     }
 
 

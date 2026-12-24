@@ -52,7 +52,7 @@ export function statusPills(s, now) {
     'The computer ROS2D2 runs on: the Pi 4, the Pi 5 or the simulation'));
   out.push(wifiPill(s.wifi));
   out.push(pill('ros', 'fa-plug', `ROS: ${s.ros == null ? '…' : s.ros ? 'connected' : 'not connected'}`,
-    s.ros == null ? '' : s.ros ? 'ok' : 'bad', 'The page talking to ROS on the Pi (rosbridge)'));
+    s.ros == null ? '' : s.ros ? 'ok' : 'bad', 'The page talking to ROS on the Pi (its bridge)'));
   out.push(pill('mega', 'fa-microchip', `Mega: ${s.mega == null ? '…' : s.mega ? 'connected' : 'not connected'}`,
     s.mega == null ? '' : s.mega ? 'ok' : 'bad', 'The Mega (ShadowMD) on the Pi\'s USB'));
   out.push(navsPill(s.pads));

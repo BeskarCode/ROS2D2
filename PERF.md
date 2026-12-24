@@ -99,3 +99,32 @@ BNO085 on uart3, the box still, 60 s each, `pidstat` on the node alone (the r2d2
 
 Where the time went in Python: waking up every 10 ms to look at the port, and the rclpy work for 100
 frames a second. The C++ reader waits in `poll()` and the port wakes it once a frame (VMIN 19).
+
+## The console through foxglove_bridge (web_bridge:=foxglove, 2026-12-24)
+
+The pages talk to ROS through foxglove_bridge (C++) instead of rosbridge (Python): the messages leave
+the Pi as CDR, as ROS has them, and the page reads them itself (`www/cdr.js`, checked against bytes
+and JSON captured from both bridges). Pi 4 (Lyrical, foxglove_bridge 3.6.0), the r2d2 service
+running, one console page open in headless Chrome, `pidstat` (% of one core):
+
+| Live, 25 s | rosbridge | foxglove_bridge |
+|---|---|---|
+| The bridge | 40.3 % | 6.2 % |
+| web_console (page server + relay) | 5.0 % | 6.4 % |
+| Together | 45.3 % | 12.6 % |
+
+Every screen, 20 s each (foxglove_bridge; rosbridge from the same tour before):
+
+| Screen | rosbridge | foxglove_bridge |
+|---|---|---|
+| Live, nav.html | 43 % | 6.5-6.7 % |
+| Setup → Motion | 32 % | 5.1 % |
+| Setup → System, Sensors | 12 % | 1.9-2.2 % |
+| Setup → IMU, Runs, Cameras, Modes; phone | 7 % | 1.3-2.0 % |
+
+web_console costs about 1.4 points more: its relay now reads what a page sends, because
+foxglove_bridge 3.6.0 does not apply its own list of what a client may publish (a client published
+to /zzz/nowhere and /r2/mode in a test); a page that announces a topic outside the list is cut.
+
+50 pages opened and closed in a row: foxglove_bridge kept running (same process, no watchdog
+restart). The same bytes come out of foxglove_bridge 3.6.3 and rosbridge 2.7.1 on the Pi 5 (Jazzy).

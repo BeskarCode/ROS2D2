@@ -73,6 +73,8 @@ def generate_launch_description():
                               description="off: no map; mapping: build one; localize: on the saved map 'map'"),
         DeclareLaunchArgument("map", default_value="",
                               description="saved map name (~/.config/ros2d2/maps/<name>), for slam:=localize"),
+        DeclareLaunchArgument("web_bridge", default_value="foxglove", choices=["foxglove", "rosbridge"],
+                              description="the console's bridge to ROS (r2_web/launch/web.launch.py)"),
         DeclareLaunchArgument("imu_impl", default_value="cpp", choices=["python", "cpp"],
                               description="The IMU node: cpp (r2_imu_bno085_cpp, 2 % CPU on the Pi 4) or python (r2_imu_bno085, 10 %)"),
 
@@ -171,5 +173,6 @@ def generate_launch_description():
         ),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(share("r2_web", "launch", "web.launch.py")),
+            launch_arguments={"web_bridge": LaunchConfiguration("web_bridge")}.items(),
             condition=IfCondition(LaunchConfiguration("web"))),
     ])

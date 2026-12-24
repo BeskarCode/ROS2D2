@@ -17,6 +17,9 @@ NOT_ROSBRIDGE = {
     "/cameras/*/image_raw": "web_video_server URL",
     "/fake_lidar": "node name compared with /rosapi/nodes",
     "/sim_world": "node name compared with /rosapi/nodes",
+    "/api/bridge": "web server route (which bridge)",
+    "/api/nodes": "web server route (the node list with foxglove_bridge)",
+    "/api/latched": "web server route (a latched value with foxglove_bridge)",
 }
 # names built from two templates: what they stand for
 DYNAMIC = {}           # e.g. {("x.js", "/cameras/*/*"): ["/cameras/*/faces", "/cameras/*/camera_info"]}

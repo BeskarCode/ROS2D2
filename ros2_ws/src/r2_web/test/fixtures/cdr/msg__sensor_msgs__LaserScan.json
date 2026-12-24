@@ -1,0 +1,39 @@
+{
+ "cdr_b64": "AAEAAEAiLWsVzVsHBgAAAGxhc2VyAAAA0A9JwNAPSUApXI88F7fROM3MzD3NzEw9AABAQQYAAAAAAAA/AACAfwAAwH8AAOA/AABAQQAAgP8GAAAAAAA8QgAAAAAAAAAAAAAgQQAAgD8AAAAA",
+ "rosbridge": {
+  "angle_increment": 0.017500000074505806,
+  "angle_max": 3.141590118408203,
+  "angle_min": -3.141590118408203,
+  "header": {
+   "frame_id": "laser",
+   "stamp": {
+    "nanosec": 123456789,
+    "sec": 1798120000
+   }
+  },
+  "intensities": [
+   47.0,
+   0.0,
+   0.0,
+   10.0,
+   1.0,
+   0.0
+  ],
+  "range_max": 12.0,
+  "range_min": 0.05000000074505806,
+  "ranges": [
+   0.5,
+   null,
+   null,
+   1.75,
+   12.0,
+   null
+  ],
+  "scan_time": 0.10000000149011612,
+  "time_increment": 9.999999747378752e-05
+ },
+ "schema": "# Single scan from a planar laser range-finder\n#\n# If you have another ranging device with different behavior (e.g. a sonar\n# array), please find or create a different message, since applications\n# will make fairly laser-specific assumptions about this data\n\nstd_msgs/Header header # timestamp in the header is the acquisition time of\n                             # the first ray in the scan.\n                             #\n                             # in frame frame_id, angles are measured around\n                             # the positive Z axis (counterclockwise, if Z is up)\n                             # with zero angle being forward along the x axis\n\nfloat32 angle_min            # start angle of the scan [rad]\nfloat32 angle_max            # end angle of the scan [rad]\nfloat32 angle_increment      # angular distance between measurements [rad]\n\nfloat32 time_increment       # time between measurements [seconds] - if your scanner\n                             # is moving, this will be used in interpolating position\n                             # of 3d points\nfloat32 scan_time            # time between scans [seconds]\n\nfloat32 range_min            # minimum range value [m]\nfloat32 range_max            # maximum range value [m]\n\nfloat32[] ranges             # range data [m]\n                             # (Note: values < range_min or > range_max should be discarded)\nfloat32[] intensities        # intensity data [device-specific units].  If your\n                             # device does not provide intensities, please leave\n                             # the array empty.\n\n================================================================================\nMSG: std_msgs/Header\n# Standard metadata for higher-level stamped data types.\n# This is generally used to communicate timestamped data\n# in a particular coordinate frame.\n\n# Two-integer timestamp that is expressed as seconds and nanoseconds.\nbuiltin_interfaces/Time stamp\n\n# Transform frame with which this data is associated.\nstring frame_id\n\n================================================================================\nMSG: builtin_interfaces/Time\n# This message communicates ROS Time defined here:\n# https://design.ros2.org/articles/clock_and_time.html\n\n# The seconds component, valid over all int32 values.\nint32 sec\n\n# The nanoseconds component, valid in the range [0, 1e9), to be added to the seconds component. \n# e.g.\n# The time -1.7 seconds is represented as {sec: -2, nanosec: 3e8}\n# The time 1.7 seconds is represented as {sec: 1, nanosec: 7e8}\nuint32 nanosec\n",
+ "schemaEncoding": "ros2msg",
+ "schemaName": "sensor_msgs/msg/LaserScan",
+ "type": "sensor_msgs/msg/LaserScan"
+}

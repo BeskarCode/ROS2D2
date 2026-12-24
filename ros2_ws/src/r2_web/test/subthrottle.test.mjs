@@ -59,3 +59,19 @@ test('throttle 0 gets everything; a callback may unsubscribe itself while delive
   w.deliver('/t', 2, 1);
   assert.deepEqual(got, ['once', 1, 2]);
 });
+
+test('a held message comes when its time is up, and never after its callback left', async () => {
+  const w = topicWants();
+  const a = [], b = [];
+  const fa = (m) => a.push(m), fb = (m) => b.push(m);
+  w.add('/held', fa, 40);
+  w.add('/held', fb, 40);
+  const t0 = performance.now();
+  w.deliver('/held', 1, t0);
+  w.deliver('/held', 2, t0 + 1);
+  w.deliver('/held', 3, t0 + 2);
+  w.remove('/held', fb);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.deepEqual(a, [1, 3]);
+  assert.deepEqual(b, [1]);
+});

@@ -1,0 +1,8 @@
+{
+ "cdr_b64": "AAEAAAAAAAA=",
+ "rosbridge": {},
+ "schema": "",
+ "schemaEncoding": "ros2msg",
+ "schemaName": "std_msgs/msg/Empty",
+ "type": "std_msgs/msg/Empty"
+}

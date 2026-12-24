@@ -14,15 +14,16 @@ GitHub. Todos los botones tienen una ayuda: deja el ratón encima; y cada
 tarjeta o pestaña tiene un botón **How it works** (o un **?**) que abre su ayuda en una ventana (se cierra con
 Close, Esc o un clic fuera).
 
-**Red y seguridad.** Las páginas hablan con ROS por rosbridge, que solo deja pasar los topics y
+**Red y seguridad.** Las páginas hablan con ROS por un puente, foxglove_bridge por defecto
+(`web_bridge:=rosbridge` en `R2D2_ARGS` para usar rosbridge), que solo deja pasar los topics y
 servicios que usan las páginas: por él no se puede publicar, llamar ni cambiar nada más, ni mandar
 objetivos de acción. Cualquier equipo de la misma red **todavía** puede mover los pads virtuales (con
 el límite del 20 % en los sticks, un dueño a la vez, y el Mega para a los 300 ms sin ellos), cambiar
-los ajustes de navegación en vivo y pulsar STOP. rosbridge no está en la red: solo escucha dentro de
+los ajustes de navegación en vivo y pulsar STOP. El puente no está en la red: solo escucha dentro de
 la Pi, y las páginas llegan a él por la propia dirección de la consola (`:8080/rosbridge`), que solo
 acepta las páginas de la Pi, así que una web de otro sitio no puede alcanzarlo. Un programa de la red
 que se haga pasar por una página sigue limitado a esa lista, y no hay contraseña, así que usa la WiFi
-propia de R2 (`10.42.0.1`) o una red de confianza. rosbridge tiene que
+propia de R2 (`10.42.0.1`) o una red de confianza. Con rosbridge, tiene que
 ser la 2.7.0 o posterior: una anterior no se arranca (y la consola no conecta); se actualiza con
 `sudo apt-get install --only-upgrade ros-${ROS_DISTRO}-rosbridge-suite`.
 

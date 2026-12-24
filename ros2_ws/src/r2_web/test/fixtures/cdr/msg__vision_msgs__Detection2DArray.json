@@ -1,0 +1,182 @@
+{
+ "cdr_b64": "AAEAAEAiLWsVzVsHBQAAAGNhbTEAAAAAAgAAAEAiLWsVzVsHBQAAAGNhbTEAAAAAAQAAAAUAAABmYWNlAAAAAAAAAAAAAAAAAADsPwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgWUAAAAAAAABUQAAAAAAAAAAAAAAAAAAAREAAAAAAAABKQAYAAABmYWNlMAAAAEAiLWsVzVsHBQAAAGNhbTEAAAAAAQAAAAUAAABmYWNlAAAAAAAAAAAAAOw/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8D8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMByQAAAAAAACGlAAAAAAAAAAAAAAAAAAABEQAAAAAAAAEpABgAAAGZhY2UxAAAA",
+ "rosbridge": {
+  "detections": [
+   {
+    "bbox": {
+     "center": {
+      "position": {
+       "x": 100.5,
+       "y": 80.0
+      },
+      "theta": 0.0
+     },
+     "size_x": 40.0,
+     "size_y": 52.0
+    },
+    "header": {
+     "frame_id": "cam1",
+     "stamp": {
+      "nanosec": 123456789,
+      "sec": 1798120000
+     }
+    },
+    "id": "face0",
+    "results": [
+     {
+      "hypothesis": {
+       "class_id": "face",
+       "score": 0.875
+      },
+      "pose": {
+       "covariance": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "pose": {
+        "orientation": {
+         "w": 1.0,
+         "x": 0.0,
+         "y": 0.0,
+         "z": 0.0
+        },
+        "position": {
+         "x": 0.0,
+         "y": 0.0,
+         "z": 0.0
+        }
+       }
+      }
+     }
+    ]
+   },
+   {
+    "bbox": {
+     "center": {
+      "position": {
+       "x": 300.0,
+       "y": 200.25
+      },
+      "theta": 0.0
+     },
+     "size_x": 40.0,
+     "size_y": 52.0
+    },
+    "header": {
+     "frame_id": "cam1",
+     "stamp": {
+      "nanosec": 123456789,
+      "sec": 1798120000
+     }
+    },
+    "id": "face1",
+    "results": [
+     {
+      "hypothesis": {
+       "class_id": "face",
+       "score": 0.875
+      },
+      "pose": {
+       "covariance": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+       ],
+       "pose": {
+        "orientation": {
+         "w": 1.0,
+         "x": 0.0,
+         "y": 0.0,
+         "z": 0.0
+        },
+        "position": {
+         "x": 0.0,
+         "y": 0.0,
+         "z": 0.0
+        }
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "header": {
+   "frame_id": "cam1",
+   "stamp": {
+    "nanosec": 123456789,
+    "sec": 1798120000
+   }
+  }
+ },
+ "schema": "# A list of 2D detections, for a multi-object 2D detector.\n\nstd_msgs/Header header\n\n# A list of the detected proposals. A multi-proposal detector might generate\n#   this list with many candidate detections generated from a single input.\nDetection2D[] detections\n\n================================================================================\nMSG: std_msgs/Header\n# Standard metadata for higher-level stamped data types.\n# This is generally used to communicate timestamped data\n# in a particular coordinate frame.\n\n# Two-integer timestamp that is expressed as seconds and nanoseconds.\nbuiltin_interfaces/Time stamp\n\n# Transform frame with which this data is associated.\nstring frame_id\n\n================================================================================\nMSG: builtin_interfaces/Time\n# This message communicates ROS Time defined here:\n# https://design.ros2.org/articles/clock_and_time.html\n\n# The seconds component, valid over all int32 values.\nint32 sec\n\n# The nanoseconds component, valid in the range [0, 1e9), to be added to the seconds component. \n# e.g.\n# The time -1.7 seconds is represented as {sec: -2, nanosec: 3e8}\n# The time 1.7 seconds is represented as {sec: 1, nanosec: 7e8}\nuint32 nanosec\n\n================================================================================\nMSG: vision_msgs/Detection2D\n# Defines a 2D detection result.\n#\n# This is similar to a 2D classification, but includes position information,\n#   allowing a classification result for a specific crop or image point to\n#   to be located in the larger image.\n\nstd_msgs/Header header\n\n# Class probabilities\nObjectHypothesisWithPose[] results\n\n# 2D bounding box surrounding the object.\nBoundingBox2D bbox\n\n# ID used for consistency across multiple detection messages. Detections\n# of the same object in different detection messages should have the same id.\n# This field may be empty.\nstring id\n\n# Source data that generated this detection are not a part of the message.\n# If you need to access them, use an exact or approximate time synchronizer in\n# your code, as this message's header should match the header of the source\n# data.\n\n================================================================================\nMSG: vision_msgs/BoundingBox2D\n# A 2D bounding box that can be rotated about its center.\n# All dimensions are in pixels, but represented using floating-point\n#   values to allow sub-pixel precision. If an exact pixel crop is required\n#   for a rotated bounding box, it can be calculated using Bresenham's line\n#   algorithm.\n\n# The 2D position (in pixels) and orientation of the bounding box center.\nvision_msgs/Pose2D center\n\n# The total size (in pixels) of the bounding box surrounding the object relative\n#   to the pose of its center.\nfloat64 size_x\nfloat64 size_y\n\n================================================================================\nMSG: vision_msgs/Pose2D\n# Represents a 2D pose (coordinates and a radian rotation). Rotation is positive counterclockwise.\n\nvision_msgs/Point2D position\nfloat64 theta\n\n================================================================================\nMSG: vision_msgs/Point2D\n# Represents a 2D point in pixel coordinates.\n# XY matches the sensor_msgs/Image convention: X is positive right and Y is positive down.\n\nfloat64 x\nfloat64 y\n\n================================================================================\nMSG: vision_msgs/ObjectHypothesisWithPose\n# An object hypothesis that contains pose information.\n# If you would like to define an array of ObjectHypothesisWithPose messages,\n#   please see the Detection2D or Detection3D message types.\n\n# The object hypothesis (ID and score).\nObjectHypothesis hypothesis\n\n# The 6D pose of the object hypothesis. This pose should be\n#   defined as the pose of some fixed reference point on the object, such as\n#   the geometric center of the bounding box, the center of mass of the\n#   object or the origin of a reference mesh of the object.\n# Note that this pose is not stamped; frame information can be defined by\n#   parent messages.\n# Also note that different classes predicted for the same input data may have\n#   different predicted 6D poses.\ngeometry_msgs/PoseWithCovariance pose\n\n================================================================================\nMSG: geometry_msgs/PoseWithCovariance\n# This represents a pose in free space with uncertainty.\n\nPose pose\n\n# Row-major representation of the 6x6 covariance matrix\n# The orientation parameters use a fixed-axis representation.\n# In order, the parameters are:\n# (x, y, z, rotation about X axis, rotation about Y axis, rotation about Z axis)\nfloat64[36] covariance\n\n================================================================================\nMSG: geometry_msgs/Pose\n# A representation of pose in free space, composed of position and orientation.\n\nPoint position\nQuaternion orientation\n\n================================================================================\nMSG: geometry_msgs/Point\n# This contains the position of a point in free space\nfloat64 x\nfloat64 y\nfloat64 z\n\n================================================================================\nMSG: geometry_msgs/Quaternion\n# This represents an orientation in free space in quaternion form.\n\nfloat64 x 0\nfloat64 y 0\nfloat64 z 0\nfloat64 w 1\n\n================================================================================\nMSG: vision_msgs/ObjectHypothesis\n# An object hypothesis that contains no pose information.\n# If you would like to define an array of ObjectHypothesis messages,\n#   please see the Classification message type.\n\n# The unique ID of the object class. To get additional information about\n#   this ID, such as its human-readable class name, listeners should perform a\n#   lookup in a metadata database. See vision_msgs/VisionInfo.msg for more detail.\nstring class_id\n\n# The probability or confidence value of the detected object. By convention,\n#   this value should lie in the range [0-1].\nfloat64 score\n",
+ "schemaEncoding": "ros2msg",
+ "schemaName": "vision_msgs/msg/Detection2DArray",
+ "type": "vision_msgs/msg/Detection2DArray"
+}

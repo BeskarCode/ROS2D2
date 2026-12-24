@@ -1,0 +1,90 @@
+{
+ "cdr_b64": "AAEAAEAiLWsVzVsHBAAAAG1hcABAIi1rFc1bB83MTD0KAAAABQAAAAAAAAAAAAAAAAAEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwPzIAAAD/AGT/AGT/AGT/AGT/AGT/AGT/AGT/AGT/AGT/AGT/AGT/AGT/AGT/AGT/AGT/AGT/AAAA",
+ "rosbridge": {
+  "data": [
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0,
+   100,
+   -1,
+   0
+  ],
+  "header": {
+   "frame_id": "map",
+   "stamp": {
+    "nanosec": 123456789,
+    "sec": 1798120000
+   }
+  },
+  "info": {
+   "height": 5,
+   "map_load_time": {
+    "nanosec": 123456789,
+    "sec": 1798120000
+   },
+   "origin": {
+    "orientation": {
+     "w": 1.0,
+     "x": 0.0,
+     "y": 0.0,
+     "z": 0.0
+    },
+    "position": {
+     "x": -2.5,
+     "y": 0.0,
+     "z": 0.0
+    }
+   },
+   "resolution": 0.05000000074505806,
+   "width": 10
+  }
+ },
+ "schema": "# This represents a 2-D grid map\nstd_msgs/Header header\n\n# MetaData for the map\nMapMetaData info\n\n# The map data, in row-major order, starting with (0,0). \n# Cell (1, 0) will be listed second, representing the next cell in the x direction. \n# Cell (0, 1) will be at the index equal to info.width, followed by (1, 1).\n# The values inside are application dependent, but frequently, \n# 0 represents unoccupied, 1 represents definitely occupied, and\n# -1 represents unknown. \nint8[] data\n\n================================================================================\nMSG: nav_msgs/MapMetaData\n# This hold basic information about the characteristics of the OccupancyGrid\n\n# The time at which the map was loaded\nbuiltin_interfaces/Time map_load_time\n\n# The map resolution [m/cell]\nfloat32 resolution\n\n# Map width [cells]\nuint32 width\n\n# Map height [cells]\nuint32 height\n\n# The origin of the map [m, m, rad].  This is the real-world pose of the\n# bottom left corner of cell (0,0) in the map.\ngeometry_msgs/Pose origin\n\n================================================================================\nMSG: builtin_interfaces/Time\n# This message communicates ROS Time defined here:\n# https://design.ros2.org/articles/clock_and_time.html\n\n# The seconds component, valid over all int32 values.\nint32 sec\n\n# The nanoseconds component, valid in the range [0, 1e9), to be added to the seconds component. \n# e.g.\n# The time -1.7 seconds is represented as {sec: -2, nanosec: 3e8}\n# The time 1.7 seconds is represented as {sec: 1, nanosec: 7e8}\nuint32 nanosec\n\n================================================================================\nMSG: geometry_msgs/Pose\n# A representation of pose in free space, composed of position and orientation.\n\nPoint position\nQuaternion orientation\n\n================================================================================\nMSG: geometry_msgs/Point\n# This contains the position of a point in free space\nfloat64 x\nfloat64 y\nfloat64 z\n\n================================================================================\nMSG: geometry_msgs/Quaternion\n# This represents an orientation in free space in quaternion form.\n\nfloat64 x 0\nfloat64 y 0\nfloat64 z 0\nfloat64 w 1\n\n================================================================================\nMSG: std_msgs/Header\n# Standard metadata for higher-level stamped data types.\n# This is generally used to communicate timestamped data\n# in a particular coordinate frame.\n\n# Two-integer timestamp that is expressed as seconds and nanoseconds.\nbuiltin_interfaces/Time stamp\n\n# Transform frame with which this data is associated.\nstring frame_id\n",
+ "schemaEncoding": "ros2msg",
+ "schemaName": "nav_msgs/msg/OccupancyGrid",
+ "type": "nav_msgs/msg/OccupancyGrid"
+}

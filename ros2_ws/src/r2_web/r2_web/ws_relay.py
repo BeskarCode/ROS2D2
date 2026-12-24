@@ -42,12 +42,19 @@ def _close_both(a, b):
             pass
 
 
-def relay(a, b, bufsize=65536):
-    """Copy b -> a in a thread and a -> b here; when either side closes or fails, both are shut."""
-    def pump(src, dst):
+def relay(a, b, bufsize=65536, client_filter=None):
+    """Copy b -> a in a thread and a -> b here; when either side closes or fails, both are shut.
+    With client_filter (ws_filter.PublishFilter), what the page (a) sends goes through it first and
+    a None from it closes both."""
+    def pump(src, dst, check=None):
         try:
             while (data := src.recv(bufsize)):
-                dst.sendall(data)
+                if check is not None:
+                    data = check.feed(data)
+                    if data is None:
+                        break
+                if data:
+                    dst.sendall(data)
         except OSError:
             pass
         finally:
@@ -55,5 +62,5 @@ def relay(a, b, bufsize=65536):
 
     t = threading.Thread(target=pump, args=(b, a), daemon=True)
     t.start()
-    pump(a, b)
+    pump(a, b, client_filter)
     t.join()
