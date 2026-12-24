@@ -65,3 +65,19 @@ slam_toolbox's RSS is ~42 MB, 47.7 °C. `get_throttled` was 0x50000 (under-volta
 occurred* since boot): the Pi 5's known power supply, not slam. The slam settings are now per profile:
 the Pi 4's fallback (max range 6, map update 20 s, mapping buffer 5) lives in its `hardware.py` row, and the
 shared `slam_*.yaml` are back to B1's values, which the Pi 5 uses.
+
+## The run recorder (run_recorder, 2026-12-24)
+
+Every automatic run recorded as an MCAP bag (r2_nav `run_recorder`, Setup → Runs). Measured with the
+recorder's topics (`config/recorder.yaml`) and a run of 60 s.
+
+| | Pi 5, simulator, Forward | Pi 4, bench (no lidar plugged; IMU, Pico, Mega), R2 parked |
+|---|---|---|
+| `ros2 bag record` as its own process: first message after the mode on | 0.63 s | 2.34 s (2.2 s of it is the `ros2` command starting) |
+| rosbag2_py inside run_recorder (in use): first message | 0.07 s | 0.22 s (by hand, same code) |
+| CPU while recording | 4.1 % of a core (the node, bag inside) | 5.0 % (`ros2 bag` process) |
+| CPU at rest (no mode) | — | 0.2 % (2.4 % with a 10 Hz timer and the default executor: fixed) |
+| Size | 3.1 MB/min | 2.8 MB/min (+ /scan with the lidar) |
+| summary.json ready | 2.0 s after the stop | — |
+
+5 GB holds about 27 hours of runs. Still to measure: the Pi 4 with the lidar plugged in, during a real run.
