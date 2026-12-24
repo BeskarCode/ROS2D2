@@ -50,7 +50,7 @@ std::string py_float(double v)
   if (digits.size() > 1) {
     out += "." + digits.substr(1);
   }
-  char ex[8];
+  char ex[16];                               // e-308 at most; room for any int (g++ 15 checks)
   std::snprintf(ex, sizeof(ex), "e%c%02d", exp < 0 ? '-' : '+', std::abs(exp));
   return (neg ? "-" : "") + out + ex;
 }
