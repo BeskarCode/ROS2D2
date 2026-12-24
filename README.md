@@ -5,18 +5,20 @@
 > [ROS News for the week of November 16th, 2026](https://discourse.openrobotics.org/t/ros-news-for-the-week-of-november-16th-2026/60053).
 > Thank you! The project's thread on ROS Discourse: <https://discourse.openrobotics.org/t/59920>.
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/ros2d2-logo-dark.png">
   <img src="media/ros2d2-logo.png" alt="ROS2D2: R2-D2 come to life" width="600">
 </picture>
+</p>
 
 **Autonomy for an R2-D2 that runs ShadowMD.** A Raspberry Pi with ROS 2 adds the senses (camera,
 lidar, distance sensors) and decides where to go; the droid's Arduino Mega keeps driving the
 motors, sounds and lights. **The controller always wins.**
 
-<img src="media/r2d2-nandomadrid.jpg" alt="NandoMadrid's R2-D2, the droid ROS2D2 is built for" width="420">
+<p align="center"><img src="media/r2d2-nandomadrid.jpg" alt="NandoMadrid's R2-D2, the droid ROS2D2 is built for" width="420"></p>
 
-![The web console: R2 navigating with the lidar and its sensors](media/console-navigation-modes.gif)
+<p align="center"><img src="media/console-navigation-modes.gif" alt="The web console: R2 navigating with the lidar and its sensors"></p>
 
 [Video](https://youtu.be/Smfn6zQICm0) · [Build thread on astromech.net](https://astromech.net/forums/showthread.php?47099) · [User manual](MANUAL.md) ([castellano](MANUAL_es.md)) · [Hardware](HARDWARE.md) · [The box](hardware/ros2_box_rack_v4) · [Printed parts on Thingiverse](https://www.thingiverse.com/Magodcito/collections/44491354/things)
 
@@ -50,7 +52,7 @@ motors, sounds and lights. **The controller always wins.**
 > while they are tuned. Not yet a recipe to follow on your own droid, but questions and ideas are
 > very welcome: open an issue or reply in the [build thread](https://astromech.net/forums/showthread.php?47099).
 
-![ROS2D2 joins your droid through a single USB cable](media/usb-link.png)
+<p align="center"><img src="media/usb-link.png" alt="ROS2D2 joins your droid through a single USB cable"></p>
 
 ## How it works
 
@@ -65,7 +67,7 @@ proof of concept split into ROS 2 nodes:
 How the whole thing fits together today, every node and the topics between them down to the
 Mega's serial port: [SOFTWARE.md](SOFTWARE.md).
 
-[![How the ROS2D2 software fits together](media/software.png)](SOFTWARE.md)
+<p align="center"><a href="SOFTWARE.md"><img src="media/software.png" alt="How the ROS2D2 software fits together"></a></p>
 
 ## The web console
 
@@ -77,16 +79,18 @@ Everything it does, page by page: the **[user manual](MANUAL.md)** ([en castella
 **Live**: the floor around R2 seen from above with the lidar's points, the free circle and each
 sensor's beam, R2 in 3D, what it is doing and why, the cameras and the warnings.
 
-![Live: what R2 sees in 2D, in 3D and both at once](media/console-navigation-modes.gif)
+<p align="center"><img src="media/console-navigation-modes.gif" alt="Live: what R2 sees in 2D, in 3D and both at once"></p>
 
 **Setup → Sensors**: where each sensor sits and what it covers. Drag a test object round R2 and the
 sensors that would see it light up; switch a sensor that gives false readings to *ignored* in one
 click; set the lidar (motor, scan mode, blind sectors) and read what it says about itself.
 
-![Setup, Sensors: each sensor picked shows its beam and its settings, with the coverage below](media/console-sensors-setup.gif)
+<p align="center"><img src="media/console-sensors-setup.gif" alt="Setup, Sensors: each sensor picked shows its beam and its settings, with the coverage below"></p>
 
 **Setup → Modes**: each automatic mode starts with its own controller combination. What each one does
 (*Go to a point* is for the simulator only: without wheel encoders its position drifts on the droid):
+
+<div align="center">
 
 | | |
 |---|---|
@@ -95,19 +99,21 @@ click; set the lidar (motor, scan mode, blind sectors) and read what it says abo
 | ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | ![Come here](ros2_ws/src/r2_web/www/img/modes/come.svg) |
 | ![Gestures](ros2_ws/src/r2_web/www/img/modes/gestures.svg) | |
 
+</div>
+
 **Setup → Runs**: every automatic run is recorded. Download its bag and open it in
 [Lichtblick](https://github.com/lichtblick-suite/lichtblick) (free, no account) to see the run on a
 timeline: R2 and the lidar in 3D, the speed and turn asked against what R2 really did, every distance
 sensor and why the navigator decided each thing. The layout, R2's 3D model and a guide to tune the
 navigation with it: [tools/lichtblick](https://github.com/BeskarCode/ROS2D2/tree/main/tools/lichtblick).
 
-[![A run in Lichtblick: R2 and the lidar in 3D, speed and turn asked against measured, the Pico sensors and the navigator's reason](media/lichtblick-run.gif)](https://github.com/BeskarCode/ROS2D2/tree/main/tools/lichtblick)
+<p align="center"><a href="https://github.com/BeskarCode/ROS2D2/tree/main/tools/lichtblick"><img src="media/lichtblick-run.gif" alt="A run in Lichtblick: R2 and the lidar in 3D, speed and turn asked against measured, the Pico sensors and the navigator&#x27;s reason"></a></p>
 
 ## Hardware
 
 What ROS2D2 adds to a ShadowMD droid, how it connects and the bill of materials: [HARDWARE.md](HARDWARE.md).
 
-[![How the ROS2D2 hardware connects](media/hardware.png)](HARDWARE.md)
+<p align="center"><a href="HARDWARE.md"><img src="media/hardware.png" alt="How the ROS2D2 hardware connects"></a></p>
 
 ### The box
 
@@ -120,14 +126,14 @@ and step-by-step assembly ([ES](hardware/ros2_box_rack_v4/MONTAJE.md) · [EN](ha
 [`hardware/ros2_box_rack_v4`](hardware/ros2_box_rack_v4). The previous version, v3, stays in
 [`hardware/ros2_box_rack_v3`](hardware/ros2_box_rack_v3).
 
-<a href="hardware/ros2_box_rack_v4"><img src="hardware/ros2_box_rack_v4/assembly/img/assembled_led.png" alt="The ROS2D2 rack box, LED face" width="480"></a>
+<p align="center"><a href="hardware/ros2_box_rack_v4"><img src="hardware/ros2_box_rack_v4/assembly/img/assembled_led.png" alt="The ROS2D2 rack box, LED face" width="480"></a></p>
 
 ### Sensor mounts
 
 Tilting mounts for the HC-SR04 and the VL53L0X, adjustable in 10° steps from −30° to +90°:
 [`hardware/sensor_mounts`](hardware/sensor_mounts).
 
-<a href="hardware/sensor_mounts"><img src="hardware/sensor_mounts/renders/mounted_hc.png" alt="HC-SR04 tilting mount" width="300"></a>
+<p align="center"><a href="hardware/sensor_mounts"><img src="hardware/sensor_mounts/renders/mounted_hc.png" alt="HC-SR04 tilting mount" width="300"></a></p>
 
 ### Where to put the sensors
 
@@ -137,9 +143,11 @@ high it goes and a symmetric layout for R2 with all 9 sensors:
 [Sensor placement guide](hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md)
 ([en español](hardware/sensor_mounts/GUIA_COLOCACION_SENSORES.md)).
 
-<a href="hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md"><img src="hardware/sensor_mounts/img/guide_proposal_r2.svg" alt="The sensor placement proposal on R2, seen from above" width="480"></a>
+<p align="center"><a href="hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md"><img src="hardware/sensor_mounts/img/guide_proposal_r2.svg" alt="The sensor placement proposal on R2, seen from above" width="480"></a></p>
 
 ## Packages ([`ros2_ws/src`](ros2_ws/src))
+
+<div align="center">
 
 | Package | Node | What it does |
 |---|---|---|
@@ -156,6 +164,8 @@ high it goes and a symmetric layout for R2 with all 9 sensors:
 | [`r2_sim`](ros2_ws/src/r2_sim) | `sim_world`, `fake_mega` | Simulator: rooms, a pretend R2 and a pretend Mega, to try the modes and the console without a droid (`sim:=true`) |
 | [`r2_web`](ros2_ws/src/r2_web) | `web_console` | Web console on port 8080: cameras, faces, 3D dome, camera and sensor setup |
 | [`r2_bringup`](ros2_ws/src/r2_bringup) | | Launch files: `ros2 launch r2_bringup dome_tracker.launch.py` |
+
+</div>
 
 ## Raspberry Pi setup
 
