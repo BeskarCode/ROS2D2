@@ -17,7 +17,7 @@ def make_run(root, rid, summary=True, recording=False, keep=False, mcap=b"MCAP" 
         mode = rid.split("_", 1)[1]
         (d / "summary.json").write_text(json.dumps({"header": {
             "mode": mode, "start": 1798100000.0, "duration_s": 12.4, "end_reason": "stick",
-            "distance_m": 1.5, "sim": True}, "series": {"t": [0.0]}, "events": []}))
+            "distance_m": 1.5, "sim": True, "last_why": "something ahead at 0.48 m"}, "series": {"t": [0.0]}, "events": []}))
     if recording:
         (d / "recording").write_text("")
     if keep:
@@ -39,6 +39,7 @@ def test_list_is_newest_first_with_summary_fields(api):
     r = out["runs"][0]
     assert r["mode"] == "patrol" and r["duration_s"] == 12.4 and r["end_reason"] == "stick"
     assert r["distance_m"] == 1.5 and r["sim"] is True and r["keep"] is True and r["ready"] is True
+    assert r["last_why"] == "something ahead at 0.48 m"
     total = sum(f.stat().st_size for f in (api[1] / NEW).rglob("*") if f.is_file())
     assert r["bytes"] == total and total > 40 and r["start"] == 1798100000.0   # the whole folder
 

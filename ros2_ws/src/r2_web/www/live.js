@@ -23,7 +23,7 @@ import { INFO_THROTTLE_MS, fpsText, tileOffline, tileTopic } from './camtile.js'
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
 import { GESTURES, gestureView } from './gestureview.js';
 import { MODE_LABELS } from './modesform.js';
-import { onSaveKey } from './savekey.js';
+import { onSaveKey, toast } from './savekey.js';
 
 /** What this page publishes on its own (the header adds STOP and /pico/telemetry_request): nothing. */
 export const LIVE_PUBLISHES = [];
@@ -270,7 +270,9 @@ const mlog = createMegaLog($('megalog'), { pause: $('megapause'), clear: $('mega
 // ---------- the topics: the navigator's (navdata.js) and this page's own ----------
 start();
 bus.subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => { trackOn = m.data; refreshStreams(); showDome(); });
-bus.subscribe('/r2/mode', 'std_msgs/msg/String', (m) => { mode = m.data || ''; $('modename').textContent = mode ? MODE_LABELS[mode] || mode : 'no mode'; refreshStreams(); });
+bus.subscribe('/r2/mode', 'std_msgs/msg/String', (m) => {
+  if (mode && !m.data) toast('Run saved — Setup → Runs', 'ok', 4000);   // run_recorder kept it (~/r2_runs/)
+  mode = m.data || ''; $('modename').textContent = mode ? MODE_LABELS[mode] || mode : 'no mode'; refreshStreams(); });
 bus.subscribe('/gestures/state', 'std_msgs/msg/String', (m) => {
   try { gest = JSON.parse(m.data); gestAt = Date.now(); } catch { return; /* not ours */ }
   if (tally.see(gest.gesture || null, gestAt)) { pop(gest.gesture); showTally(gestAt); }

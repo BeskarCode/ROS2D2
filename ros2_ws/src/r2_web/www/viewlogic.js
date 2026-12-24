@@ -3,7 +3,7 @@
 // (setup.html#<tab>[/<section>]). The old addresses lead to their new place (nav.html redirects).
 
 /** Setup's tabs, most used first. */
-export const SETUP_TABS = ['sensors', 'cameras', 'motion', 'modes', 'system', 'advanced'];
+export const SETUP_TABS = ['sensors', 'cameras', 'motion', 'modes', 'system', 'runs', 'advanced'];
 
 // old tab names -> where they live now
 const OLD = { imu: ['sensors', 'imu'], file: ['advanced', 'file'], form: ['cameras', null], sim: ['advanced', 'sim'] };

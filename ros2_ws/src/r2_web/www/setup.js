@@ -10,6 +10,7 @@ import { stareView } from './comepreview.js';
 import { gestureView } from './gestureview.js';
 import { createSensorsTab } from './sensors.js';
 import { createSystemTab } from './system.js';
+import { createRunsTab } from './runs.js';
 import { createImuTab } from './imu.js';
 import { createModesTab } from './modes.js';
 import { createMotionTab } from './tab_motion.js';
@@ -277,6 +278,7 @@ function toYaml() {
 let section = 'cameras';
 const sensorsTab = createSensorsTab({ status, onDirty: (on) => (on ? unsaved.mark('sensors') : unsaved.clear('sensors')) });
 const systemTab = createSystemTab();
+const runsTab = createRunsTab();
 const imuTab = createImuTab();
 const modesTab = createModesTab({ status, onDirty: (on) => (on ? unsaved.mark('modes') : unsaved.clear('modes')) });
 const motionTab = createMotionTab({ unsaved });
@@ -373,9 +375,9 @@ function restartFailed() {
 // the text of whichever of Cameras, Sensors and Modes was open last; and the Simulator). Each name below
 // is one panel; a tab with two holds two of them (viewlogic.js: setup.html#sensors/imu ...).
 let current = 'cameras';   // the panel on screen (Ctrl+S saves it)
-const TAB_IDS = [['tab-sensors', 'sensors'], ['tab-form', 'cameras'], ['tab-motion', 'motion'], ['tab-modes', 'modes'], ['tab-system', 'system'], ['tab-advanced', 'file']];
-const TAB_OF = { sensors: 'tab-sensors', imu: 'tab-sensors', cameras: 'tab-form', dome: 'tab-form', motion: 'tab-motion', modes: 'tab-modes', system: 'tab-system', file: 'tab-advanced', sim: 'tab-advanced' };
-const HASH_OF = { sensors: 'sensors', imu: 'sensors/imu', cameras: 'cameras', dome: 'cameras/dome', motion: 'motion', modes: 'modes', system: 'system', file: 'advanced/file', sim: 'advanced/sim' };
+const TAB_IDS = [['tab-sensors', 'sensors'], ['tab-form', 'cameras'], ['tab-motion', 'motion'], ['tab-modes', 'modes'], ['tab-system', 'system'], ['tab-runs', 'runs'], ['tab-advanced', 'file']];
+const TAB_OF = { sensors: 'tab-sensors', imu: 'tab-sensors', cameras: 'tab-form', dome: 'tab-form', motion: 'tab-motion', modes: 'tab-modes', system: 'tab-system', runs: 'tab-runs', file: 'tab-advanced', sim: 'tab-advanced' };
+const HASH_OF = { sensors: 'sensors', imu: 'sensors/imu', cameras: 'cameras', dome: 'cameras/dome', motion: 'motion', modes: 'modes', system: 'system', runs: 'runs', file: 'advanced/file', sim: 'advanced/sim' };
 const PANEL_OF = { cameras: 'form' };
 let dome = null;           // domecard.js, loaded the first time the Dome is opened
 function showTab(name, sub = null) {
@@ -399,6 +401,7 @@ function showTab(name, sub = null) {
   if (name === 'modes') modesTab.show(); else modesTab.hide();
   if (name === 'system') { systemTab.show(); megaFollow(true); } else { systemTab.hide(); megaFollow(false); }
   if (name === 'imu') imuTab.show(); else imuTab.hide();
+  if (name === 'runs') runsTab.show(); else runsTab.hide();
   if (name === 'motion') motionTab.show(sub); else motionTab.hide();
   if (name === 'sim') simTab.show(); else simTab.hide();
   if (name === 'dome') {
@@ -428,6 +431,7 @@ $('save').addEventListener('click', async () => {
 onSaveKey(async () => {
   if (current === 'motion') return motionTab.save();
   if (current === 'dome' || current === 'sim') return { ok: null, text: 'Nothing to save here: these apply at once' };
+  if (current === 'runs') return { ok: null, text: 'Nothing to save here: runs are recorded by themselves' };
   if (current === 'system') return { ok: null, text: 'Nothing to save here: the board settings save as you change them' };
   if (current === 'imu') return { ok: null, text: 'Nothing to save here: the IMU settings save as you change them' };
   if ($('save').disabled) return { ok: false, text: 'Cannot save now (an automatic mode or a restart is running)' };

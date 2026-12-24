@@ -69,7 +69,7 @@ abren debajo de ella, así que el STOP sigue a la vista y se puede pulsar con cu
 - [Mando a distancia](#mando-a-distancia): [Mandos](#mandos) · [Atajos](#atajos)
 - [Móvil](#móvil)
 - [Setup](#setup): [Sensors](#setup--sensors) · [IMU](#setup--sensors--imu) · [Cameras and dome](#setup--cameras-and-dome) ·
-  [Motion](#setup--motion) · [Modes and controllers](#setup--modes-and-controllers) · [System](#setup--system) ·
+  [Motion](#setup--motion) · [Modes and controllers](#setup--modes-and-controllers) · [System](#setup--system) · [Runs](#setup--runs) ·
   [Advanced](#setup--advanced)
 
 ---
@@ -402,10 +402,10 @@ Es una comodidad, no un candado: lo que mantiene a R2 despacio es el límite de 
 
 ## Setup
 
-Setup tiene seis pestañas, lo más usado primero: **Sensors** (con la IMU), **Cameras and dome**,
-**Motion**, **Modes and controllers**, **System** y **Advanced** (el fichero de ajustes y el
+Setup tiene siete pestañas, lo más usado primero: **Sensors** (con la IMU), **Cameras and dome**,
+**Motion**, **Modes and controllers**, **System**, **Runs** y **Advanced** (el fichero de ajustes y el
 simulador). Cada una tiene su dirección (`setup.html#sensors`, `#sensors/imu`, `#cameras`,
-`#cameras/dome`, `#motion`, `#modes`, `#system`, `#advanced/file`, `#advanced/sim`); las antiguas
+`#cameras/dome`, `#motion`, `#modes`, `#system`, `#runs`, `#advanced/file`, `#advanced/sim`); las antiguas
 (`#imu`, `#file`) siguen valiendo. Una pestaña con dos partes tiene un interruptor arriba (*Sensors ·
 IMU*, *Cameras · Dome*, *File · Simulator*). Motion usa el esquema común de fichas: una lista a la
 izquierda; una ficha por grupo con lo básico a la vista, el resto en **Advanced (n)** y un **?** con su
@@ -781,6 +781,33 @@ al pasar el ratón se ven el rango visto y los límites. **every** elige cada cu
 Entre los anillos de la Pico está la **memoria** que usa (con su firmware del 2026-12-19 en adelante;
 con uno anterior sale –, nunca un error). Debajo de los bloques, el **Mega log**: todo lo que se manda
 al Mega (→) y sus respuestas (←), con *Pause* y *Clear*; solo se sigue mientras System está abierto.
+
+### Setup → Runs
+
+Cada modo automático se graba solo, desde que empieza hasta que para: no hay nada que activar.
+**Runs** (`setup.html#runs`) los lista, el más nuevo arriba: cuándo, qué modo, cuánto duró, cuánto
+anduvo, cuánto ocupa y **por qué terminó** (cogiste el mando, se apagó con el botón, se desconectó el
+Mega, empezó otro modo, o el motivo de la propia navegación). *sim* marca una ejecución en el
+simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved — Setup → Runs**.
+
+Elige una para abrirla. Cuatro gráficas comparten el mismo eje de tiempo: **Speed** (lo que pidió la
+navegación, azul, y lo que midió el lidar, naranja), **Turn** (lo pedido y lo que midió la IMU),
+**Motor units** (avance y giro que se mandan a los pies) y **Distance ahead** (el punto más cercano del
+lidar en ±30° y el sensor de distancia más cercano). Un hueco en una línea es un momento sin medida
+(por ejemplo, sin la odometría del lidar), no un cero. Al pasar el ratón por encima, una línea cruza
+las cuatro en el mismo instante, un recuadro da todos los valores de ese momento (cada sensor por su
+nombre) y se iluminan los eventos cercanos en **What happened**, debajo: los estados de la navegación y
+sus motivos, sus paradas, los avisos de los lazos, lo que se mandó al Mega y sus líneas AUTO y ERR, y
+el final. Un clic en un evento pone la línea en él.
+
+- **Download bag** descarga la grabación entera (`.mcap`): se reproduce en un PC con
+  `tools/replay_run.py`, o se abre en Foxglove.
+- **Keep** salva una ejecución de la limpieza automática; **Unkeep** la devuelve.
+- **Delete** la borra de la Pi (pregunta antes; no se puede deshacer). La que se está grabando no se
+  puede borrar.
+
+La Pi guarda las 50 ejecuciones más nuevas y como mucho 5 GB (las guardadas con Keep no cuentan y
+nunca se borran); las más viejas se van solas. Con menos de 2 GB libres en la tarjeta no se graba.
 
 ### Setup → Advanced
 

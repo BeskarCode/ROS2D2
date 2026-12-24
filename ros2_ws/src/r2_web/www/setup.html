@@ -571,6 +571,7 @@
     <button id="tab-motion" role="tab" aria-controls="motion" aria-selected="false" title="Motion: how R2 drives, avoids things and patrols, and the map and the patrol route"><i class="fa-solid fa-route"></i>Motion</button>
     <button id="tab-modes" role="tab" aria-controls="modes" aria-selected="false" title="Modes and controllers: the mode PS + L2 starts, the controller buttons that start each automatic mode and its settings"><i class="fa-solid fa-gamepad"></i>Modes and controllers</button>
     <button id="tab-system" role="tab" aria-controls="system" aria-selected="false" title="System: the Pi and the Pico board, their versions, telemetry, board settings and firmware, and the Mega's log"><i class="fa-solid fa-gauge-high"></i>System</button>
+    <button id="tab-runs" role="tab" aria-controls="runs" aria-selected="false" title="Runs: every automatic run R2 made, why it stopped, its speed, turn and distances, and its recording to replay on a PC"><i class="fa-solid fa-clock-rotate-left"></i>Runs</button>
     <button id="tab-advanced" role="tab" aria-controls="file" aria-selected="false" title="Advanced: the settings file as text, and the simulator"><i class="fa-solid fa-ellipsis"></i>Advanced</button>
   </div>
 
@@ -789,6 +790,8 @@
       </div>
     </div>
   </section>
+
+  <section id="runs" role="tabpanel" aria-labelledby="tab-runs" hidden></section>
 
   <section id="system" role="tabpanel" aria-labelledby="tab-system" hidden>
     <div class="syscols">

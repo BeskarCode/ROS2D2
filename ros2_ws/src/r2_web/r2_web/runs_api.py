@@ -3,7 +3,7 @@
 ~/r2_runs/<id>/ with bag/*.mcap, summary.json once it is made, "keep" when the user keeps it and
 "recording" while it is being recorded.
 
-  GET  /api/runs              {"runs": [{"id", "mode", "start", "duration_s", "end_reason",
+  GET  /api/runs              {"runs": [{"id", "mode", "start", "duration_s", "end_reason", "last_why",
                                "distance_m", "sim", "keep", "bytes", "ready"}]}, newest first
   GET  /api/runs/<id>         its summary.json
   GET  /api/runs/<id>/bag     its .mcap, to replay it on a PC (tools/replay_run.py)
@@ -72,7 +72,7 @@ class RunsApi:
             runs.append({"id": rid, "mode": head.get("mode") or rid.split("_", 1)[1],
                          "start": head.get("start"), "duration_s": head.get("duration_s"),
                          "end_reason": head.get("end_reason"), "distance_m": head.get("distance_m"),
-                         "sim": head.get("sim"), "keep": os.path.exists(os.path.join(path, "keep")),
+                         "last_why": head.get("last_why", ""), "sim": head.get("sim"), "keep": os.path.exists(os.path.join(path, "keep")),
                          "bytes": self._bytes(path), "ready": ready})
         return 200, {"runs": runs}
 

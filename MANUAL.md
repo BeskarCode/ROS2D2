@@ -64,7 +64,7 @@ Remote) opens below it, so the STOP stays on screen and usable while any window 
 - [Remote control](#remote-control): [Controllers](#controllers) · [Shortcuts](#shortcuts)
 - [Phone](#phone)
 - [Setup](#setup): [Sensors](#setup--sensors) · [IMU](#setup--sensors--imu) · [Cameras and dome](#setup--cameras-and-dome) ·
-  [Motion](#setup--motion) · [Modes and controllers](#setup--modes-and-controllers) · [System](#setup--system) ·
+  [Motion](#setup--motion) · [Modes and controllers](#setup--modes-and-controllers) · [System](#setup--system) · [Runs](#setup--runs) ·
   [Advanced](#setup--advanced)
 
 ---
@@ -386,10 +386,10 @@ is a convenience, not a lock: the speed limit is what keeps R2 slow.
 
 ## Setup
 
-Setup has six tabs, most used first: **Sensors** (with the IMU), **Cameras and dome**, **Motion**,
-**Modes and controllers**, **System** and **Advanced** (the settings file and the simulator). Each has
+Setup has seven tabs, most used first: **Sensors** (with the IMU), **Cameras and dome**, **Motion**,
+**Modes and controllers**, **System**, **Runs** and **Advanced** (the settings file and the simulator). Each has
 its own address (`setup.html#sensors`, `#sensors/imu`, `#cameras`, `#cameras/dome`, `#motion`,
-`#modes`, `#system`, `#advanced/file`, `#advanced/sim`); the old ones (`#imu`, `#file`) still work. A
+`#modes`, `#system`, `#runs`, `#advanced/file`, `#advanced/sim`); the old ones (`#imu`, `#file`) still work. A
 tab with two parts has a switch at its top (*Sensors · IMU*, *Cameras · Dome*, *File · Simulator*).
 Motion uses the common card layout: a list on the left; one card per group with the basics shown, the
 rest under **Advanced (n)** and a **?** for its help; and the same action bar at the foot:
@@ -744,6 +744,32 @@ it is read (1 to 30 s; the Pico is still asked every 2 s so it keeps sending).
 The Pico's rings include the **memory** it uses (its firmware from 2026-12-19 on; an older one shows
 –, never an error). Under the blocks, the **Mega log**: everything sent to the Mega (→) and its
 answers (←), with *Pause* and *Clear*; it is followed only while System is open.
+
+### Setup → Runs
+
+Every automatic mode is recorded from the moment it starts until it stops, by itself: there is
+nothing to switch on. **Runs** (`setup.html#runs`) lists them, newest first: when, which mode, how
+long, how far, how big, and **why it ended** (you took the stick, switched off with the button, the
+Mega was disconnected, another mode started, or the navigation's own reason). *sim* marks a run in
+the simulator and *kept* one you keep. When a mode ends, Live says **Run saved — Setup → Runs**.
+
+Pick a run to open it. Four graphs share one time axis: **Speed** (what the navigation asked, blue,
+and what the lidar measured, orange), **Turn** (asked and what the IMU measured), **Motor units**
+(drive and turn sent to the feet) and **Distance ahead** (the lidar's nearest point within ±30° and
+the nearest distance sensor). A gap in a line is a moment with no measure (for example the lidar's
+odometry missing), not a zero. Move the mouse over them: one line crosses all four at the same instant,
+a box gives every value there (each sensor by name), and the events near it light up in **What
+happened** below: the navigation's states and reasons, its stops, the loops' warnings, what went to
+the Mega and its AUTO and ERR lines, and the end. Click an event to put the line on it.
+
+- **Download bag** saves the whole recording (`.mcap`): replay it on a PC with
+  `tools/replay_run.py`, or open it in Foxglove.
+- **Keep** saves a run from the clean-up; **Unkeep** gives it back.
+- **Delete** removes it from the Pi (it asks first; it cannot be undone). The run being recorded
+  cannot be deleted.
+
+The Pi keeps the newest 50 runs and at most 5 GB of them (kept runs do not count and are never
+removed); older ones go by themselves. With less than 2 GB free on the card nothing is recorded.
 
 ### Setup → Advanced
 

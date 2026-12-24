@@ -330,3 +330,44 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 /* small helpers */
 .grab { cursor: grab; }
 .r2remote .r2r-help.tight { margin: 4px 0 0; }
+
+/* Setup -> Runs (runs.js): the recorded runs on the left, the one open on the right */
+.runcols { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 12px; align-items: start; }
+@media (max-width: 800px) { .runcols { grid-template-columns: 1fr; } }
+.runlist { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 160px); overflow: auto; }
+.runrow { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; text-align: left; background: var(--panel); }
+.runrow.sel { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
+.runrow .runwhen { font-weight: 700; }
+.runrow .runmode { color: var(--text); text-transform: capitalize; }
+.runrow .runmeta, .runrow .runend { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-s); }
+.runrow .pill { justify-self: start; }
+.rundetail .muted, .runlist .muted { color: var(--muted); }
+.rundetail .bad, .runlist .bad { color: var(--red); }
+.rundetail .warn { color: var(--amber); }
+.runhead h3 { margin: 0 0 4px; text-transform: capitalize; }
+.runhead p { margin: 2px 0; }
+.runbtns { display: flex; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }
+.runbtns a.btn { display: inline-flex; align-items: center; background: var(--line); color: var(--text); border: 1px solid var(--line2);
+  border-radius: 6px; padding: 6px 12px; text-decoration: none; }
+.runbtns a.btn i { margin-right: 6px; }
+.rungraphs { position: relative; display: flex; flex-direction: column; gap: 6px; cursor: crosshair; }
+.runpanel { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.runpanel figcaption { display: flex; gap: 12px; align-items: center; font-size: var(--fs-s); flex-wrap: wrap; }
+.runpanel figcaption .muted { margin-left: auto; }
+.runkey { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.runkey .runswatch { display: inline-block; width: 14px; height: 2px; border-radius: 1px; margin: 0; }
+.rungraph { display: block; width: 100%; height: 90px; }
+.runline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.runzero { stroke: var(--line2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.runcursor { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.runtip { position: absolute; top: 4px; left: var(--x, 0); transform: translateX(12px); z-index: var(--z-tip);
+  background: var(--bg); border: 1px solid var(--line2); border-radius: 6px; padding: 6px 8px; font-size: var(--fs-s);
+  pointer-events: none; white-space: nowrap; }
+.runtip.flip { transform: translateX(calc(-100% - 12px)); }
+.runtip .muted { color: var(--muted); white-space: normal; max-width: 320px; }
+.runevents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
+.runevents li { display: grid; grid-template-columns: 18px 56px 1fr; gap: 6px; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+.runevents li .runt { color: var(--muted); font-variant-numeric: tabular-nums; }
+.runevents li[data-kind="stop"] i { color: var(--amber); }
+.runevents li[data-kind="end"] i { color: var(--red); }
+.runevents li.near { background: var(--line); }

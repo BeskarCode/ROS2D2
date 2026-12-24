@@ -19,4 +19,9 @@ export const CONFIRM = {
     title: 'Restart ROS2D2 to change the map?', icon: 'fa-map', ok: 'Restart',
     lines: ['ROS2D2 restarts to switch mapping or localization; the page reconnects by itself.'],
   },
+  deleteRun: {
+    title: 'Delete this run?', icon: 'fa-trash', ok: 'Delete',
+    lines: ['Its recording and its summary are removed from the Pi.'],
+    warn: 'This cannot be undone: download the bag first to keep a copy.',
+  },
 };

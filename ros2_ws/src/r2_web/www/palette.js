@@ -37,3 +37,7 @@ export const THEME_COLOUR = UI.bg;
 
 /** '#rrggbb' -> 0xrrggbb, for three.js. */
 export const hexNumber = (c) => parseInt(String(c).replace('#', ''), 16);
+
+/** Setup -> Runs graphs: what the navigation asked (blue) and what R2 did (orange). Checked with the
+    dataviz validator on --bg (#0d1117), dark mode: CVD dE 27.5, normal 33.3, both >= 3:1. */
+export const RUN_SERIES = { asked: '#338ced', measured: '#e76624' };

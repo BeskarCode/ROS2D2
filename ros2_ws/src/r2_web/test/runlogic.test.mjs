@@ -1,0 +1,116 @@
+// ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runRow, endText, scale, polyline, indexAt, eventsNear, SERIES_COLOURS } from '../www/runlogic.js';
+
+const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
+  duration_s: 125, end_reason: 'stick', distance_m: 1.234, sim: true, keep: true, bytes: 3_500_000, ready: true };
+
+test('runRow formats a 2 min 5 s forward run', () => {
+  const r = runRow(RUN);
+  assert.equal(r.mode, 'forward');
+  assert.equal(r.duration, '2:05');
+  assert.equal(r.distance, '123 cm');
+  assert.equal(r.ended, 'you took the stick');
+  assert.equal(r.size, '3.5 MB');
+  assert.deepEqual(r.badges, ['sim', 'kept']);
+  assert.match(r.when, /^24 Dec \d\d:30$/);
+});
+
+test('runRow of a run still being recorded', () => {
+  const r = runRow({ id: '20261224-110000_goto', mode: 'goto', ready: false, bytes: 0, keep: false });
+  assert.equal(r.duration, '—');
+  assert.equal(r.ended, 'recording…');
+  assert.deepEqual(r.badges, []);
+  assert.match(r.when, /^24 Dec 11:00$/);       // from the id when the summary is not there yet
+});
+
+test('endText explains each reason', () => {
+  assert.equal(endText('stick'), 'you took the stick');
+  assert.equal(endText('button'), 'switched off with the button');
+  assert.equal(endText('disconnected'), 'the Mega was disconnected');
+  assert.equal(endText('switched'), 'another mode started');
+  assert.equal(endText('pi', 'something ahead at 0.48 m'), 'something ahead at 0.48 m');
+  assert.equal(endText('pi'), 'the navigation stopped it');
+  assert.equal(endText('unknown'), 'not known');
+  assert.equal(endText('weird'), 'weird');
+});
+
+test('scale ignores nulls', () => {
+  const sc = scale([null, 0.1, 0.3, null], 100);
+  assert.equal(sc.min, 0);                     // the axis starts at 0 when every value is positive
+  assert.equal(sc.max, 0.3);
+  assert.equal(sc.y(0.3), 0);
+  assert.equal(sc.y(0), 100);
+  const neg = scale([-0.5, 0.5], 100);
+  assert.equal(neg.min, -0.5);
+  assert.equal(neg.y(0), 50);
+  const none = scale([null, null], 100);       // nothing: a flat 0..1 axis, no NaN
+  assert.equal(none.min, 0);
+  assert.equal(none.max, 1);
+});
+
+test('polyline splits at a null', () => {
+  const sc = scale([0, 1], 10);
+  const lines = polyline([0, 1, 2, 3, 4], [0, 1, null, 1, 0], 40, 10, sc);
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0], '0,10 10,0');
+  assert.equal(lines[1], '30,0 40,10');
+  assert.deepEqual(polyline([0, 1], [null, null], 10, 10, sc), []);
+});
+
+test('polyline of a single point keeps it visible', () => {
+  const sc = scale([1], 10);
+  assert.deepEqual(polyline([0], [1], 10, 10, sc), ['0,0 0,0']);
+});
+
+test('indexAt finds the nearest sample', () => {
+  const ts = [0, 0.2, 0.4, 0.6];
+  assert.equal(indexAt(ts, 0.29), 1);
+  assert.equal(indexAt(ts, 0.31), 2);
+  assert.equal(indexAt(ts, -5), 0);
+  assert.equal(indexAt(ts, 99), 3);
+  assert.equal(indexAt([], 1), -1);
+});
+
+test('eventsNear returns the events within a second', () => {
+  const ev = [{ t: 0.1, kind: 'nav' }, { t: 2.0, kind: 'stop' }, { t: 2.9, kind: 'tx' }, { t: 5, kind: 'end' }];
+  assert.deepEqual(eventsNear(ev, 2.5).map((e) => e.t), [2.0, 2.9]);
+  assert.deepEqual(eventsNear(ev, 2.5, 0.2), []);
+});
+
+test('series colours are distinct and come from the palette module', () => {
+  const all = Object.values(SERIES_COLOURS);
+  assert.equal(new Set(all).size, all.length);
+});
+
+import { readFileSync } from 'node:fs';
+const src = (f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8');
+
+test('Setup has a Runs tab after System', () => {
+  const html = src('setup.html');
+  assert.match(html, /id="tab-system"[\s\S]*?<\/button>\s*<button id="tab-runs" role="tab" aria-controls="runs"[^>]*><i class="fa-solid fa-clock-rotate-left"><\/i>Runs/);
+  assert.match(html, /<section id="runs" role="tabpanel" aria-labelledby="tab-runs" hidden>/);
+  const js = src('setup.js');
+  assert.match(js, /import \{ createRunsTab \} from '\.\/runs\.js'/);
+  assert.match(js, /\['tab-runs', 'runs'\]/);
+  assert.match(js, /if \(name === 'runs'\) runsTab\.show\(\); else runsTab\.hide\(\);/);
+});
+
+test('the Runs tab uses the runs API and its buttons', () => {
+  const js = src('runs.js');
+  for (const s of ["'api/runs'", '/keep', '/delete', '/bag', 'Download bag', 'Keep', 'Unkeep', 'Delete']) assert.ok(js.includes(s), s);
+});
+
+test('Live says where a finished run went', () => {
+  assert.match(src('live.js'), /Run saved — Setup → Runs/);
+});
+
+test('the Runs tab reads api.js answers as { ok, data, error } (they never throw)', () => {
+  const js = src('runs.js');
+  assert.doesNotMatch(js, /\(await getJson\([^)]*\)\)\.runs/);
+  assert.doesNotMatch(js, /sum = await getJson/);
+  assert.match(js, /const res = await getJson\('api\/runs'\)/);
+  assert.match(js, /if \(!res\.ok\)/);
+  assert.doesNotMatch(js, /catch \(e\) \{ toast\(e\.message/);
+});

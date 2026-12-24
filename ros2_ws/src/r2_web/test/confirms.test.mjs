@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONFIRM } from '../www/confirms.js';
 
-test('the four confirmations', () => {
-  assert.deepEqual(Object.keys(CONFIRM), ['restart', 'navDefaults', 'resetRoom', 'slam']);
+test('the five confirmations', () => {
+  assert.deepEqual(Object.keys(CONFIRM), ['restart', 'navDefaults', 'resetRoom', 'slam', 'deleteRun']);
+  assert.equal(CONFIRM.deleteRun.ok, 'Delete'); assert.match(CONFIRM.deleteRun.warn, /cannot be undone/);
   assert.equal(CONFIRM.restart.title, 'Save and restart ROS2D2?'); assert.equal(CONFIRM.restart.ok, 'Save and restart');
   assert.match(CONFIRM.restart.warn, /automatic mode/);
   assert.equal(CONFIRM.navDefaults.ok, 'Use the defaults'); assert.equal(CONFIRM.resetRoom.ok, 'Reset');
@@ -18,6 +19,7 @@ test('the pages ask before acting', () => {
   assert.match(src('tab_motion.js'), /confirmDialog\(CONFIRM\.navDefaults\)/);
   assert.match(src('tab_sim.js'), /confirmDialog\(CONFIRM\.resetRoom\)/);
   assert.match(src('tab_motion.js'), /confirmDialog\(CONFIRM\.slam\)/);
+  assert.match(src('runs.js'), /confirmDialog\(CONFIRM\.deleteRun\)/);
   assert.match(src('setup.js'), /Saved, but not restarted: /);
 });
 

@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SETUP_TABS, legacyRedirect, setupRoute } from '../www/viewlogic.js';
 
-test('Setup has its six tabs, in this order', () => {
-  assert.deepEqual(SETUP_TABS, ['sensors', 'cameras', 'motion', 'modes', 'system', 'advanced']);
+test('Setup has its seven tabs, in this order', () => {
+  assert.deepEqual(SETUP_TABS, ['sensors', 'cameras', 'motion', 'modes', 'system', 'runs', 'advanced']);
 });
 
 test('every old address leads to its new place (spec section 8)', () => {
@@ -26,6 +26,7 @@ test('Setup reads its tab and section from the address, old names included', () 
   assert.deepEqual(setupRoute('#motion'), { tab: 'motion', section: null });
   assert.deepEqual(setupRoute('#modes'), { tab: 'modes', section: null });
   assert.deepEqual(setupRoute('#system'), { tab: 'system', section: null });
+  assert.deepEqual(setupRoute('#runs'), { tab: 'runs', section: null });
   assert.deepEqual(setupRoute('#file'), { tab: 'advanced', section: 'file' });
   assert.deepEqual(setupRoute('#advanced/sim'), { tab: 'advanced', section: 'sim' });
   assert.deepEqual(setupRoute('#nonsense'), { tab: 'cameras', section: null });
