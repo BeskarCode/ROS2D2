@@ -128,3 +128,32 @@ def test_rolling_keeps_the_exact_hit_with_its_cell():
     assert len(m.points(0.1, pose)) == 1
     m.free(pose, [(1, 0.0, 0.0, 0.0, math.radians(12.5), 1.2)])
     assert len(m.points(0.2, pose)) == 0
+
+
+# ---------- a step down is remembered too ----------
+import os  # noqa: E402
+
+from r2_nav.nav_core import Navigator, parse_nav  # noqa: E402
+from r2_sensors.config import load_sensors  # noqa: E402
+
+SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml"))
+
+def test_a_step_down_is_remembered_after_turning_away():
+    # 2026-12-24, simulated: it stopped at the edge, turned to look for a way out, forgot the edge and
+    # went back to it from the side, closer each time, until a foot was over it
+    nav = Navigator(parse_nav(""), SENSORS)
+    nav.start_forward(0.0)
+    s = SENSORS["tof_floor"]
+    flat = s["z"] / math.sin(math.radians(s["pitch_deg"]))
+    edge = s["x"] + s["z"] / math.tan(math.radians(s["pitch_deg"]))      # where its beam should meet the floor
+    clear = {n: None for n in SENSORS if n != "lidar"}
+    nav.step(0.0, (0.0, 0.0, 0.0), [], {**clear, "tof_floor": None}, True)
+    assert not len(nav.drops.points(0.0, (0.0, 0.0, 0.0)))                # no reading yet: not a drop
+    nav.step(0.1, (0.0, 0.0, 0.0), [], {**clear, "tof_floor": flat}, True)
+    nav.step(0.2, (0.0, 0.0, 0.0), [], {**clear, "tof_floor": None}, True)
+    kept = nav.drops.points(0.3, (0.0, 0.0, math.pi / 2))                 # turned left: the edge is on its right
+    assert len(kept) and min(math.hypot(x, y + edge) for x, y in kept) < 0.08
+    assert len(nav.drops.points(25.0, (0.0, 0.0, 0.0))) and not len(nav.drops.points(31.0, (0.0, 0.0, 0.0)))
+    nav.step(25.0, (0.0, 0.0, 0.0), [], {**clear, "tof_floor": None}, True)
+    nav.on_mode_change()                                                 # a fresh start
+    assert not len(nav.drops.points(25.1, (0.0, 0.0, 0.0)))

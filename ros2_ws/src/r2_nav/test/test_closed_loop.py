@@ -252,3 +252,19 @@ def test_forward_commands_only_notices_an_invisible_push():
             pushes.append(run_); run_ = 0
     pushes += [run_] if run_ else []
     assert len(pushes) <= 2 and max(pushes) < 35, pushes
+
+
+# m: one floor sensor looks at one spot ahead of the centre, so along an edge R2 can come closer than its
+# 0.30 m footprint; without the drop memory its centre got to 0.03 m from the edge (2026-12-24)
+EDGE_ROOM = 0.20
+
+
+@pytest.mark.parametrize("heading", [0, 20, 45])
+@pytest.mark.parametrize("seed", [1, 2])
+def test_forward_keeps_away_from_a_step_down(heading, seed):
+    w = world_mod.World.preset("step")
+    edge = w.drops[0][0]
+    w.pose = [-1.5, -1.0 if heading else 0.0, math.radians(heading)]
+    trace = drive(w, SENSORS, None, seconds=90, seed=seed)
+    assert max(r[3] for r in trace) > edge - 0.9                   # it did get to it
+    assert max(r[3] for r in trace) < edge - EDGE_ROOM, max(trace, key=lambda r: r[3])

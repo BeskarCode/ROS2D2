@@ -570,6 +570,17 @@ def points_from(scan_xy, ranges, sensors):
     return np.vstack((lidar, as_points(pts))) if pts else lidar
 
 
+DROP_MEMORY_S = 30.0      # s a step down is remembered: longer than a whole search turn, and steps do not walk away
+DROP_ACROSS = (-0.2, -0.1, 0.0, 0.1, 0.2)   # m: an edge is a line, not the one point the beam found
+
+
+def floor_point(s):
+    """Where a floor sensor's beam meets a flat floor (base_link x, y)."""
+    h = s["z"] / math.tan(math.radians(s["pitch_deg"]))
+    a = math.radians(s["yaw_deg"])
+    return (s["x"] + h * math.cos(a), s["y"] + h * math.sin(a))
+
+
 OPEN_RELS = [math.radians(a) for a in range(-90, 91, 30)]   # the ways Decision.open measures (item 9)
 UNKNOWN_CLEAR = 0.5       # m: what a way nothing looks along counts as (Decision.open, wander_core.open_at)
 LIDAR_EXPLAINS = 0.15     # m: a distance sensor's reading this close to a lidar point is the lidar's too
@@ -784,6 +795,7 @@ class Navigator:
         # what only the sonars / ToF saw (item 8), and the bridge's calibration (the node keeps it up
         # to date): both last for the navigator's life, not one try
         self.memory = ObstacleMemory(hw["memory_size_m"], hw["memory_cell_m"], cfg["memory_s"])
+        self.drops = ObstacleMemory(hw["memory_size_m"], hw["memory_cell_m"], DROP_MEMORY_S)
         self.units = BridgeUnits()
         self.goal = None
         self.goal_source = "odom"      # "odom" (set_goal), "map" (set_path_goal, light tier) or "nav2"
@@ -1016,6 +1028,7 @@ class Navigator:
         """Another mode (or the same switched on again): give-ups start from 0."""
         self.wander_give_ups, self.give_up_at = 0, None
         self.memory.clear()
+        self.drops.clear()
         if self.gave_up == WANDER_STOPPED:
             self.gave_up = None
         self._lift_nav2_give_up()
@@ -1040,6 +1053,7 @@ class Navigator:
     def reconfigure(self, cfg=None, sensors=None):
         self.cfg = cfg or self.cfg
         if sensors is not None and sensors != self.sensors:
+            self.drops.clear()
             self.memory.clear()        # each sensor owns a memory bit by its place in the list
         self.sensors = self.sensors if sensors is None else sensors   # {} = every sensor ignored
 
@@ -1062,6 +1076,17 @@ class Navigator:
         A way no sensor looks along counts as UNKNOWN_CLEAR, not as free."""
         c = clearances(pts, OPEN_RELS, self.cfg["half_width"])
         return [(wrap(th + rel), float(c[k]) if self._sees(rel) else UNKNOWN_CLEAR) for k, rel in enumerate(OPEN_RELS)]
+
+    def _remember_drops(self, now, pose, ranges):
+        """Where a floor sensor found no floor (a step down), for DROP_MEMORY_S: turning to look for a way
+        out, nothing sees the edge any more, and it came back to it from the side, closer each time."""
+        if pose is None:
+            return np.zeros((0, 2))
+        for n, s in self.sensors.items():
+            if is_floor(s) and n in self.floor_seen and n in ranges and floor_problem(s, ranges[n]) == "no floor":
+                (x, y), a = floor_point(s), math.radians(s["yaw_deg"])
+                self.drops.add(now, pose, [(x - k * math.sin(a), y + k * math.cos(a)) for k in DROP_ACROSS])
+        return self.drops.points(now, pose)
 
     def _remember(self, now, pose, scan_xy, ranges):
         """Obstacle memory (item 8): keep what only a sonar / ToF saw, then give back all it keeps.
@@ -1095,12 +1120,15 @@ class Navigator:
         stop (or None) and, for a floor sensor, why. Adds the "obstacle" event to d. With a pose,
         the obstacle memory adds what the sonars and ToF saw a moment ago and no longer see."""
         front = self._front()
+        # no echo before a floor sensor's first reading is the filter starting up, not a drop
+        self.floor_seen.update(n for n, s in self.sensors.items() if is_floor(s) and ranges.get(n) is not None)
         pts = self.seen = points_from(scan_xy, ranges, self.sensors)
         kept = self._remember(now, pose, scan_xy, ranges)
         if kept is not None and len(kept):
             pts = np.vstack((pts, kept))
-        # first: a floor sensor that reads for the first time while a front one stops it counts as seen
-        self.floor_seen.update(n for n, s in self.sensors.items() if is_floor(s) and ranges.get(n) is not None)
+        drops = self._remember_drops(now, pose, ranges)
+        if len(drops):
+            pts = np.vstack((pts, drops))
         self.cause = stop_cause(self.sensors, ranges, stops, scan_xy, pts, self.cfg, self.brake, self.floor_seen)
         too_close = next((n for n in front if ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n]), None)
         floor_why = None
