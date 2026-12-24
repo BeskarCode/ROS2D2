@@ -205,6 +205,7 @@ FEET_ALLOWED = {
     "r2_nav/r2_nav/follow_node.py": "Follow and Come here",
     "r2_shadow_bridge/r2_shadow_bridge/mega_bridge_node.py": "the bridge subscribes to it",
     "r2_shadow_bridge/r2_shadow_bridge/foot_calibrate.py": "manual calibration tool: run by hand, in no launch file",
+    "r2_nav/config/recorder.yaml": "the run recorder only records it (run_recorder_node publishes nothing)",
 }
 
 
