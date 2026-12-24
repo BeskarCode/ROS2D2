@@ -230,3 +230,15 @@ test('a floor sensor is never "inside" and stops R2 below its stop distance or f
 test('Runs reads which sensors look at the floor', () => {
   assert.ok(src('runs.js').includes("getJson('api/sensors')"));
 });
+
+test('scale takes the values of an hour-long run with every sensor (162 000) without overflowing', () => {
+  const vs = Array.from({ length: 162_000 }, (_, i) => (i % 500) / 100);
+  const sc = scale(vs, 90);
+  assert.equal(sc.min, 0);
+  assert.equal(sc.max, 4.99);
+});
+
+test('fitBox takes an hour-long path (18 000 poses)', () => {
+  const xs = Array.from({ length: 200_000 }, (_, i) => i / 1000);
+  assert.ok(fitBox(xs, xs.map(() => 0)).size >= 200);
+});

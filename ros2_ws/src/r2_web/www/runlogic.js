@@ -8,6 +8,9 @@ const NONE = '—';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n) => String(n).padStart(2, '0');
 const ok = (x) => x != null && Number.isFinite(x);
+// min/max by a loop: Math.min(...v) overflows the stack past ~100 000 values (an hour of every sensor)
+const lo = (v) => v.reduce((a, b) => (b < a ? b : a), Infinity);
+const hi = (v) => v.reduce((a, b) => (b > a ? b : a), -Infinity);
 
 /** The graphs' two colours (asked / measured), from palette.js. */
 export const SERIES_COLOURS = { ...RUN_SERIES };
@@ -67,8 +70,8 @@ export function runRow(run) {
     The axis takes in 0 (a speed or a distance reads from 0); nothing at all gives 0..1. */
 export function scale(values, height) {
   const vs = values.filter(ok);
-  let min = vs.length ? Math.min(0, ...vs) : 0;
-  let max = vs.length ? Math.max(0, ...vs) : 1;
+  let min = vs.length ? Math.min(0, lo(vs)) : 0;
+  let max = vs.length ? Math.max(0, hi(vs)) : 1;
   if (max === min) max = min + 1;
   return { min, max, y: (v) => height - ((v - min) / (max - min)) * height };
 }
@@ -198,7 +201,7 @@ export function fitBox(xs, ys, minM = 3) {
   const px = [], py = [];
   for (let i = 0; i < Math.min(xs.length, ys.length); i++) if (ok(xs[i]) && ok(ys[i])) { px.push(xs[i]); py.push(ys[i]); }
   if (!px.length) return null;
-  const [x0, x1, y0, y1] = [Math.min(...px), Math.max(...px), Math.min(...py), Math.max(...py)];
+  const [x0, x1, y0, y1] = [lo(px), hi(px), lo(py), hi(py)];
   const size = Math.max(minM, Math.max(x1 - x0, y1 - y0) * 1.2);
   return { x0: (x0 + x1) / 2 - size / 2, y0: (y0 + y1) / 2 - size / 2, size };
 }
