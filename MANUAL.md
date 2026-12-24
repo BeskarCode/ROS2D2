@@ -85,7 +85,8 @@ stacked on a narrow screen with *What R2 sees* first:
   beams, trail, map and route, 2D follows R2 (the map stays centred on R2 as it moves; remembered in
   this browser), 3D follows R2, the 3D room and the 3D model.
 - **What it does and why**: the navigator's state in one sentence with its reason (*avoiding: chair
-  ahead*), the heading against where R2 faces and how much room is free, the speed asked for and the
+  ahead*) and, when something stops it, **who**: *Stopped by tof_floor: no floor (47 cm; the floor is 35
+  to 45 cm)* (*memory*: something it saw a moment ago and no sensor sees now). Then the heading against where R2 faces and how much room is free, the speed asked for and the
   one really measured by the odometry, and the turn; in Patrol and Free roam what the head is doing,
   in Come here what it is doing. The mode on is in the title. *Advanced*, folded: every sensor's
   reading (the Telemetry of [Navigation](#navigation)), the age of the odometry, the tries and the
@@ -483,6 +484,27 @@ reading stays on the card, greyed, so you can see when it is fine again and swit
 switch is saved at once (only that line); it stays ignored after a restart. If nothing in use is left
 looking ahead, the console warns you: R2 will not move.
 
+**Normally sees** (each ToF and ultrasonic): what the sensor reads when all is well.
+
+![A floor sensor's card: normally sees the floor, its margins, Calibrate floor and the readings that stop R2](media/manual/setup-sensors-floor.png)
+
+- **Nothing: free**: it looks into the open, and whatever it sees nearer than its stop distance stops R2.
+  **Check** listens to it for a few seconds, with R2 still and nothing in front: it should see nothing. If
+  it always reads the same, it is seeing the floor or a part of R2.
+- **The floor**: it looks down (at least 10°) and should always read the same. A **longer** reading, or
+  none, is a step down; a **shorter** one, a low thing the lidar passes over. Both stop R2, in every mode.
+  *Stops for* sets how high a step and how high a thing, 3 cm each at first (up to 20). Tilting a sensor
+  past 30° picks this by itself; you can change it.
+- **Calibrate floor**: with R2 **still on a flat floor and nothing in front**, it measures for a few
+  seconds and saves that as the normal reading, at once. It refuses if an automatic mode is on or the
+  readings jump more than 5 cm. The line under it says what it reads, the two readings that stop R2 and
+  whether it is calibrated; until then R2 works it out from the height and the angle. Move or tilt the
+  sensor and it asks you to calibrate again. With R2 still, it also warns when the reading drifts.
+
+R2 remembers a step for 30 s, so in Go forward, Patrol and Free roam it does not come back to it while no
+sensor is looking. **One floor sensor in the centre only sees ahead of the centre**: moving along an edge, a
+foot can still reach it. Do not leave R2 alone near stairs.
+
 **The lidar's card** also sets the lidar itself:
 
 - **USB**: *Disconnect* stops the motor and unplugs the lidar's USB in software, as if the cable were
@@ -754,7 +776,7 @@ long, how far, how big, and **why it ended** (you took the stick, switched off w
 Mega was disconnected, another mode started, or the navigation's own reason). *sim* marks a run in
 the simulator and *kept* one you keep. When a mode ends, Live says **Run saved — Setup → Runs**.
 
-![Setup → Runs: a Go forward run, the cursor pinned at 9.2 s: R2 from above with the lidar, what the navigator decided and what each sensor measured](media/manual/runs.png)
+![Setup → Runs: a Go forward run, the cursor pinned at a stop: R2 from above with the lidar, what the navigator decided and what each sensor measured](media/manual/runs.png)
 
 Pick a run to open it. Everything follows **one cursor**: move the mouse over the graphs to look,
 click to pin a moment, **←** / **→** step one sample, and **Play** (1x or 2x) runs the run in real time.
@@ -762,11 +784,12 @@ click to pin a moment, **←** / **→** step one sample, and **Play** (1x or 2x
 - **From above** (left): R2's whole path faint, R2 at the cursor (yellow: where it faces; dashed red:
   the safety circle) and the lidar points of the scan nearest that moment (the summary keeps one a
   second). Runs recorded before this view say so.
-- **The decision** (right): the time and the navigator's state, its reason in words, the speed and
+- **The decision** (right): the time and the navigator's state, its reason in words, **who stopped R2** with a
+  link to that sensor's settings, the speed and
   turn it chose against what R2 did, and a table of every distance sensor: **Raw** (what it read),
   **Filtered** (what the navigator believed) and **Stops at** (where that sensor stops R2; *never* for
-  the lidar, which stops it through the safety circle; for a floor sensor, below it means something
-  low and above it no floor). **Bold**: the sensor under its stop distance, the one that stopped R2.
+  the lidar, which stops it through the safety circle; for a floor sensor, the two readings:
+  below the first, something low; above the second, no floor). **Bold**: the one that stopped R2.
   **Red**: a sensor reading inside the safety circle (floor sensors never). Older runs have no
   filtered value nor stop distance.
 - **The strip** above the graphs: each decision of the navigator as a segment, stops in red; hover
@@ -808,6 +831,6 @@ checks the file first and does not save a broken one. The console shows every di
 **Simulator**: only while ROS2D2 runs the simulator (switch it in [System](#setup--system)); on the
 droid it says so and shows nothing else. The simulated room from above, where a click on the floor
 sends R2 there and an obstacle can be dragged, removed (Delete, or right-click) or made to wear the
-colour; *Room*, *Reset room*, *Cancel goal*, the objects to add (chair leg, box, person, low box), the
+colour; *Room* (*A step down (10 cm)* tries the floor sensor), *Reset room*, *Cancel goal*, the objects to add (chair leg, box, person, low box), the
 simulated controller (*Take control*, a touch of the foot stick; *PS + L2*), and each sensor's reading
 with its **on / off** switch (see *Only in simulation* in [Navigation](#navigation)).
