@@ -14,7 +14,7 @@
       "layers": {
         "grid": {
           "visible": true,
-          "frameLocked": true,
+          "frameLocked": false,
           "label": "Grid",
           "instanceId": "grid",
           "layerId": "foxglove.Grid",
@@ -32,7 +32,8 @@
             0,
             0
           ],
-          "order": 1
+          "order": 1,
+          "frameId": "odom"
         },
         "r2urdf": {
           "layerId": "foxglove.Urdf",
@@ -75,7 +76,8 @@
           "showLabel": false,
           "axisScale": 0.3
         }
-      }
+      },
+      "followMode": "follow-position"
     },
     "Plot!r2speed": {
       "foxglovePanelTitle": "Speed: asked and measured (m/s)",

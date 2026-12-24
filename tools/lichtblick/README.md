@@ -6,7 +6,7 @@ saw, the speed asked against the speed R2 really made, the distance sensors and 
 decided each thing. It is the tool for tuning the navigation with real data.
 [Español](README_es.md).
 
-![A run in Lichtblick: R2 and the lidar in 3D, speed and turn asked against measured, the Pico sensors and the navigator's reason](../../media/lichtblick-run.png)
+![A run in Lichtblick: R2 and the lidar in 3D, speed and turn asked against measured, the Pico sensors and the navigator's reason](../../media/lichtblick-run.gif)
 
 ## Set it up (once)
 

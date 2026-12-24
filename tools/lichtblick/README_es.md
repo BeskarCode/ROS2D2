@@ -6,7 +6,7 @@ lo que vio el lidar, la velocidad pedida frente a la que hizo R2 de verdad, los 
 distancia y el porqué de cada decisión del navegador. Es la herramienta para afinar la navegación
 con datos reales. [English](README.md).
 
-![Un recorrido en Lichtblick: R2 y el lidar en 3D, velocidad y giro pedidos frente a medidos, los sensores de la Pico y el porqué del navegador](../../media/lichtblick-run.png)
+![Un recorrido en Lichtblick: R2 y el lidar en 3D, velocidad y giro pedidos frente a medidos, los sensores de la Pico y el porqué del navegador](../../media/lichtblick-run.gif)
 
 ## Prepararlo (una vez)
 
