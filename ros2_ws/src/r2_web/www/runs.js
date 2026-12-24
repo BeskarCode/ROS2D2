@@ -157,7 +157,7 @@ export function createRunsTab() {
       const rows = PANELS.map((p) => `${p.title}: ${p.fmt(data[p.asked[0]]?.[i] ?? null)} / ${p.fmt(data[p.measured[0]]?.[i] ?? null)}`);
       const sensors = Object.entries(se.ranges || {}).map(([n, v]) => `${n} ${formatCm(v[i])}`);
       tip.replaceChildren(el('b', {}, `${ts[i].toFixed(1)} s${se.nav_state?.[i] ? ` · ${se.nav_state[i]}` : ''}`),
-        ...rows.map((r) => el('div', {}, r)), sensors.length ? el('div', { class: 'muted' }, sensors.join(' · ')) : null);
+        ...rows.map((r) => el('div', {}, r)), ...(sensors.length ? [el('div', { class: 'muted' }, sensors.join(' · '))] : []));
       tip.hidden = false;
       const gb = graphs.getBoundingClientRect();
       const left = ev.clientX - gb.left;

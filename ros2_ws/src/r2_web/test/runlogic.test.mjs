@@ -115,3 +115,7 @@ test('the Runs tab reads api.js answers as { ok, data, error } (they never throw
   assert.match(js, /if \(!res\.ok\)/);
   assert.doesNotMatch(js, /catch \(e\) \{ toast\(e\.message/);
 });
+
+test('the Runs tooltip never shows "null" (replaceChildren turns a null into that text)', () => {
+  assert.doesNotMatch(src('runs.js'), /: null\)/);
+});
