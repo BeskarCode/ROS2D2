@@ -6,12 +6,39 @@ import pathlib
 SRC = pathlib.Path(__file__).resolve().parents[1]
 
 
+def imu_node_block(t):
+    """The Node(...) of the IMU in a launch file's text, found by its executable."""
+    i = t.index('executable="bno085_node"')
+    start = t.rindex("Node(", 0, i)
+    depth = 0
+    for j in range(start + 4, len(t)):
+        depth += {"(": 1, ")": -1}.get(t[j], 0)
+        if depth == 0:
+            return t[start:j + 1]
+    raise AssertionError("unclosed Node(")
+
+
+def check_imu_impl(t):
+    """imu_impl:=python (the default) or cpp picks the package; the same node and parameters."""
+    assert 'DeclareLaunchArgument("imu_impl", default_value="python", choices=["python", "cpp"]' in t
+    block = imu_node_block(t)
+    assert "'r2_imu_bno085_cpp' if" in block and "else 'r2_imu_bno085'" in block and 'LaunchConfiguration("imu_impl")' in block
+    assert 'name="imu"' in block
+    return block
+
+
 def test_bringup_starts_the_imu_always():
     t = (SRC.parent / "r2_bringup/launch/dome_tracker.launch.py").read_text(encoding="utf-8")
-    block = t[t.index('package="r2_imu_bno085"'):]
-    block = block[:block.index("IncludeLaunchDescription(")]      # only this Node(...), not the next one
-    assert 'executable="bno085_node"' in block and "condition=" not in block
+    block = check_imu_impl(t)
+    assert "condition=" not in block and "respawn=True" in block
     assert '"simulate"' not in block        # the real board also with sim:=true, never a pretend IMU (4c4eef4)
+    assert 'share("r2_imu_bno085", "config", "imu.yaml")' in block   # the Python package's settings, both nodes
+
+
+def test_imu_launch_offers_both_nodes():
+    t = (SRC / "launch/imu.launch.py").read_text(encoding="utf-8")
+    block = check_imu_impl(t)
+    assert '"r2_imu_bno085"), "config", "imu.yaml"' in t
 
 
 def test_node_offers_the_services_and_status():

@@ -2,18 +2,24 @@
 """The BNO085 IMU (UART-RVC): the chip fuses gyro and accelerometer itself, no filter node needed.
 
     ros2 launch r2_imu_bno085 imu.launch.py
+    ros2 launch r2_imu_bno085 imu.launch.py imu_impl:=cpp     # the C++ node (r2_imu_bno085_cpp), less CPU
 """
 
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
 
 def generate_launch_description():
     config = os.path.join(get_package_share_directory("r2_imu_bno085"), "config", "imu.yaml")
     return LaunchDescription([
-        Node(package="r2_imu_bno085", executable="bno085_node", name="imu",
-             parameters=[config], output="screen"),
+        DeclareLaunchArgument("imu_impl", default_value="python", choices=["python", "cpp"],
+                              description="The IMU node: python (r2_imu_bno085) or cpp (r2_imu_bno085_cpp)"),
+        Node(package=PythonExpression(["'r2_imu_bno085_cpp' if '", LaunchConfiguration("imu_impl"),
+                                       "' == 'cpp' else 'r2_imu_bno085'"]),
+             executable="bno085_node", name="imu", parameters=[config], output="screen"),
     ])

@@ -81,3 +81,21 @@ recorder's topics (`config/recorder.yaml`) and a run of 60 s.
 | summary.json ready | 2.0 s after the stop | — |
 
 5 GB holds about 27 hours of runs. Still to measure: the Pi 4 with the lidar plugged in, during a real run.
+
+## The IMU node in C++ (r2_imu_bno085_cpp, 2026-12-24)
+
+The same node rewritten in C++ (`imu_impl:=cpp`): the same topics, services, parameters and settings
+file, checked against the Python one with fixtures and the same node test. Pi 4 (Lyrical), the real
+BNO085 on uart3, the box still, 60 s each, `pidstat` on the node alone (the r2d2 service stopped):
+
+| | Python (`r2_imu_bno085`) | C++ (`r2_imu_bno085_cpp`) |
+|---|---|---|
+| CPU | 10.1 % of a core | 2.2 % |
+| RSS | 112 MB | 61 MB |
+| Frames read / bad | 100 a second / 0 | 100 a second / 0 |
+| /imu/data | 50 a second | 50 a second |
+| Mean tilt (/imu/tilt) | 22.89° | 22.89° |
+| Build on the Pi 4 | — | 1 min 54 s |
+
+Where the time went in Python: waking up every 10 ms to look at the port, and the rclpy work for 100
+frames a second. The C++ reader waits in `poll()` and the port wakes it once a frame (VMIN 19).
