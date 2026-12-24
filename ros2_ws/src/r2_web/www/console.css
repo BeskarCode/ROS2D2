@@ -390,3 +390,13 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .runtoggle { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
 .runtoggle[aria-pressed="false"] { opacity: 0.4; text-decoration: line-through; }
 .runradius { stroke: var(--red); stroke-width: 1; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.runtop { margin: 0; background: var(--canvas); border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+.runtop.empty { display: flex; align-items: center; justify-content: center; min-height: 120px; background: var(--panel); }
+.runtop figcaption { font-size: var(--fs-s); margin-top: 2px; }
+.runtopsvg { display: block; width: 100%; aspect-ratio: 1; max-height: 340px; }
+.runtopgrid { stroke: var(--line); stroke-width: 1; fill: none; vector-effect: non-scaling-stroke; }
+.runtoppath { stroke: var(--muted); stroke-width: 1.5; fill: none; opacity: 0.6; vector-effect: non-scaling-stroke; }
+.runtoplidar { stroke: var(--s-lidar); stroke-width: 0.05; stroke-linecap: round; fill: none; }
+.runtopbody { fill: var(--line2); stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.runtopheading { stroke: var(--yellow); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.runtopsafe { fill: none; stroke: var(--red); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }

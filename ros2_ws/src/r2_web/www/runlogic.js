@@ -184,3 +184,13 @@ export function playClock(t0, t1, speed) {
   const at = (nowMs) => Math.min(t1, t0 + ((nowMs - startMs) / 1000) * speed);
   return { start(nowMs) { startMs = nowMs; }, at, done: (nowMs) => at(nowMs) >= t1 };
 }
+
+/** The top view's square box (m) round R2's path: at least minM a side, 10 % margin; null without a path. */
+export function fitBox(xs, ys, minM = 3) {
+  const px = [], py = [];
+  for (let i = 0; i < Math.min(xs.length, ys.length); i++) if (ok(xs[i]) && ok(ys[i])) { px.push(xs[i]); py.push(ys[i]); }
+  if (!px.length) return null;
+  const [x0, x1, y0, y1] = [Math.min(...px), Math.max(...px), Math.min(...py), Math.max(...py)];
+  const size = Math.max(minM, Math.max(x1 - x0, y1 - y0) * 1.2);
+  return { x0: (x0 + x1) / 2 - size / 2, y0: (y0 + y1) / 2 - size / 2, size };
+}

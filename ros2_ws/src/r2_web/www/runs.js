@@ -12,6 +12,7 @@ import { formatCm, formatCmPerS } from './units.js';
 import { SERIES_COLOURS, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, nearestRange, playClock, polyline,
   runRow, scale, sensorRows } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
+import { makeTopView } from './runtop.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const W = 600, H = 90;                       // each graph's drawing box (the SVG scales to the panel's width)
@@ -280,7 +281,9 @@ export function createRunsTab() {
     }
     const tools = el('div', { class: 'runtools' }, play, speed,
       el('span', { class: 'muted' }, 'Click to pin a moment · ← → step one sample'));
-    const view = el('div', { class: 'runview' }, decision);
+    const top = makeTopView(se, sum.scan, radius);
+    onCursor(top.show);
+    const view = el('div', { class: 'runview' }, top.el, decision);
     detail.tabIndex = 0;
     detail.onkeydown = (ev) => {
       if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;

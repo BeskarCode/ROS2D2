@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runRow, endText, scale, polyline, indexAt, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt,
-  sensorRows, scanAt, toWorld, playClock } from '../www/runlogic.js';
+  sensorRows, scanAt, toWorld, playClock, fitBox } from '../www/runlogic.js';
 
 const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
   duration_s: 125, end_reason: 'stick', distance_m: 1.234, sim: true, keep: true, bytes: 3_500_000, ready: true };
@@ -193,4 +193,19 @@ test('a summary without the new keys still draws (no scan, no why, no snapshot)'
 
 test('the safety radius is only drawn when the nav settings were read', () => {
   assert.match(src('runs.js'), /radius != null/);
+});
+
+test('the top view box fits the path and is at least 3 m', () => {
+  const b = fitBox([0, 1], [0, 0.5]);
+  assert.ok(b.size >= 3 && b.x0 <= 0 && b.x0 + b.size >= 1 && b.y0 <= 0 && b.y0 + b.size >= 0.5);
+  assert.ok(fitBox([0, 10], [0, 0]).size >= 10);
+  assert.ok(fitBox([0, null, 2], [0, null, 0]).size >= 3);
+  assert.equal(fitBox([], []), null);
+  assert.equal(fitBox([null], [null]), null);
+});
+
+test('Runs shows the top view, or says it was recorded before it', () => {
+  const js = src('runs.js'), top = src('runtop.js');
+  assert.ok(js.includes('makeTopView(') && top.includes('recorded before the top view'));
+  assert.match(top, /export function makeTopView\(series, scan, radius\)/);
 });
