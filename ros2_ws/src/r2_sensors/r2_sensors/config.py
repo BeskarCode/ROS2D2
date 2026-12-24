@@ -139,7 +139,40 @@ def _sensor(name, raw):
                 raise SensorConfigError(f"{name}: GP{p} is reserved (I2C or the board)")
         if len(set(pins)) != len(pins):
             raise SensorConfigError(f"{name}: pico pins must be different")
+        _floor_settings(name, s, raw)
     return s
+
+
+FLOOR_MIN_PITCH = 10        # a floor sensor looks down at least this much (its margins divide by sin(pitch))
+MARGIN_MAX_CM = 20
+
+
+def _finite(v):
+    return not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v)
+
+
+def _floor_settings(name, s, raw):
+    """mode (free / floor: from the angle when not set), the floor margins in cm and a calibration."""
+    mode = raw.get("mode", "floor" if s["pitch_deg"] > 30 else "free")
+    if mode not in ("free", "floor"):
+        raise SensorConfigError(f"{name}: mode must be free (sees nothing when all is clear) or floor (sees the floor)")
+    if mode == "floor" and s["pitch_deg"] < FLOOR_MIN_PITCH:
+        raise SensorConfigError(f"{name}: a floor sensor must look down at least {FLOOR_MIN_PITCH} deg (pitch_deg)")
+    s["mode"] = mode
+    for key in ("step_cm", "obstacle_cm"):
+        v = raw.get(key, 3.0)
+        if not _finite(v) or not 0 < v <= MARGIN_MAX_CM:
+            raise SensorConfigError(f"{name}: {key} must be more than 0 and at most {MARGIN_MAX_CM} (cm of height)")
+        s[key] = float(v)
+    if "floor_normal" in raw and not (_finite(raw["floor_normal"]) and raw["floor_normal"] > 0):
+        raise SensorConfigError(f"{name}: floor_normal must be the floor reading in metres (more than 0)")
+    if "floor_spread" in raw and not (_finite(raw["floor_spread"]) and raw["floor_spread"] >= 0):
+        raise SensorConfigError(f"{name}: floor_spread must be 0 or more (metres)")
+    if "floor_at" in raw:
+        at = raw["floor_at"]
+        if not (isinstance(at, dict) and set(at) == {"z", "pitch_deg"} and all(_finite(v) for v in at.values())):
+            raise SensorConfigError(f"{name}: floor_at must be {{z: m, pitch_deg: deg}}, where it was calibrated")
+        s["floor_at"] = {"z": float(at["z"]), "pitch_deg": float(at["pitch_deg"])}
 
 
 def _sector_width(a, b):

@@ -8,7 +8,8 @@ message into plain dicts with msg_to_dict(). The summary has
   series  5 samples a second of what the console draws (the newest value at each instant), with
           R2's pose (x, y, yaw from /odom) and the navigator's why in force
   events  what happened, in order: the navigation's states (each with the speed and turn it chose
-          and what the sensors measured then: stops, filtered, raw), stops, loop warnings, what
+          and what the sensors measured then: stops, filtered, raw; which sensor stopped R2:
+          stopped_by; the floor sensors' limits: floor), stops, loop warnings, what
           went to the Mega and its AUTO/ERR/TRACK lines, and the end
   scan    the lidar for the top view, sampled (see _ScanSampler); absent when the run had none
 Nothing in it is NaN or infinite (None instead), so json.dumps(..., allow_nan=False) works.
@@ -21,6 +22,7 @@ RATE_HZ = 5
 STEP = 1.0 / RATE_HZ
 FRONT_DEG = 30                       # front_m: the lidar's nearest point within +-30 deg ahead
 STOP_STATES = ("waiting", "stuck", "gave up", "sensor lost", "no data", "stop", "localization lost")
+STATE_TOPICS = ("/nav/state", "/follow/state", "/come/state")
 MEGA_PREFIXES = ("AUTO", "ERR", "TRACK")
 SCAN_EVERY_S = 1.0                   # the lidar kept in the summary: one scan a second...
 SCAN_BEAM_STEP = 4                   # ...one beam in four...
@@ -55,6 +57,26 @@ def _num(v):
 def _r(v, nd=3):
     v = _num(v)
     return None if v is None else round(v, nd)
+
+
+def _band(v):
+    """[low, high] rounded, or None when it is not that."""
+    if not isinstance(v, list) or len(v) != 2 or _num(v[0]) is None or _num(v[1]) is None:
+        return None
+    return [_r(v[0]), _r(v[1])]
+
+
+def _bands(v):
+    """{floor sensor: [low, high]}: the readings it took as floor."""
+    return {str(k): b for k, x in v.items() if (b := _band(x))} if isinstance(v, dict) else {}
+
+
+def _stopped_by(v):
+    """nav_core.stop_cause()'s dict, checked, or None."""
+    if not isinstance(v, dict) or not isinstance(v.get("sensor"), str):
+        return None
+    return {"sensor": v["sensor"], "why": str(v.get("why") or ""), "reading": _r(v.get("reading")),
+            "limits": _band(v.get("limits")) or _r(v.get("limits"))}
 
 
 def _json(d):
@@ -161,19 +183,23 @@ def summarize(msgs, meta):
                 mode = d["data"]
         elif topic == "/r2/auto_mode/reason":
             reason = d.get("data") or reason
-        elif topic == "/nav/state":
+        elif topic in STATE_TOPICS:                      # one at a time: the navigator is silent in the others' modes
             st = _json(d)
             state, why = st.get("state", ""), st.get("why", "")
             tracks["nav_state"].put(t, state)
             tracks["why"].put(t, why or None)
             last_why = why or last_why
-            if (state, why) != nav_prev:
-                nav_prev = (state, why)
-                events.append({"t": t, "kind": "stop" if state in STOP_STATES else "nav",
+            by = _stopped_by(st.get("stopped_by"))
+            named = by and (by["sensor"], by["why"])
+            if nav_prev is None or (state, why) != nav_prev[0] or (named and named != nav_prev[1]):
+                nav_prev = ((state, why), named)
+                # following or coming, waiting beside the person is no stop: only a sensor's is
+                stopped = state in STOP_STATES if topic == "/nav/state" else by is not None
+                events.append({"t": t, "kind": "stop" if stopped else "nav",
                                "text": f"{state}: {why}" if why else state,
                                "v": _r(st.get("v")), "w": _r(st.get("w")),
                                "stops": _readings(st.get("stops")), "filtered": _readings(st.get("filtered")),
-                               "raw": _readings(st.get("raw"))})
+                               "raw": _readings(st.get("raw")), "stopped_by": by, "floor": _bands(st.get("floor"))})
         elif topic == "/foot/loop":
             lp = _json(d)
             for key, src in LOOP_KEYS.items():
@@ -224,7 +250,7 @@ def summarize(msgs, meta):
 
     header = {"mode": mode, "start": first, "end": None if first is None else round(first + duration, 3),
               "duration_s": duration, "end_reason": end_reason, "last_why": last_why,
-              "distance_m": round(dist, 3), "max_speed_mps": round(max_v, 3), "summary_version": 2}
+              "distance_m": round(dist, 3), "max_speed_mps": round(max_v, 3), "summary_version": 3}
     header.update(meta)
     header["end_reason"] = end_reason
     series = {"t": grid}

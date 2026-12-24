@@ -332,8 +332,8 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .r2remote .r2r-help.tight { margin: 4px 0 0; }
 
 /* Setup -> Runs (runs.js): the recorded runs on the left, the one open on the right */
-.runcols { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 12px; align-items: start; }
-@media (max-width: 800px) { .runcols { grid-template-columns: 1fr; } }
+.runcols { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 800px) { .runcols { grid-template-columns: minmax(0, 1fr); } }
 .runlist { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 160px); overflow: auto; }
 .runrow { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; text-align: left; background: var(--panel); }
 .runrow.sel { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }

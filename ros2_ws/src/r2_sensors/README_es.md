@@ -25,3 +25,11 @@ ros2 launch r2_sensors lidar_driver.launch.py     # el RPLIDAR C1 (sllidar_ros2)
 El driver del lidar es un fork de `sllidar_ros2` que además publica la información del lidar
 (`/lidar/info`) y recibe el motor y el modo de barrido desde la consola. `config.py` lee y comprueba
 `sensors.yaml` (probado con pytest); la consola usa las mismas reglas.
+
+Un sensor que normalmente ve el suelo (escalones y cosas bajas; `floor.py`):
+
+| Campo | Qué es |
+|---|---|
+| `mode` | `floor` o `free`. Sin él: `floor` si `pitch_deg` pasa de 30. `floor` necesita 10 o más |
+| `step_cm`, `obstacle_cm` | La altura del escalón / de la cosa baja que para a R2 (3 cada una, hasta 20) |
+| `floor_normal`, `floor_spread`, `floor_at` | Los escribe *Calibrate floor*: la lectura normal (m), cuánto bailaba, y la altura y el ángulo con que se midió. Con otra altura u otro ángulo no cuenta: R2 la calcula como altura ÷ sen(inclinación) |

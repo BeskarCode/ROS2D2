@@ -227,3 +227,53 @@ def test_lidar_point_colours_default_and_kept():
 def test_lidar_point_colours_must_be_hex(bad):
     with pytest.raises(SensorConfigError, match="colour"):
         parse_sensors(LIDAR_200 + f"  {bad}\n")
+
+
+# ---- each sensor's mode (free / floor), floor calibration and margins in cm
+
+def test_mode_defaults_from_the_angle_and_margins_to_3_cm():
+    s = parse_sensors(VL("tof_floor", "pitch_deg: 40"))["tof_floor"]
+    assert s["mode"] == "floor" and s["step_cm"] == 3.0 and s["obstacle_cm"] == 3.0
+    assert parse_sensors(VL("s", "pitch_deg: -10"))["s"]["mode"] == "free"
+    assert parse_sensors(VL("s", "pitch_deg: 30"))["s"]["mode"] == "free"
+
+
+def test_a_20_degree_sensor_can_be_a_floor_sensor():
+    assert parse_sensors(VL("s", "pitch_deg: 20\nmode: floor"))["s"]["mode"] == "floor"
+
+
+def test_a_floor_sensor_must_look_down_at_least_10_degrees():
+    with pytest.raises(SensorConfigError, match="look down at least 10"):
+        parse_sensors(VL("s", "pitch_deg: 5\nmode: floor"))
+
+
+@pytest.mark.parametrize("key", ["step_cm", "obstacle_cm"])
+@pytest.mark.parametrize("bad", [0, -1, 25, "x"])
+def test_margins_are_more_than_0_and_at_most_20_cm(key, bad):
+    with pytest.raises(SensorConfigError, match=key):
+        parse_sensors(VL("s", f"pitch_deg: 40\n{key}: {bad}"))
+
+
+def test_a_calibration_reads_back():
+    s = parse_sensors(VL("s", "pitch_deg: 40\nfloor_normal: 0.41\nfloor_spread: 0.004\n"
+                               "floor_at: {z: 0.25, pitch_deg: 40}"))["s"]
+    assert s["floor_normal"] == 0.41 and s["floor_spread"] == 0.004
+    assert s["floor_at"] == {"z": 0.25, "pitch_deg": 40.0}
+
+
+@pytest.mark.parametrize("extra,key", [
+    ("floor_normal: 0", "floor_normal"), ("floor_normal: x", "floor_normal"),
+    ("floor_spread: -0.1", "floor_spread"), ("floor_at: 3", "floor_at"), ("floor_at: {z: 0.25}", "floor_at"),
+])
+def test_bad_calibration_values_are_refused(extra, key):
+    with pytest.raises(SensorConfigError, match=key):
+        parse_sensors(VL("s", f"pitch_deg: 40\n{extra}"))
+
+
+def test_mode_must_be_free_or_floor():
+    with pytest.raises(SensorConfigError, match="mode"):
+        parse_sensors(VL("s", "mode: wall"))
+
+
+def test_the_lidar_has_no_mode():
+    assert "mode" not in parse_sensors(LIDAR_200)["lidar"]

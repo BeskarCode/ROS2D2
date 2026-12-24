@@ -65,6 +65,12 @@ export function createNavView3d(container) {
       m.rotation.y = Math.atan2(by - ay, bx - ax);
       room.add(m);
     }
+    for (const [ax, ay, bx, by] of w.drops || []) {        // a step down, marked on the floor
+      const m = new THREE.Mesh(new THREE.BoxGeometry(by - ay, 0.01, bx - ax),
+        new THREE.MeshStandardMaterial({ color: '#d29922', transparent: true, opacity: 0.35 }));
+      m.position.copy(V((ax + bx) / 2, (ay + by) / 2, 0.005));
+      room.add(m);
+    }
     for (const o of w.obstacles) {
       const mat = new THREE.MeshStandardMaterial({ color: o.kind === 'low' ? STATE_COLOURS.bad : o.kind === 'wall' ? '#c9d1d9' : o.kind === 'post' && o.r > 0.1 ? '#8b949e' : '#6e7681' });
       const m = o.kind === 'post' ? new THREE.Mesh(new THREE.CylinderGeometry(o.r, o.r, o.height, 20), mat)
@@ -92,12 +98,12 @@ export function createNavView3d(container) {
     }
   }
   // each cone as long as what it reads (red inside its stop distance), faint while it reads nothing
-  function updateCones(sensors, readings, stops) {
+  function updateCones(sensors, readings, stops, stoppedBy) {
     for (const [name, m] of cones) {
       const s = sensors[name], d = readings[name], stop = stops[name] || 0;
       m.scale.setScalar(Math.max(d ?? Math.min(s.range_max, 1.5), 1e-4));   // the radius grows with the length
-      m.material.color.set(d != null && stop && d < stop ? STATE_COLOURS.bad : COL[s.type]);
-      m.material.opacity = d != null ? 0.3 : 0.08;
+      m.material.color.set(name === stoppedBy || (d != null && stop && d < stop) ? STATE_COLOURS.bad : COL[s.type]);
+      m.material.opacity = name === stoppedBy ? 0.5 : d != null ? 0.3 : 0.08;
     }
   }
 
@@ -146,12 +152,12 @@ export function createNavView3d(container) {
     // the room: each /sim/world is a new object (once a second, and after each change); built again only if it differs
     if (st.world !== keys.worldRef || opts.room !== keys.room) {
       keys.worldRef = st.world;
-      const wk = st.world ? JSON.stringify([st.world.room, st.world.obstacles]) : '';
+      const wk = st.world ? JSON.stringify([st.world.room, st.world.obstacles, st.world.drops]) : '';
       if (wk !== keys.world || opts.room !== keys.room) { keys.world = wk; keys.room = opts.room; buildRoom(opts.room ? st.world : null); dirty = true; }
     }
     if (st.sensors !== keys.sensors) { keys.sensors = st.sensors; keys.readings = null; buildCones(st.sensors); }
-    if (!sameRef(st.readings, keys.readings) || !sameRef(st.stops, keys.stops)) {
-      keys.readings = st.readings; keys.stops = st.stops; updateCones(st.sensors, st.readings, st.stops); dirty = true;
+    if (!sameRef(st.readings, keys.readings) || !sameRef(st.stops, keys.stops) || st.stoppedBy !== keys.stoppedBy) {
+      keys.readings = st.readings; keys.stops = st.stops; keys.stoppedBy = st.stoppedBy; updateCones(st.sensors, st.readings, st.stops, st.stoppedBy); dirty = true;
     }
     if (!sameRef(st.scan, keys.scan) || st.sensors !== keys.cloudSensors || st.radius !== keys.cloudRadius) {
       keys.scan = st.scan; keys.cloudSensors = st.sensors; keys.cloudRadius = st.radius;

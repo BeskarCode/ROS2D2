@@ -19,8 +19,8 @@ import numpy as np
 
 from r2_nav.bridge_units import BridgeUnits
 from r2_nav.nav_core import (SIDE_SLOW_MIN, as_points, braking, choose_heading,
-                             clearance, floor_problem, inside_ahead, is_floor, is_lidar, nearest_ahead, points_from,
-                             sees, wrap, stop_distances, TURN_ROOM, turn_room, reaction_of)  # noqa: F401  (TURN_ROOM: older code imports it from here)
+                             clearance, floor_bands, floor_problem, inside_ahead, is_floor, is_lidar, nearest_ahead, points_from,
+                             sees, stop_cause, wrap, stop_distances, TURN_ROOM, turn_room, reaction_of)  # noqa: F401  (TURN_ROOM: older code imports it from here)
 from r2_nav.shaping import shape
 
 STALE = 0.3                  # s: an older marker counts as lost
@@ -76,6 +76,8 @@ class FollowDecision:
     dome: int = 0
     state: str = "no data"
     events: list = field(default_factory=list)
+    stopped_by: dict | None = None    # as Decision's (nav_core.stop_cause)
+    floor: dict = field(default_factory=dict)
 
 
 class Follower:
@@ -169,9 +171,11 @@ class Follower:
         front = self._front()
         if any(n in self.sensors and (is_lidar(self.sensors[n]) or is_floor(self.sensors[n]) or n in front) for n in lost):
             d = self._stop(FollowDecision(), "sensor lost")
+            d.floor = floor_bands(self.sensors)
             self.dome = 0
             return d
         d = self._step(now, marker, scan_xy, ranges, dt)
+        d.floor = floor_bands(self.sensors)
         self.dome = d.dome
         return d
 
@@ -260,9 +264,10 @@ class Follower:
         stops = stop_distances(self.sensors, cfg)
         brake = braking(self.v, cfg)
         react = max(0.0, self.v) * reaction_of(cfg, self.sensors)   # see Navigator.reaction
-        too_close = any(ranges.get(n) is not None and stops[n] > 0
-                        and ranges[n] < stops[n] + brake + (react if self.sensors[n].get("type") == "hcsr04" else 0.0)
-                        for n in front)
+        for n in front:
+            if stops[n] > 0:
+                stops[n] += brake + (react if self.sensors[n].get("type") == "hcsr04" else 0.0)
+        too_close = any(ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n] for n in front)
         for n, s in self.sensors.items():
             if is_floor(s) and ranges.get(n) is not None:
                 self.floor_seen.add(n)
@@ -278,6 +283,9 @@ class Follower:
                      * max(0.0, math.cos(heading)))
         # the way to the person is shut inside the safety circle: stop (it does not go round)
         blocked = (too_close or direct < R or clear < R) and dist is not None and dist >= f["distance"] + NEAR
+
+        if blocked or too_close:
+            d.stopped_by = stop_cause(self.sensors, ranges, stops, scan_xy, pts, cfg, brake, self.floor_seen)
 
         # ---- boxed in: say so after a while, and again now and then; nothing else
         if blocked:

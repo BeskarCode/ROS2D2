@@ -337,6 +337,15 @@ def test_sensor_lost_stops():
     assert all(d.v == 0 and d.w == 0 and d.state == "turning" and d.why == "sensor lost" for _, d in out)
 
 
+def test_a_step_on_the_way_names_the_floor_sensor():
+    c, w = comer(), World(3.0, 0)
+    t0 = called(c, w)[-1][0]
+    d = run(c, w, 20, t0=t0 + DT)[-1][1]
+    assert d.v > 0 and d.stopped_by is None and "tof_floor" in d.floor
+    d = run(c, w, 1, t0=t0 + 2.1, ranges=clear_ranges(tof_floor=None))[-1][1]
+    assert d.v == 0 and d.stopped_by["sensor"] == "tof_floor" and d.stopped_by["why"] == "no floor"
+
+
 def test_one_dropped_detection_is_not_looking_away():
     c, w = comer(cooldown_s=1), World(1.6, 0)
     t = approach(c, w)[-1][0]

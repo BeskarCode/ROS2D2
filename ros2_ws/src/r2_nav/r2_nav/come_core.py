@@ -29,12 +29,12 @@ The dome speeds are ShadowMD DM: units, as the dome tracker sends them.
 """
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from r2_dome_tracker.control import REF_HALF_FOV, DomeTracker, FaceLock, Gains, SoundGate
 from r2_nav.follow_core import CONE, NEAR, STALE, Follower, sweep
 from r2_nav.bridge_units import BridgeUnits
-from r2_nav.nav_core import as_points
+from r2_nav.nav_core import as_points, floor_bands
 
 FACE_M = 0.16               # m: about how wide a face is
 ALIGN_DOME_DEG = 6.0        # the turn is done with the dome this near the front ...
@@ -72,6 +72,8 @@ class ComeDecision:
     stare: float = 0.0              # s of staring so far
     distance: float | None = None   # m to the face's bearing by the lidar
     sound: str | None = None        # the modes.yaml key of the sound to play (sound_called, ...)
+    stopped_by: dict | None = None  # as Decision's (nav_core.stop_cause)
+    floor: dict = field(default_factory=dict)
 
 
 class Comer:
@@ -222,6 +224,7 @@ class Comer:
         self._watch_away(now, face)
         d = getattr(self, "_" + self.state)(now, face, err, fresh, dome_deg, scan_xy, ranges, lost)
         d.state, d.stare = self.state, self.stare
+        d.floor = floor_bands(self.sensors)
         if self.pending and not d.sound:
             d.sound, self.pending = self.pending, None
         if self.target is not None:
@@ -270,7 +273,7 @@ class Comer:
         """One Follower step towards self.target; the dome stays on the face unless the Follower
         moves it (its side to side when blocked)."""
         fd = self.follower.step(now, self._marker(now, face), scan_xy, ranges, lost)
-        d = ComeDecision(v=fd.v, w=fd.w, dome=fd.dome or self.tracker.speed(now))
+        d = ComeDecision(v=fd.v, w=fd.w, dome=fd.dome or self.tracker.speed(now), stopped_by=fd.stopped_by)
         if fd.state not in ("following", "waiting"):
             d.why = fd.state
         return d, fd

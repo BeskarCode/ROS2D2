@@ -1,5 +1,6 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 import copy
+import json
 import math
 import os
 import re
@@ -7,7 +8,7 @@ import re
 import pytest
 
 from r2_nav.nav_core import (NavConfigError, Navigator, RangeFilter, choose_heading, clearance,
-                             brake_speed, corridor, parse_nav, stop_distances)
+                             brake_speed, corridor, parse_nav, state_json, stop_distances)
 from r2_sensors.config import load_sensors
 
 SENSORS = load_sensors(os.path.join(os.path.dirname(__file__), "..", "..", "r2_sensors", "test", "sensors_tests.yaml"))
@@ -91,7 +92,19 @@ def test_stop_from_circle():
     s = stop_distances(SENSORS, cfg())
     assert s["tof_front"] == pytest.approx(0.32, abs=0.005)
     assert s["sonar_front_left"] == pytest.approx(0.35)            # its own, larger
-    assert s["tof_floor"] == pytest.approx(FLOOR * 0.8) and s["lidar"] == 0     # shorter = something low
+    assert s["lidar"] == 0
+
+
+def test_stop_distance_of_a_floor_sensor_is_its_low_limit():
+    # shorter than the floor by 3 cm of height (at 40 deg: 4.7 cm of reading) = something low
+    s = stop_distances(SENSORS, cfg())
+    assert s["tof_floor"] == pytest.approx(FLOOR - 0.03 / math.sin(math.radians(40)))
+
+
+def test_a_calibrated_floor_sensor_stops_at_its_own_floor():
+    sensors = {**SENSORS, "tof_floor": {**SENSORS["tof_floor"], "floor_normal": 0.50,
+                                         "floor_at": {"z": SENSORS["tof_floor"]["z"], "pitch_deg": 40.0}}}
+    assert stop_distances(sensors, cfg())["tof_floor"] == pytest.approx(0.50 - 0.03 / math.sin(math.radians(40)))
 
 
 def test_own_stop_below_circle_changes_nothing():
@@ -1562,3 +1575,79 @@ def test_nan_pose_is_no_odometry():
     d_nan = nav.step(0.0, (float("nan"), 0.0, 0.0), [], clear_ranges(), True)
     d_none = Navigator(cfg(), SENSORS); d_none.set_goal(2.0, 0.0)
     assert d_nan.state == d_none.step(0.0, None, [], clear_ranges(), True).state == "no odom" and d_nan.v == 0.0
+
+
+# ---------- which sensor stopped it (stopped_by) ----------
+
+HIGH = FLOOR + 0.03 / math.sin(math.radians(40))
+LOW = FLOOR - 0.03 / math.sin(math.radians(40))
+
+
+def going(**over):
+    nav = Navigator(cfg(**over), SENSORS)
+    nav.set_goal(2.0, 0.0)
+    run(nav, 1)                                                          # it has seen the floor
+    return nav
+
+
+def test_a_step_stops_it_and_names_the_floor_sensor():
+    d = run(going(), 1, ranges=clear_ranges(tof_floor=HIGH + 0.02), t0=0.1)[-1]
+    assert d.v == 0 and d.stopped_by == {"sensor": "tof_floor", "why": "no floor", "reading": HIGH + 0.02,
+                                         "limits": [pytest.approx(LOW), pytest.approx(HIGH)]}
+    d = run(going(), 1, ranges=clear_ranges(tof_floor=None), t0=0.1)[-1]
+    assert d.stopped_by["why"] == "no floor" and d.stopped_by["reading"] is None
+    d = run(going(), 1, ranges=clear_ranges(tof_floor=LOW - 0.02), t0=0.1)[-1]
+    assert d.stopped_by["why"] == "something low"
+
+
+def test_a_front_sensor_stop_is_named_with_its_stop_distance():
+    d = run(going(), 1, ranges=clear_ranges(tof_front=0.25, tof_front_left=0.30), t0=0.1)[-1]
+    assert d.v == 0 and d.stopped_by == {"sensor": "tof_front", "why": "too close", "reading": 0.25,
+                                         "limits": d.stops["tof_front"]}
+
+
+def test_a_lidar_point_inside_the_circle_names_the_lidar():
+    d = run(going(), 1, scan=[(0.45, 0.0)], t0=0.1)[-1]
+    assert d.v == 0 and d.stopped_by["sensor"] == "lidar" and d.stopped_by["why"] == "inside the safety circle"
+    assert d.stopped_by["reading"] == pytest.approx(0.45) and d.stopped_by["limits"] == pytest.approx(0.55)
+
+
+def test_floor_and_lidar_at_once_name_the_floor():
+    d = run(going(), 1, scan=[(0.45, 0.0)], ranges=clear_ranges(tof_floor=None, tof_front=0.2), t0=0.1)[-1]
+    assert d.stopped_by["sensor"] == "tof_floor"
+
+
+def test_what_only_the_memory_keeps_is_not_blamed_on_the_lidar():
+    nav = going()
+    run(nav, 3, ranges=clear_ranges(sonar_front_left=0.2), t0=0.1)
+    d = run(nav, 1, t0=0.4)[-1]                                          # its echo is lost: the memory keeps it
+    assert d.v <= 0 and d.stopped_by["sensor"] == "memory"
+
+
+def test_driving_freely_has_no_stopped_by():
+    d = run(going(), 1, t0=0.1)[-1]
+    assert d.v > 0 and d.stopped_by is None
+    nav = Navigator(cfg(), SENSORS)                                      # turning to a goal on its left,
+    nav.set_goal(0.0, 2.0)                                               # something 0.6 m ahead does not stop it
+    d = run(nav, 1, scan=[(0.6, 0.0)])[-1]
+    assert d.w > 0 and d.stopped_by is None
+    nav = Navigator(cfg(), SENSORS)                                      # nowhere to go: nothing stops it
+    assert run(nav, 1, scan=[(0.45, 0.0)])[-1].stopped_by is None
+
+
+@pytest.mark.parametrize("ladder", [{}, NO_LADDER])
+def test_go_forward_names_it_too(ladder):
+    nav = Navigator(cfg(**ladder), SENSORS)
+    nav.start_forward(0.0)
+    run(nav, 1)
+    d = run(nav, 1, ranges=clear_ranges(tof_floor=None), t0=0.1)[-1]
+    assert d.v <= 0 and d.stopped_by["sensor"] == "tof_floor"
+
+
+def test_state_json_carries_stopped_by_and_floor_limits():
+    d = run(going(), 1, ranges=clear_ranges(tof_floor=None), t0=0.1)[-1]
+    s = json.loads(state_json(d, (2, 0), None, {}, {}))
+    assert s["floor"] == {"tof_floor": [round(LOW, 3), round(HIGH, 3)]}
+    assert s["stopped_by"] == {"sensor": "tof_floor", "why": "no floor", "reading": None, "limits": [round(LOW, 3), round(HIGH, 3)]}
+    s = json.loads(state_json(run(going(), 1, t0=0.1)[-1], (2, 0), None, {}, {}))
+    assert s["stopped_by"] is None and "tof_floor" in s["floor"]

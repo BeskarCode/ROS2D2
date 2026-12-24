@@ -152,11 +152,16 @@ En la práctica:
 
 Un VL53L0X **inclinado hacia abajo más de 30°** se convierte en sensor de suelo: ya no busca
 obstáculos, sino que vigila que el suelo siga ahí. En la consola, pon su inclinación (`pitch_deg`,
-positivo hacia abajo).
+positivo hacia abajo). Con menos inclinación (10° como mínimo) lo eliges tú: *normally sees* → *the floor*.
 
 - Sobre suelo plano lee siempre lo mismo: altura ÷ sen(inclinación).
-- Si lee **menos del 80 %** de eso, hay algo bajo delante: R2 para.
-- Si lee **más del 140 %**, o nada, hay un escalón o un agujero: R2 para.
+- Si lee **menos**, hay algo bajo delante: R2 para.
+- Si lee **más**, o nada, hay un escalón o un agujero: R2 para.
+- Cuánto menos o más: una cosa o un escalón de **3 cm** (*stops for*, en su tarjeta). A 40° es una lectura
+  4,7 cm más corta o más larga.
+
+Cuando esté montado, pulsa **Calibrate floor** en su tarjeta, con R2 quieto en suelo plano y nada delante:
+R2 usa entonces lo que lee de verdad en vez de la cuenta de arriba. Repítelo si lo mueves.
 
 ![El sensor de suelo: un VL53L0X a 10 cm inclinado 45°](img/guia_sensor_suelo.svg)
 
@@ -258,7 +263,8 @@ No es la única forma: la consola deja ver la cobertura en 3D y en planta, y avi
 3. Mira el recuento de cobertura (cerca, lejos) y la línea de **Blind within 50 cm**.
 4. Con R2 quieto y nada delante, todas las lecturas en directo deben estar estables. Una que marca
    una distancia fija sin nada delante está viendo el suelo o una pieza del propio R2.
-5. Pasa delante de cada sensor con la mano, con un cristal y con un abrigo, y mira cuál lo ve.
+5. **Check** en la tarjeta de cada sensor libre y **Calibrate floor** en la del de suelo.
+6. Pasa delante de cada sensor con la mano, con un cristal y con un abrigo, y mira cuál lo ve.
 
 ---
 

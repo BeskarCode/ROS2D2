@@ -91,7 +91,8 @@ en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
   siga a R2 (el mapa se queda centrado en R2 mientras avanza; este navegador lo recuerda), que el 3D
   siga a R2, la habitación 3D y el modelo 3D.
 - **What it does and why**: el estado del navegador en una frase con su motivo (*avoiding: chair
-  ahead*), el rumbo respecto a hacia dónde mira R2 y cuánto sitio libre hay, la velocidad pedida y la
+  ahead*) y, cuando algo lo para, **quién**: *Stopped by tof_floor: no floor (47 cm; the floor is 35 to
+  45 cm)* (*memory*: algo que vio hace un momento y ahora no ve ningún sensor). Después, el rumbo respecto a hacia dónde mira R2 y cuánto sitio libre hay, la velocidad pedida y la
   que mide de verdad la odometría, y el giro; en Patrol y Free roam, lo que hace la cabeza; en Come
   here, lo que está haciendo. El modo encendido sale en el título. *Advanced*, plegado: la lectura de
   cada sensor (la Telemetry de [Navigation](#navigation)), la edad de la odometría, los intentos y los
@@ -506,6 +507,27 @@ midiendo y su lectura se queda en la tarjeta, en gris, para que veas cuándo vue
 actives otra vez. El interruptor se guarda al momento (solo esa línea) y sigue ignorado tras
 reiniciar. Si no queda ningún sensor en uso mirando hacia delante, la consola avisa: R2 no se moverá.
 
+**Normally sees** (qué ve normalmente; cada ToF y cada ultrasonido): lo que lee cuando todo está bien.
+
+![La tarjeta de un sensor de suelo: ve normalmente el suelo, sus márgenes, Calibrate floor y las lecturas que paran a R2](media/manual/setup-sensors-floor.png)
+
+- **Nothing: free** (nada, libre): mira al espacio abierto, y lo que vea más cerca que su distancia de
+  parada para a R2. **Check** lo escucha unos segundos, con R2 quieto y nada delante: no debería ver
+  nada. Si lee siempre lo mismo, está viendo el suelo o una pieza de R2.
+- **The floor** (el suelo): mira hacia abajo (10° como mínimo) y debería leer siempre lo mismo. Si lee
+  **más**, o nada, es un escalón; si lee **menos**, algo bajo que el lidar no ve. Las dos cosas paran a
+  R2, en todos los modos. *Stops for* ajusta la altura del escalón y la de la cosa, 3 cm cada una al
+  principio (hasta 20). Al inclinar un sensor más de 30° se elige solo; lo puedes cambiar.
+- **Calibrate floor**: con R2 **quieto en suelo plano y nada delante**, mide unos segundos y guarda esa
+  lectura como la normal, al momento. No lo hace si hay un modo automático encendido o si las lecturas
+  bailan más de 5 cm. La línea de debajo dice lo que lee, las dos lecturas que paran a R2 y si está
+  calibrado; hasta entonces R2 la calcula con la altura y el ángulo. Si mueves o inclinas el sensor, te
+  pide calibrar otra vez. Con R2 quieto, también avisa si la lectura se va desviando.
+
+R2 recuerda un escalón durante 30 s, así que en Go forward, Patrol y Free roam no vuelve hacia él cuando
+ningún sensor lo mira. **Un solo sensor de suelo en el centro solo ve delante del centro**: yendo a lo
+largo de un borde, un foot aún puede llegar a él. No dejes a R2 solo cerca de unas escaleras.
+
 **La tarjeta del lidar** también ajusta el propio lidar:
 
 - **USB**: *Disconnect* para el motor y desconecta el USB del lidar por software, como si quitaras el
@@ -791,7 +813,7 @@ anduvo, cuánto ocupa y **por qué terminó** (cogiste el mando, se apagó con e
 Mega, empezó otro modo, o el motivo de la propia navegación). *sim* marca una ejecución en el
 simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved — Setup → Runs**.
 
-![Setup → Runs: un Avanzar con el cursor fijo en 9,2 s: R2 visto desde arriba con el lidar, lo que decidió el navegador y lo que medía cada sensor](media/manual/runs.png)
+![Setup → Runs: un Avanzar con el cursor fijo en una parada: R2 visto desde arriba con el lidar, lo que decidió el navegador y lo que medía cada sensor](media/manual/runs.png)
 
 Elige una para abrirla. Todo sigue a **un solo cursor**: pasa el ratón por las gráficas para mirar,
 haz clic para fijar un momento, **←** / **→** avanzan una muestra y **Play** (1x o 2x) reproduce la
@@ -801,12 +823,13 @@ ejecución a velocidad real.
   (amarillo: hacia dónde mira; rojo discontinuo: el círculo de seguridad) y los puntos del lidar del
   barrido más cercano a ese momento (el resumen guarda uno por segundo). Las ejecuciones grabadas antes
   de esta vista lo dicen.
-- **La decisión** (derecha): el tiempo y el estado del navegador, su motivo en palabras, la velocidad
+- **La decisión** (derecha): el tiempo y el estado del navegador, su motivo en palabras, **quién paró a R2**
+  con un enlace a los ajustes de ese sensor, la velocidad
   y el giro que eligió frente a lo que hizo R2, y una tabla con cada sensor de distancia: **Raw** (lo
   que leyó), **Filtered** (lo que creyó el navegador) y **Stops at** (dónde para a R2 ese sensor;
-  *never* para el lidar, que lo para con el círculo de seguridad; en un sensor de suelo, por debajo es
-  algo bajo y por encima falta suelo). En **negrita**: el sensor que está por debajo de su distancia de
-  parada, el que paró a R2. En **rojo**: un sensor que lee dentro del círculo de seguridad (los de suelo
+  *never* para el lidar, que lo para con el círculo de seguridad; en un sensor de suelo, las dos
+  lecturas: por debajo de la primera, algo bajo; por encima de la segunda, falta suelo). En **negrita**:
+  el que paró a R2. En **rojo**: un sensor que lee dentro del círculo de seguridad (los de suelo
   nunca). Las ejecuciones antiguas no tienen ni lectura filtrada ni distancia de parada.
 - **La franja** encima de las gráficas: cada decisión del navegador como un tramo, las paradas en
   rojo; al pasar el ratón da su motivo, y un clic pone el cursor en su inicio: lo que leían los sensores
@@ -847,6 +870,6 @@ cm/s² (la IMU sigue en m/s²), pero los ficheros guardan metros, como hace ROS.
 **Simulator**: solo mientras ROS2D2 corre el simulador (se cambia en [System](#setup--system)); en el
 droide lo dice y no enseña nada más. La sala simulada vista desde arriba, donde un clic en el suelo
 manda a R2 allí y un obstáculo se puede arrastrar, quitar (Supr, o clic derecho) o vestir con el
-color; *Room*, *Reset room*, *Cancel goal*, los objetos que se añaden (pata de silla, caja, persona,
+color; *Room* (*A step down (10 cm)* prueba el sensor de suelo), *Reset room*, *Cancel goal*, los objetos que se añaden (pata de silla, caja, persona,
 caja baja), el mando simulado (*Take control*, un toque del stick del foot; *PS + L2*), y la lectura
 de cada sensor con su interruptor **on / off** (mira *Solo en simulación* en [Navigation](#navigation)).

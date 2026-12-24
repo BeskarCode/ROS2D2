@@ -12,7 +12,7 @@ import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { formatCm } from './units.js';
 
-const ROOM_LABELS = { default: 'Test room', living: 'Living room', corridor: 'Narrow corridor', rooms: 'Several rooms', event: 'Event with people' };
+const ROOM_LABELS = { default: 'Test room', living: 'Living room', corridor: 'Narrow corridor', rooms: 'Several rooms', event: 'Event with people', step: 'A step down (10 cm)' };
 const worldCmd = (cmd) => publish('/sim/world_cmd', 'std_msgs/msg/String', { data: JSON.stringify(cmd) });
 
 export function createSimTab() {

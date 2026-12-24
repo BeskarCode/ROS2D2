@@ -12,6 +12,8 @@ import math
 import random
 import re
 
+from r2_sensors.floor import is_floor
+
 FOOTPRINT = 0.30          # m: R2's body and feet, as a circle, for bumping into things
 ROOM = (-3.0, 3.0, -2.0, 2.0)
 KINDS = {                 # defaults for each kind of obstacle
@@ -75,7 +77,8 @@ def _person(oid, x, y, shirt=False):
     return o
 
 
-# Rooms the web page can load: room bounds, obstacles, R2's start (x, y, heading)
+# Rooms the web page can load: room bounds, obstacles, R2's start (x, y, heading) and, if any, drops:
+# where the floor is lower, (x0, y0, x1, y1, depth in m)
 ROOMS = {
     "default": {
         "room": ROOM,
@@ -128,12 +131,20 @@ ROOMS = {
                       {"id": 8, "kind": "box", "x": 3.3, "y": 0.0, "w": 0.1, "h": 2.0, "height": 1.0}],
         "pose": (-3.0, -0.5, 0.0),
     },
+    # a step down: the right end of the room is 10 cm lower. Only the floor sensor can see it
+    "step": {
+        "room": (-3.0, 3.0, -2.0, 2.0),
+        "obstacles": [{"id": 1, "kind": "box", "x": -1.5, "y": 1.6, "w": 0.8, "h": 0.5, "height": 0.75}],
+        "drops": [(1.0, -2.0, 3.0, 2.0, 0.10)],
+        "pose": (-2.2, 0.0, 0.0),
+    },
 }
 
 
 class World:
-    def __init__(self, obstacles=(), pose=(0.0, 0.0, 0.0), room=ROOM):
+    def __init__(self, obstacles=(), pose=(0.0, 0.0, 0.0), room=ROOM, drops=()):
         self.room = tuple(room)
+        self.drops = [tuple(d) for d in drops]
         self.obstacles = [dict(o) for o in obstacles]
         self.pose = list(pose)
         self.noise = True
@@ -155,18 +166,18 @@ class World:
     @classmethod
     def preset(cls, name):
         r = ROOMS[name]
-        w = cls(copy.deepcopy(r["obstacles"]), r["pose"], r["room"])
+        w = cls(copy.deepcopy(r["obstacles"]), r["pose"], r["room"], r.get("drops", ()))
         w.name = name
         return w
 
     def to_json(self):
-        return json.dumps({"room": list(self.room), "obstacles": self.obstacles, "pose": self.pose, "noise": self.noise,
+        return json.dumps({"room": list(self.room), "obstacles": self.obstacles, "drops": self.drops, "pose": self.pose, "noise": self.noise,
                            "name": self.name})
 
     @classmethod
     def from_json(cls, text):
         d = json.loads(text)
-        w = cls(d.get("obstacles", []), d.get("pose", (0, 0, 0)), d.get("room", ROOM))
+        w = cls(d.get("obstacles", []), d.get("pose", (0, 0, 0)), d.get("room", ROOM), d.get("drops", ()))
         w.noise = bool(d.get("noise", True))
         w.name = d.get("name") if d.get("name") in ROOMS else None
         return w
@@ -261,6 +272,10 @@ class World:
         return best[1] if best else None
 
     # ---------- what a beam hits ----------
+    def depth_at(self, x, y):
+        """How much lower the floor is there (m), 0 on the flat."""
+        return max((d for x0, y0, x1, y1, d in self.drops if x0 <= x <= x1 and y0 <= y <= y1), default=0.0)
+
     def geometry(self):
         """The room's walls and each obstacle's segments (or circle), built once and kept until the
         room or an obstacle changes (NAV-5: a scan casts 720 rays, and building them for every ray
@@ -320,7 +335,7 @@ class SensorSim:
 
     def range_of(self, world, pose, s):
         """What a VL53L0X or HC-SR04 reads: the nearest of 5 rays across its cone, or None."""
-        if s.get("pitch_deg", 0) > 30:                       # looking at the floor
+        if is_floor(s):                                      # looking at the floor
             p = math.radians(s["pitch_deg"])
             x, y, a0 = sensor_pose(pose, s)
             # the beam goes down as it goes out: a low thing in the way cuts it short. 5 rays
@@ -329,7 +344,11 @@ class SensorSim:
             hits = [world.cast(x, y, a0 + k * half / 2, s["z"] / math.tan(p), lambda d: s["z"] - d * math.tan(p))
                     for k in (-2, -1, 0, 1, 2)]
             hits = [h for h in hits if h is not None]
-            d = s["z"] / math.sin(p) if not hits else min(hits) / math.cos(p)
+            if hits:
+                d = min(hits) / math.cos(p)
+            else:                                            # the floor, or a step down where it meets it
+                h = s["z"] / math.tan(p)
+                d = (s["z"] + world.depth_at(x + h * math.cos(a0), y + h * math.sin(a0))) / math.sin(p)
             return d + (self.rng.gauss(0, 0.015) if world.noise else 0.0)
         x, y, a0 = sensor_pose(pose, s)
         half = math.radians(s["fov_deg"] / 2)

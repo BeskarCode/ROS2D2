@@ -13,6 +13,10 @@ serves files and a small HTTP API for what ROS topics cannot do:
   GET  /api/sensors   sensors.yaml in use: its text, the sensors, any error in it, and
                       whether the lidar is plugged in (/dev/r2-lidar)
   POST /api/sensors/enabled   {"name", "enabled"}: a sensor in use or ignored, only that line saved
+  POST /api/sensors/calibrate   {"name"}: measures a floor sensor for 3 s on the flat floor and saves its
+                      normal reading; refused (why in "error") with an automatic mode on, few or
+                      moving readings, or a floor far from where it should be
+  POST /api/sensors/check   {"name"}: what a free sensor sees in 3 s: {"sees", "median", "count"}
   POST /api/sensors   save sensors.yaml in ~/.config/ros2d2/ (body: {"yaml": "..."}), only if
                       it is valid; the sensors' poses follow at once (sensor_tf reloads it); a new
                       lidar scan mode or upside-down setting restarts only r2d2-lidar
@@ -72,6 +76,7 @@ http://<pi>:8080/          console        http://<pi>:8080/setup.html   camera, 
 import functools
 import glob
 import json
+import math
 import os
 import socket
 import subprocess
@@ -86,7 +91,7 @@ from ament_index_python.packages import get_package_share_directory
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
-from sensor_msgs.msg import LaserScan
+from sensor_msgs.msg import LaserScan, Range
 from std_msgs.msg import Bool, Empty, String
 from std_srvs.srv import Empty as EmptySrv, SetBool
 
@@ -119,7 +124,7 @@ from r2_web.ws_relay import PATH as RELAY_PATH, relay, upgrade_ok, upstream_requ
 from r2_web.heartbeat import heartbeat_json
 from r2_web import wifi_api
 from r2_web.wifi_link import LinkLog, read_link
-from r2_web.sensors_api import save_sensors, sensors_payload, set_enabled
+from r2_web.sensors_api import calibrate, check_free, save_sensors, sensors_payload, set_enabled
 from r2_web.system_api import addresses, system_payload
 from r2_web.firmware_api import FirmwareJob, autonomous_active
 from r2_web.pico_board_api import pico_board_payload, save_pico_board
@@ -529,6 +534,17 @@ class Handler(SimpleHTTPRequestHandler):
             except (ValueError, KeyError, TypeError) as e:
                 return self._json(400, {"error": f"not saved: {e}"})
             return self._json(*set_enabled(self.sensors_default, SENSORS_USER_CONFIG, name, enabled))
+        if route in ("/api/sensors/calibrate", "/api/sensors/check"):
+            try:
+                name = json.loads(raw)["name"]
+                if not isinstance(name, str):
+                    raise ValueError("name must be text")
+            except (ValueError, KeyError, TypeError) as e:
+                return self._json(400, {"error": f"not done: {e}"})
+            if route.endswith("check"):
+                return self._json(*check_free(self.sensors_default, SENSORS_USER_CONFIG, name, Handler.read_range))
+            return self._json(*calibrate(self.sensors_default, SENSORS_USER_CONFIG, name, Handler.read_range,
+                                         Handler.autonomous))
         if route == "/api/sensors":
             try:
                 text = json.loads(raw)["yaml"]
@@ -580,6 +596,8 @@ class WebServerNode(Node):
         Handler.power = PowerJob(autonomous=self._autonomous, stop_motor=self._stop_lidar_motor)
         Handler.clock = ClockJob(autonomous=self._autonomous)
         Handler.runs = RunsApi()
+        Handler.autonomous = staticmethod(self._autonomous)
+        Handler.read_range = staticmethod(self._read_range)
         switch = Switch()           # one restart at a time: the mode and the map both rewrite R2D2_ARGS
         Handler.mode = ModeJob(autonomous=self._autonomous, switch=switch)
         Handler.slam = SlamJob(autonomous=self._autonomous, switch=switch)
@@ -640,6 +658,25 @@ class WebServerNode(Node):
     def _latest(self, topic, max_age):
         data, at = self.seen.get(topic, (None, 0.0))
         return data if time.monotonic() - at <= max_age else None
+
+    def _read_range(self, name, seconds=3.0):
+        """What /range/<name> gives in that time: metres, or None for each no echo. From an HTTP thread;
+        the subscription is made and removed by the executor's own thread (doing it from another one
+        while rclpy waits on it is the InvalidHandle race)."""
+        got, sub, made = [], [], threading.Event()
+
+        def on_range(m):
+            got.append(m.range if math.isfinite(m.range) and m.min_range <= m.range <= m.max_range else None)
+
+        def make():
+            sub.append(self.create_subscription(Range, f"/range/{name}", on_range, qos_profile_sensor_data))
+            made.set()
+
+        self.executor.create_task(make)
+        made.wait(2.0)
+        time.sleep(seconds)
+        self.executor.create_task(lambda: [self.destroy_subscription(s) for s in sub])
+        return list(got)
 
     def _autonomous(self):
         now = time.monotonic()

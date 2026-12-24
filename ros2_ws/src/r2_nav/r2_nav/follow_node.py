@@ -19,8 +19,8 @@ a controller combo pressed on the virtual Navs, or Come here to the face beside 
   out  /foot/cmd_vel      geometry_msgs/Twist        10 Hz while mode == follow; one zero on leaving
   out  /dome/speed_cmd    std_msgs/Int16             DM: units, same
   out  /mega/command      std_msgs/String            sound_lost / sounds.blocked (S1:$..); come: sound_called ...
-  out  /follow/state      std_msgs/String            JSON {state, v, w, distance, bearing}, 5 Hz
-  out  /come/state        std_msgs/String            JSON {state, why, stare, distance, v, w}, 5 Hz (mode come)
+  out  /follow/state      std_msgs/String            JSON {state, v, w, distance, bearing, stopped_by, floor}, 5 Hz
+  out  /come/state        std_msgs/String            JSON {state, why, stare, distance, v, w, stopped_by, floor}, 5 Hz (mode come)
   out  /come/preview      std_msgs/String            JSON {state, stare, need, frontal, face_m}, 5 Hz: Setup ->
                           Cameras' rehearsal of Come here's stare (come_core.StarePreview), only while
                           somebody subscribes and come is not driving; it drives nothing
@@ -63,7 +63,7 @@ from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.follow_core import Follower
 from r2_nav.modes import drives_in, load_modes, modes_path
 from r2_nav.pad_press import PadPresser
-from r2_nav.nav_core import NavConfigError, config_path, is_lidar, load_nav
+from r2_nav.nav_core import NavConfigError, config_path, is_lidar, load_nav, stop_json
 from r2_nav.shaping import SensorInputs, lidar_pose
 from r2_nav.navigator_node import read_range
 from r2_nav.spin import run
@@ -357,7 +357,7 @@ class FollowNode(Node):
             self.pub_state.publish(String(data=json.dumps({
                 "state": d.state, "v": round(d.v, 3), "w": round(d.w, 3),
                 "distance": None if dist is None else round(dist, 2),
-                "bearing": None if bearing is None else round(bearing, 3)})))
+                "bearing": None if bearing is None else round(bearing, 3), **stop_json(d)})))
 
     def _tick_preview(self):
         """Setup -> Cameras' rehearsal of the stare: only while somebody looks and neither come nor
@@ -441,7 +441,7 @@ class FollowNode(Node):
             self.pub_come.publish(String(data=json.dumps({
                 "state": d.state, "why": d.why, "stare": round(d.stare, 2),
                 "distance": None if d.distance is None else round(d.distance, 2),
-                "v": round(d.v, 3), "w": round(d.w, 3)})))
+                "v": round(d.v, 3), "w": round(d.w, 3), **stop_json(d)})))
 
 
 def main():

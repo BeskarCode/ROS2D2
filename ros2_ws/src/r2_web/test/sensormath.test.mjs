@@ -355,3 +355,91 @@ test('stopText: the margin that really counts', () => {
   assert.equal(stopText(0.3, 0.32, 0), '30 cm');                              // circle unknown: old text
   assert.equal(stopText(0, 0.32, 0), 'never');
 });
+
+// ---------- the floor rule: the same numbers as r2_sensors/floor.py ----------
+import { readFileSync, readdirSync } from 'node:fs';
+import { calibrated, computedFloor, driftText, floorLimits, floorProblem, floorText, isFloor } from '../www/sensormath.js';
+
+const CASES = JSON.parse(readFileSync(new URL('../../r2_sensors/test/floor_cases.json', import.meta.url), 'utf8'));
+const S40 = { z: 0.26, pitch_deg: 40, mode: 'floor', step_cm: 3, obstacle_cm: 3 };
+
+test('the shared floor cases give the same limits and problems as Python', () => {
+  assert.ok(CASES.length > 10);
+  for (const c of CASES) {
+    const [lo, hi] = floorLimits(c.sensor);
+    near(lo, c.low, 2e-6); near(hi, c.high, 2e-6);
+    assert.equal(floorProblem(c.sensor, c.reading), c.problem, JSON.stringify(c));
+  }
+});
+
+test('the mode says what a floor sensor is; without one, the angle', () => {
+  assert.equal(isFloor({ pitch_deg: 20, mode: 'floor' }), true);
+  assert.equal(isFloor({ pitch_deg: 40, mode: 'free' }), false);
+  assert.equal(isFloor({ pitch_deg: 40 }), true);
+  assert.equal(isFloor({ pitch_deg: 30 }), false);
+  assert.equal(isFloor({}), false);
+});
+
+test('only sensormath.js knows the 30 degree rule', () => {
+  const www = new URL('../www/', import.meta.url);
+  for (const f of readdirSync(www).filter((n) => n.endsWith('.js') && n !== 'sensormath.js')) {
+    assert.doesNotMatch(readFileSync(new URL(f, www), 'utf8'), /pitch_deg[^;\n]{0,10}[<>]=? ?30\b/, f);
+  }
+});
+
+test('a floor sensor in 20 degrees mode floor counts as one everywhere here', () => {
+  const s = tof({ pitch_deg: 20, mode: 'floor' });
+  assert.equal(defaultName(s, new Set()), 'tof_floor');
+  assert.equal(sensorHits({ a: s }, { a: 0.4 }).length, 0);
+});
+
+test('floorText: the calibration, or what is missing', () => {
+  assert.match(floorText(S40), /^not calibrated.* 40\.4? ?cm|^not calibrated.*40 cm/);
+  const cal = { ...S40, floor_normal: 0.41, floor_at: { z: 0.26, pitch_deg: 40 } };
+  assert.equal(calibrated(cal), true);
+  assert.match(floorText(cal), /^calibrated: 41 cm/);
+  const moved = { ...cal, pitch_deg: 45 };
+  assert.match(floorText(moved), /^calibrated at another angle: calibrate again/);
+  near(floorLimits(moved)[0], computedFloor(moved) - 0.03 / Math.sin(45 * Math.PI / 180), 1e-9);
+});
+
+test('driftText: only after 5 s outside its limits with the feet still', () => {
+  const st = {};
+  assert.equal(driftText(st, S40, 0.6, true, 0), '');
+  assert.equal(driftText(st, S40, 0.6, true, 4900), '');
+  assert.match(driftText(st, S40, 0.6, true, 5100), /60 cm.*calibrate/);
+  assert.equal(driftText(st, S40, 0.41, true, 5200), '');           // back to normal
+  assert.equal(driftText(st, S40, 0.6, true, 5300), '');
+  assert.equal(driftText(st, S40, 0.6, false, 11000), '');          // moving: says nothing, starts again
+  assert.equal(driftText(st, S40, undefined, true, 12000), '');     // not reporting is not drift
+  assert.equal(driftText(st, S40, Infinity, true, 13000), '');
+  assert.match(driftText(st, S40, Infinity, true, 18100), /no floor/);
+});
+
+test('Setup -> Sensors: mode, calibration, margins and the check of a free sensor', () => {
+  const s = readFileSync(new URL('../www/sensors.js', import.meta.url), 'utf8');
+  for (const t of ["'api/sensors/calibrate'", "'api/sensors/check'", 'Calibrate floor', 'step_cm', 'obstacle_cm', 'floorText', 'driftText']) {
+    assert.ok(s.includes(t), t);
+  }
+});
+
+import { impliedField, modeAfterTilt } from '../www/sensormath.js';
+
+test('what sensors.yaml gets: the calibration as a map, and no line that says the default', () => {
+  assert.equal(lidarYamlValue({ z: 0.26, pitch_deg: 40 }), '{z: 0.26, pitch_deg: 40}');
+  assert.equal(lidarYamlValue([[1, 2]]), '[[1, 2]]');
+  assert.equal(impliedField({ pitch_deg: 40, mode: 'floor' }, 'mode'), true);
+  assert.equal(impliedField({ pitch_deg: 20, mode: 'floor' }, 'mode'), false);
+  assert.equal(impliedField({ pitch_deg: 40, mode: 'floor', step_cm: 3 }, 'step_cm'), true);
+  assert.equal(impliedField({ pitch_deg: 40, mode: 'floor', step_cm: 4 }, 'step_cm'), false);
+  assert.equal(impliedField({ pitch_deg: 0, mode: 'free', step_cm: 4 }, 'step_cm'), true);
+  assert.equal(impliedField({ pitch_deg: 0 }, 'z'), false);
+});
+
+test('tilting a sensor past 30 degrees makes it a floor sensor, and back; a chosen mode stays otherwise', () => {
+  assert.equal(modeAfterTilt({ pitch_deg: 35, mode: 'free' }, 25), 'floor');
+  assert.equal(modeAfterTilt({ pitch_deg: 25, mode: 'floor' }, 35), 'free');
+  assert.equal(modeAfterTilt({ pitch_deg: 22, mode: 'floor' }, 20), 'floor');
+  assert.equal(modeAfterTilt({ pitch_deg: 8, mode: 'floor' }, 12), 'free');     // under 10 it cannot be one
+  assert.equal(modeAfterTilt({ pitch_deg: 50, mode: 'free' }, 45), 'free');
+});

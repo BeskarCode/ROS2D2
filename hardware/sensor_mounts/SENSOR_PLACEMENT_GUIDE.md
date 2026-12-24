@@ -149,11 +149,17 @@ In practice:
 ## The sensor that looks at the floor (steps)
 
 A VL53L0X **tilted down more than 30°** becomes a floor sensor: it no longer looks for obstacles, it
-checks that the floor is still there. In the console, set its tilt (`pitch_deg`, positive = down).
+checks that the floor is still there. In the console, set its tilt (`pitch_deg`, positive = down). With less
+tilt (10° at least) you can pick it yourself: *normally sees* → *the floor*.
 
 - On a flat floor it always reads the same: height ÷ sin(tilt).
-- If it reads **under 80 %** of that, there is something low ahead: R2 stops.
-- If it reads **over 140 %**, or nothing, there is a step or a hole: R2 stops.
+- If it reads **less**, there is something low ahead: R2 stops.
+- If it reads **more**, or nothing, there is a step or a hole: R2 stops.
+- How much less or more: a thing or a step of **3 cm** (*stops for*, on its card). At 40° that is a reading
+  4.7 cm shorter or longer.
+
+Once mounted, press **Calibrate floor** on its card, with R2 still on a flat floor and nothing in front: R2
+then uses what it really reads instead of the sum above. Do it again if you move it.
 
 ![The floor sensor: a VL53L0X 10 cm up, tilted 45°](img/guide_floor_sensor.svg)
 
@@ -256,7 +262,8 @@ within 50 cm** about blind sectors left close to R2.
 3. Look at the coverage figures (near, far) and the **Blind within 50 cm** line.
 4. With R2 still and nothing ahead, every live reading should be steady. One that reports a fixed
    distance with nothing in front is seeing the floor or a part of R2 itself.
-5. Pass in front of each sensor with your hand, a pane of glass and a coat, and see which one sees
+5. **Check** on each free sensor's card, **Calibrate floor** on the floor one's.
+6. Pass in front of each sensor with your hand, a pane of glass and a coat, and see which one sees
    it.
 
 ---

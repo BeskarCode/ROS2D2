@@ -9,9 +9,11 @@ import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { formatCm, formatCmPerS } from './units.js';
-import { SERIES_COLOURS, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, nearestRange, playClock, polyline,
+import { SERIES_COLOURS, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, sampleFrom, nearestRange, playClock, polyline,
   runRow, scale, sensorRows, FLOOR_FAR_X } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
+import { isFloor } from './sensormath.js';
+import { stoppedText } from './livelogic.js';
 import { makeTopView } from './runtop.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -51,7 +53,7 @@ export function createRunsTab() {
     const nav = await getJson('api/nav');
     radius = Number.isFinite(nav.data?.nav?.safety_radius) ? nav.data.nav.safety_radius : null;
     const sens = await getJson('api/sensors');
-    floors = new Set(Object.entries(sens.data?.sensors || {}).filter(([, s]) => s.pitch_deg > 30).map(([n]) => n));
+    floors = new Set(Object.entries(sens.data?.sensors || {}).filter(([, s]) => isFloor(s)).map(([n]) => n));
     drawList();
   }
 
@@ -193,40 +195,46 @@ export function createRunsTab() {
     const decision = el('section', { class: 'rundecision', 'aria-live': 'polite' },
       el('p', { class: 'muted' }, 'Move over the graphs, or pick a decision, to see what R2 saw then.'));
     const val = (fmt, v) => (v == null ? '—' : fmt(v));
-    const drawDecision = (i) => {
-      const t = ts[i];
-      const d = decisionAt(events, t);
-      const why = se.why?.[i] ?? d?.text ?? '';
+    // where to change what stopped it: the sensor's card, or the safety circle for the lidar and the memory
+    const adjustLink = (name) => (name === 'lidar' || name === 'memory'
+      ? el('a', { href: 'setup.html#motion' }, 'Adjust the safety circle in Setup → Motion')
+      : el('a', { href: `setup.html#sensors/${name}` }, 'Adjust in Setup → Sensors'));
+    // picked: the decision picked in the list; it may last less than a sample, so it is shown itself
+    const drawDecision = (i, picked = null) => {
+      const t = picked ? picked.t : ts[i];
+      const d = picked || decisionAt(events, t);
+      const why = picked ? picked.text : se.why?.[i] ?? d?.text ?? '';
       const chose = d && 'v' in d ? [d.v, d.w] : [se.v_want?.[i] ?? null, se.w_want?.[i] ?? null];
       const rows = sensorRows(d, ranges, i, radius, floors);
       const old = !d || !('raw' in d);
       decision.replaceChildren(...[
-        el('h4', {}, `${t.toFixed(1)} s · ${se.nav_state?.[i] || '—'}`),
+        el('h4', {}, `${t.toFixed(1)} s${picked ? '' : ` · ${se.nav_state?.[i] || '—'}`}`),
         why ? el('p', {}, why) : null,
+        d?.stopped_by ? el('p', { class: 'runby' }, stoppedText(d.stopped_by), ' ', adjustLink(d.stopped_by.sensor)) : null,
         el('p', { class: 'muted' }, `Chose ${val(formatCmPerS, chose[0])}, ${deg(chose[1])} · did ${val(formatCmPerS, se.v_seen?.[i] ?? null)}, ${deg(se.w_gyro?.[i] ?? null)}`),
         rows.length ? el('table', { class: 'runsensors' },
           el('thead', {}, el('tr', {}, el('th', {}, 'Sensor'), el('th', {}, 'Raw'), el('th', {}, 'Filtered'), el('th', {}, 'Stops at'))),
           el('tbody', {}, ...rows.map((r) => el('tr', { class: `${r.limits ? 'lim' : ''}${r.inside ? ' in' : ''}`.trim() || null,
-            title: r.limits ? 'Under its stop distance: this one stops R2' : r.inside ? 'Inside the safety radius' : null },
+            title: r.limits ? 'This one stops R2' : r.inside ? 'Inside the safety radius' : null },
           el('td', {}, r.name), el('td', {}, val(formatCm, r.raw)), el('td', {}, val(formatCm, r.filtered)),
-          el('td', {}, r.limit === 0 ? 'never' : r.floor && r.limit != null ? `< ${formatCm(r.limit)} or > ${formatCm(r.limit * FLOOR_FAR_X)}` : val(formatCm, r.limit)))))) : null,
+          el('td', {}, r.limit === 0 ? 'never' : r.band ? `< ${formatCm(r.band[0])} or > ${formatCm(r.band[1])}` : r.floor && r.limit != null ? `< ${formatCm(r.limit)} or > ${formatCm(r.limit * FLOOR_FAR_X)}` : val(formatCm, r.limit)))))) : null,
         old ? el('p', { class: 'muted' }, 'Filtered and stop distance: recorded before the decisions were kept.') : null,
       ].filter(Boolean));   // replaceChildren would write a null as "null"
     };
 
     // One cursor for everything: hover previews, a click pins, arrows step, play runs it.
-    let pinned = null, cur = null, playing = null;
-    function setCursor(i) {
+    let pinned = null, pinnedEvent = null, cur = null, playing = null;
+    function setCursor(i, picked = null) {
       if (i < 0 || i >= ts.length) return;
       cur = i;
       const x = xOf(i);
       for (const c of cursors) { c.setAttribute('x1', x); c.setAttribute('x2', x); c.setAttribute('visibility', 'visible'); }
       const near = new Set(eventsNear(events, ts[i]));
       timeline.querySelectorAll('li').forEach((li, k) => li.classList.toggle('near', near.has(events[k])));
-      drawDecision(i);
+      drawDecision(i, picked);
       for (const fn of listeners) fn(i);
     }
-    function pin(i) { stopPlay(); pinned = i; setCursor(i); }
+    function pin(i, picked = null) { stopPlay(); pinned = i; pinnedEvent = picked; setCursor(i, picked); }
 
     const graphs = el('div', { class: 'rungraphs' }, ...panels, tip);
     const at = (clientX) => {
@@ -251,13 +259,16 @@ export function createRunsTab() {
     graphs.addEventListener('pointerleave', () => {
       tip.hidden = true;
       if (playing) return;
-      if (pinned != null) return setCursor(pinned);
+      if (pinned != null) return setCursor(pinned, pinnedEvent);
       for (const c of cursors) c.setAttribute('visibility', 'hidden');
       timeline.querySelectorAll('li.near').forEach((li) => li.classList.remove('near'));
     });
     timeline.addEventListener('click', (ev) => {
       const li = ev.target.closest('li');
-      if (li) pin(indexAt(ts, Number(li.dataset.t)));
+      if (!li) return;
+      const e = events[[...timeline.children].indexOf(li)];
+      if (e.kind === 'nav' || e.kind === 'stop') pin(sampleFrom(ts, e.t), e);
+      else pin(indexAt(ts, e.t));
     });
 
     const speed = el('select', { 'aria-label': 'Play speed' }, el('option', { value: '1' }, '1x'), el('option', { value: '2' }, '2x'));
@@ -271,6 +282,7 @@ export function createRunsTab() {
       const step = (now) => {
         if (!playing) return;
         pinned = indexAt(ts, clock.at(now));
+        pinnedEvent = null;
         setCursor(pinned);
         if (clock.done(now)) return stopPlay();
         playing = requestAnimationFrame(step);
