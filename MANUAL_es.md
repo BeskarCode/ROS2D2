@@ -804,7 +804,7 @@ sus motivos, sus paradas, los avisos de los lazos, lo que se mandó al Mega y su
 el final. Un clic en un evento pone la línea en él.
 
 - **Download bag** descarga la grabación entera (`.mcap`): se reproduce en un PC con
-  `tools/replay_run.py` ([cómo](tools/README_replay.md#repetir-una-ejecución-en-el-pc)), o se abre en [Lichtblick](https://github.com/lichtblick-suite/lichtblick) (gratis, sin cuenta): File → Open.
+  `tools/replay_run.py` ([cómo](tools/README_replay.md#repetir-una-ejecución-en-el-pc)), o se abre en [Lichtblick](https://github.com/lichtblick-suite/lichtblick) (gratis, sin cuenta): [cómo, y cómo ayuda a afinar la navegación](tools/lichtblick/README_es.md).
 - **Keep** salva una ejecución de la limpieza automática; **Unkeep** la devuelve.
 - **Delete** la borra de la Pi (pregunta antes; no se puede deshacer). La que se está grabando no se
   puede borrar.

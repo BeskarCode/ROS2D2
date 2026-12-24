@@ -1,0 +1,221 @@
+{
+  "configById": {
+    "3D!r2scene": {
+      "foxglovePanelTitle": "R2: lidar and sensors",
+      "followTf": "base_link",
+      "topics": {
+        "/scan": {
+          "visible": true,
+          "pointSize": 8,
+          "colorMode": "flat",
+          "flatColor": "#ff3300ff"
+        }
+      },
+      "layers": {
+        "grid": {
+          "visible": true,
+          "frameLocked": true,
+          "label": "Grid",
+          "instanceId": "grid",
+          "layerId": "foxglove.Grid",
+          "size": 10,
+          "divisions": 20,
+          "lineWidth": 1,
+          "color": "#248eff",
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "order": 1
+        },
+        "r2urdf": {
+          "layerId": "foxglove.Urdf",
+          "instanceId": "r2urdf",
+          "label": "R2",
+          "sourceType": "url",
+          "url": "file:///C:/Claude/R2D2/ROS2D2/tools/lichtblick/r2d2.urdf",
+          "visible": true,
+          "order": 2
+        }
+      },
+      "cameraState": {
+        "distance": 5,
+        "perspective": true,
+        "phi": 55,
+        "thetaOffset": -60,
+        "targetOffset": [
+          0,
+          0,
+          0.4
+        ],
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fovy": 45,
+        "near": 0.1,
+        "far": 5000
+      },
+      "scene": {
+        "meshUpAxis": "z_up",
+        "transforms": {
+          "showLabel": false,
+          "axisScale": 0.3
+        }
+      }
+    },
+    "Plot!r2speed": {
+      "foxglovePanelTitle": "Speed: asked and measured (m/s)",
+      "paths": [
+        {
+          "value": "/foot/cmd_vel.linear.x",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "asked"
+        },
+        {
+          "value": "/odom.twist.twist.linear.x",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "measured (odom)"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Plot!r2turn": {
+      "foxglovePanelTitle": "Turn: asked and measured (rad/s)",
+      "paths": [
+        {
+          "value": "/foot/cmd_vel.angular.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "asked"
+        },
+        {
+          "value": "/odom.twist.twist.angular.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "measured (odom)"
+        },
+        {
+          "value": "/imu/data.angular_velocity.z",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "IMU (real droid only)"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "Plot!r2ranges": {
+      "foxglovePanelTitle": "Pico sensors (m)",
+      "paths": [
+        {
+          "value": "/range/sonar_front.range",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "sonar front"
+        },
+        {
+          "value": "/range/sonar_left.range",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "sonar left"
+        },
+        {
+          "value": "/range/sonar_right.range",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "sonar right"
+        },
+        {
+          "value": "/range/tof_left.range",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "ToF left"
+        },
+        {
+          "value": "/range/tof_right.range",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "ToF right"
+        },
+        {
+          "value": "/range/tof_floor.range",
+          "enabled": true,
+          "timestampMethod": "receiveTime",
+          "label": "ToF floor"
+        }
+      ],
+      "showXAxisLabels": true,
+      "showYAxisLabels": true,
+      "showLegend": true,
+      "legendDisplay": "floating",
+      "showPlotValuesInLegend": false,
+      "isSynced": true,
+      "xAxisVal": "timestamp",
+      "sidebarDimension": 240
+    },
+    "RawMessages!r2why": {
+      "foxglovePanelTitle": "Why (navigator)",
+      "topicPath": "/nav/state.data",
+      "diffEnabled": false,
+      "diffMethod": "custom",
+      "diffTopicPath": "",
+      "showFullMessageForDiff": false,
+      "expansion": "all"
+    }
+  },
+  "globalVariables": {},
+  "userNodes": {},
+  "playbackConfig": {
+    "speed": 1
+  },
+  "layout": {
+    "direction": "row",
+    "splitPercentage": 45,
+    "first": "3D!r2scene",
+    "second": {
+      "direction": "column",
+      "splitPercentage": 28,
+      "first": "Plot!r2speed",
+      "second": {
+        "direction": "column",
+        "splitPercentage": 36,
+        "first": "Plot!r2turn",
+        "second": {
+          "direction": "column",
+          "splitPercentage": 62,
+          "first": "Plot!r2ranges",
+          "second": "RawMessages!r2why"
+        }
+      }
+    }
+  }
+}
