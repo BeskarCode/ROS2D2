@@ -69,5 +69,6 @@ def test_web_bridge_arg():
     bringup = (SRC / "r2_bringup/launch/dome_tracker.launch.py").read_text(encoding="utf-8")
     assert decl in bringup
     assert '"web_bridge": LaunchConfiguration("web_bridge")' in bringup
-    service = (SRC.parent.parent / "setup/r2d2.service").read_text(encoding="utf-8")
-    assert 'R2D2_ARGS="web_bridge:=rosbridge"' in service
+    service = SRC.parent.parent / "setup/r2d2.service"      # in the repo; a Pi only has ~/r2_ws/src
+    if service.exists():
+        assert 'R2D2_ARGS="web_bridge:=rosbridge"' in service.read_text(encoding="utf-8")
