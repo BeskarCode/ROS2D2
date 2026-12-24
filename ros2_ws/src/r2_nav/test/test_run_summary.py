@@ -13,8 +13,12 @@ def s(topic, t, data):
     return (topic, T0 + t, {"data": data})
 
 
-def nav(t, state, why="", v=0.0, w=0.0):
-    return s("/nav/state", t, json.dumps({"state": state, "why": why, "v": v, "w": w}))
+def nav(t, state, why="", v=0.0, w=0.0, stops=None, filtered=None, raw=None):
+    d = {"state": state, "why": why, "v": v, "w": w}
+    for k, val in (("stops", stops), ("filtered", filtered), ("raw", raw)):
+        if val is not None:
+            d[k] = val
+    return s("/nav/state", t, json.dumps(d))
 
 
 def loop(t, want, seen, drive, turn=0, w_want=0.0, gyro=0.0, warning=""):
@@ -23,8 +27,9 @@ def loop(t, want, seen, drive, turn=0, w_want=0.0, gyro=0.0, warning=""):
                                           "warning": warning}))
 
 
-def odom(t, x, y=0.0, vx=0.0):
-    return ("/odom", T0 + t, {"pose": {"pose": {"position": {"x": x, "y": y, "z": 0.0}}},
+def odom(t, x, y=0.0, vx=0.0, yaw=0.0):
+    q = {"x": 0.0, "y": 0.0, "z": math.sin(yaw / 2), "w": math.cos(yaw / 2)}
+    return ("/odom", T0 + t, {"pose": {"pose": {"position": {"x": x, "y": y, "z": 0.0}, "orientation": q}},
                               "twist": {"twist": {"linear": {"x": vx}, "angular": {"z": 0.0}}}})
 
 
@@ -74,8 +79,9 @@ def test_last_value_holds_between_messages():
 def test_nav_state_changes_become_events_with_their_why():
     ev = summarize(short_forward_run(), {})["events"]
     nav_ev = [e for e in ev if e["kind"] in ("nav", "stop")]
-    assert nav_ev[0] == {"t": 0.1, "kind": "nav", "text": "forward: clear ahead"}
-    assert nav_ev[1] == {"t": 2.1, "kind": "stop", "text": "waiting: something ahead at 0.48 m"}
+    head = [{k: e[k] for k in ("t", "kind", "text")} for e in nav_ev]
+    assert head[0] == {"t": 0.1, "kind": "nav", "text": "forward: clear ahead"}
+    assert head[1] == {"t": 2.1, "kind": "stop", "text": "waiting: something ahead at 0.48 m"}
 
 
 def test_a_repeated_nav_state_is_one_event():
@@ -164,3 +170,44 @@ def test_msg_to_dict_turns_message_objects_into_dicts():
     assert msg_to_dict(m) == {"linear": {"x": 0.2, "y": 0.0, "z": 0.0}, "angular": {"x": 0.0, "y": 0.0, "z": 0.5}}
     assert msg_to_dict(NS(data="forward")) == {"data": "forward"}
     assert msg_to_dict(NS(ranges=(1.0, 2.0), angle_min=-1.0)) == {"ranges": [1.0, 2.0], "angle_min": -1.0}
+
+
+
+
+def test_each_decision_keeps_what_the_sensors_measured():
+    out = summarize([nav(0, "forward", "clear", v=0.2, w=0.0, stops={"sonar_front": 1.2}, filtered={"sonar_front": 1.25},
+                         raw={"sonar_front": 1.3}),
+                     nav(0.4, "waiting", "something ahead", stops={"sonar_front": 0.0, "lidar": None},
+                         filtered={"sonar_front": 0.45}, raw={"sonar_front": 0.25})], {})
+    ev = [e for e in out["events"] if e["kind"] in ("nav", "stop")]
+    assert ev[0]["v"] == 0.2 and ev[0]["filtered"] == {"sonar_front": 1.25}
+    assert ev[1]["kind"] == "stop" and ev[1]["raw"] == {"sonar_front": 0.25} and ev[1]["stops"]["lidar"] is None
+
+
+def test_a_nav_state_without_the_snapshot_still_summarizes():
+    out = summarize([nav(0, "forward", "clear")], {})
+    e = out["events"][0]
+    assert e["stops"] == {} and e["filtered"] == {} and e["raw"] == {} and e["v"] == 0.0
+
+
+def test_a_snapshot_with_null_or_odd_values_keeps_none():
+    out = summarize([s("/nav/state", 0, json.dumps({"state": "forward", "stops": None, "filtered": {"a": "x", "b": 0.5},
+                                                     "raw": [1, 2]}))], {})
+    e = out["events"][0]
+    assert e["stops"] == {} and e["filtered"] == {"a": None, "b": 0.5} and e["raw"] == {} and e["v"] is None
+    json.dumps(out, allow_nan=False)
+
+
+def test_summary_version_is_2():
+    assert summarize([], {})["header"]["summary_version"] == 2
+
+
+def test_pose_series_from_odom():
+    out = summarize([odom(0, 0.0), odom(1.0, 0.5, 0.2, yaw=math.pi / 2)], {})
+    se = out["series"]
+    assert se["x"][-1] == 0.5 and se["y"][-1] == 0.2 and abs(se["yaw"][-1] - math.pi / 2) < 1e-3
+
+
+def test_why_series_holds_the_why_in_force():
+    out = summarize([nav(0, "forward", "clear ahead"), nav(1.0, "waiting", "something ahead at 0.48 m")], {})
+    assert out["series"]["why"][0] == "clear ahead" and out["series"]["why"][-1] == "something ahead at 0.48 m"

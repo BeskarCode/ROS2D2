@@ -5,9 +5,11 @@ The messages come already read from the bag as (topic, time s, dict): run_record
 on the Pi with rosbag2_py, tools/replay_run.py on a PC with the mcap library, and both turn each
 message into plain dicts with msg_to_dict(). The summary has
   header  what ran, when, for how long, how it ended, how far R2 went
-  series  5 samples a second of what the console draws (the newest value at each instant)
-  events  what happened, in order: the navigation's states, stops, loop warnings, what went to
-          the Mega and its AUTO/ERR/TRACK lines, and the end
+  series  5 samples a second of what the console draws (the newest value at each instant), with
+          R2's pose (x, y, yaw from /odom) and the navigator's why in force
+  events  what happened, in order: the navigation's states (each with the speed and turn it chose
+          and what the sensors measured then: stops, filtered, raw), stops, loop warnings, what
+          went to the Mega and its AUTO/ERR/TRACK lines, and the end
 Nothing in it is NaN or infinite (None instead), so json.dumps(..., allow_nan=False) works.
 """
 import array
@@ -59,6 +61,19 @@ def _json(d):
     return out if isinstance(out, dict) else {}
 
 
+def _readings(v):
+    """A dict of sensor -> metres (None when not a finite number); anything else -> {}."""
+    return {str(k): _r(x) for k, x in v.items()} if isinstance(v, dict) else {}
+
+
+def _yaw(q):
+    """Yaw (rad) of a quaternion dict, or None."""
+    x, y, z, w = (_num((q or {}).get(k)) for k in ("x", "y", "z", "w"))
+    if None in (x, y, z, w):
+        return None
+    return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+
 def _front(scan):
     """The nearest lidar point within +-FRONT_DEG of straight ahead (angle 0), or None."""
     rs, a0, inc = scan.get("ranges") or [], scan.get("angle_min"), scan.get("angle_increment")
@@ -97,7 +112,8 @@ def summarize(msgs, meta):
     """msgs: iterable of (topic, t, dict) in the bag's order. meta: what the recorder knows
     (mode, version, host, sim, recorder_error, end_reason...), copied over the header."""
     tracks = {k: _Track() for k in ("v_want", "v_seen", "w_want", "w_gyro", "drive", "turn",
-                                    "front_m", "odom_quality", "nav_state")}
+                                    "front_m", "odom_quality", "nav_state",
+                                    "x", "y", "yaw", "why")}
     ranges, events = {}, []
     first, rel_prev = None, 0.0
     mode, reason, last_why, nav_prev, loop_prev = "", None, "", None, ""
@@ -117,11 +133,15 @@ def summarize(msgs, meta):
             st = _json(d)
             state, why = st.get("state", ""), st.get("why", "")
             tracks["nav_state"].put(t, state)
+            tracks["why"].put(t, why or None)
             last_why = why or last_why
             if (state, why) != nav_prev:
                 nav_prev = (state, why)
                 events.append({"t": t, "kind": "stop" if state in STOP_STATES else "nav",
-                               "text": f"{state}: {why}" if why else state})
+                               "text": f"{state}: {why}" if why else state,
+                               "v": _r(st.get("v")), "w": _r(st.get("w")),
+                               "stops": _readings(st.get("stops")), "filtered": _readings(st.get("filtered")),
+                               "raw": _readings(st.get("raw"))})
         elif topic == "/foot/loop":
             lp = _json(d)
             for key, src in LOOP_KEYS.items():
@@ -136,6 +156,11 @@ def summarize(msgs, meta):
             pos = ((d.get("pose") or {}).get("pose") or {}).get("position") or {}
             x, y = _num(pos.get("x")), _num(pos.get("y"))
             if x is not None and y is not None:
+                tracks["x"].put(t, _r(x))
+                tracks["y"].put(t, _r(y))
+                yaw = _yaw(((d.get("pose") or {}).get("pose") or {}).get("orientation"))
+                if yaw is not None:
+                    tracks["yaw"].put(t, _r(yaw, 4))
                 if last_xy is not None:
                     dist += math.hypot(x - last_xy[0], y - last_xy[1])
                 last_xy = (x, y)
@@ -166,7 +191,7 @@ def summarize(msgs, meta):
 
     header = {"mode": mode, "start": first, "end": None if first is None else round(first + duration, 3),
               "duration_s": duration, "end_reason": end_reason, "last_why": last_why,
-              "distance_m": round(dist, 3), "max_speed_mps": round(max_v, 3)}
+              "distance_m": round(dist, 3), "max_speed_mps": round(max_v, 3), "summary_version": 2}
     header.update(meta)
     header["end_reason"] = end_reason
     series = {"t": grid}
