@@ -106,6 +106,12 @@ export function indexAt(ts, t) {
   return best;
 }
 
+/** The index of the first sample at or after t (the last one past the end, -1 with no samples). */
+export function sampleFrom(ts, t) {
+  const i = ts.findIndex((x) => x >= t - 1e-9);
+  return i < 0 ? ts.length - 1 : i;
+}
+
 /** The events within windowS seconds of t. */
 export const eventsNear = (events, t, windowS = 1) => events.filter((e) => Math.abs(e.t - t) <= windowS);
 

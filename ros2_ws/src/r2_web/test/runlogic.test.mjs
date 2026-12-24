@@ -1,7 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runRow, endText, scale, polyline, indexAt, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt,
+import { runRow, endText, scale, polyline, indexAt, sampleFrom, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt,
   sensorRows, scanAt, toWorld, playClock, fitBox } from '../www/runlogic.js';
 
 const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
@@ -263,4 +263,19 @@ test('Runs says who stopped it and links to its settings', () => {
   const s = src('runs.js');
   assert.ok(s.includes('stoppedText(') && s.includes('Adjust in Setup → Sensors') && s.includes('#sensors/'));
   assert.match(src('setup.js'), /sensorsTab\.select\(/);
+});
+
+test('picking an event goes to the first sample at or after it, never to the state before', () => {
+  const ts = [10, 10.2, 10.4];
+  assert.equal(sampleFrom(ts, 10.292), 2);          // the nearest is 10.2, still "forward"
+  assert.equal(sampleFrom(ts, 10.2), 1);
+  assert.equal(sampleFrom(ts, 99), 2);
+  assert.equal(sampleFrom([], 1), -1);
+  assert.match(src('runs.js'), /pin\(sampleFrom\(ts, e\.t\), e\)/);   // and the panel shows that very event
+});
+
+test('a run with many stops does not make the page wider than the screen', () => {
+  const rules = [...src('console.css').matchAll(/\.runcols \{[^}]*grid-template-columns: ([^;]*);/g)].map((m) => m[1]);
+  assert.equal(rules.length, 2);
+  for (const r of rules) assert.match(r, /minmax\(0, 1fr\)$/);      // a bare 1fr grows to its widest content
 });
