@@ -82,3 +82,15 @@ def test_a_new_room_keeps_the_body():
     b = w.body
     w.apply({"op": "room", "name": "living"})
     assert w.body is b
+
+
+def test_the_leg_caps_hit_tall_things_and_pass_over_low_ones():
+    kw = dict(front_tip=.53, front_width=.18, front_back=.17, side_front=.18, side_back=.18, width=.72, gap=.36,
+              skirt_front=.58, skirt_back=.18, skirt_width=.50, skirt_z=.20)
+    caps = Body(**kw, caps=dict(half_width=.38, front=.21, back=.11, z=.45))
+    assert caps.sweep == Body(**kw).sweep                     # they are inside what the body sweeps
+    for height, hit in ((1.0, True), (0.3, False)):
+        w = World(pose=(0.0, 0.0, 0.0), room=(-4, 4, -4, 4))
+        w.apply(dict(op="add", kind="box", x=.16, y=.42, w=.1, h=.1, height=height))     # its near face at 37 cm
+        assert caps.touches(w, w.pose) is hit
+        assert Body(**kw).touches(w, w.pose) is False
