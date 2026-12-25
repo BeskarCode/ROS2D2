@@ -785,6 +785,7 @@ class Decision:
     open: list = field(default_factory=list)   # wandering: [(heading in odom, clearance m)] -90..90 deg (item 9)
     stopped_by: dict | None = None    # the sensor an obstacle stop comes from (stop_cause)
     floor: dict = field(default_factory=dict)  # {floor sensor: [low, high]} m: the readings it takes as floor
+    no_turn: bool = False             # something inside turn_room: the node cuts the turn without a ramp
 
 
 def reaction_time(sensors):
@@ -809,6 +810,9 @@ def turn_room(pts, room=TURN_ROOM):
     return bool(np.hypot(pts[:, 0], pts[:, 1]).min() > room)
 
 
+TURN_ONLY_V = 0.03        # m/s: turning while slower than this ahead is turning on the spot
+
+
 # standing still (or turning) on purpose, even with something near: no sensor stopped it
 NOT_AN_OBSTACLE = ("holding", "no request", "nav2", "going", "avoiding", "forward")
 
@@ -823,6 +827,7 @@ class Navigator:
         self.memory = ObstacleMemory(hw["memory_size_m"], hw["memory_cell_m"], cfg["memory_s"])
         self.drops = DropMemory(hw["memory_size_m"], hw["memory_cell_m"])
         self.units = BridgeUnits()
+        self.room = True               # nothing inside turn_room (this step's _sense)
         self.goal = None
         self.goal_source = "odom"      # "odom" (set_goal), "map" (set_path_goal, light tier) or "nav2"
         self.remaining = math.inf      # map goal: m of planned path still to go (the progress watchdog's distance)
@@ -1144,6 +1149,7 @@ class Navigator:
         drops = self.drops.see(now, pose, self.sensors, ranges, self.floor_seen)
         if len(drops):
             pts = np.vstack((pts, drops))
+        self.room = turn_room(pts, self.cfg["turn_room"])
         self.cause = stop_cause(self.sensors, ranges, stops, scan_xy, pts, self.cfg, self.brake, self.floor_seen)
         too_close = next((n for n in front if ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n]), None)
         floor_why = None
@@ -1205,6 +1211,11 @@ class Navigator:
                 d.state, d.why = "gave up", self.gave_up
                 d.events.append("give_up")
                 return d
+            elif not self.room:
+                # something came inside the room to turn: no more turning. Below: wait, back up if it can,
+                # and search again once there is room
+                self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
+                d.hard_stop = False
             else:
                 side = "left" if self.search_dir > 0 else "right"
                 d.w = cfg["search_turn"] * wm * self.search_dir
@@ -1214,7 +1225,7 @@ class Navigator:
                     d.why = f"STOP: {too_close}{': ' + floor_why if floor_why else ''}; " + d.why
                 return d
         want = wrap(self.forward_th - th)
-        if (self.wandering and abs(want) > math.radians(cfg["search_wide_deg"]) and too_close is None
+        if (self.wandering and abs(want) > math.radians(cfg["search_wide_deg"]) and too_close is None and self.room
                 and inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"]) is None):
             # a new course well off to a side or behind: turn to it on the spot, the way the head chose
             self.moved_at = None
@@ -1269,7 +1280,7 @@ class Navigator:
                 pushing = pushing or self.ladder_push
                 self.ladder_stuck = self.ladder_push = False
             # nothing may come closer than TURN_ROOM while it turns on the spot: then it does not turn
-            if not turn_room(pts, cfg["turn_room"]):
+            if not self.room:
                 self.moved_at = None
                 if not self.stuck_counted:
                     self.stuck_counted = True
@@ -1369,7 +1380,7 @@ class Navigator:
                 self.was_blocked = True
                 return d                                 # gave up
         self.was_blocked = blocked
-        if w != 0 and not turn_room(pts, cfg["turn_room"]):
+        if w != 0 and not self.room:
             d.state, d.hard_stop = "stuck", True
             d.why = "Nav2 asked to turn: no room to turn"
             return d
@@ -1409,11 +1420,12 @@ class Navigator:
 
     def step(self, now, pose, scan_xy, ranges, auto_on, speed=0.0, lost=()):
         """See _step. Whatever it decides, it never drives forward with nothing looking ahead nor
-        backwards with nothing looking behind: it stops."""
+        backwards with nothing looking behind: it stops. Nor does it turn on the spot with something
+        inside turn_room: checked at every step, a foot sweeps round while it turns."""
         self._sees = lambda b: sees(self.sensors, b, scan_xy is not None, ranges)   # noqa: E731
         if pose is not None and not all(math.isfinite(v) for v in pose):
             pose = None          # a NaN pose is no odometry: it stops (it threw from the obstacle memory before)
-        self.cause = None
+        self.cause, self.room = None, True
         d = self._step(now, pose, scan_xy, ranges, auto_on, speed, lost)
         d.floor = floor_bands(self.sensors)
         if d.v <= 0 and d.state not in NOT_AN_OBSTACLE:
@@ -1421,6 +1433,16 @@ class Navigator:
         for blind, why in ((d.v > 0 and not self._sees(0.0), NO_VIEW_AHEAD), (d.v < 0 and not self._sees(math.pi), NO_VIEW_BEHIND)):
             if blind:
                 d.v, d.hard_stop, d.why = 0.0, True, why
+        if not self.room and d.v < TURN_ONLY_V:
+            d.no_turn = True                       # also what is left of the last turn's ramp
+            if d.w != 0:
+                d.w = 0.0
+                if d.v < 1e-3:                     # (it was not backing up either: that asks for no turn)
+                    d.hard_stop = True
+                    if d.state == "stop":          # a sensor stopped it: keep saying which
+                        d.why = d.why.split(", turning ")[0] + ", no room to turn on the spot"
+                    else:
+                        d.state, d.why = "stuck", "something too close to turn on the spot: stopped"
         return d
 
     def _step(self, now, pose, scan_xy, ranges, auto_on, speed=0.0, lost=()):

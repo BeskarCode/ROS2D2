@@ -70,7 +70,7 @@ def drive(world, sensors, goal, cfg=None, seconds=120.0, seed=1, dt=0.1, odom="r
         nav_pose = odom_pose if odom == "commands" else pose
         d = nav.step(t, nav_pose, lidar_points(sim, seen, pose, lidar), snap.ranges, True, speed=v_out,
                      lost=snap.lost)
-        v_out, w_out = shape((v_out, w_out), d.v, d.w, d.hard_stop, cfg, dt)
+        v_out, w_out = shape((v_out, w_out), d.v, d.w, d.hard_stop, cfg, dt, d.no_turn)
         drive_u, turn_u = twist_to_units(v_out, w_out, DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)
         odom_pose = step_pose(odom_pose, v, w, dt)           # what the feet were told, bumps or not
@@ -146,7 +146,7 @@ def wander_run(world, sensors, mode, seconds=180.0, seed=1, dt=0.1, cfg=None, us
         snap = inputs.snapshot(t)
         d = nav.step(t, pose, lidar_points(sim, world, pose, lidar), snap.ranges, True, speed=v_out, lost=snap.lost)
         nav_state, open_dirs = d.state, d.open
-        v_out, w_out = shape((v_out, w_out), d.v, d.w, d.hard_stop, cfg, dt)
+        v_out, w_out = shape((v_out, w_out), d.v, d.w, d.hard_stop, cfg, dt, d.no_turn)
         drive_u, turn_u = twist_to_units(v_out, w_out, DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)
         world.pose, bump = move(world, v, w, dt)

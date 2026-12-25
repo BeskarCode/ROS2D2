@@ -408,7 +408,7 @@ class NavigatorNode(Node):
         if waiting and d.state == "idle":
             d.why = "waiting for the wander node"
 
-        v, w = (0.0, 0.0) if not auto else shape(self.out, d.v, d.w, d.hard_stop, self.cfg, dt)
+        v, w = (0.0, 0.0) if not auto else shape(self.out, d.v, d.w, d.hard_stop, self.cfg, dt, d.no_turn)
         self.out = (v, w)
         t = Twist()
         t.linear.x, t.angular.z = v, w

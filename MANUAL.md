@@ -157,7 +157,7 @@ way and carries on along it; after a full turn with no way out it stops and play
 Before that search it first waits a moment (*wait before backing up*, 1.5 s: a person walking past moves
 on) and then backs up a little (*reverse max*, 30 cm, at *backing-up speed*, 15 cm/s), only if *allow reverse* is on and something looking
 behind sees it free. If it was not getting anywhere (pushing something it cannot see) it backs up at
-once. With something so close that it cannot even turn on the spot (closer than *room to turn*, 40 cm from its centre) it says *stuck* and stays still. *Room to turn*
+once. With something so close that it cannot even turn on the spot (closer than *room to turn*, 40 cm from its centre) it says *stuck* and stays still. It checks this all the time it turns, in *Go to a point* too: if someone comes that close, it stops turning at once. *Room to turn*
 cannot be less than *half the body width*: the feet sweep at least that much when it turns.
 Patrol and Free roam do the same; after giving up three times in a row without getting out they stop
 until the mode is switched again (that ends the endless turning in a closed room).

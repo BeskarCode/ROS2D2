@@ -164,7 +164,7 @@ sigue por él; si da una vuelta entera sin encontrar salida, se para y suena el 
 Antes de esa búsqueda espera un momento (*wait before backing up*, 1,5 s: una persona que pasa se
 aparta) y después retrocede un poco (*reverse max*, 30 cm, a *backing-up speed*, 15 cm/s), solo si *allow reverse* está encendido y algo
 que mira hacia atrás lo ve libre. Si no avanzaba (empujaba algo que no ve), retrocede en el acto. Con
-algo tan cerca que ni siquiera puede girar sobre sí mismo (a menos de *room to turn*, 40 cm de su centro), dice *stuck* y se queda quieto. *Room to turn* no
+algo tan cerca que ni siquiera puede girar sobre sí mismo (a menos de *room to turn*, 40 cm de su centro), dice *stuck* y se queda quieto. Lo comprueba durante todo el giro, también en *Go to a point*: si alguien se acerca tanto, deja de girar al momento. *Room to turn* no
 puede ser menor que *half the body width*: al girar, los pies barren al menos eso. Patrol y Free
 roam hacen lo mismo; si se rinden tres veces seguidas sin salir, se paran hasta que se cambia de modo
 (así se acaba el girar sin fin en un cuarto cerrado).
