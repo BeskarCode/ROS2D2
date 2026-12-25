@@ -6,14 +6,18 @@
 
 import { formatCm } from './units.js';
 import { LIDAR_POINTS, SENSOR_COLOURS, SENSOR_PALETTE } from './palette.js';
+// R2 as measured on its three legs (hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md). The origin is the
+// middle of the outer feet's axle, the point it turns about: the leaning body is well ahead of it.
 export const R2 = {
-  bodyR: 0.2286,     // 18" body
+  bodyR: 0.25,
+  bodyX: 0.34,       // the body's centre, ahead of the axle
+  bodyZ: 0.30,       // m from the floor: a sensor lower than this looks under the body
   heightM: 1.09,
   // outer feet and centre foot: centre (x, y), w across (along y), l along x
   feet: [
-    { x: -0.04, y: 0.30, w: 0.15, l: 0.34 },
-    { x: -0.04, y: -0.30, w: 0.15, l: 0.34 },
-    { x: 0.14, y: 0, w: 0.12, l: 0.20 },     // centre foot, ahead (three-leg stance)
+    { x: 0, y: 0.27, w: 0.18, l: 0.36 },
+    { x: 0, y: -0.27, w: 0.18, l: 0.36 },
+    { x: 0.35, y: 0, w: 0.18, l: 0.36, h: 0.18 },     // centre foot, under the body; h: its height
   ],
 };
 
@@ -126,10 +130,18 @@ export function sideText(yawDeg) {
   return `${Math.round(Math.abs(a))}° ${a > 0 ? 'left' : 'right'}`;
 }
 
+const onFoot = (f, x, y) => Math.abs(x - f.x) <= f.l / 2 && Math.abs(y - f.y) <= f.w / 2;
+
+/** (x, y) is under R2: its body, a foot or the gap between the outer feet. */
 export function inRobot(x, y) {
-  if (Math.hypot(x, y) <= R2.bodyR) return true;
-  return R2.feet.some((f) => Math.abs(x - f.x) <= f.l / 2 && Math.abs(y - f.y) <= f.w / 2);
+  if (Math.hypot(x - R2.bodyX, y) <= R2.bodyR || R2.feet.some((f) => onFoot(f, x, y))) return true;
+  const f = R2.feet[0];
+  return Math.abs(x - f.x) <= f.l / 2 && Math.abs(y) <= f.y;
 }
+
+/** R2 itself is in the way at (x, y) of a beam z above the floor. */
+const hides = (x, y, z) => (z >= R2.bodyZ && Math.hypot(x - R2.bodyX, y) <= R2.bodyR) ||
+  R2.feet.some((f) => z < (f.h ?? Infinity) && onFoot(f, x, y));
 
 /**
  * The free circle: distance from the droid's centre to the nearest lidar point, in metres, or
@@ -196,7 +208,7 @@ export function nearestPoint(points) {
 
 /** Distance from (x, y) to the droid's outline (body circle or a foot). */
 export function edgeDistance(x, y) {
-  return Math.min(Math.hypot(x, y) - R2.bodyR,
+  return Math.min(Math.hypot(x - R2.bodyX, y) - R2.bodyR,
     ...R2.feet.map((f) => Math.hypot(Math.max(Math.abs(x - f.x) - f.l / 2, 0), Math.max(Math.abs(y - f.y) - f.w / 2, 0))));
 }
 
@@ -228,7 +240,7 @@ export function sees(s, x, y, size = 0, heightTop = Infinity) {
   } else {
     if (Math.abs(norm(deg(Math.atan2(dy, dx)) - s.yaw_deg)) > s.fov_deg / 2 + pad) return null;
     for (let k = 0.15; k < 1; k += 0.05) {
-      if (Math.hypot(dx * k, dy * k) > 0.04 && inRobot(s.x + dx * k, s.y + dy * k)) return null;
+      if (Math.hypot(dx * k, dy * k) > 0.04 && hides(s.x + dx * k, s.y + dy * k, s.z)) return null;
     }
   }
   if (heightTop !== Infinity) {
@@ -249,8 +261,8 @@ export function coverage(sensors, step = 0.05) {
   let n50 = 0, c50 = 0, n100 = 0, c100 = 0;
   const gaps = [];
   const bins = new Array(36).fill(0);
-  for (let x = -1.3; x <= 1.3 + 1e-9; x += step) {
-    for (let y = -1.3; y <= 1.3 + 1e-9; y += step) {
+  for (let x = -1.2; x <= 1.6 + 1e-9; x += step) {
+    for (let y = -1.4; y <= 1.4 + 1e-9; y += step) {
       if (inRobot(x, y)) continue;
       const e = edgeDistance(x, y);
       if (e > 1.0) continue;

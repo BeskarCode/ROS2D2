@@ -667,7 +667,7 @@ export function createSensorsTab({ status, onDirty = () => {} }) {
   }
   $('s-add').addEventListener('click', () => {
     const type = $('s-addtype').value;
-    const s = { type, x: 0, y: R2.bodyR + 0.01, z: 0.3, yaw_deg: 90, pitch_deg: 0, ...beamDefaults(type),
+    const s = { type, x: R2.bodyX, y: R2.bodyR + 0.01, z: 0.3, yaw_deg: 90, pitch_deg: 0, ...beamDefaults(type),
                 stop_distance: 0, found: null, nameEdited: false };
     if (type === 'rplidar_c1') Object.assign(s, { port: '/dev/r2-lidar', x: 0.17, y: 0, z: 0.11, yaw_deg: 0 });
     else {

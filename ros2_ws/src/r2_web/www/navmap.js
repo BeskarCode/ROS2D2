@@ -163,8 +163,8 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
       g.fillRect((f.x - f.l / 2) * S(), (-f.y - f.w / 2) * S(), f.l * S(), f.w * S());
       g.strokeRect((f.x - f.l / 2) * S(), (-f.y - f.w / 2) * S(), f.l * S(), f.w * S());
     }
-    g.fillStyle = '#161b22'; g.beginPath(); g.arc(0, 0, R2.bodyR * S(), 0, 7); g.fill(); g.stroke();
-    g.fillStyle = '#e6edf3'; g.beginPath(); g.moveTo(R2.bodyR * S() - 4, 0); g.lineTo(R2.bodyR * S() - 16, -7); g.lineTo(R2.bodyR * S() - 16, 7); g.fill();
+    g.fillStyle = '#161b22'; g.beginPath(); g.arc(R2.bodyX * S(), 0, R2.bodyR * S(), 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#e6edf3'; g.beginPath(); const tip = (R2.bodyX + R2.bodyR) * S(); g.moveTo(tip - 4, 0); g.lineTo(tip - 16, -7); g.lineTo(tip - 16, 7); g.fill();
     g.restore();
     // a line from R2 to the nearest point, on top of the droid
     if (st.free && st.near) {

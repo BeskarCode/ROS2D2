@@ -100,9 +100,9 @@ export function createSensorMap(svg, { onMove, onSelect, onObject, onHover = () 
       const [x1, y1] = toMap(f.x + f.l / 2, f.y + f.w / 2);
       o += `<rect x="${x1}" y="${y1}" width="${f.w}" height="${f.l}" rx="0.02" fill="#202833" stroke="#8b949e" stroke-width="${sw}"/>`;
     }
-    o += `<circle r="${R2.bodyR}" fill="#161b22" stroke="#8b949e" stroke-width="${sw * 1.5}"/>` +
-         `<path d="M0 ${-R2.bodyR + 0.01} l-0.03 0.05 h0.06 z" fill="#e6edf3"/>` +
-         `<text y="${v / 60}" text-anchor="middle" font-size="${v / 22}" fill="#8b949e">R2</text>`;
+    o += `<circle cy="${-R2.bodyX}" r="${R2.bodyR}" fill="#161b22" stroke="#8b949e" stroke-width="${sw * 1.5}"/>` +
+         `<path d="M0 ${-R2.bodyX - R2.bodyR + 0.01} l-0.03 0.05 h0.06 z" fill="#e6edf3"/>` +
+         `<text y="${-R2.bodyX + v / 60}" text-anchor="middle" font-size="${v / 22}" fill="#8b949e">R2</text>`;
     if (state.near) {     // on top of the droid, so it shows however close the thing is
       const [nx, ny] = toMap(state.near.x, state.near.y);
       o += `<line x1="0" y1="0" x2="${nx}" y2="${ny}" stroke="#ffa657" stroke-width="${sw * 3}"/>` +

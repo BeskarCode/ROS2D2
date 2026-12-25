@@ -30,12 +30,28 @@ export const MODELS = {
   },
 };
 
-/** The same model at real size in metres (feet on y = 0, front +Z), for the sensor setup. */
+/** The same model at real size in metres (feet on y = 0, front +Z, the outer feet's axle on z = 0). */
 export async function loadModelMetres(key) {
   const r2 = await loadModel(key);
   const k = R2.heightM / HEIGHT;
   r2.root.scale.multiplyScalar(k);
+  r2.root.position.z = -axleZ(r2.root);        // R2's origin: the middle of the outer feet
   return r2;
+}
+
+/** Where the outer feet are, front to back (m): the middle of what touches the floor at the sides. */
+function axleZ(root) {
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  let lo = Infinity, hi = -Infinity;
+  root.traverse((o) => {
+    const p = o.isMesh && o.geometry.attributes.position;
+    for (let i = 0; p && i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+      if (v.y < 0.10 && Math.abs(v.x) > 0.2) { lo = Math.min(lo, v.z); hi = Math.max(hi, v.z); }
+    }
+  });
+  return hi > lo ? (lo + hi) / 2 : 0;
 }
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

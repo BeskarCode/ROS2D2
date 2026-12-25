@@ -30,9 +30,19 @@ test('directions in words, never signs', () => {
 });
 
 test('the droid outline', () => {
-  assert.equal(inRobot(0, 0), true);
-  assert.equal(inRobot(0.5, 0), false);
-  assert.equal(inRobot(-0.04, 0.30), true);    // left foot
+  // the origin is the middle of the outer feet's axle: the body is ahead of it
+  assert.equal(inRobot(0, 0), true);           // between the outer feet
+  assert.equal(inRobot(0.58, 0), true);        // the front of the body
+  assert.equal(inRobot(0.62, 0), false);
+  assert.equal(inRobot(0, 0.30), true);        // left foot
+  assert.equal(inRobot(-0.25, 0), false);
+});
+
+test('under the body the sensors look out, and behind they look between the outer feet', () => {
+  assert.notEqual(sees(sonar({ x: 0.49, z: 0.205, pitch_deg: -10 }), 1.0, 0), null);
+  assert.notEqual(sees(tof({ x: 0.461, y: 0.095, yaw_deg: 45, pitch_deg: -10 }), 0.9, 0.53), null);
+  assert.notEqual(sees(tof({ x: 0.19, z: 0.184, yaw_deg: 180, pitch_deg: -10 }), -0.6, 0), null);
+  assert.equal(sees(tof({ x: 0.19, y: 0.1, z: 0.184, yaw_deg: 140 }), -0.3, 0.5), null);      // the outer foot is in the way
 });
 
 test('a ToF sees ahead within its cone only', () => {
@@ -53,12 +63,12 @@ test('the lidar does not see behind the droid', () => {
 
 test('the body hides what is behind it', () => {
   // a sonar on the left side looking right, across the body
-  assert.equal(sees(sonar({ x: 0, y: 0.25, yaw_deg: -90 }), 0, -0.6), null);
+  assert.equal(sees(sonar({ x: 0.34, y: 0.27, yaw_deg: -90 }), 0.34, -0.6), null);
 });
 
 test('a low box passes under a high beam close up, not far away', () => {
-  assert.equal(sees(sonar(), 0.53, 0, 0, 0.10), null);
-  assert.notEqual(sees(sonar(), 1.73, 0, 0, 0.10), null);
+  assert.equal(sees(sonar({ x: 0.6 }), 0.9, 0, 0, 0.10), null);
+  assert.notEqual(sees(sonar({ x: 0.6 }), 2.1, 0, 0, 0.10), null);
 });
 
 test('a ToF tilted at the floor reaches the floor, not its full range', () => {
