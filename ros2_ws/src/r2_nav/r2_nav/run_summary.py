@@ -155,6 +155,7 @@ class _ScanSampler:
             for lst in (self.t, self.a0, self.step, self.ranges):
                 del lst[1::2]
             self.every *= 2
+            self.last = self.t[-1]                # the one just added may have gone: count from the last kept
 
     def out(self):
         if not self.t:

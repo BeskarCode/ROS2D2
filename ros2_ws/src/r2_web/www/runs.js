@@ -9,7 +9,7 @@ import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { formatCm, formatCmPerS } from './units.js';
-import { SERIES_COLOURS, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
+import { SERIES_COLOURS, arrowStep, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
   runRow, scale, sensorRows, FLOOR_FAR_X } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
 import { isFloor } from './sensormath.js';
@@ -51,6 +51,15 @@ export function createRunsTab() {
   let runs = [], openId = null, visible = false, radius = null;   // radius: nav's safety_radius, null when unread
   let floors = new Set();                                          // the sensors that look down at the floor
 
+  // The open run's Play and arrow keys end with it: another run, a deleted one or another tab.
+  let stopOpen = () => {};
+  function closeDetail(...content) {
+    stopOpen();
+    stopOpen = () => {};
+    detail.onkeydown = null;
+    detail.replaceChildren(...content);
+  }
+
   async function load() {
     const res = await getJson('api/runs');
     if (!res.ok) {
@@ -83,7 +92,7 @@ export function createRunsTab() {
       if (!res.data.would_remove) {
         const gone = res.data.removed;
         toast(gone.length ? `Saved: ${gone.length} old run${gone.length === 1 ? '' : 's'} deleted` : 'Saved');
-        if (gone.includes(openId)) { openId = null; detail.replaceChildren(el('p', { class: 'muted' }, 'Deleted.')); }
+        if (gone.includes(openId)) { openId = null; closeDetail(el('p', { class: 'muted' }, 'Deleted.')); }
         return load();
       }
       remove = res.data.would_remove;           // newest first
@@ -117,10 +126,10 @@ export function createRunsTab() {
     drawList();
     const run = runs.find((r) => r.id === id);
     if (!run || !run.ready) {
-      detail.replaceChildren(el('p', { class: 'muted' }, 'This run is still being recorded or summarized.'));
+      closeDetail(el('p', { class: 'muted' }, 'This run is still being recorded or summarized.'));
       return;
     }
-    detail.replaceChildren(el('p', { class: 'muted' }, 'Loading…'));
+    closeDetail(el('p', { class: 'muted' }, 'Loading…'));
     const res = await getJson(`api/runs/${id}`);
     if (openId !== id) return;                 // another run was picked meanwhile
     if (!res.ok) {
@@ -143,7 +152,7 @@ export function createRunsTab() {
       const res = await postJson(`api/runs/${run.id}/delete`, {});
       if (!res.ok) return toast(res.error, 'bad', 5000);
       openId = null;
-      detail.replaceChildren(el('p', { class: 'muted' }, 'Deleted.'));
+      closeDetail(el('p', { class: 'muted' }, 'Deleted.'));
       return load();
     } }, el('i', { class: 'fa-solid fa-trash' }), 'Delete');
     const bag = el('a', { class: 'btn', href: `api/runs/${run.id}/bag`, download: `${run.id}.mcap`,
@@ -339,16 +348,19 @@ export function createRunsTab() {
     const view = el('div', { class: 'runview' }, top.el, decision);
     detail.tabIndex = 0;
     detail.onkeydown = (ev) => {
-      if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+      const by = arrowStep(ev);
+      if (!by) return;
       ev.preventDefault();
-      pin(Math.min(ts.length - 1, Math.max(0, (cur ?? -1) + (ev.key === 'ArrowRight' ? 1 : -1))));
+      pin(Math.min(ts.length - 1, Math.max(0, (cur ?? -1) + by)));
     };
+    stopOpen();
+    stopOpen = stopPlay;
     detail.replaceChildren(head, tools, view, strip, graphs, el('h3', {}, 'What happened'), timeline);
     return { onCursor, view };
   }
 
   return {
     show() { if (!visible) { visible = true; load(); } },
-    hide() { visible = false; },
+    hide() { visible = false; stopOpen(); },
   };
 }

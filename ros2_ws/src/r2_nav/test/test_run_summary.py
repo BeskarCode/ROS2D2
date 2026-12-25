@@ -278,3 +278,13 @@ def test_an_odd_stopped_by_does_not_break_the_summary():
         out = summarize([s("/nav/state", 0, json.dumps({"state": "stop", "stopped_by": bad, "floor": {"a": 3, "b": [1, 2]}}))], {})
         json.dumps(out, allow_nan=False)
         assert out["events"][0]["floor"] == {"b": [1, 2]}
+
+
+def test_the_scans_stay_evenly_spaced_when_a_long_run_is_thinned(monkeypatch):
+    from r2_nav import run_summary
+    monkeypatch.setattr(run_summary, "SCAN_MAX", 6)
+    s = run_summary._ScanSampler()
+    for t in range(30):
+        s.put(float(t), {"angle_min": 0.0, "angle_increment": 0.1, "ranges": [1.0]})
+    gaps = {b - a for a, b in zip(s.t, s.t[1:])}
+    assert len(gaps) == 1, s.t

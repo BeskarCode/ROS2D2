@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runRow, endText, scale, polyline, indexAt, sampleFrom, limitsText, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt,
-  sensorRows, scanAt, toWorld, playClock, fitBox } from '../www/runlogic.js';
+  sensorRows, scanAt, poseAt, arrowStep, toWorld, playClock, fitBox } from '../www/runlogic.js';
 
 const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
   duration_s: 125, end_reason: 'stick', distance_m: 1.234, sim: true, keep: true, bytes: 3_500_000, ready: true };
@@ -179,6 +179,36 @@ test('toWorld turns and moves R2-frame points to the pose', () => {
   assert.ok(Math.abs(p[0] - 2) < 1e-9 && Math.abs(p[1] - 4) < 1e-9);
 });
 
+test('poseAt gives the pose at a moment between two samples', () => {
+  const se = { t: [0, 0.2, 0.4], x: [null, 1, 2], y: [0, 0, 1], yaw: [0, 3.1, -3.1] };
+  const p = poseAt(se, 0.3);
+  assert.ok(Math.abs(p.x - 1.5) < 1e-9 && Math.abs(p.y - 0.5) < 1e-9);
+  assert.ok(Math.abs(Math.abs(p.yaw) - Math.PI) < 1e-9);            // the short way round, not through 0
+  assert.equal(poseAt(se, 0.1).x, 1);                               // no pose yet at 0: the next one
+  assert.equal(poseAt(se, 9).x, 2);                                 // past the end: the last one
+  assert.equal(poseAt({ t: [0], x: [null], y: [null] }, 0), null);
+  assert.equal(poseAt({ t: [], x: [], y: [] }, 0), null);
+});
+
+test('a lidar wall stays put in the top view while R2 drives between two scans', () => {
+  const se = { t: [1, 1.2, 1.4], x: [0, 0.07, 0.14], y: [0, 0, 0], yaw: [0, 0, 0] };
+  const scan = { t: [1], angle_min: [0], angle_step: [1], ranges: [[2]] };
+  for (const t of se.t) {
+    const s = scanAt(scan, t), p = poseAt(se, scan.t[s.i]);
+    assert.equal(toWorld(s.points, p.x, p.y, p.yaw)[0][0], 2);
+  }
+  assert.match(src('runtop.js'), /poseAt\(series, scan\.t\[s\.i\]\)/);
+});
+
+test('the arrows step the cursor, but not from a field that uses them itself', () => {
+  const from = (tag) => ({ closest: (sel) => (sel.split(/,\s*/).includes(tag) ? {} : null) });
+  assert.equal(arrowStep({ key: 'ArrowRight', target: from('div') }), 1);
+  assert.equal(arrowStep({ key: 'ArrowLeft', target: from('button') }), -1);
+  assert.equal(arrowStep({ key: 'ArrowRight', target: from('select') }), 0);
+  assert.equal(arrowStep({ key: 'ArrowLeft', target: from('input') }), 0);
+  assert.equal(arrowStep({ key: 'Enter', target: from('div') }), 0);
+});
+
 test('play clock advances at its speed and stops at the end', () => {
   const c = playClock(2, 4, 2);
   c.start(1000);
@@ -191,7 +221,7 @@ test('play clock advances at its speed and stops at the end', () => {
 test('Runs draws the decision strip, the decision panel and one curve per sensor', () => {
   const js = src('runs.js');
   for (const s of ['decisionSegments(', 'decisionAt(', 'sensorRows(', 'runstrip', 'rundecision', 'Sensors (raw)',
-    "getJson('api/nav')", 'ArrowRight', 'playClock(', 'onCursor']) assert.ok(js.includes(s), s);
+    "getJson('api/nav')", 'arrowStep', 'playClock(', 'onCursor']) assert.ok(js.includes(s), s);
 });
 
 test('a summary without the new keys still draws (no scan, no why, no snapshot)', () => {

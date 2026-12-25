@@ -822,8 +822,8 @@ ejecución a velocidad real.
 
 - **Desde arriba** (izquierda): el camino entero de R2 en tenue, R2 en el instante del cursor
   (amarillo: hacia dónde mira; rojo discontinuo: el círculo de seguridad) y los puntos del lidar del
-  barrido más cercano a ese momento (el resumen guarda uno por segundo). Las ejecuciones grabadas antes
-  de esta vista lo dicen.
+  barrido más cercano a ese momento, dibujados desde donde estaba R2 al tomarlo (el resumen guarda uno
+  por segundo). Las ejecuciones grabadas antes de esta vista lo dicen.
 - **La decisión** (derecha): el tiempo y el estado del navegador, su motivo en palabras, **quién paró a R2**
   con un enlace a los ajustes de ese sensor, la velocidad
   y el giro que eligió frente a lo que hizo R2, y una tabla con cada sensor de distancia: **Raw** (lo

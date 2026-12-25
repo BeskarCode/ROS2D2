@@ -2,7 +2,7 @@
 // Setup -> Runs: the run seen from above, in the odometry frame (north up): R2's whole path faint,
 // R2 at the cursor with its safety circle, and the lidar points of the scan nearest that moment.
 import { el } from './dom.js';
-import { fitBox, scanAt, toWorld } from './runlogic.js';
+import { fitBox, poseAt, scanAt, toWorld } from './runlogic.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const BODY_M = 0.30;                          // R2's body radius, as the simulator draws it
@@ -47,7 +47,8 @@ export function makeTopView(series, scan, radius) {
       r2.setAttribute('transform', `translate(${f(x)} ${f(-y)}) rotate(${f(-yaw * 180 / Math.PI)})`);
       r2.setAttribute('visibility', 'visible');
       const s = scanAt(scan, ts[i]);
-      lidar.setAttribute('d', s ? toWorld(s.points, x, y, yaw).map(([px, py]) => `M${f(px)} ${f(-py)}h0`).join('') : '');
+      const p = s && poseAt(series, scan.t[s.i]);          // where R2 was at the scan, not at the cursor
+      lidar.setAttribute('d', p ? toWorld(s.points, p.x, p.y, p.yaw).map(([px, py]) => `M${f(px)} ${f(-py)}h0`).join('') : '');
       note.textContent = s ? `From above · 1 m grid · lidar at ${scan.t[s.i].toFixed(0)} s` : 'From above · 1 m grid · no lidar in this run';
     },
   };

@@ -208,6 +208,26 @@ export function toWorld(points, x, y, yaw) {
   return points.map(([px, py]) => [x + c * px - s * py, y + s * px + c * py]);
 }
 
+/** R2's pose { x, y, yaw } at t, between the samples either side of it (the one that has a pose when
+ *  the other has none), or null. A scan is drawn from where R2 was when it was taken. */
+export function poseAt(series, t) {
+  const ts = series.t || [];
+  const at = (i) => (ok(series.x?.[i]) && ok(series.y?.[i])
+    ? { x: series.x[i], y: series.y[i], yaw: ok(series.yaw?.[i]) ? series.yaw[i] : 0 } : null);
+  const k = sampleFrom(ts, t);
+  const b = at(k), a = k > 0 && ts[k] > t ? at(k - 1) : b;
+  if (!a || !b) return a || b;
+  const f = a === b ? 0 : (t - ts[k - 1]) / (ts[k] - ts[k - 1]);
+  const turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));     // the short way round
+  return { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y), yaw: a.yaw + f * turn };
+}
+
+/** The samples a key press moves the cursor: 1, -1, or 0 for another key or one a field uses itself. */
+export function arrowStep(ev) {
+  if (ev.target?.closest?.('select, input')) return 0;
+  return ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+}
+
 /** The play button's clock: from t0 at `speed` times real time, stopping at t1. */
 export function playClock(t0, t1, speed) {
   let startMs = 0;

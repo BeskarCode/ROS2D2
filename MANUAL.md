@@ -783,8 +783,8 @@ Pick a run to open it. Everything follows **one cursor**: move the mouse over th
 click to pin a moment, **←** / **→** step one sample, and **Play** (1x or 2x) runs the run in real time.
 
 - **From above** (left): R2's whole path faint, R2 at the cursor (yellow: where it faces; dashed red:
-  the safety circle) and the lidar points of the scan nearest that moment (the summary keeps one a
-  second). Runs recorded before this view say so.
+  the safety circle) and the lidar points of the scan nearest that moment, drawn where R2 was when it was
+  taken (the summary keeps one a second). Runs recorded before this view say so.
 - **The decision** (right): the time and the navigator's state, its reason in words, **who stopped R2** with a
   link to that sensor's settings, the speed and
   turn it chose against what R2 did, and a table of every distance sensor: **Raw** (what it read),
