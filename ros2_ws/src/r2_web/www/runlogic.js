@@ -222,9 +222,10 @@ export function poseAt(series, t) {
   return { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y), yaw: a.yaw + f * turn };
 }
 
-/** The samples a key press moves the cursor: 1, -1, or 0 for another key or one a field uses itself. */
+/** The samples a key press moves the cursor: 1, -1, or 0 for another key, one a field
+ *  uses itself or a browser shortcut (Alt+left: Back). */
 export function arrowStep(ev) {
-  if (ev.target?.closest?.('select, input')) return 0;
+  if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.target?.closest?.('select, input')) return 0;
   return ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
 }
 

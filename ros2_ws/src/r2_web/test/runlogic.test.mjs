@@ -207,6 +207,9 @@ test('the arrows step the cursor, but not from a field that uses them itself', (
   assert.equal(arrowStep({ key: 'ArrowRight', target: from('select') }), 0);
   assert.equal(arrowStep({ key: 'ArrowLeft', target: from('input') }), 0);
   assert.equal(arrowStep({ key: 'Enter', target: from('div') }), 0);
+  for (const mod of ['altKey', 'ctrlKey', 'metaKey']) {                 // Alt+left is the browser's Back
+    assert.equal(arrowStep({ key: 'ArrowLeft', [mod]: true, target: from('div') }), 0);
+  }
 });
 
 test('play clock advances at its speed and stops at the end', () => {

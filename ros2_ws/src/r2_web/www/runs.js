@@ -341,6 +341,7 @@ export function createRunsTab() {
       playing = null;
       play.replaceChildren(el('i', { class: 'fa-solid fa-play' }), 'Play');
     }
+    speed.addEventListener('change', () => { if (playing) { stopPlay(); startPlay(); } });    // from where it is
     const tools = el('div', { class: 'runtools' }, play, speed,
       el('span', { class: 'muted' }, 'Click to pin a moment · ← → step one sample'));
     const top = makeTopView(se, sum.scan, radius);
