@@ -10,7 +10,7 @@ from r2_nav.follow_core import Follower
 from r2_nav.modes import parse_modes
 from r2_nav.nav_core import Navigator, parse_nav
 from r2_nav.shaping import SensorInputs, shape
-from r2_sim.world import SensorSim, World, blocked_move, sensor_pose, step_pose
+from r2_sim.world import SensorSim, World, move, step_pose
 from r2_shadow_bridge.protocol import twist_to_units, units_to_twist
 
 DRIVE, TURN, MAX_LIN, MAX_ANG = 50.0, 30.0, 0.4, 0.6     # the bridge's defaults
@@ -74,11 +74,7 @@ def drive(world, sensors, goal, cfg=None, seconds=120.0, seed=1, dt=0.1, odom="r
         drive_u, turn_u = twist_to_units(v_out, w_out, DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)
         odom_pose = step_pose(odom_pose, v, w, dt)           # what the feet were told, bumps or not
-        nxt = step_pose(world.pose, v, w, dt)
-        bump = blocked_move(world, nxt) and v != 0
-        if bump:
-            nxt = (world.pose[0], world.pose[1], nxt[2])
-        world.pose = list(nxt)
+        world.pose, bump = move(world, v, w, dt)
         trace.append((round(t, 1), d.state, d.tries, round(world.pose[0], 2), round(world.pose[1], 2),
                       round(math.degrees(world.pose[2])), d.why, bump, v, w))
         if d.state in ("arrived", "gave up"):
@@ -112,11 +108,7 @@ def follow(world, sensors, person_at, seconds=40.0, seed=1, dt=0.1, cfg=None, fc
         d = fol.step(t, marker, lidar_points(sim, world, pose, lidar), ranges, pose=pose)
         drive_u, turn_u = twist_to_units(d.v, d.w, DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)
-        nxt = step_pose(world.pose, v, w, dt)
-        bump = blocked_move(world, nxt) and v != 0
-        if bump:
-            nxt = (world.pose[0], world.pose[1], nxt[2])
-        world.pose = list(nxt)
+        world.pose, bump = move(world, v, w, dt)
         trace.append((round(t, 1), d.state, world.pose[0], world.pose[1],
                       math.hypot(person["x"] - world.pose[0], person["y"] - world.pose[1]), bump, v))
         t += dt
@@ -157,11 +149,7 @@ def wander_run(world, sensors, mode, seconds=180.0, seed=1, dt=0.1, cfg=None, us
         v_out, w_out = shape((v_out, w_out), d.v, d.w, d.hard_stop, cfg, dt)
         drive_u, turn_u = twist_to_units(v_out, w_out, DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)
-        nxt = step_pose(world.pose, v, w, dt)
-        bump = blocked_move(world, nxt) and v != 0
-        if bump:
-            nxt = (world.pose[0], world.pose[1], nxt[2])
-        world.pose = list(nxt)
+        world.pose, bump = move(world, v, w, dt)
         rows.append((round(t, 1), d.state, world.pose[0], world.pose[1],
                      math.hypot(world.pose[0] - x0, world.pose[1] - y0), bump, v, out.state, d.why))
         t += dt
@@ -206,11 +194,7 @@ def come_run(world, sensors, person, seconds=20.0, seed=1, dt=0.1, hfov=60.0, cc
         drive_u, turn_u = twist_to_units(d.v, d.w, DRIVE, TURN, MAX_LIN, MAX_ANG)
         v, w = units_to_twist(drive_u, turn_u, DRIVE, TURN)
         dome.update(d.dome, True, dt)
-        nxt = step_pose(world.pose, v, w, dt)
-        bump = blocked_move(world, nxt) and v != 0
-        if bump:
-            nxt = (world.pose[0], world.pose[1], nxt[2])
-        world.pose = list(nxt)
+        world.pose, bump = move(world, v, w, dt)
         rows.append((round(t, 1), d.state, world.pose[0], world.pose[1], math.degrees(world.pose[2]),
                      math.hypot(person[0] - world.pose[0], person[1] - world.pose[1]), bearing, bump, v, dome.angle))
         t += dt

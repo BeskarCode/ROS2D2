@@ -40,8 +40,7 @@ from r2_shadow_bridge.protocol import units_to_twist
 from r2_sensors.config import Reloader, config_path
 from r2_sensors.range_summary import RangeSummary, publish_if_due
 from r2_nav.modes import MODES
-from r2_sim.world import (ROOMS, DriftingOdom, SensorSim, World, blocked_move, parse_foot, sensors_to_publish,
-                          step_pose)
+from r2_sim.world import (ROOMS, DriftingOdom, SensorSim, World, move, parse_foot, sensors_to_publish)
 
 SCENES = os.path.expanduser("~/.config/ros2d2/scenes")
 NAME = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
@@ -159,9 +158,9 @@ class SimWorld(Node):
             return None
         try:
             with open(path, encoding="utf-8") as f:
-                noise = self.world.noise
+                noise, body = self.world.noise, self.world.body
                 self.world = World.from_json(f.read())
-                self.world.noise = noise
+                self.world.noise, self.world.body = noise, body
         except (OSError, ValueError) as e:
             return f"scene {name}: {e}"
         return None
@@ -204,14 +203,11 @@ class SimWorld(Node):
             v, w = units_to_twist(self.foot[1], self.foot[2],
                                   self.get_parameter("drive_units_per_mps").value,
                                   self.get_parameter("turn_units_per_radps").value)
-        nxt = step_pose(self.world.pose, v, w, dt)
-        bump = blocked_move(self.world, nxt) and (v != 0)
-        if bump:
-            nxt = (self.world.pose[0], self.world.pose[1], nxt[2])   # can still turn on the spot
+        nxt, bump = move(self.world, v, w, dt)
         if bump != self.bump:
             self.bump = bump
             self._publish_world()
-        self.world.pose = list(nxt)
+        self.world.pose = nxt
         self.odom.step(0.0 if bump else v, w, dt)       # stuck against a wall: the feet stall
         stamp = self.get_clock().now().to_msg()
         self._publish_pose(stamp, v * self.odom.scale, w)
