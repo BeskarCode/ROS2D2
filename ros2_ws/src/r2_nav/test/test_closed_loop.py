@@ -192,15 +192,19 @@ def test_commands_odometry_matches_the_truth_without_bumps():
     assert trace[-1][1] == "arrived" and math.hypot(w.pose[0] - 1.0, w.pose[1]) < 0.35
 
 
-def test_forward_through_a_1_0_m_door():
-    trace = drive(_door_world(1.0), SENSORS, None, seconds=90)
+# The circle (safety_radius 0.55) stops R2 for anything nearer than 0.52 m in the whole front half
+# (safety_cone_deg 90, since the wall it hit on 2026-12-19), so a door needs about 1.1 m.
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_forward_through_a_1_1_m_door(seed):
+    trace = drive(_door_world(1.1), SENSORS, None, seconds=90, seed=seed)
     assert not any(t[7] for t in trace) and max(t[3] for t in trace) > 1.0
 
 
-@pytest.mark.xfail(strict=True, reason="item 10: doors under ~0.94 m stop R2 (calculated)")
-def test_forward_through_a_0_9_m_door():
-    trace = drive(_door_world(0.9), SENSORS, None, seconds=90)
-    assert max(t[3] for t in trace) > 1.0
+@pytest.mark.parametrize("gap", [0.9, 1.0])
+def test_forward_stops_before_a_door_narrower_than_the_circle(gap):
+    trace = drive(_door_world(gap), SENSORS, None, seconds=90)
+    assert not any(t[7] for t in trace)
+    assert -1.5 < max(t[3] for t in trace) < -0.4          # it got near the door (x = 0) and never went in
 
 
 @pytest.mark.parametrize("mode", ["patrol", "free"])
