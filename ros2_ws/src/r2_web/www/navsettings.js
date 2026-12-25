@@ -51,7 +51,7 @@ export const GROUPS = [
     { key: 'recover_wait_s', label: 'wait before backing up', min: 0, max: 10, step: 0.5, unit: 's', help: 'blocked ahead: it waits this long, then backs up if it can see behind' },
     { key: 'heading_switch_cost', label: 'keep to its side', min: 0, max: 1, step: 0.05, unit: '', help: 'how much it prefers the way out it already took (Go forward and Go to a point)' },
     { key: 'sudden_wait_s', label: 'wait for something that appears', min: 0, max: 5, step: 0.5, unit: 's', help: 'something suddenly ahead: it stops this long before backing up or searching' },
-    { key: 'turn_room', label: 'room to turn', min: 0.2, max: 0.6, step: 0.01, unit: 'm', help: 'something closer than this to the centre and it does not even turn on the spot (at least half the body width)' },
+    { key: 'turn_room', label: 'room to turn', min: 0.2, max: 0.8, step: 0.01, unit: 'm', help: 'something closer than this to the centre and it does not even turn on the spot (at least half the body width)' },
   ]],
   ['Patrol and Free roam', 'fa-shuffle', [
     { key: 'wander.max_speed', label: 'top speed', min: 0.05, max: 0.4, step: 0.01, unit: 'm/s', help: 'slower than Go forward: it strolls' },
@@ -71,7 +71,7 @@ export const GROUPS = [
   ]],
   ['Sensors', 'fa-satellite-dish', [
     { key: 'filter', label: 'smooth the distance sensors', bool: true },
-    { key: 'memory_s', label: 'remember what only the sensors saw', min: 0, max: 15, step: 0.5, unit: 's', help: 'things only a sonar or ToF saw are kept this long once beside R2 (0 = off)' },
+    { key: 'memory_s', label: 'remember what only the sensors saw', min: 0, max: 30, step: 0.5, unit: 's', help: 'things only a sonar or ToF saw are kept this long once beside R2 (0 = off)' },
   ]],
 ];
 

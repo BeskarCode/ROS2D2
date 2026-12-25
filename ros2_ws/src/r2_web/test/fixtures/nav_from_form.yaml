@@ -32,6 +32,7 @@ heading_switch_cost: 0.15
 sudden_wait_s: 1.0
 turn_room: 0.4
 reaction_s: null
+body: null
 map:
   tier: "auto"
   plan_radius: 0.45

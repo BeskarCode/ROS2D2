@@ -117,7 +117,7 @@ class SensorInputs:
 
 def shape(out, want_v, want_w, hard_stop, cfg, dt, no_turn=False):
     """(v, w) for the feet from the last (v, w) and what the logic wants. no_turn: something is where a
-    foot would sweep, the turn is cut at once (its ramp is 22 deg from 30 deg/s)."""
+    foot would sweep, the turn is cut down to want_w at once (its ramp is 22 deg from 30 deg/s)."""
     v, w = out
     speeding_up = abs(want_v) > abs(v) and want_v * v >= 0
     v = ramp(v, want_v, (cfg["accel"] if speeding_up else cfg["decel"]) * dt)
@@ -126,4 +126,4 @@ def shape(out, want_v, want_w, hard_stop, cfg, dt, no_turn=False):
         v = min(v, 0.0)                             # a stop is a stop: forward speed cut at once (turning keeps its ramp)
     if not cfg["allow_reverse"]:
         v = max(0.0, v)
-    return v, (0.0 if no_turn else w)
+    return v, (want_w if no_turn and (abs(want_w) < abs(w) or want_w * w < 0) else w)

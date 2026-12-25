@@ -205,6 +205,10 @@ before another, when it turns away, how straight it heads home), and the distanc
 and the sounds while looking round are in `nav.yaml` (`wander: hello`, `idle_sounds`). The safety circle cannot be smaller than 40 cm (half the body is 36 cm).
 The safety circle must stay wider than *half the body width* and *room to turn* at least as wide: a change that
 breaks that is refused, and the console's info line says why (for example `turn_room: must be at least half_width`).
+With R2's measurements in `nav.yaml`'s `body` block (off as it comes), R2 uses its real shape: driving straight
+it only needs its own width plus a margin, so it fits through doors the circle would not; it turns while
+driving only as far as its body swings clear, and on the spot it still needs all of *room to turn*. The
+measurements are from the point it turns about, and so must be the sensors' in Setup → Sensors.
 A change applies at once (try it in the simulator); **Save** keeps it in `~/.config/ros2d2/nav.yaml`,
 **Defaults** brings back the package's values for that card's group (it asks first; it sends the body width first or last, so none of
 those checks refuses a step on the way). Until you save, R2 uses the defaults; a setting you

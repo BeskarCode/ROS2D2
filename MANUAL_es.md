@@ -213,7 +213,11 @@ vuelve a casa) y los sensores de distancia. El sonido del saludo y los de mientr
 `nav.yaml` (`wander: hello`, `idle_sounds`). El círculo de seguridad no puede
 ser menor de 40 cm (medio cuerpo son 36 cm). El círculo de seguridad tiene que ser más ancho que *half the
 body width* y *room to turn* al menos igual: un cambio que lo rompa se rechaza, y la línea de información de la
-consola dice por qué (por ejemplo `turn_room: must be at least half_width`). Un cambio se aplica al momento (pruébalo en el simulador);
+consola dice por qué (por ejemplo `turn_room: must be at least half_width`).
+Con las medidas de R2 en el bloque `body` de `nav.yaml` (viene desactivado), R2 usa su forma real: recto solo
+necesita su propio ancho más un margen, así que pasa por puertas por las que el círculo no cabría; mientras
+avanza solo gira hasta donde el cuerpo no toque nada, y para girar parado sigue necesitando todo el *room to turn*.
+Las medidas van desde el punto por el que gira, y las de los sensores en Setup → Sensors también. Un cambio se aplica al momento (pruébalo en el simulador);
 **Save** lo guarda en `~/.config/ros2d2/nav.yaml` y **Defaults** devuelve el grupo de esa ficha a los valores del paquete (pregunta antes; manda el ancho del cuerpo el primero o el
 último, para que ninguna de esas comprobaciones rechace un paso intermedio).
 Hasta que guardes, R2 usa los de por defecto; un ajuste cambiado respecto al de por defecto sale en

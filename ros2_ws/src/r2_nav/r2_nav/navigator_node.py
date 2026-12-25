@@ -115,8 +115,8 @@ class NavigatorNode(Node):
                     self.declare_parameter(f"sounds.{ev}", v[ev])
             elif k == "wander":
                 declare_wander(self, v)
-            elif k == "map":
-                continue                   # a block, no ROS parameter: map_nav reads it from the file
+            elif k in ("map", "body"):
+                continue                   # blocks, no ROS parameters: from the file (map_nav reads map)
             elif k == "reaction_s":
                 # null (automatic) or a number: its type may change
                 self.declare_parameter(k, v, ParameterDescriptor(dynamic_typing=True))

@@ -778,7 +778,7 @@ def test_memory_s_default_range_and_off():
     assert parse_nav("")["memory_s"] == 6.0
     assert parse_nav("memory_s: 0")["memory_s"] == 0.0
     with pytest.raises(NavConfigError):
-        parse_nav("memory_s: 20")
+        parse_nav("memory_s: 31")
 
 
 def test_a_low_thing_seen_ahead_is_still_there_beside():
