@@ -218,8 +218,8 @@ R2 está basado en los **planos del MK3 de Baddeley**. Estos planos salen de med
 las tres patas: el cuerpo va inclinado y los foot laterales quedan **por detrás** de la falda. El
 **cero** es el punto medio entre los dos foot laterales, a la altura del eje de sus ruedas: por ahí gira R2.
 
-> **En pruebas.** Los sensores todavía no están montados así. El 5 y el 6 son provisionales, porque los
-> lados quedan ciegos (se ve en el tercer plano).
+> **En pruebas.** Los sensores todavía no están montados así. Las medidas del 5 y el 6 (16 y 42 cm) son
+> provisionales: están sacadas de una foto, a falta de medir la tapa de la pata.
 
 ![Dónde va cada sensor, desde arriba](img/guia_plano_arriba.svg)
 
@@ -230,21 +230,24 @@ las tres patas: el cuerpo va inclinado y los foot laterales quedan **por detrás
 | 1 | HC-SR04 | Entre el lidar y el foot delantero | 49 cm delante | centro | 23 cm | 0° |
 | 2 | VL53L0X | Falda, a la derecha del foot delantero | 42 cm delante | 13,9 cm | 25 cm | 0°, 40° hacia abajo: el suelo |
 | 3, 4 | VL53L0X | Falda | 45 cm delante | 9,5 cm | 25 cm | ±45° |
-| 5, 6 | HC-SR04 | Falda (**provisional**) | 36 cm delante | 17,6 cm | 25 cm | ±75° |
+| 5, 6 | HC-SR04 | En la tapa del booster de cada pata | 16 cm delante (**provisional**) | 42 cm (**provisional**) | 62 cm | ±90° |
 | 7 | VL53L0X | Falda, detrás, en el centro | 11 cm delante | centro | 18 cm | 180° |
 | 8, 9 | HC-SR04 | Detrás de cada foot lateral, con un soporte | 18 cm detrás | 27 cm | 22 cm | 180° |
 
-Los ángulos van como en la consola: 0° al frente, positivo a la izquierda. Todos van inclinados 10°
-hacia arriba, salvo el 2.
+Los ángulos van como en la consola: 0° al frente, positivo a la izquierda. Van inclinados 10°
+hacia arriba, salvo el 5 y el 6, que van rectos, y el 2.
 
 - **Bajo la falda, como el lidar**, y por debajo de su plano (30 cm) para no taparle la vista.
+- **A los lados, en la tapa de la pata**: quedan escondidos y ven personas, mesas y sillas altas, pero no
+  las cosas bajas que haya a los lados.
 - **Detrás, en los foot**: desde la falda, los foot laterales taparían los conos. Solo el centro queda libre.
 
 #### Lo que cubren y los puntos ciegos
 
 ![Lo que cubren el lidar, los sensores y los puntos ciegos](img/guia_plano_vista.svg)
 
-- **En rojo, lo que no ve nada**: los dos lados, a la altura de los foot laterales y por detrás de ellos.
+- **En rojo, lo que no ve nada**: a los lados, entre los conos del 5 y el 6 y los de detrás, y una franja estrecha
+  entre esos conos y el lidar.
 - El lidar solo ve en su plano, a 30 cm del suelo. Lo que quede por encima o por debajo solo lo ven los
   sensores, cada uno en su cono.
 - R2 barre un círculo de unos 63 cm de radio al girar (la línea de trazos): lo que más sobresale es el

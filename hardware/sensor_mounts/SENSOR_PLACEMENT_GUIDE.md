@@ -216,8 +216,8 @@ R2 is based on **Baddeley's MK3 plans**. These drawings come from measuring it b
 three legs: the body leans, and the outer feet sit **behind** the skirt. The **zero** is the midpoint
 between the two outer feet, at their wheel axle: the point R2 turns about.
 
-> **Being tried out.** The sensors are not mounted like this yet. Numbers 5 and 6 are provisional, because
-> the sides are left blind (see the third drawing).
+> **Being tried out.** The sensors are not mounted like this yet. The measurements of numbers 5 and 6 (16 and
+> 42 cm) are provisional: they come from a photo, until the leg cap is measured.
 
 ![Where each sensor goes, from above](img/guide_plan_top.svg)
 
@@ -228,20 +228,24 @@ between the two outer feet, at their wheel axle: the point R2 turns about.
 | 1 | HC-SR04 | Between the lidar and the front foot | 49 cm ahead | centre | 23 cm | 0° |
 | 2 | VL53L0X | Skirt, to the right of the front foot | 42 cm ahead | 13.9 cm | 25 cm | 0°, 40° down: the floor |
 | 3, 4 | VL53L0X | Skirt | 45 cm ahead | 9.5 cm | 25 cm | ±45° |
-| 5, 6 | HC-SR04 | Skirt (**provisional**) | 36 cm ahead | 17.6 cm | 25 cm | ±75° |
+| 5, 6 | HC-SR04 | In each leg's booster cap | 16 cm ahead (**provisional**) | 42 cm (**provisional**) | 62 cm | ±90° |
 | 7 | VL53L0X | Skirt, back, centre | 11 cm ahead | centre | 18 cm | 180° |
 | 8, 9 | HC-SR04 | Behind each outer foot, on a bracket | 18 cm behind | 27 cm | 22 cm | 180° |
 
-The angles are as in the console: 0° ahead, positive to the left. All are tilted 10° up, except number 2.
+The angles are as in the console: 0° ahead, positive to the left. They are tilted 10° up, except
+numbers 5 and 6, which are level, and number 2.
 
 - **Under the skirt, like the lidar**, and below its plane (30 cm) so they do not block its view.
+- **At the sides, in the leg caps**: they stay hidden and see people, tables and tall chairs, but not low
+  things beside R2.
 - **At the back, on the feet**: from the skirt, the outer feet would block the cones. Only the centre is clear.
 
 #### What they cover, and the blind spots
 
 ![What the lidar and the sensors cover, and the blind spots](img/guide_plan_view.svg)
 
-- **In red, what nothing sees**: both sides, level with the outer feet and behind them.
+- **In red, what nothing sees**: the sides, between the cones of 5 and 6 and the rear ones, and a narrow strip
+  between those cones and the lidar.
 - The lidar only sees in its plane, 30 cm above the floor. Anything above or below it is only seen by the
   sensors, each in its cone.
 - R2 sweeps a circle of about 63 cm radius when it turns (the dashed line): what sticks out most is the
