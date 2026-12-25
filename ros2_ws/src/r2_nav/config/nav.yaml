@@ -30,7 +30,7 @@ heading_switch_cost: 0.15  # Go forward / Go to a point: how much it prefers the
 sudden_wait_s: 1.0      # s it stays still for something that suddenly appears ahead, then backs up / searches
 turn_room: 0.4          # m: something closer than this to the centre and it does not even turn on the spot
 body: null              # R2's real shape instead of the safety circle all round, once measured (m from the outer feet's axle):
-                        # {front: 0.63, front_half_width: 0.25, feet_front: 0.18, feet_back: 0.18, margin: 0.08}
+                        # {front: 0.58, front_half_width: 0.25, feet_front: 0.21, feet_back: 0.18, margin: 0.08}
 reaction_s: null        # s the distance sensors take to believe something new (null = 3 x HC-SR04 count x 40 ms = 0.6 s)
 recover_wait_s: 1.5     # s Go forward / Patrol / Free roam wait when blocked before backing up (if it sees behind)
 stuck_after_s: 12       # s without getting 0.15 m closer to the goal counts as a try
