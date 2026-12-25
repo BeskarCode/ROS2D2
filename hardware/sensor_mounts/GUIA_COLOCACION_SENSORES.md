@@ -218,8 +218,8 @@ R2 está basado en los **planos del MK3 de Baddeley**. Estos planos salen de med
 las tres patas: el cuerpo va inclinado y los foot laterales quedan **por detrás** de la falda. El
 **cero** es el punto medio entre los dos foot laterales, a la altura del eje de sus ruedas: por ahí gira R2.
 
-> **En pruebas.** Los sensores todavía no están montados así. Las medidas del 5 y el 6 (16 y 42 cm) son
-> provisionales: están sacadas de una foto, a falta de medir la tapa de la pata.
+> **En pruebas.** Los sensores todavía no están montados así. Cuando lo estén, las posiciones
+> pueden variar algo.
 
 ![Dónde va cada sensor, desde arriba](img/guia_plano_arriba.svg)
 
@@ -227,11 +227,11 @@ las tres patas: el cuerpo va inclinado y los foot laterales quedan **por detrás
 
 | Nº | Sensor | Dónde | Del cero | A un lado | Altura | Mira |
 |---|---|---|---|---|---|---|
-| 1 | HC-SR04 | Entre el lidar y el foot delantero | 49 cm delante | centro | 23 cm | 0° |
-| 2 | VL53L0X | Falda, a la derecha del foot delantero | 42 cm delante | 13,9 cm | 25 cm | 0°, 40° hacia abajo: el suelo |
-| 3, 4 | VL53L0X | Falda | 45 cm delante | 9,5 cm | 25 cm | ±45° |
-| 5, 6 | HC-SR04 | En la tapa del booster de cada pata | 16 cm delante (**provisional**) | 42 cm (**provisional**) | 62 cm | ±90° |
-| 7 | VL53L0X | Falda, detrás, en el centro | 11 cm delante | centro | 18 cm | 180° |
+| 1 | HC-SR04 | Entre el lidar y el foot delantero | 49 cm delante | centro | 20 cm | 0° |
+| 2 | VL53L0X | Falda, a la derecha del foot delantero | 43 cm delante | 13,9 cm | 25 cm | 0°, 40° hacia abajo: el suelo |
+| 3, 4 | VL53L0X | Falda | 46 cm delante | 9,5 cm | 25 cm | ±45° |
+| 5, 6 | HC-SR04 | En la tapa del booster de cada pata | 16 cm delante | 38 cm | 62 cm | ±90° |
+| 7 | VL53L0X | Falda, detrás, en el centro | 19 cm delante | centro | 18 cm | 180° |
 | 8, 9 | HC-SR04 | Detrás de cada foot lateral, con un soporte | 18 cm detrás | 27 cm | 22 cm | 180° |
 
 Los ángulos van como en la consola: 0° al frente, positivo a la izquierda. Van inclinados 10°
@@ -250,7 +250,7 @@ hacia arriba, salvo el 5 y el 6, que van rectos, y el 2.
   entre esos conos y el lidar.
 - El lidar solo ve en su plano, a 30 cm del suelo. Lo que quede por encima o por debajo solo lo ven los
   sensores, cada uno en su cono.
-- R2 barre un círculo de unos 63 cm de radio al girar (la línea de trazos): lo que más sobresale es el
+- R2 barre un círculo de unos 58 cm de radio al girar (la línea de trazos): lo que más sobresale es el
   cuerpo, por delante.
 
 El `ros2_ws/src/r2_sensors/config/sensors.yaml` del paquete **todavía lleva la colocación anterior**.

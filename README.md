@@ -141,7 +141,7 @@ Where the 9 sensors go on R2 (based on Baddeley's MK3 plans): under the skirt, l
 in the leg booster caps and behind the outer feet. What each sensor sees, how high it goes, and the blind spots still to be
 covered: [Sensor placement guide](hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md)
 ([en español](hardware/sensor_mounts/GUIA_COLOCACION_SENSORES.md)). The layout is being tried out:
-the measurements of numbers 5 and 6 are provisional.
+the sensors are not mounted like this yet.
 
 <p align="center"><a href="hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md"><img src="hardware/sensor_mounts/img/guide_plan_top.svg" alt="Where each sensor goes on R2, from above" width="440"></a> <a href="hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md"><img src="hardware/sensor_mounts/img/guide_plan_view.svg" alt="What the lidar and the sensors cover, with the blind spots in red" width="440"></a></p>
 

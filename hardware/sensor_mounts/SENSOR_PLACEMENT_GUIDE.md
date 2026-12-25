@@ -216,8 +216,8 @@ R2 is based on **Baddeley's MK3 plans**. These drawings come from measuring it b
 three legs: the body leans, and the outer feet sit **behind** the skirt. The **zero** is the midpoint
 between the two outer feet, at their wheel axle: the point R2 turns about.
 
-> **Being tried out.** The sensors are not mounted like this yet. The measurements of numbers 5 and 6 (16 and
-> 42 cm) are provisional: they come from a photo, until the leg cap is measured.
+> **Being tried out.** The sensors are not mounted like this yet. Once they are, the positions may
+> change a little.
 
 ![Where each sensor goes, from above](img/guide_plan_top.svg)
 
@@ -225,11 +225,11 @@ between the two outer feet, at their wheel axle: the point R2 turns about.
 
 | No. | Sensor | Where | From the zero | To the side | Height | Looks |
 |---|---|---|---|---|---|---|
-| 1 | HC-SR04 | Between the lidar and the front foot | 49 cm ahead | centre | 23 cm | 0° |
-| 2 | VL53L0X | Skirt, to the right of the front foot | 42 cm ahead | 13.9 cm | 25 cm | 0°, 40° down: the floor |
-| 3, 4 | VL53L0X | Skirt | 45 cm ahead | 9.5 cm | 25 cm | ±45° |
-| 5, 6 | HC-SR04 | In each leg's booster cap | 16 cm ahead (**provisional**) | 42 cm (**provisional**) | 62 cm | ±90° |
-| 7 | VL53L0X | Skirt, back, centre | 11 cm ahead | centre | 18 cm | 180° |
+| 1 | HC-SR04 | Between the lidar and the front foot | 49 cm ahead | centre | 20 cm | 0° |
+| 2 | VL53L0X | Skirt, to the right of the front foot | 43 cm ahead | 13.9 cm | 25 cm | 0°, 40° down: the floor |
+| 3, 4 | VL53L0X | Skirt | 46 cm ahead | 9.5 cm | 25 cm | ±45° |
+| 5, 6 | HC-SR04 | In each leg's booster cap | 16 cm ahead | 38 cm | 62 cm | ±90° |
+| 7 | VL53L0X | Skirt, back, centre | 19 cm ahead | centre | 18 cm | 180° |
 | 8, 9 | HC-SR04 | Behind each outer foot, on a bracket | 18 cm behind | 27 cm | 22 cm | 180° |
 
 The angles are as in the console: 0° ahead, positive to the left. They are tilted 10° up, except
@@ -248,7 +248,7 @@ numbers 5 and 6, which are level, and number 2.
   between those cones and the lidar.
 - The lidar only sees in its plane, 30 cm above the floor. Anything above or below it is only seen by the
   sensors, each in its cone.
-- R2 sweeps a circle of about 63 cm radius when it turns (the dashed line): what sticks out most is the
+- R2 sweeps a circle of about 58 cm radius when it turns (the dashed line): what sticks out most is the
   body, at the front.
 
 The package's `ros2_ws/src/r2_sensors/config/sensors.yaml` **still has the previous layout**. Once your
