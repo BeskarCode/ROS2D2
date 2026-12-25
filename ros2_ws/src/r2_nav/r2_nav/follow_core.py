@@ -20,7 +20,7 @@ import numpy as np
 
 from r2_nav.bridge_units import BridgeUnits
 from r2_nav.nav_core import (DROP_HOLD_M, SIDE_SLOW_MIN, DropMemory, as_points, braking, choose_heading,
-                             clearance, floor_bands, floor_problem, inside_ahead, is_floor, is_lidar, nearest_ahead, points_from,
+                             clearance, floor_bands, floor_problem, in_the_way, is_floor, is_lidar, nearest_ahead, points_from,
                              sees, stop_cause, wrap, stop_distances, TURN_ROOM, turn_room, reaction_of)  # noqa: F401  (TURN_ROOM: older code imports it from here)
 from r2_nav.shaping import shape
 
@@ -285,7 +285,7 @@ class Follower:
             if is_floor(s) and n in self.floor_seen and n in ranges and floor_problem(s, ranges[n]):
                 too_close = True
         # anything inside the safety circle ahead (not only straight ahead) stops it, as the navigator
-        if inside_ahead(pts, R + brake, cfg["safety_cone_deg"]) is not None:
+        if in_the_way(pts, cfg, brake) is not None:
             too_close = True
         if not look(heading):                  # only towards where a sensor looks: else turn first
             v_want = 0.0

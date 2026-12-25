@@ -164,7 +164,7 @@ sigue por él; si da una vuelta entera sin encontrar salida, se para y suena el 
 Antes de esa búsqueda espera un momento (*wait before backing up*, 1,5 s: una persona que pasa se
 aparta) y después retrocede un poco (*reverse max*, 30 cm, a *backing-up speed*, 15 cm/s), solo si *allow reverse* está encendido y algo
 que mira hacia atrás lo ve libre. Si no avanzaba (empujaba algo que no ve), retrocede en el acto. Con
-algo tan cerca que ni siquiera puede girar sobre sí mismo (a menos de *room to turn*, 40 cm de su centro), dice *stuck* y se queda quieto. *Room to turn* no
+algo tan cerca que ni siquiera puede girar sobre sí mismo (a menos de *room to turn*, 40 cm de su centro), dice *stuck* y se queda quieto. Lo comprueba durante todo el giro, también en *Go to a point*: si alguien se acerca tanto, deja de girar al momento. *Room to turn* no
 puede ser menor que *half the body width*: al girar, los pies barren al menos eso. Patrol y Free
 roam hacen lo mismo; si se rinden tres veces seguidas sin salir, se paran hasta que se cambia de modo
 (así se acaba el girar sin fin en un cuarto cerrado).
@@ -213,7 +213,11 @@ vuelve a casa) y los sensores de distancia. El sonido del saludo y los de mientr
 `nav.yaml` (`wander: hello`, `idle_sounds`). El círculo de seguridad no puede
 ser menor de 40 cm (medio cuerpo son 36 cm). El círculo de seguridad tiene que ser más ancho que *half the
 body width* y *room to turn* al menos igual: un cambio que lo rompa se rechaza, y la línea de información de la
-consola dice por qué (por ejemplo `turn_room: must be at least half_width`). Un cambio se aplica al momento (pruébalo en el simulador);
+consola dice por qué (por ejemplo `turn_room: must be at least half_width`).
+Con las medidas de R2 en el bloque `body` de `nav.yaml` (viene desactivado), R2 usa su forma real: recto solo
+necesita su propio ancho más un margen, así que pasa por puertas por las que el círculo no cabría; mientras
+avanza solo gira hasta donde el cuerpo no toque nada, y para girar parado sigue necesitando todo el *room to turn*.
+Las medidas van desde el punto por el que gira, y las de los sensores en Setup → Sensors también. Un cambio se aplica al momento (pruébalo en el simulador);
 **Save** lo guarda en `~/.config/ros2d2/nav.yaml` y **Defaults** devuelve el grupo de esa ficha a los valores del paquete (pregunta antes; manda el ancho del cuerpo el primero o el
 último, para que ninguna de esas comprobaciones rechace un paso intermedio).
 Hasta que guardes, R2 usa los de por defecto; un ajuste cambiado respecto al de por defecto sale en

@@ -9,6 +9,7 @@ const DEFAULTS = JSON.parse(readFileSync(new URL('./fixtures/nav_defaults.json',
 const CFG = JSON.parse(JSON.stringify(DEFAULTS));
 const HIDDEN = {                                              // key: why it has no field on the page
   reaction_s: 'null = automatic from the sonar count; edit it in File',
+  body: 'R2 measured: body block, set in File',
   map: 'map block: set in File; the Map panel (B11) shows the tier',
 };
 
@@ -20,6 +21,12 @@ test('every nav.yaml setting is on the page once', () => {
   const wander = Object.entries(CFG.wander).flatMap(([k, v]) => (Array.isArray(v) && k !== 'idle_sounds' ? [`wander.${k}.0`, `wander.${k}.1`]
     : typeof v === 'number' ? [`wander.${k}`] : []));
   assert.deepEqual([...keys].sort(), [...flat, ...wander].sort());
+});
+
+test('saving from the page keeps the body block', () => {
+  const y = toNavYaml({ ...CFG, body: { front: 0.63, front_half_width: 0.25, feet_front: 0.18, feet_back: 0.18, margin: 0.08 } });
+  assert.match(y, /^body:\n  front: 0\.63\n  front_half_width: 0\.25\n  feet_front: 0\.18\n  feet_back: 0\.18\n  margin: 0\.08$/m);
+  assert.match(toNavYaml(CFG), /^body: null$/m);
 });
 
 test('toNavYaml writes every key and the sounds', () => {

@@ -157,7 +157,7 @@ way and carries on along it; after a full turn with no way out it stops and play
 Before that search it first waits a moment (*wait before backing up*, 1.5 s: a person walking past moves
 on) and then backs up a little (*reverse max*, 30 cm, at *backing-up speed*, 15 cm/s), only if *allow reverse* is on and something looking
 behind sees it free. If it was not getting anywhere (pushing something it cannot see) it backs up at
-once. With something so close that it cannot even turn on the spot (closer than *room to turn*, 40 cm from its centre) it says *stuck* and stays still. *Room to turn*
+once. With something so close that it cannot even turn on the spot (closer than *room to turn*, 40 cm from its centre) it says *stuck* and stays still. It checks this all the time it turns, in *Go to a point* too: if someone comes that close, it stops turning at once. *Room to turn*
 cannot be less than *half the body width*: the feet sweep at least that much when it turns.
 Patrol and Free roam do the same; after giving up three times in a row without getting out they stop
 until the mode is switched again (that ends the endless turning in a closed room).
@@ -205,6 +205,10 @@ before another, when it turns away, how straight it heads home), and the distanc
 and the sounds while looking round are in `nav.yaml` (`wander: hello`, `idle_sounds`). The safety circle cannot be smaller than 40 cm (half the body is 36 cm).
 The safety circle must stay wider than *half the body width* and *room to turn* at least as wide: a change that
 breaks that is refused, and the console's info line says why (for example `turn_room: must be at least half_width`).
+With R2's measurements in `nav.yaml`'s `body` block (off as it comes), R2 uses its real shape: driving straight
+it only needs its own width plus a margin, so it fits through doors the circle would not; it turns while
+driving only as far as its body swings clear, and on the spot it still needs all of *room to turn*. The
+measurements are from the point it turns about, and so must be the sensors' in Setup → Sensors.
 A change applies at once (try it in the simulator); **Save** keeps it in `~/.config/ros2d2/nav.yaml`,
 **Defaults** brings back the package's values for that card's group (it asks first; it sends the body width first or last, so none of
 those checks refuses a step on the way). Until you save, R2 uses the defaults; a setting you

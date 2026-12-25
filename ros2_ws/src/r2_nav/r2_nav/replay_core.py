@@ -170,7 +170,7 @@ def replay(msgs, cfg, sensors, period=0.1, hw=None):
             odom_ok = odom_t is not None and now - odom_t < ODOM_STALE
             dec = nav.step(now, pose if odom_ok else None, snap.scan_xy, snap.ranges, auto,
                            speed=brake_speed(out[0], seen_v), lost=snap.lost)
-            out = (0.0, 0.0) if not auto else shape(out, dec.v, dec.w, dec.hard_stop, cfg, dt)
+            out = (0.0, 0.0) if not auto else shape(out, dec.v, dec.w, dec.hard_stop, cfg, dt, dec.no_turn)
             if moving:
                 # ...after a switch from another mode: carry on from the speed it had, not from a standstill
                 out = (_num(rec.get("v")), _num(rec.get("w")))

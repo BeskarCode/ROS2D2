@@ -32,6 +32,7 @@
   "half_width": 0.36,
   "reverse_speed": 0.15,
   "turn_room": 0.4,
+  "body": null,
   "sounds": {
     "auto_on": "S1:$11",
     "obstacle": "S1:$21",

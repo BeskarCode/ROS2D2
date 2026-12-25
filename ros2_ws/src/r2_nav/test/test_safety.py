@@ -74,6 +74,11 @@ def test_a_hard_stop_keeps_turning_smooth_and_may_still_reverse():
     assert v <= 0.0                                  # backing up starts from a standstill, not from 0.3
 
 
+def test_no_room_to_turn_cuts_the_turn_at_once():
+    # at 30 deg/s the ramp would sweep 22 deg more: the front foot would hit what stopped it
+    assert shape((0.0, 0.5), 0.0, 0.0, True, cfg(), 0.1, no_turn=True) == (0.0, 0.0)
+
+
 def test_the_lidar_also_counts_the_braking_distance():
     nav = Navigator(cfg(), SENSORS)
     nav.set_goal(3.0, 0.0)

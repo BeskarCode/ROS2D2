@@ -37,6 +37,9 @@ nav.yaml (the web console's Navigation page edits it):
     sudden_wait_s: 1.0        # s it stays still for something that suddenly appears ahead, before backing up
     reaction_s: null          # s the distance sensors take to believe something new; null = 3 x HC-SR04 count x 40 ms
     stuck_after_s: 12         # s without getting 0.15 m closer to the goal counts as a try
+    body: null                # R2's real shape instead of the circle (m from the outer feet's axle, the centre it turns
+                              # about): {front, front_half_width, feet_front, feet_back, margin}. Straight on it then
+                              # needs half_width + margin each side; on the spot, turn_room; null: the circle, always
     free_s: 0.8               # s with the front clear before heading for the goal again
     sounds: {auto_on: "S1:$11", obstacle: "S1:$21", blocked: "S1:$31", give_up: "S1:$41", arrived: "S1:$W"}
 """
@@ -64,7 +67,7 @@ DEFAULTS = {
     "safety_cone_deg": 90, "search_turn": 0.5, "search_free": 0.3, "search_wide_deg": 60, "search_near": 0.1,
     "forward_stuck_s": 8, "wait_max_s": 4.0, "reverse_max": 0.30, "stuck_after_s": 12.0, "free_s": 0.8,
     "recover_wait_s": 1.5, "reaction_s": None, "heading_switch_cost": 0.15, "sudden_wait_s": 1.0,
-    "memory_s": 6.0, "half_width": 0.36, "reverse_speed": 0.15, "turn_room": 0.4,
+    "memory_s": 6.0, "half_width": 0.36, "reverse_speed": 0.15, "turn_room": 0.4, "body": None,
     "sounds": {"auto_on": "S1:$11", "obstacle": "S1:$21", "blocked": "S1:$31", "give_up": "S1:$41", "arrived": "S1:$W"},
     # Patrol and Free roam (the wander node and the navigator's top speed while wandering)
     "wander": {"max_speed": 0.15, "radius": 2.0, "turn_every_s": [8, 20], "turn_deg": [30, 120], "pause_chance": 0.3,
@@ -82,7 +85,11 @@ RANGES = {"safety_radius": (0.40, 1.5), "slow_from": (0.3, 3.0), "max_speed": (0
           "search_near": (0.0, 0.5), "forward_stuck_s": (3, 30),
           "wait_max_s": (0.5, 30), "reverse_max": (0.05, 1.0), "stuck_after_s": (3, 60), "free_s": (0.2, 5.0),
           "recover_wait_s": (0.0, 10.0), "heading_switch_cost": (0.0, 1.0), "sudden_wait_s": (0.0, 5.0),
-          "memory_s": (0.0, 15.0), "half_width": (0.25, 0.5), "reverse_speed": (0.05, 0.3), "turn_room": (0.2, 0.6)}
+          "memory_s": (0.0, 30.0), "half_width": (0.25, 0.5), "reverse_speed": (0.05, 0.3), "turn_room": (0.2, 0.8)}
+# the body block: how far its front reaches and half its width there, the outer feet ahead of and behind
+# their axle, and what it keeps free each side (half_width is the outer feet's)
+BODY_RANGES = {"front": (0.2, 0.8), "front_half_width": (0.05, 0.4), "feet_front": (0.05, 0.5),
+               "feet_back": (0.05, 0.5), "margin": (0.03, 0.3)}
 BLOCKED_MODES = ("turn", "reverse", "wait")
 WANDER_RANGES = {"max_speed": (0.05, 0.4), "radius": (0.5, 10), "pause_chance": (0, 1), "greet_size": (0.02, 0.5),
                  "greet_s": (2, 60), "greet_cooldown_s": (0, 300), "blocked_s": (1, 20), "heading_home_deg": (0, 90)}
@@ -207,6 +214,9 @@ def parse_nav(text):
         if k == "map":
             cfg["map"] = _parse_map(v)
             continue
+        if k == "body":
+            cfg["body"] = _parse_body(v)
+            continue
         cfg[k] = v
     for k, (lo, hi) in RANGES.items():
         v = cfg[k]
@@ -236,7 +246,18 @@ def body_error(cfg):
         return "safety_radius: must be wider than half_width (half the body), or things touch a leg"
     if cfg["turn_room"] < cfg["half_width"]:
         return "turn_room: must be at least half_width (half the body), or the feet hit things when turning"
+    b = cfg.get("body")
+    if b and cfg["safety_radius"] <= b["front"]:
+        return "safety_radius: must reach past body.front, or things touch the front before it stops"
+    if b and cfg["turn_room"] < body_sweep(cfg):
+        return f"turn_room: must be at least what the body sweeps when it turns ({body_sweep(cfg):.2f})"
     return None
+
+
+def body_sweep(cfg):
+    """m from the centre to the farthest point of the body block: what a turn on the spot sweeps."""
+    b = cfg["body"]
+    return max(b["front"], math.hypot(max(b["feet_front"], b["feet_back"]), cfg["half_width"]))
 
 
 def _number(v):
@@ -287,6 +308,21 @@ def _parse_wander(v):
             raise NavConfigError(err)
         w[k] = list(val) if isinstance(val, tuple) else ("" if val is None else val)
     return w
+
+
+def _parse_body(v):
+    """The body block (from the file only; it is no ROS parameter): null, or every key."""
+    if v is None:
+        return None
+    if not isinstance(v, dict):
+        raise NavConfigError("body: must be null or a block of key: value")
+    for k in v:
+        if k not in BODY_RANGES:
+            raise NavConfigError(f"body.{k}: unknown setting")
+    for k, (lo, hi) in BODY_RANGES.items():
+        if not _number(v.get(k)) or not lo <= v[k] <= hi:
+            raise NavConfigError(f"body.{k}: must be a number from {lo} to {hi}")
+    return {k: float(v[k]) for k in BODY_RANGES}
 
 
 def _parse_map(v):
@@ -516,7 +552,12 @@ def stop_distances(sensors, cfg):
         if is_floor(s):
             out[name] = floor_limits(s)[0]
             continue
-        out[name] = max(to_circle(s, cfg["safety_radius"]), s.get("stop_distance", 0.0))
+        edge = to_circle(s, cfg["safety_radius"])
+        if cfg.get("body") and abs(s["yaw_deg"]) < 90 and s["yaw_deg"]:
+            # with its real shape, one that looks to a side stops it for what is in its way, not beside it
+            side = math.copysign(1, s["yaw_deg"])
+            edge = min(edge, max(0.0, way_half(cfg) - INSIDE_MARGIN - side * s["y"]) / abs(math.sin(math.radians(s["yaw_deg"]))))
+        out[name] = max(edge, s.get("stop_distance", 0.0))
     return out
 
 
@@ -607,6 +648,50 @@ class DropMemory(ObstacleMemory):
         return self.points(now, pose)
 
 
+LIDAR_MEMORY_M = 1.3       # m from the centre: farther than this R2 does not need what the lidar saw
+
+
+class LidarMemory(ObstacleMemory):
+    """What the lidar saw near R2, once it is beside or behind it where the lidar does not look, for
+    DROP_MEMORY_S. With the body block R2 passes close to things (a door's side, a leg): forgotten, it
+    turned into them. Only what is out of the lidar's sight comes from here: where it looks, what it
+    sees now is what there is."""
+
+    def __init__(self, size_m=4.0, cell_m=0.05):
+        super().__init__(size_m, cell_m, DROP_MEMORY_S)
+
+    def see(self, now, pose, lidar, scan_xy):
+        """Keeps this scan's near points, then the remembered ones out of its sight (N x 2, base_link)."""
+        if pose is None or lidar is None:
+            return np.zeros((0, 2))
+        if scan_xy is not None:
+            self._forget_in_view(pose, lidar)
+            p = as_points(scan_xy)
+            self.add(now, pose, p[np.hypot(p[:, 0], p[:, 1]) <= LIDAR_MEMORY_M])
+        pts = self.points(now, pose)
+        return pts[~lidar_view(lidar, pts[:, 0], pts[:, 1])] if len(pts) and scan_xy is not None else pts
+
+    def _forget_in_view(self, pose, lidar):
+        if not self.any:
+            return
+        i, j = np.nonzero(self.src)
+        dx, dy = self.hx[i, j] - pose[0], self.hy[i, j] - pose[1]
+        c, s = math.cos(pose[2]), math.sin(pose[2])
+        gone = lidar_view(lidar, c * dx + s * dy, -s * dx + c * dy)
+        i, j = i[gone], j[gone]
+        self.t[i, j], self.src[i, j], self.hx[i, j], self.hy[i, j] = -np.inf, 0, np.nan, np.nan
+
+
+def lidar_view(s, x, y):
+    """Which of these points (arrays, base_link) are in the directions the lidar looks along."""
+    rel = np.degrees(np.arctan2(y - s["y"], x - s["x"])) - s.get("yaw_deg", 0.0)
+    rel = (rel + 180.0) % 360.0 - 180.0
+    ok = np.abs(rel) <= (s.get("fov_deg") or TYPE_FOV["rplidar_c1"]) / 2
+    for a, b in lidar_blind(s):
+        ok &= (rel - a) % 360 > (b - a) % 360
+    return ok
+
+
 OPEN_RELS = [math.radians(a) for a in range(-90, 91, 30)]   # the ways Decision.open measures (item 9)
 UNKNOWN_CLEAR = 0.5       # m: what a way nothing looks along counts as (Decision.open, wander_core.open_at)
 LIDAR_EXPLAINS = 0.15     # m: a distance sensor's reading this close to a lidar point is the lidar's too
@@ -680,7 +765,10 @@ def corridor(cfg):
     """Half the width of the way a heading needs (m): as wide as what later stops R2, not only its
     feet. inside_ahead stops it at safety_radius - INSIDE_MARGIN and turn_room wants that much
     beside it; measured with half_width alone a post 0.36-0.40 m off the way counted as free, R2
-    drove until it had it beside it and ended "boxed in" (review of 2026-12-19)."""
+    drove until it had it beside it and ended "boxed in" (review of 2026-12-19). With the body
+    block only what is in its way stops it (in_the_way): its own width and the margin."""
+    if cfg.get("body"):
+        return way_half(cfg)
     return max(cfg.get("half_width", HALF_WIDTH), cfg.get("turn_room", 0.0), cfg["safety_radius"] - INSIDE_MARGIN)
 
 
@@ -695,6 +783,69 @@ def inside_ahead(points, radius, cone_deg=90):
         return None
     i = np.flatnonzero(hit)[np.argmin(d[hit])]       # the first of the nearest, as before
     return (float(x[i]), float(y[i]), float(d[i]))
+
+
+def way_half(cfg):
+    """With the body block: half the width of what R2 keeps free straight ahead (m)."""
+    return cfg["half_width"] + cfg["body"]["margin"]
+
+
+def in_the_way(points, cfg, brake=0.0):
+    """The nearest thing (x, y, distance) that stops R2 from driving forward, or None: what is inside the
+    safety circle ahead or, with the body block, in the strip R2 is about to fill, up to the same
+    distance ahead. What is already beside the outer feet is not in the way."""
+    R = cfg["safety_radius"] + brake
+    if not cfg.get("body"):
+        return inside_ahead(points, R, cfg["safety_cone_deg"])
+    p = as_points(points)
+    x, y = p[:, 0], p[:, 1]
+    hit = (x > cfg["body"]["feet_front"]) & (x < R - INSIDE_MARGIN) & (np.abs(y) < way_half(cfg) - INSIDE_MARGIN)
+    if not hit.any():
+        return None
+    d = np.hypot(x, y)
+    i = np.flatnonzero(hit)[np.argmin(d[hit])]
+    return (float(x[i]), float(y[i]), float(d[i]))
+
+
+SWING_KEEP = 0.03         # m kept between the body and things while it turns as it drives
+SWING_LOOK_S = 0.5        # s looked ahead, plus what it takes to stop
+
+
+def body_distance(x, y, cfg):
+    """m from points (arrays) to R2's shape: the outer feet (one box, wheel to wheel) and the round body ahead."""
+    b = cfg["body"]
+    dx = np.maximum(np.maximum(x - b["feet_front"], -b["feet_back"] - x), 0.0)
+    feet = np.hypot(dx, np.maximum(np.abs(y) - cfg["half_width"], 0.0))
+    front = np.maximum(np.hypot(x - (b["front"] - b["front_half_width"]), y) - b["front_half_width"], 0.0)
+    return np.minimum(feet, front)
+
+
+def swing_free(points, v, w, cfg):
+    """The turn (rad/s) R2 can make at v m/s without its body reaching anything: w, or as much of it as
+    fits (half, a quarter, none); None when not even straight on fits. What is already nearer than
+    SWING_KEEP only counts if it gets nearer. The front is 63 cm ahead of the axle: it swings sideways."""
+    p = as_points(points)
+    p = p[np.hypot(p[:, 0], p[:, 1]) < cfg["safety_radius"] + 1.0] if len(p) else p
+    if not len(p):
+        return w
+    look = SWING_LOOK_S + abs(v) / (2 * cfg["brake_decel"])
+    start = body_distance(p[:, 0], p[:, 1], cfg)
+    for k in (1.0, 0.5, 0.25, 0.0) if w else (0.0,):
+        ok = True
+        for i in range(1, 6):
+            t = look * i / 5
+            a = w * k * t
+            # where R2 will be: an arc
+            cx, cy = (v * t, 0.0) if abs(a) < 1e-6 else (v * t * math.sin(a) / a, v * t * (1 - math.cos(a)) / a)
+            c, s = math.cos(a), math.sin(a)
+            dx, dy = p[:, 0] - cx, p[:, 1] - cy
+            now = body_distance(c * dx + s * dy, -s * dx + c * dy, cfg)
+            if ((now < SWING_KEEP) & (now < start - 1e-3) | (now <= 0) & (start > 0)).any():
+                ok = False
+                break
+        if ok:
+            return w * k
+    return None
 
 
 def stop_cause(sensors, ranges, stops, scan_xy, pts, cfg, brake, floor_seen):
@@ -718,7 +869,7 @@ def stop_cause(sensors, ranges, stops, scan_xy, pts, cfg, brake, floor_seen):
 
     def ahead(p):
         """(why, distance, limit) of the nearest of these points that holds it, or None."""
-        hit = inside_ahead(p, R, cfg["safety_cone_deg"])
+        hit = in_the_way(p, cfg, brake)
         if hit is not None:
             return "inside the safety circle", hit[2], R
         c = clearance(p, 0.0, cfg["half_width"])
@@ -785,6 +936,7 @@ class Decision:
     open: list = field(default_factory=list)   # wandering: [(heading in odom, clearance m)] -90..90 deg (item 9)
     stopped_by: dict | None = None    # the sensor an obstacle stop comes from (stop_cause)
     floor: dict = field(default_factory=dict)  # {floor sensor: [low, high]} m: the readings it takes as floor
+    no_turn: bool = False             # the node cuts the turn down to w at once, without a ramp (no room for more)
 
 
 def reaction_time(sensors):
@@ -809,6 +961,9 @@ def turn_room(pts, room=TURN_ROOM):
     return bool(np.hypot(pts[:, 0], pts[:, 1]).min() > room)
 
 
+TURN_ONLY_V = 0.03        # m/s: turning while slower than this ahead is turning on the spot
+
+
 # standing still (or turning) on purpose, even with something near: no sensor stopped it
 NOT_AN_OBSTACLE = ("holding", "no request", "nav2", "going", "avoiding", "forward")
 
@@ -822,7 +977,10 @@ class Navigator:
         # to date): both last for the navigator's life, not one try
         self.memory = ObstacleMemory(hw["memory_size_m"], hw["memory_cell_m"], cfg["memory_s"])
         self.drops = DropMemory(hw["memory_size_m"], hw["memory_cell_m"])
+        self.lidar_memory = LidarMemory(hw["memory_size_m"], hw["memory_cell_m"])   # used with the body block
         self.units = BridgeUnits()
+        self.pts = np.empty((0, 2))    # everything around (this step's _sense: sensors and memories)
+        self.room = True               # nothing inside turn_room (this step's _sense)
         self.goal = None
         self.goal_source = "odom"      # "odom" (set_goal), "map" (set_path_goal, light tier) or "nav2"
         self.remaining = math.inf      # map goal: m of planned path still to go (the progress watchdog's distance)
@@ -1080,6 +1238,7 @@ class Navigator:
         self.cfg = cfg or self.cfg
         if sensors is not None and sensors != self.sensors:
             self.drops.clear()
+            self.lidar_memory.clear()
             self.memory.clear()        # each sensor owns a memory bit by its place in the list
         self.sensors = self.sensors if sensors is None else sensors   # {} = every sensor ignored
 
@@ -1144,6 +1303,12 @@ class Navigator:
         drops = self.drops.see(now, pose, self.sensors, ranges, self.floor_seen)
         if len(drops):
             pts = np.vstack((pts, drops))
+        if self.cfg.get("body"):
+            beside = self.lidar_memory.see(now, pose, next((s for s in self.sensors.values() if is_lidar(s)), None), scan_xy)
+            if len(beside):
+                pts = np.vstack((pts, beside))
+        self.pts = pts
+        self.room = turn_room(pts, self.cfg["turn_room"])
         self.cause = stop_cause(self.sensors, ranges, stops, scan_xy, pts, self.cfg, self.brake, self.floor_seen)
         too_close = next((n for n in front if ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n]), None)
         floor_why = None
@@ -1190,7 +1355,7 @@ class Navigator:
             self.last_th = th
             need = self.search_need if self.turned < SEARCH_RELAX else R + cfg["search_free"]
             if (self.turned >= self.search_min and too_close is None
-                    and inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"]) is None
+                    and in_the_way(pts, cfg, self.brake) is None
                     and clearance(pts, 0.0, cfg["half_width"]) >= max(need, R + cfg["search_free"])):
                 # a way out straight ahead: carry on along it (wandering: for a while, whatever the head says)
                 self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
@@ -1205,6 +1370,11 @@ class Navigator:
                 d.state, d.why = "gave up", self.gave_up
                 d.events.append("give_up")
                 return d
+            elif not self.room:
+                # something came inside the room to turn: no more turning. Below: wait, back up if it can,
+                # and search again once there is room
+                self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
+                d.hard_stop = False
             else:
                 side = "left" if self.search_dir > 0 else "right"
                 d.w = cfg["search_turn"] * wm * self.search_dir
@@ -1214,8 +1384,8 @@ class Navigator:
                     d.why = f"STOP: {too_close}{': ' + floor_why if floor_why else ''}; " + d.why
                 return d
         want = wrap(self.forward_th - th)
-        if (self.wandering and abs(want) > math.radians(cfg["search_wide_deg"]) and too_close is None
-                and inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"]) is None):
+        if (self.wandering and abs(want) > math.radians(cfg["search_wide_deg"]) and too_close is None and self.room
+                and in_the_way(pts, cfg, self.brake) is None):
             # a new course well off to a side or behind: turn to it on the spot, the way the head chose
             self.moved_at = None
             if self.ladder.active:                 # the new course is the way out: no more waiting/backing up
@@ -1237,7 +1407,7 @@ class Navigator:
         latched = self.ladder.active and self.ladder_stuck   # straight ahead may look free: it is not
         pushing = self._no_progress(now) or (latched and self.ladder_push)
         stuck = now - self.moved_at[0] > cfg["forward_stuck_s"] or pushing or latched
-        intruder = inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"])
+        intruder = in_the_way(pts, cfg, self.brake)
         if intruder is not None and not self.had_intruder and too_close is None and cfg["sudden_wait_s"] > 0:
             # something just stepped in front (a person walking past): stay still a moment
             self.sudden_until, self.sudden_skip = now + cfg["sudden_wait_s"], True
@@ -1269,7 +1439,7 @@ class Navigator:
                 pushing = pushing or self.ladder_push
                 self.ladder_stuck = self.ladder_push = False
             # nothing may come closer than TURN_ROOM while it turns on the spot: then it does not turn
-            if not turn_room(pts, cfg["turn_room"]):
+            if not self.room:
                 self.moved_at = None
                 if not self.stuck_counted:
                     self.stuck_counted = True
@@ -1356,7 +1526,7 @@ class Navigator:
         state, why = "nav2", "following Nav2"
         blocked = False
         if v > 0:
-            intruder = inside_ahead(pts, R + self.brake, cfg["safety_cone_deg"])
+            intruder = in_the_way(pts, cfg, self.brake)
             if too_close is not None or intruder is not None or clear < R + self.brake:
                 blocked = True
                 v, d.hard_stop, state = 0.0, True, "stop"
@@ -1369,7 +1539,7 @@ class Navigator:
                 self.was_blocked = True
                 return d                                 # gave up
         self.was_blocked = blocked
-        if w != 0 and not turn_room(pts, cfg["turn_room"]):
+        if w != 0 and not self.room:
             d.state, d.hard_stop = "stuck", True
             d.why = "Nav2 asked to turn: no room to turn"
             return d
@@ -1409,11 +1579,12 @@ class Navigator:
 
     def step(self, now, pose, scan_xy, ranges, auto_on, speed=0.0, lost=()):
         """See _step. Whatever it decides, it never drives forward with nothing looking ahead nor
-        backwards with nothing looking behind: it stops."""
+        backwards with nothing looking behind: it stops. Nor does it turn on the spot with something
+        inside turn_room: checked at every step, a foot sweeps round while it turns."""
         self._sees = lambda b: sees(self.sensors, b, scan_xy is not None, ranges)   # noqa: E731
         if pose is not None and not all(math.isfinite(v) for v in pose):
             pose = None          # a NaN pose is no odometry: it stops (it threw from the obstacle memory before)
-        self.cause = None
+        self.cause, self.room, self.pts = None, True, np.empty((0, 2))
         d = self._step(now, pose, scan_xy, ranges, auto_on, speed, lost)
         d.floor = floor_bands(self.sensors)
         if d.v <= 0 and d.state not in NOT_AN_OBSTACLE:
@@ -1421,6 +1592,23 @@ class Navigator:
         for blind, why in ((d.v > 0 and not self._sees(0.0), NO_VIEW_AHEAD), (d.v < 0 and not self._sees(math.pi), NO_VIEW_BEHIND)):
             if blind:
                 d.v, d.hard_stop, d.why = 0.0, True, why
+        if not self.room and d.v < TURN_ONLY_V:
+            d.no_turn = True                       # also what is left of the last turn's ramp
+            if d.w != 0:
+                d.w = 0.0
+                if d.v < 1e-3:                     # (it was not backing up either: that asks for no turn)
+                    d.hard_stop = True
+                    if d.state == "stop":          # a sensor stopped it: keep saying which
+                        d.why = d.why.split(", turning ")[0] + ", no room to turn on the spot"
+                    else:
+                        d.state, d.why = "stuck", "something too close to turn on the spot: stopped"
+        if self.cfg.get("body") and abs(d.v) >= TURN_ONLY_V:
+            w = swing_free(self.pts, d.v, d.w, self.cfg)
+            if w is None and d.v > 0:
+                d.v, d.w, d.hard_stop, d.no_turn = 0.0, 0.0, True, True
+                d.state, d.why = "stop", "STOP: something would touch the body"
+            elif w != d.w:
+                d.w, d.no_turn = w or 0.0, True     # at once: what is left of the last turn's ramp would swing it too
         return d
 
     def _step(self, now, pose, scan_xy, ranges, auto_on, speed=0.0, lost=()):
@@ -1510,7 +1698,7 @@ class Navigator:
         v = vmax * min(slow(clear), max(SIDE_SLOW_MIN, slow(nearest_ahead(pts)))) * max(0.0, math.cos(heading))
         state = "avoiding" if abs(wrap(heading - want)) > math.radians(12) else "going"
         why = ("steering round an obstacle" if state == "avoiding" else "heading for the goal") + f", {pd:.2f} m to go"
-        intruder = inside_ahead(pts, R + brake, cfg["safety_cone_deg"])
+        intruder = in_the_way(pts, cfg, brake)
         blocked = too_close is not None or clear < R + brake or intruder is not None
 
         self.closest = min(self.closest, pd)

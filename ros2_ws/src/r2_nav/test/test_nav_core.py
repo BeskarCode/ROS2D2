@@ -778,7 +778,7 @@ def test_memory_s_default_range_and_off():
     assert parse_nav("")["memory_s"] == 6.0
     assert parse_nav("memory_s: 0")["memory_s"] == 0.0
     with pytest.raises(NavConfigError):
-        parse_nav("memory_s: 20")
+        parse_nav("memory_s: 31")
 
 
 def test_a_low_thing_seen_ahead_is_still_there_beside():
@@ -1651,3 +1651,56 @@ def test_state_json_carries_stopped_by_and_floor_limits():
     assert s["stopped_by"] == {"sensor": "tof_floor", "why": "no floor", "reading": None, "limits": [round(LOW, 3), round(HIGH, 3)]}
     s = json.loads(state_json(run(going(), 1, t0=0.1)[-1], (2, 0), None, {}, {}))
     assert s["stopped_by"] is None and "tof_floor" in s["floor"]
+
+
+# ---------- turning on the spot: the room is checked at every step, not only when the turn starts ----------
+BESIDE = [(-0.10, 0.35)]              # inside turn_room (0.40), beside and a little behind: not "ahead"
+
+
+def test_a_search_turn_stops_when_something_comes_inside_the_room_to_turn():
+    nav = Navigator(cfg(**NO_LADDER), SENSORS)
+    nav.start_forward(0.0)
+    d = run(nav, 3, scan=wall_ahead())[-1]
+    assert d.state == "searching" and d.w != 0 and not d.no_turn
+    d = run(nav, 1, scan=wall_ahead() + BESIDE, t0=0.3)[-1]
+    assert d.w == 0 and d.v == 0 and d.no_turn and d.state == "stuck", (d.state, d.why)
+    d = run(nav, 1, scan=wall_ahead(), t0=0.4)[-1]              # it went away: the search goes on
+    assert d.state == "searching" and d.w != 0
+
+
+def test_wander_does_not_turn_to_a_new_course_without_room():
+    nav = Navigator(cfg(**NO_LADDER), SENSORS)
+    nav.wandering = True
+    nav.steer(2.5, False)
+    assert run(nav, 1)[-1].state == "turning"
+    for d in run(nav, 5, scan=BESIDE, t0=0.1):                  # it may drive on ahead, away from it
+        assert d.state != "turning" and (d.w == 0 or d.v >= 0.03), (d.state, d.why)
+    for d in run(nav, 5, scan=BESIDE + wall_ahead(), t0=0.6):   # nor that way: it stays still
+        assert d.w == 0 and d.v == 0 and d.no_turn, (d.state, d.why)
+
+
+@pytest.mark.parametrize("goal, scan", [((-2.0, 0.5), []), ((3.0, 0.0), [(0.45, 0.0)])])
+def test_goto_does_not_turn_on_the_spot_without_room(goal, scan):
+    # a goal behind, and the turn that follows a stop
+    nav = Navigator(cfg(on_blocked="turn"), SENSORS)
+    nav.set_goal(*goal)
+    assert run(nav, 1, scan=scan)[-1].w != 0
+    d = run(nav, 1, scan=scan + BESIDE, t0=0.1)[-1]
+    assert d.w == 0 and abs(d.v) < 0.03 and d.no_turn and d.state == "stuck", (d.state, d.why)
+
+
+def test_goto_without_room_to_turn_ends_giving_up():
+    c = cfg()
+    nav = Navigator(c, SENSORS)
+    nav.set_goal(-2.0, 0.5)
+    out = run(nav, int((c["give_up_after"] + 2) * c["stuck_after_s"] * 10), scan=BESIDE)
+    assert any(d.state == "gave up" for d in out)
+    assert all(d.w == 0 for d in out)
+
+
+def test_driving_ahead_beside_something_still_steers():
+    # a table leg beside it while it drives on: that is not a turn on the spot
+    nav = Navigator(cfg(), SENSORS)
+    nav.set_goal(3.0, 0.6)
+    d = run(nav, 3, scan=[(-0.05, -0.38)])[-1]
+    assert d.v >= 0.03 and d.w > 0 and not d.no_turn

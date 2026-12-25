@@ -66,7 +66,7 @@ def record_forward(cfg, seconds=25.0, dt=0.1):
         auto = gate.ready(now)
         snap = inputs.snapshot(now)
         d = nav.step(now, (x, y, th), snap.scan_xy, snap.ranges, auto, speed=out[0], lost=snap.lost)
-        out = (0.0, 0.0) if not auto else shape(out, d.v, d.w, d.hard_stop, cfg, dt)
+        out = (0.0, 0.0) if not auto else shape(out, d.v, d.w, d.hard_stop, cfg, dt, d.no_turn)
         # = navigator_node: /nav/state carries the shaped (v, w), what went to the feet
         msgs.append(("/nav/state", now, {"data": json.dumps({"state": d.state, "why": d.why, "v": round(out[0], 3),
                                                              "w": round(out[1], 3)})}))

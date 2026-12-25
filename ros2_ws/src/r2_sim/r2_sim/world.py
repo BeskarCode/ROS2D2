@@ -148,6 +148,7 @@ class World:
         self.obstacles = [dict(o) for o in obstacles]
         self.pose = list(pose)
         self.noise = True
+        self.body = None                # R2's real shape (body.Body); None: the FOOTPRINT circle
         self.next_id = max((o["id"] for o in self.obstacles), default=0) + 1
         self._initial = (copy.deepcopy(self.obstacles), list(self.pose))
         self.name = None                # the preset it came from, if any
@@ -223,9 +224,9 @@ class World:
                 if cmd.get("name") not in ROOMS:
                     return f"room must be one of {', '.join(ROOMS)}"
                 new = World.preset(cmd["name"])
-                noise = self.noise
+                noise, body = self.noise, self.body
                 self.__dict__.update(new.__dict__)
-                self.noise = noise
+                self.noise, self.body = noise, body
                 return None
             if op == "reset":
                 self.obstacles, self.pose = copy.deepcopy(self._initial[0]), list(self._initial[1])
@@ -421,6 +422,8 @@ class DriftingOdom:
 
 def blocked_move(world, pose):
     """True if R2 standing at pose would overlap a wall or an obstacle."""
+    if world.body is not None:
+        return world.body.touches(world, pose)
     x, y, _ = pose
     x0, x1, y0, y1 = world.room
     if not (x0 + FOOTPRINT <= x <= x1 - FOOTPRINT and y0 + FOOTPRINT <= y <= y1 - FOOTPRINT):
@@ -436,3 +439,15 @@ def blocked_move(world, pose):
             if math.hypot(dx, dy) < FOOTPRINT:
                 return True
     return False
+
+
+def move(world, v, w, dt):
+    """(pose, bump) after dt at v, w. Driving into something holds R2 where it is; it can still turn,
+    unless it has its real shape (world.body) and a foot would sweep into something: that is a bump too."""
+    nxt = step_pose(world.pose, v, w, dt)
+    if not blocked_move(world, nxt) or (world.body is None and v == 0) or (v == 0 and w == 0):
+        return list(nxt), False
+    turned = [world.pose[0], world.pose[1], nxt[2]]
+    if world.body is not None and blocked_move(world, turned):
+        return list(world.pose), True
+    return turned, True
