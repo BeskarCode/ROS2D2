@@ -137,13 +137,15 @@ Tilting mounts for the HC-SR04 and the VL53L0X, adjustable in 10° steps from �
 
 ### Where to put the sensors
 
-The lidar already covers the front, so the distance sensors go where it does not look: glass,
-table edges and steps ahead, both sides at two heights, and behind. What each sensor sees, how
-high it goes and a symmetric layout for R2 with all 9 sensors:
-[Sensor placement guide](hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md)
-([en español](hardware/sensor_mounts/GUIA_COLOCACION_SENSORES.md)).
+Where the 9 sensors go on R2 (based on Baddeley's MK3 plans): under the skirt, like the lidar, and
+behind the outer feet. What each sensor sees, how high it goes, and the blind spots still to be
+covered: [Sensor placement guide](hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md)
+([en español](hardware/sensor_mounts/GUIA_COLOCACION_SENSORES.md)). The layout is being tried out:
+numbers 5 and 6 are provisional.
 
-<p align="center"><a href="hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md"><img src="hardware/sensor_mounts/img/guide_proposal_r2.svg" alt="The sensor placement proposal on R2, seen from above" width="480"></a></p>
+<p align="center"><a href="hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md"><img src="hardware/sensor_mounts/img/guide_plan_top.svg" alt="Where each sensor goes on R2, from above" width="440"></a> <a href="hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md"><img src="hardware/sensor_mounts/img/guide_plan_view.svg" alt="What the lidar and the sensors cover, with the blind spots in red" width="440"></a></p>
+
+<p align="center"><a href="hardware/sensor_mounts/SENSOR_PLACEMENT_GUIDE.md"><img src="hardware/sensor_mounts/img/guide_plan_side.svg" alt="How high each sensor goes, from the side" width="560"></a></p>
 
 ## Packages ([`ros2_ws/src`](ros2_ws/src))
 

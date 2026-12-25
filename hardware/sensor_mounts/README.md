@@ -8,7 +8,9 @@ Mounts to fix ROS2D2's sensors (5 HC-SR04 and 4 VL53L0X) to the R2, on the skirt
 **tilt each sensor after it is mounted**. Each mount is two parts: a flat **base** screwed to the R2 and a
 **cradle** the sensor board is glued to, pivoting on the base's two ears.
 
-**Where to put them:** see the [sensor placement guide](SENSOR_PLACEMENT_GUIDE.md) (range, cones, what each one sees and a proposal for R2).
+**Where to put them:** see the [sensor placement guide](SENSOR_PLACEMENT_GUIDE.md) (range, cones, what each one sees and the plans for R2).
+
+<p align="center"><a href="SENSOR_PLACEMENT_GUIDE.md"><img src="img/guide_plan_top.svg" alt="Where each sensor goes on R2, from above" width="480"></a></p>
 
 
 **Nothing sticks out past the sensor's width**: the ears sit under the cradle, flush with its sides, and

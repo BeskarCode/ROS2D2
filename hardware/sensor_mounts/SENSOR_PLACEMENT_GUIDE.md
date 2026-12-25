@@ -197,7 +197,7 @@ some distance there is a strip neither of them sees.
 
 ![Two VL53L0X 25° apart and 50° apart](img/guide_spacing.svg)
 
-The lidar sits on the front leg and sees **200°** in a plane at its height (about 24 cm). Ahead it
+The lidar sits on the front leg and sees **200°** in a plane at its height (about 30 cm). Ahead it
 sees far and in detail, so **there is no need to fill the front with sensors**: they would repeat
 what the lidar already sees. The sensors go **where the lidar does not reach**:
 
@@ -210,45 +210,46 @@ what the lidar already sees. The sensors go **where the lidar does not reach**:
    look for another way), but when it turns the back of the feet sweeps sideways, and with no sensor behind
    it cannot back up at all.
 
-### A proposal for R2
+### The plans for R2
 
-With **all 4 VL53L0X and 5 HC-SR04** the board takes, and **symmetric**: whatever one side sees,
-the other side sees too. Each sensor looks straight out from where it is mounted.
+R2 is based on **Baddeley's MK3 plans**. These drawings come from measuring it built and standing on its
+three legs: the body leans, and the outer feet sit **behind** the skirt. The **zero** is the midpoint
+between the two outer feet, at their wheel axle: the point R2 turns about.
 
-| Sensors | Where | Looking | What for |
-|---|---|---|---|
-| 1 HC-SR04 | Front, centre, on the skirt, 28 cm | Ahead, 10° up | Glass, mirrors, what the lidar does not see |
-| 1 VL53L0X | Front, centre, on the skirt, 30 cm | Ahead, 30° up | Table edges |
-| 1 VL53L0X | Front, centre, on the skirt, 26 cm | 40° down | Floor sensor: steps and holes |
-| 2 HC-SR04 | Sides, 60 cm (the booster pieces) | ±90° | The wide part of the body when turning: tables, chairs, people |
-| 2 VL53L0X | Sides, 20 cm, on the outer face of each foot (about 38 cm from the centre) | ±90°, 5° up | Low things when turning: skirting boards, legs, the base of a sofa |
-| 2 HC-SR04 | Back, at ±165° from the front (12 cm apart), 25 cm | ±170°: a little towards the centre, 10° up | The back of the feet when turning and the short step back |
+> **Being tried out.** The sensors are not mounted like this yet. Numbers 5 and 6 are provisional, because
+> the sides are left blind (see the third drawing).
 
-The angles are as in the console: 0° ahead, positive to the left (±170° is 10° either side of
-straight behind).
+![Where each sensor goes, from above](img/guide_plan_top.svg)
 
-Why this way:
+![How high each sensor goes, from the side](img/guide_plan_side.svg)
 
-- **Ahead**, the lidar is in charge. The three sensors in the centre only watch what it does not see:
-  glass (HC-SR04), high things (VL53L0X tilted 30° up) and the floor (tilted VL53L0X).
-- **At the sides**, each side is covered **at two heights**: the HC-SR04 at 60 cm reaches 3 m and sees
-  the gap before turning; the low VL53L0X sees low things and stops quickly. At 60 cm, with its 30°
-  cone, the HC-SR04 does not touch the floor until about 2.2 m: no false obstacles. The low VL53L0X, at 20 cm,
-  would see the floor at 0.9 m looking straight: tilted 5° up it no longer touches it within its range
-  (1.2 m).
-- **Behind**, two are enough: R2 does not drive backwards, it only backs up a little to find another
-  way out. Each one is turned 10° towards the centre so the cones **cross straight behind**, at about
-  70 cm; closer than that there is a 12 cm strip. Together they cover from 155° to 185° on each side.
-  If you point them straight out (±155° or ±165° without turning them), their inner edges move apart
-  and straight behind there is a blind wedge that grows with distance.
-- **The three centre sensors** sit one above the other, so the layout stays symmetric.
+| No. | Sensor | Where | From the zero | To the side | Height | Looks |
+|---|---|---|---|---|---|---|
+| 1 | HC-SR04 | Between the lidar and the front foot | 49 cm ahead | centre | 23 cm | 0° |
+| 2 | VL53L0X | Skirt, to the right of the front foot | 42 cm ahead | 13.9 cm | 25 cm | 0°, 40° down: the floor |
+| 3, 4 | VL53L0X | Skirt | 45 cm ahead | 9.5 cm | 25 cm | ±45° |
+| 5, 6 | HC-SR04 | Skirt (**provisional**) | 36 cm ahead | 17.6 cm | 25 cm | ±75° |
+| 7 | VL53L0X | Skirt, back, centre | 11 cm ahead | centre | 18 cm | 180° |
+| 8, 9 | HC-SR04 | Behind each outer foot, on a bracket | 18 cm behind | 27 cm | 22 cm | 180° |
 
-![The placement proposal on R2, seen from above](img/guide_proposal_r2.svg)
+The angles are as in the console: 0° ahead, positive to the left. All are tilted 10° up, except number 2.
 
-![The sensors' heights, seen from the side](img/guide_heights_side.svg)
+- **Under the skirt, like the lidar**, and below its plane (30 cm) so they do not block its view.
+- **At the back, on the feet**: from the skirt, the outer feet would block the cones. Only the centre is clear.
 
-The console starts from this proposal: it is the package's `ros2_ws/src/r2_sensors/config/sensors.yaml`
-(names, positions, angles and Pico pins), until you save your own from **Setup → Sensors**.
+#### What they cover, and the blind spots
+
+![What the lidar and the sensors cover, and the blind spots](img/guide_plan_view.svg)
+
+- **In red, what nothing sees**: both sides, level with the outer feet and behind them.
+- The lidar only sees in its plane, 30 cm above the floor. Anything above or below it is only seen by the
+  sensors, each in its cone.
+- R2 sweeps a circle of about 63 cm radius when it turns (the dashed line): what sticks out most is the
+  body, at the front.
+
+The package's `ros2_ws/src/r2_sensors/config/sensors.yaml` **still has the previous layout**. Once your
+sensors are mounted, measure where each one really is and save it in **Setup → Sensors** before using any
+automatic mode.
 
 This is not the only way: the console shows the coverage in 3D and from above, and warns in **Blind
 within 50 cm** about blind sectors left close to R2.
@@ -268,5 +269,5 @@ within 50 cm** about blind sectors left close to R2.
 
 ---
 
-The drawings are made by `python hardware/sensor_mounts/guide/make_beams.py`, from the same numbers
+The sensor drawings (not the plans of R2) are made by `python hardware/sensor_mounts/guide/make_beams.py`, from the same numbers
 ROS2D2 uses. If any of them changes, regenerate them.

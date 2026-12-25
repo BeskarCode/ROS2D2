@@ -9,7 +9,9 @@ y poder **inclinar cada sensor después de montado**. Cada soporte son dos pieza
 que se atornilla al R2 y una **cuna** donde se pega la placa del sensor y que gira sobre las dos orejas
 de la base.
 
-**Dónde colocarlos:** ver la [guía de colocación de los sensores](GUIA_COLOCACION_SENSORES.md) (alcance, conos, qué ve cada uno y una propuesta para R2).
+**Dónde colocarlos:** ver la [guía de colocación de los sensores](GUIA_COLOCACION_SENSORES.md) (alcance, conos, qué ve cada uno y los planos para R2).
+
+<p align="center"><a href="GUIA_COLOCACION_SENSORES.md"><img src="img/guia_plano_arriba.svg" alt="Dónde va cada sensor en R2, desde arriba" width="480"></a></p>
 
 
 **Nada sobresale del ancho del sensor**: las orejas van debajo de la cuna, a ras de sus lados, y las

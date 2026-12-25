@@ -199,7 +199,7 @@ una franja que no ve ninguno.
 
 ![Dos VL53L0X separados 25° y separados 50°](img/guia_separacion.svg)
 
-El lidar va en la pata delantera y ve **200°** en un plano a su altura (unos 24 cm). Delante ve
+El lidar va en la pata delantera y ve **200°** en un plano a su altura (unos 30 cm). Delante ve
 lejos y con detalle, así que **no hace falta llenar el frente de sensores**: repetirían lo que el
 lidar ya ve. Los sensores van **donde el lidar no llega**:
 
@@ -212,45 +212,47 @@ lidar ya ve. Los sensores van **donde el lidar no llega**:
    para buscar otro camino), pero al girar la parte de atrás de los foot barre hacia los lados, y sin ningún sensor
    detrás no puede retroceder nada.
 
-### Una propuesta para R2
+### Los planos para R2
 
-Con los **4 VL53L0X y 5 HC-SR04** que admite la placa, todos, y **simétricos**: lo que ve un lado lo
-ve también el otro. Cada sensor mira hacia fuera desde donde va montado.
+R2 está basado en los **planos del MK3 de Baddeley**. Estos planos salen de medirlo ya montado, sobre
+las tres patas: el cuerpo va inclinado y los foot laterales quedan **por detrás** de la falda. El
+**cero** es el punto medio entre los dos foot laterales, a la altura del eje de sus ruedas: por ahí gira R2.
 
-| Sensores | Dónde | Hacia dónde | Para qué |
-|---|---|---|---|
-| 1 HC-SR04 | Frente, centro, en la falda, 28 cm | Al frente, 10° hacia arriba | Cristal, espejos, lo que el lidar no ve |
-| 1 VL53L0X | Frente, centro, en la falda, 30 cm | Al frente, 30° hacia arriba | El borde de las mesas |
-| 1 VL53L0X | Frente, centro, en la falda, 26 cm | 40° hacia abajo | Sensor de suelo: escalones y huecos |
-| 2 HC-SR04 | Laterales, 60 cm (piezas de los boosters) | ±90° | La parte ancha del cuerpo al girar: mesas, sillas, personas |
-| 2 VL53L0X | Laterales, 20 cm, en la cara de fuera de cada foot (a unos 38 cm del centro) | ±90°, 5° hacia arriba | Lo bajo al girar: rodapiés, patas, la base de un sofá |
-| 2 HC-SR04 | Detrás, a ±165° del frente (12 cm entre ellos), 25 cm | ±170°: un poco hacia el centro, 10° hacia arriba | La parte de atrás de los foot al girar y el paso corto hacia atrás |
+> **En pruebas.** Los sensores todavía no están montados así. El 5 y el 6 son provisionales, porque los
+> lados quedan ciegos (se ve en el tercer plano).
 
-Los ángulos van como en la consola: 0° al frente, positivo a la izquierda (±170° es 10° a cada lado de
-justo detrás).
+![Dónde va cada sensor, desde arriba](img/guia_plano_arriba.svg)
 
-Por qué así:
+![A qué altura va cada sensor, de lado](img/guia_plano_lado.svg)
 
-- **Delante** manda el lidar. Los tres sensores del centro solo vigilan lo que él no ve: el cristal
-  (HC-SR04), lo alto (VL53L0X inclinado 30° hacia arriba) y el suelo (VL53L0X inclinado).
-- **A los lados**, cada lado queda cubierto **a dos alturas**: el HC-SR04 a 60 cm llega a 3 m y ve
-  el hueco antes de girar; el VL53L0X de abajo ve lo bajo y frena rápido. A 60 cm, con su cono de 30°,
-  el HC-SR04 no toca el suelo hasta unos 2,2 m: no da falsos obstáculos. El VL53L0X de abajo, a 20 cm,
-  vería el suelo a 0,9 m mirando recto: inclinado 5° hacia arriba ya no lo toca dentro de su alcance
-  (1,2 m).
-- **Detrás** bastan dos: R2 no va marcha atrás, solo retrocede un poco para buscar otra salida. Cada uno
-  va girado 10° hacia el centro para que los conos **se crucen justo detrás**, a unos 70 cm; más
-  cerca queda una franja de 12 cm. Juntos cubren de 155° a 185° a cada lado. Si los pones mirando
-  recto hacia fuera (±155° o ±165° sin girar), los bordes de dentro se separan y justo detrás queda
-  una cuña ciega que crece con la distancia.
-- **Los tres sensores del centro** van uno encima de otro, así que la simetría se mantiene.
+| Nº | Sensor | Dónde | Del cero | A un lado | Altura | Mira |
+|---|---|---|---|---|---|---|
+| 1 | HC-SR04 | Entre el lidar y el foot delantero | 49 cm delante | centro | 23 cm | 0° |
+| 2 | VL53L0X | Falda, a la derecha del foot delantero | 42 cm delante | 13,9 cm | 25 cm | 0°, 40° hacia abajo: el suelo |
+| 3, 4 | VL53L0X | Falda | 45 cm delante | 9,5 cm | 25 cm | ±45° |
+| 5, 6 | HC-SR04 | Falda (**provisional**) | 36 cm delante | 17,6 cm | 25 cm | ±75° |
+| 7 | VL53L0X | Falda, detrás, en el centro | 11 cm delante | centro | 18 cm | 180° |
+| 8, 9 | HC-SR04 | Detrás de cada foot lateral, con un soporte | 18 cm detrás | 27 cm | 22 cm | 180° |
 
-![La propuesta de colocación en R2, vista desde arriba](img/guia_propuesta_r2.svg)
+Los ángulos van como en la consola: 0° al frente, positivo a la izquierda. Todos van inclinados 10°
+hacia arriba, salvo el 2.
 
-![Las alturas de los sensores, vistas de lado](img/guia_alturas_lado.svg)
+- **Bajo la falda, como el lidar**, y por debajo de su plano (30 cm) para no taparle la vista.
+- **Detrás, en los foot**: desde la falda, los foot laterales taparían los conos. Solo el centro queda libre.
 
-La consola parte de esta propuesta: es el `ros2_ws/src/r2_sensors/config/sensors.yaml` del paquete
-(nombres, posiciones, ángulos y pines de la Pico), hasta que guardas el tuyo desde **Setup → Sensors**.
+#### Lo que cubren y los puntos ciegos
+
+![Lo que cubren el lidar, los sensores y los puntos ciegos](img/guia_plano_vista.svg)
+
+- **En rojo, lo que no ve nada**: los dos lados, a la altura de los foot laterales y por detrás de ellos.
+- El lidar solo ve en su plano, a 30 cm del suelo. Lo que quede por encima o por debajo solo lo ven los
+  sensores, cada uno en su cono.
+- R2 barre un círculo de unos 63 cm de radio al girar (la línea de trazos): lo que más sobresale es el
+  cuerpo, por delante.
+
+El `ros2_ws/src/r2_sensors/config/sensors.yaml` del paquete **todavía lleva la colocación anterior**.
+Cuando tengas los sensores montados, mide la posición real de cada uno y guárdala en **Setup → Sensors**
+antes de usar ningún modo automático.
 
 No es la única forma: la consola deja ver la cobertura en 3D y en planta, y avisa en **Blind within
 50 cm** de los sectores ciegos que queden cerca de R2.
@@ -268,5 +270,5 @@ No es la única forma: la consola deja ver la cobertura en 3D y en planta, y avi
 
 ---
 
-Los dibujos se generan con `python hardware/sensor_mounts/guide/make_beams.py`, a partir de los mismos
+Los dibujos de los sensores (no los planos de R2) se generan con `python hardware/sensor_mounts/guide/make_beams.py`, a partir de los mismos
 números que usa ROS2D2. Si cambia alguno, se regeneran.

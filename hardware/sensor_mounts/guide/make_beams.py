@@ -63,8 +63,7 @@ class Svg:
 
 
 EN_NAMES = {"guia_conos_arriba.svg": "guide_cones_top.svg", "guia_suelo_lado.svg": "guide_floor_side.svg",
-            "guia_sensor_suelo.svg": "guide_floor_sensor.svg", "guia_separacion.svg": "guide_spacing.svg",
-            "guia_propuesta_r2.svg": "guide_proposal_r2.svg", "guia_alturas_lado.svg": "guide_heights_side.svg"}
+            "guia_sensor_suelo.svg": "guide_floor_sensor.svg", "guia_separacion.svg": "guide_spacing.svg"}
 # The drawings are made in Spanish; the English copy swaps every text (and 0,5 -> 0.5)
 EN = {
     "Los conos del VL53L0X y del HC-SR04 vistos desde arriba, a escala": "The VL53L0X and HC-SR04 cones seen from above, to scale",
@@ -73,32 +72,6 @@ EN = {
         "Both sensors at the same point, looking right. Each cone reaches as far as ROS2D2 cuts its range.",
     "VL53L0X: 25°, hasta 1,2 m": "VL53L0X: 25°, up to 1.2 m",
     "HC-SR04: ~30°, hasta 3 m": "HC-SR04: ~30°, up to 3 m",
-    "Una propuesta de colocación en R2, vista desde arriba": "A placement proposal for R2, seen from above",
-    "Una propuesta para R2, desde arriba": "A proposal for R2, from above",
-    "Frente hacia arriba, a escala. Cada sensor en el contorno de R2, mirando hacia fuera.":
-        "Front up, to scale. Each sensor on R2's outline, looking straight out.",
-    "Los HC-SR04 se dibujan hasta 2 m (llegan a 3 m) y el lidar, hasta 2,4 m (llega a 12 m).":
-        "The HC-SR04 are drawn to 2 m (they reach 3 m) and the lidar to 2.4 m (it reaches 12 m).",
-    "Al frente, en el centro: un HC-SR04 (cristal),": "Ahead, in the centre: one HC-SR04 (glass),",
-    "un VL53L0X hacia arriba (mesas) y uno al suelo (escalones)": "a VL53L0X looking up (tables) and one at the floor (steps)",
-    "2 HC-SR04 detrás, mirando a ±170°: se cruzan a 70 cm": "2 HC-SR04 at the back, looking at ±170°: they cross at 70 cm",
-    "(la parte de atrás de los foot al girar y el paso corto atrás)": "(the back of the feet when turning, and the short step back)",
-    "lado: HC-SR04 a 60 cm": "side: HC-SR04 at 60 cm",
-    "y VL53L0X abajo": "and VL53L0X down low",
-    "Las alturas de los sensores, vistas de lado": "The sensors' heights, seen from the side",
-    "De lado: a qué altura va cada sensor": "From the side: how high each sensor goes",
-    "Cada sensor ve algo que el lidar no ve: por encima de su plano, el suelo, los lados o detrás. Medidas de R2 aproximadas.":
-        "Each sensor sees something the lidar does not: above its plane, the floor, the sides or behind. R2's sizes are approximate.",
-    "mesa, 73 cm": "table, 73 cm",
-    "plano del lidar (24 cm)": "the lidar's plane (24 cm)",
-    "VL53L0X de suelo: 26 cm, 40° abajo": "floor VL53L0X: 26 cm, 40° down",
-    "HC-SR04: 28 cm, +10°": "HC-SR04: 28 cm, +10°",
-    "VL53L0X hacia arriba: 30 cm, +30° (mesas)": "VL53L0X looking up: 30 cm, +30° (tables)",
-    "HC-SR04 de detrás: 25 cm, +10°": "back HC-SR04: 25 cm, +10°",
-    "HC-SR04 laterales: 60 cm (miran a los lados)": "side HC-SR04: 60 cm (looking sideways)",
-    "VL53L0X laterales: 20 cm, +5° (miran a los lados)": "side VL53L0X: 20 cm, +5° (looking sideways)",
-    "lidar (en el plano de su altura)": "lidar (in the plane at its height)",
-    "Los lados del cuerpo y los foot quedan fuera del lidar.": "The body's sides and the foot are outside the lidar's view.",
     "El sensor de suelo: un VL53L0X inclinado hacia abajo": "The floor sensor: a VL53L0X tilted down",
     "El sensor de suelo (escalones y cosas bajas)": "The floor sensor (steps and low things)",
     "Un VL53L0X inclinado más de 30° hacia abajo. Ejemplo: a 10 cm del suelo e inclinado 45°.":
@@ -302,162 +275,8 @@ def spacing():
     s.save("guia_separacion.svg")
 
 
-# ---------- 5. the proposal on R2, from above ----------
-R2_SENSORS = [   # (type, x forward m, y left m, yaw deg + = left, how far it is drawn m): all 9, symmetric,
-    # each one only where the lidar does not look (the lidar has the front)
-    (TOF, 0.22, 0.0, 0.0, 1.2),                                             # ahead, skirt (30 cm, 30 deg up): tables
-    (TOF, 0.23, 0.0, 0.0, 0.24),                                            # floor (skirt, 26 cm, 40 deg down): steps
-    (SONAR, 0.23, 0.0, 0.0, 2.0),                                           # ahead (skirt, 28 cm, 10 deg up): glass
-    (SONAR, -0.04, 0.42, 90.0, 2.0), (SONAR, -0.04, -0.42, -90.0, 2.0),     # sides, high (60 cm, boosters)
-    (TOF, 0.10, 0.375, 90.0, 1.2), (TOF, 0.10, -0.375, -90.0, 1.2),         # sides, low (20 cm, outside the feet)
-    (SONAR, -0.222, 0.060, 170.0, 2.0), (SONAR, -0.222, -0.060, -170.0, 2.0),   # behind (25 cm, 10 deg up), crossing
-]
-LIDAR_Z = 0.24     # the lidar's height on the front leg
-
-
-def layout_top():
-    s = Svg(900, 900, "Una propuesta de colocación en R2, vista desde arriba")
-    scale = 140
-    cx, cy = 450, 440                     # R2's centre; forward = up
-    reach = 2.0                           # the HC-SR04 drawn to 2 m (they reach 3 m)
-    s.text(20, 28, "Una propuesta para R2, desde arriba", 17, weight="bold")
-    s.text(20, 50, "Frente hacia arriba, a escala. Cada sensor en el contorno de R2, mirando hacia fuera.", 13, MUTED)
-    s.text(20, 68, "Los HC-SR04 se dibujan hasta 2 m (llegan a 3 m) y el lidar, hasta 2,4 m (llega a 12 m).", 13, MUTED)
-
-    def at(x, y):                          # R2 metres (x forward, y left) -> page
-        return cx - y * scale, cy - x * scale
-    lx, ly = at(0.17, 0.0)
-    s.poly(sector(lx, ly, 0, 200, 2.4 * scale, 60), LIDAR["fill"], LIDAR["line"], 0.10, 1)
-    for sens, x, y, yaw, drawn in R2_SENSORS:
-        px, py = at(x, y)
-        r = min(drawn, reach) * scale
-        s.poly(sector(px, py, -yaw, sens["fov"], r), sens["fill"], sens["line"], 0.30 if sens is SONAR else 0.45)
-    s.circle(cx, cy, 0.23 * scale, BODY, "#8c959f", 1.5)
-    # the feet as the console draws them (sensormath.js R2.feet): outer feet at x -0.04, y +-0.30,
-    # 15 cm wide and 34 cm long; the centre foot AHEAD (three-leg stance), at x 0.14, 12 x 20 cm
-    for x, y, w, l in ((-0.04, 0.30, 0.15, 0.34), (-0.04, -0.30, 0.15, 0.34), (0.14, 0.0, 0.12, 0.20)):
-        fx, fyy = at(x + l / 2, y + w / 2)
-        s.rect(fx, fyy, w * scale, l * scale, "#d0d7de", "#8c959f", 4)
-    for side in (1, -1):                    # the boosters, on the outside of each leg (60 cm up)
-        bx, by = at(0.03, 0.42 if side > 0 else -0.375)
-        s.rect(bx, by, 0.045 * scale, 0.14 * scale, "#e6d3a3", "#b08800", 3)
-        tx, ty = at(-0.20, side * 0.40)
-        s.text(tx, ty, "booster", 10, "#7d5e00", "middle")
-    s.text(cx, cy + 5, "R2", 15, TEXT, "middle", "bold")
-    for sens, x, y, yaw, drawn in R2_SENSORS:
-        px, py = at(x, y)
-        s.circle(px, py, 4, sens["line"])
-    # labels, in the empty spaces
-    s.text(cx + 1.95 * scale, cy - 1.72 * scale, "lidar: 200°, 12 m", 13, LIDAR["line"], "middle", "bold")
-    s.text(cx + 0.55 * scale, cy - 2.05 * scale, "Al frente, en el centro: un HC-SR04 (cristal),", 12, SONAR["line"],
-           "start", "bold")
-    s.text(cx + 0.55 * scale, cy - 1.92 * scale, "un VL53L0X hacia arriba (mesas) y uno al suelo (escalones)", 12, TOF["line"],
-           "start")
-    s.text(cx, cy + 2.38 * scale, "2 HC-SR04 detrás, mirando a ±170°: se cruzan a 70 cm", 12, SONAR["line"], "middle", "bold")
-    s.text(cx, cy + 2.51 * scale, "(la parte de atrás de los foot al girar y el paso corto atrás)", 12, SONAR["line"], "middle")
-    for side in (-1, 1):
-        s.text(cx + side * 1.6 * scale, cy - 0.75 * scale, "lado: HC-SR04 a 60 cm", 12, MUTED, "middle", "bold")
-        s.text(cx + side * 1.6 * scale, cy - 0.62 * scale, "y VL53L0X abajo", 12, MUTED, "middle")
-    y = 840
-    s.rect(30, y, 16, 16, TOF["fill"], TOF["line"])
-    s.text(54, y + 13, "VL53L0X", 13)
-    s.rect(30, y + 26, 16, 16, SONAR["fill"], SONAR["line"])
-    s.text(54, y + 39, "HC-SR04", 13)
-    s.rect(500, y, 16, 16, LIDAR["fill"], LIDAR["line"])
-    s.text(524, y + 13, "lidar (en el plano de su altura)", 13)
-    s.text(500, y + 39, "Los lados del cuerpo y los foot quedan fuera del lidar.", 12, MUTED)
-    s.save("guia_propuesta_r2.svg")
-
-
-SIDE = [   # (type, x m, z m, elevation deg + = up, or None: it looks sideways (no cone here), label)
-    (TOF, 0.23, 0.26, -40.0, "VL53L0X de suelo: 26 cm, 40° abajo"),
-    (SONAR, 0.23, 0.28, 10.0, "HC-SR04: 28 cm, +10°"),
-    (TOF, 0.23, 0.30, 30.0, "VL53L0X hacia arriba: 30 cm, +30° (mesas)"),
-    (SONAR, -0.23, 0.25, 170.0, "HC-SR04 de detrás: 25 cm, +10°"),
-    (SONAR, 0.0, 0.60, None, "HC-SR04 laterales: 60 cm (miran a los lados)"),
-    (TOF, 0.0, 0.20, None, "VL53L0X laterales: 20 cm, +5° (miran a los lados)"),
-]
-
-
-def side_heights():
-    s = Svg(900, 560, "Las alturas de los sensores, vistas de lado")
-    scale = 250
-    ox, floor_y = 330, 440                 # R2's centre on the floor
-    x_min, x_max = -1.1, 2.25
-    s.text(20, 28, "De lado: a qué altura va cada sensor", 17, weight="bold")
-    s.text(20, 50, "Cada sensor ve algo que el lidar no ve: por encima de su plano, el suelo, los lados o detrás. Medidas de R2 aproximadas.",
-           13, MUTED)
-
-    def at(x, z):
-        return ox + x * scale, floor_y - z * scale
-
-    # the floor, with a step down ahead
-    step = 0.62
-    s.line(*at(x_min, 0), *at(step, 0), FLOOR, 2)
-    s.line(*at(step, 0), *at(step, -0.12), FLOOR, 2)
-    s.line(*at(step, -0.12), *at(x_max, -0.12), FLOOR, 2)
-    sx, sy = at(step + 0.04, -0.12)
-    s.text(sx, sy - 6, "escalón", 12, MUTED)
-    # a table ahead
-    tx0, tx1, tz = 1.05, 1.95, 0.73
-    x0, y0 = at(tx0, tz)
-    x1, _ = at(tx1, tz)
-    s.rect(x0, y0, x1 - x0, 6, "#c9b18a", "#8a6d3b", 1)
-    for lx in (tx0 + 0.04, tx1 - 0.06):
-        px, py = at(lx, tz)
-        s.rect(px, py, 6, 0.73 * scale - 0.12 * scale, "#c9b18a", "#8a6d3b")
-    s.text((x0 + x1) / 2, y0 - 8, "mesa, 73 cm", 12, "#8a6d3b", "middle")
-    # the lidar's plane
-    lx, ly = at(0.17, LIDAR_Z)
-    ex, _ = at(x_max, LIDAR_Z)
-    s.line(lx, ly, ex, ly, LIDAR["line"], 2, "8 5")
-    s.text(ex - 4, ly - 6, "plano del lidar (24 cm)", 12, LIDAR["line"], "end", "bold")
-    # the cones, cut by the floor (and by the step)
-    for sens, x, z, elev, label in SIDE:
-        if elev is None:
-            continue
-        half = sens["fov"] / 2
-        reach = min(sens["max"], 2.0)
-        pts = [at(x, z)]
-        for i in range(41):
-            a = math.radians(elev - half + sens["fov"] * i / 40)
-            dx, dz = math.cos(a), math.sin(a)
-            t = reach
-            if dz < 0:
-                # the floor ahead of the step is at 0, past it at -0.12
-                t_floor = z / -dz
-                if x + dx * t_floor > step and dx > 0:
-                    t_floor = (z + 0.12) / -dz
-                t = min(t, t_floor)
-            ex_, ez_ = x + dx * t, z + dz * t
-            ex_ = max(x_min, min(x_max, ex_))
-            pts.append(at(ex_, ez_))
-        s.poly(pts, sens["fill"], sens["line"], 0.35 if sens is TOF else 0.22, 1.2)
-    # R2, on top of the cones
-    bx, by = at(-0.23, 0.88)
-    s.rect(bx, by, 0.46 * scale, 0.76 * scale, BODY, "#8c959f", 6)
-    dx_, dy_ = at(0.0, 0.88)
-    s.path(f"M {dx_ - 0.23 * scale:.1f} {dy_:.1f} A {0.23 * scale:.1f} {0.2 * scale:.1f} 0 0 1 {dx_ + 0.23 * scale:.1f} {dy_:.1f} Z",
-           "#dfe3e8", "#8c959f", 1, 1.2)
-    fx, fy = at(0.12, 0.35)
-    s.rect(fx, fy, 0.12 * scale, 0.35 * scale, "#d0d7de", "#8c959f", 3)
-    s.text(*at(-0.02, 0.76), "R2", 15, TEXT, "middle", "bold")
-    for sens, x, z, elev, label in SIDE:
-        px, py = at(x, z)
-        s.circle(px, py, 4, sens["line"])
-    # labels, beside each sensor
-    for (sens, x, z, elev, label), (lx_, lz_, anchor) in zip(SIDE, ((0.33, 0.13, "start"), (1.15, 0.42, "start"),
-                                                                (0.32, 1.02, "start"), (-0.30, 1.22, "end"),
-                                                                (-1.25, -0.22, "start"), (-1.25, -0.30, "start"))):
-        px, py = at(lx_, lz_)
-        s.text(px, py, label, 12, sens["line"], anchor, "bold")
-    s.save("guia_alturas_lado.svg")
-
-
 if __name__ == "__main__":
     beams_top()
     floor_side()
     floor_sensor()
     spacing()
-    layout_top()
-    side_heights()
