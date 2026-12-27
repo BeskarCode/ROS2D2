@@ -16,7 +16,8 @@ and switch): the boards stand **on edge, side by side, like the blades of a rack
   that hole (3.4 mm, countersunk from below, 7.5 mm from the main face's outer side).
 - The meter is wired **after the switch** (converter's IN+ and IN−): it goes off with the box.
 - **New LED face with its lenses already in**: `stl/leds/wall_led_lenses_multicolor_bambu.3mf`, one AMS print with 4
-  filaments (white, navy, blue and translucent), nothing to press in.
+  filaments (white, navy, blue and translucent), nothing to press in. Printed in PLA:
+  [photo](assembly/img/wall_led_printed.jpg).
 - The **cradle** is open in front of the meter. Shell, frames, ears, lenses and blanks are the v4's.
 - Window and clips measured on Ruudjo_design's [meter case](https://www.thingiverse.com/thing:6961336) (CC BY-SA).
 

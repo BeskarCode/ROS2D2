@@ -229,8 +229,8 @@ SECTIONS = [
         "los puntos pasa de gris a marino, para que todo quepa en 4 filamentos.",
         "Wall C with the 11 lenses printed at the same time, flush and 0.8 mm thick. The logo has two colours: the dots' "
         "frame goes from grey to navy, so everything fits in 4 filaments."),
-       ("Tienes AMS y no quieres meter las lentillas a mano. Aún sin imprimir.",
-        "You have an AMS and don't want to press the lenses in. Not printed yet."),
+       ("Tienes AMS y no quieres meter las lentillas a mano. Ya impresa en PLA, con el medidor puesto.",
+        "You have an AMS and don't want to press the lenses in. Already printed in PLA, with the meter in."),
        ("Cara del logo sobre la cama, sin soportes. AMS: 1 blanco, 2 marino, 3 azul, 4 translúcido. Todo del mismo "
         "material (todo PLA o todo PETG): el PLA y el PETG se pegan mal entre sí. Crea los 4 filamentos en Bambu Studio "
         "antes de abrirla; el aviso de que solo carga la geometría es normal.",

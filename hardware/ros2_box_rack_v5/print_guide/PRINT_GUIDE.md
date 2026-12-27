@@ -186,7 +186,7 @@ The large wall with the OLED window, the battery meter's, the DISPLAY button and
 
 **What it is:** Wall C with the 11 lenses printed at the same time, flush and 0.8 mm thick. The logo has two colours: the dots' frame goes from grey to navy, so everything fits in 4 filaments.
 
-**When:** You have an AMS and don't want to press the lenses in. Not printed yet.
+**When:** You have an AMS and don't want to press the lenses in. Already printed in PLA, with the meter in.
 
 **How to print:** Logo face on the bed, no supports. AMS: 1 white, 2 navy, 3 blue, 4 translucent. All of the same material (all PLA or all PETG): PLA and PETG bond badly. Create the 4 filaments in Bambu Studio before opening it; the notice about loading geometry only is normal.
 

@@ -2,7 +2,7 @@
 
 A cradle screwed to the R2's chassis: the battery (60 × 130 mm, lying flat) drops in and the walls alone hold it, no
 screws to put it in or take it out. Its cables leave from the top. Same idea as the ROS2D2 box's cradle
-(`../ros2_box_rack_v4`, `cradle.stl`).
+(`../ros2_box_rack_v5`, `cradle.stl`).
 
 ![](img/battery_cradle.png)
 

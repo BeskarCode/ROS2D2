@@ -16,7 +16,8 @@ La caja del sistema ROS 2 del R2 (Raspberry Pi 4 o Pi 5, placa de la Pico, conve
   la v4**: taladra ese agujero (3,4 mm, avellanado por debajo, a 7,5 mm del lado exterior de la pared principal).
 - El medidor se conecta **después del interruptor** (IN+ e IN− del convertidor): se apaga con la caja.
 - **Pared con LEDs y las lentillas ya puestas**: `stl/leds/wall_led_lenses_multicolor_bambu.3mf`, una sola impresión con
-  AMS y 4 filamentos (blanco, marino, azul y translúcido), sin meter nada a mano.
+  AMS y 4 filamentos (blanco, marino, azul y translúcido), sin meter nada a mano. Impresa en PLA:
+  [foto](assembly/img/wall_led_printed.jpg).
 - La **base para el R2** (`cradle.stl`) queda abierta delante del medidor. Tapa, marcos, orejas, lentillas y tapones son los de la v4.
 - Ventana y pestañas medidas en la [caja para el medidor](https://www.thingiverse.com/thing:6961336) de Ruudjo_design (CC BY-SA).
 

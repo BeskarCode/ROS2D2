@@ -186,7 +186,7 @@ La pared grande con la ventana de la OLED, la del medidor de batería, el pulsad
 
 **Qué es:** La pared C con las 11 lentillas impresas a la vez, a ras y de 0,8 mm. El logo va en dos colores: el marco de los puntos pasa de gris a marino, para que todo quepa en 4 filamentos.
 
-**Cuándo:** Tienes AMS y no quieres meter las lentillas a mano. Aún sin imprimir.
+**Cuándo:** Tienes AMS y no quieres meter las lentillas a mano. Ya impresa en PLA, con el medidor puesto.
 
 **Cómo imprimir:** Cara del logo sobre la cama, sin soportes. AMS: 1 blanco, 2 marino, 3 azul, 4 translúcido. Todo del mismo material (todo PLA o todo PETG): el PLA y el PETG se pegan mal entre sí. Crea los 4 filamentos en Bambu Studio antes de abrirla; el aviso de que solo carga la geometría es normal.
 

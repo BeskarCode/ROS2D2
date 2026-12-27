@@ -20,7 +20,7 @@ motors, sounds and lights. **The controller always wins.**
 
 <p align="center"><img src="media/console-navigation-modes.gif" alt="The web console: R2 navigating with the lidar and its sensors"></p>
 
-[Video](https://youtu.be/Smfn6zQICm0) · [Build thread on astromech.net](https://astromech.net/forums/showthread.php?47099) · [User manual](MANUAL.md) ([castellano](MANUAL_es.md)) · [Hardware](HARDWARE.md) · [The box](hardware/ros2_box_rack_v4) · [Printed parts on Thingiverse](https://www.thingiverse.com/Magodcito/collections/44491354/things)
+[Video](https://youtu.be/Smfn6zQICm0) · [Build thread on astromech.net](https://astromech.net/forums/showthread.php?47099) · [User manual](MANUAL.md) ([castellano](MANUAL_es.md)) · [Hardware](HARDWARE.md) · [The box](hardware/ros2_box_rack_v5) · [Printed parts on Thingiverse](https://www.thingiverse.com/Magodcito/collections/44491354/things)
 
 ## What it does
 
@@ -118,15 +118,17 @@ What ROS2D2 adds to a ShadowMD droid, how it connects and the bill of materials:
 ### The box
 
 The Raspberry Pi, the Pico sensor board and the 24 → 5 V converter go in a 3D-printed rack box
-(64 × 95 × 160 mm, version 4): the sensors plug in from outside through bays in its face, the XT60 and the
-switch sit on a fixed front, straight USB-C and micro-HDMI under the Pi (no angled plugs), places for the
+(64 × 95 × 160 mm, version 5): the sensors plug in from outside through bays in its face, the XT60 and the
+switch sit on a fixed front, a battery meter under the display, straight USB-C and micro-HDMI under the Pi (no angled plugs), places for the
 IMU in its base, and removable ears mount it standing or lying down. STL, print guide
-([ES](hardware/ros2_box_rack_v4/print_guide/GUIA_IMPRESION.md) · [EN](hardware/ros2_box_rack_v4/print_guide/PRINT_GUIDE.md))
-and step-by-step assembly ([ES](hardware/ros2_box_rack_v4/MONTAJE.md) · [EN](hardware/ros2_box_rack_v4/ASSEMBLY.md)) in
-[`hardware/ros2_box_rack_v4`](hardware/ros2_box_rack_v4). The previous version, v3, stays in
+([ES](hardware/ros2_box_rack_v5/print_guide/GUIA_IMPRESION.md) · [EN](hardware/ros2_box_rack_v5/print_guide/PRINT_GUIDE.md))
+and step-by-step assembly ([ES](hardware/ros2_box_rack_v5/MONTAJE.md) · [EN](hardware/ros2_box_rack_v5/ASSEMBLY.md)) in
+[`hardware/ros2_box_rack_v5`](hardware/ros2_box_rack_v5). The previous versions stay in
+[`hardware/ros2_box_rack_v4`](hardware/ros2_box_rack_v4) (the same box without the meter) and
 [`hardware/ros2_box_rack_v3`](hardware/ros2_box_rack_v3).
 
-<p align="center"><a href="hardware/ros2_box_rack_v4"><img src="hardware/ros2_box_rack_v4/assembly/img/assembled_led.png" alt="The ROS2D2 rack box, LED face" width="480"></a></p>
+<p align="center"><a href="hardware/ros2_box_rack_v5"><img src="hardware/ros2_box_rack_v5/assembly/img/assembled_led.png" alt="The ROS2D2 rack box, LED face" width="440"></a>
+<img src="hardware/ros2_box_rack_v5/assembly/img/wall_led_printed.jpg" alt="The LED face printed in one go with the AMS, lenses included, with the battery meter in" width="260"></p>
 
 ### Sensor mounts
 

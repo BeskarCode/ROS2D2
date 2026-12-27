@@ -2,7 +2,7 @@
 
 Una base atornillada al chasis del R2 en la que la batería (60 × 130 mm, tumbada) se deja caer y queda sujeta por las
 propias paredes, sin tornillos para meterla o sacarla. Los cables salen por arriba. Misma idea que la base de la caja
-de ROS2D2 (`../ros2_box_rack_v4`, `cradle.stl`).
+de ROS2D2 (`../ros2_box_rack_v5`, `cradle.stl`).
 
 ![](img/battery_cradle.png)
 
