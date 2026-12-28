@@ -1,13 +1,13 @@
 <?xml version="1.0"?>
-<!-- R2 for Lichtblick's 3D panel: the detailed model (the console's "Detailed", uncompressed) on
+<!-- R2 for Lichtblick's 3D panel: the detailed model (the console's "Detailed", legs set back as on the real R2) on
      base_link, at real size (1.09 m tall). Lichtblick needs an absolute path to the mesh: change
      the filename below if the repository is somewhere else. -->
 <robot name="r2d2">
   <link name="base_link">
     <visual>
-      <origin xyz="0 0 0" rpy="0 0 1.5708"/>  <!-- the mesh is in metres, its origin under the outer feet's axle -->
+      <origin xyz="0 0 0" rpy="0 0 0"/>  <!-- the mesh is in metres, its origin under the outer feet's axle -->
       <geometry>
-        <mesh filename="file:///C:/Claude/R2D2/ROS2D2/tools/lichtblick/r2d2-vladimirov.glb" scale="1 1 1"/>
+        <mesh filename="file:///C:/Claude/R2D2/ROS2D2/tools/lichtblick/r2d2-vladimirov.dae" scale="1 1 1"/>
       </geometry>
     </visual>
   </link>

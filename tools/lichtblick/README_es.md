@@ -28,6 +28,22 @@ con datos reales. [English](README.md).
 Un recorrido empieza cuando se enciende un modo y acaba cuando se apaga. Uno grabado en la
 simulación (`sim:=true`) no tiene IMU, así que su línea sale vacía.
 
+## R2 en directo
+
+Lichtblick también puede enseñar a R2 mientras se mueve, con el mismo diseño. Tu ordenador tiene que
+estar en la WiFi de R2 (o en su cable) y poder entrar en la Pi por ssh.
+
+- **Windows**: `powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1` (añade
+  `-Key C:\ruta\a\la\clave` si entras con clave). Lichtblick se abre solo, ya conectado.
+- **Linux, macOS**: `./live.sh pi@10.42.0.1` y, en Lichtblick, **Open connection** →
+  **Foxglove WebSocket** → `ws://localhost:8765`.
+
+Elige el diseño "R2 runs". Para acabar, cierra la ventana (o Ctrl+C).
+
+Solo mira: la conexión no acepta órdenes, así que nadie puede mover a R2 desde Lichtblick. Va por un túnel
+ssh (no se abre nada en la red de R2), no instala nada y la Pi solo trabaja para ella mientras estás
+conectado. La parada de emergencia sigue donde estaba: el mando y la consola.
+
 ## Qué enseña cada panel
 
 | Panel | Qué enseña |
@@ -66,4 +82,5 @@ Cambia un solo ajuste cada vez, repite el mismo recorrido y compara las dos grab
 
 - `runs_layout.json`: la disposición (paneles y topics).
 - `r2d2.urdf`: R2 para el panel 3D: el modelo detallado sobre `base_link`, de 1,09 m de alto.
-- `r2d2-vladimirov.glb`: el modelo (créditos en [CREDITS.md](CREDITS.md)).
+- `r2d2-vladimirov.dae` y `.png`: el modelo y sus colores (créditos en [CREDITS.md](CREDITS.md)).
+- `live.ps1`, `live.sh`, `live_bridge.sh`: la conexión en directo.

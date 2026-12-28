@@ -28,6 +28,22 @@ decided each thing. It is the tool for tuning the navigation with real data.
 A run starts when a mode switches on and ends when it switches off. A run recorded in the
 simulation (`sim:=true`) has no IMU, so the IMU line stays empty there.
 
+## R2 live
+
+Lichtblick can also show R2 while it drives, with the same layout. Your computer must be on R2's WiFi
+(or on its cable), with ssh access to the Pi.
+
+- **Windows**: `powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1` (add
+  `-Key C:\path\to\key` if you log in with a key). Lichtblick opens by itself, already connected.
+- **Linux, macOS**: `./live.sh pi@10.42.0.1`, and in Lichtblick **Open connection** →
+  **Foxglove WebSocket** → `ws://localhost:8765`.
+
+Choose the "R2 runs" layout. Close the window (or Ctrl+C) to end.
+
+It only looks: the connection takes no commands, so nobody can drive R2 from Lichtblick. It goes through
+an ssh tunnel (nothing is opened on R2's network), installs nothing, and the Pi only works for it while you
+are connected. The emergency stop is still where it was: the controller and the console.
+
 ## What each panel shows
 
 | Panel | What it shows |
@@ -65,4 +81,5 @@ Change one setting at a time, make the same run again and compare the two record
 
 - `runs_layout.json`: the layout (panels and topics).
 - `r2d2.urdf`: R2 for the 3D panel: the detailed model on `base_link`, 1.09 m tall.
-- `r2d2-vladimirov.glb`: the model (credits in [CREDITS.md](CREDITS.md)).
+- `r2d2-vladimirov.dae` and `.png`: the model and its colours (credits in [CREDITS.md](CREDITS.md)).
+- `live.ps1`, `live.sh`, `live_bridge.sh`: the live connection.
