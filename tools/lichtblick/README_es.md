@@ -30,8 +30,9 @@ simulación (`sim:=true`) no tiene IMU, así que su línea sale vacía.
 
 ## R2 en directo
 
-Lichtblick también puede enseñar a R2 mientras se mueve, con el mismo diseño. Tu ordenador tiene que
-estar en la WiFi de R2 (o en su cable) y poder entrar en la Pi por ssh.
+Lichtblick también puede enseñar a R2 mientras se mueve, con el mismo diseño. Lo más fácil es el botón
+**Open in Lichtblick** de la consola, en Live (está en el [manual](../../MANUAL_es.md#live)). Sin la consola, con estos
+scripts: tu ordenador tiene que estar en la WiFi de R2 (o en su cable) y poder entrar en la Pi por ssh.
 
 - **Windows**: `powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1` (añade
   `-Key C:\ruta\a\la\clave` si entras con clave). Lichtblick se abre solo, ya conectado.

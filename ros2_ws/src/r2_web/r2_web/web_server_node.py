@@ -68,6 +68,8 @@ serves files and a small HTTP API for what ROS topics cannot do:
   POST /api/system/power   {"action": "poweroff"|"reboot"}: shut the Pi down or restart it (root script
                       r2-power, setup/install_power.sh); refused while an automatic mode drives
   GET  /api/lidar/usb   the lidar's USB: connected, disconnected (here, in software) or absent
+  GET  /lichtblick     R2 live for the Lichtblick app, read only (lichtblick.py)
+  GET  /api/lichtblick whether this Pi can, and how many are connected
   POST /api/lidar/usb   {"connected": bool}: unplug it in software (motor stopped first) or plug
                       it back (root script r2-lidar-usb, setup/install_lidar_usb.sh)
 
@@ -88,7 +90,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import rclpy
 import yaml
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
@@ -122,6 +124,7 @@ from r2_web.bridge_api import bridge_payload, latched_message, node_names
 from r2_web.rosbridge_allow import EXTENSIONS, LATCHED, foxglove_parameters
 from r2_web.ws_filter import PublishFilter
 from r2_web.ws_relay import PATH as RELAY_PATH, relay, upgrade_ok, upstream_request
+from r2_web import lichtblick
 from r2_web.heartbeat import heartbeat_json
 from r2_web import wifi_api
 from r2_web.wifi_link import LinkLog, read_link
@@ -181,6 +184,7 @@ class Handler(SimpleHTTPRequestHandler):
     ws_port = 9090          # rosbridge or foxglove_bridge, inside the Pi: GET /rosbridge relays to it
     bridge = "rosbridge"    # which one (web_bridge:= of the launch): GET /api/bridge
     nodes = staticmethod(lambda: {"nodes": []})
+    live = lichtblick.LiveBridge(None)   # GET /lichtblick: set by the node when foxglove_bridge is installed
     publish_allowed = ()    # with foxglove_bridge: the topics a page may publish (the relay checks them)
     publish_latched = None  # with foxglove_bridge: (topic, data) -> publish it TRANSIENT_LOCAL
     default_config = ""
@@ -300,23 +304,39 @@ class Handler(SimpleHTTPRequestHandler):
         if code:
             self.close_connection = True
             return self._json(code, {"error": why})
-        try:
-            up = socket.create_connection(("127.0.0.1", Handler.ws_port), timeout=3)
-        except OSError:
+        # foxglove_bridge 3.6.0 does not apply its own list of what a page may publish: checked here
+        check = PublishFilter(Handler.publish_allowed) if Handler.bridge == "foxglove" else None
+        self._relay_to(Handler.ws_port, check, "rosbridge is not running")
+
+    def _lichtblick(self):
+        """GET /lichtblick: the Lichtblick app's WebSocket, relayed to its own read-only bridge."""
+        code, why = lichtblick.allowed(self.headers, own_names(a["ip"] for a in addresses()))
+        if not code:
+            code, why = Handler.live.join()
+        if code:
             self.close_connection = True
-            return self._json(502, {"error": "rosbridge is not running"})
+            return self._json(code, {"error": why})
+        try:
+            self._relay_to(Handler.live.port, PublishFilter(()), "the bridge for Lichtblick is not running")
+        finally:
+            Handler.live.leave()
+
+    def _relay_to(self, port, check, down):
+        """The WebSocket this request opens, copied both ways to the bridge on `port` inside the Pi."""
         self.close_connection = True
         try:
+            up = socket.create_connection(("127.0.0.1", port), timeout=3)
+        except OSError:
+            return self._json(502, {"error": down})
+        try:
             up.settimeout(None)
-            up.sendall(upstream_request(self.headers, Handler.ws_port))
+            up.sendall(upstream_request(self.headers, port))
             self.connection.setblocking(False)       # whatever the reader already took past the request
             try:
                 extra = self.rfile.peek(65536) or b""
             except (BlockingIOError, OSError):
                 extra = b""
             self.connection.settimeout(None)         # the 30 s timeout would cut a quiet socket
-            # foxglove_bridge 3.6.0 does not apply its own list of what a page may publish: checked here
-            check = PublishFilter(Handler.publish_allowed) if Handler.bridge == "foxglove" else None
             if extra:
                 first = self.rfile.read(len(extra))
                 if check is not None:
@@ -334,6 +354,10 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] == RELAY_PATH:
             return self._rosbridge()
+        if self.path.split("?")[0] == lichtblick.PATH:
+            return self._lichtblick()
+        if self.path.split("?")[0] == "/api/lichtblick":
+            return self._json(200, Handler.live.status())
         if self.path.split("?")[0] == "/api/bridge":
             return self._json(200, bridge_payload(Handler.bridge))
         if self.path.split("?")[0] == "/api/nodes":
@@ -617,6 +641,8 @@ class WebServerNode(Node):
         self.bridge = bridge_payload(self.get_parameter("bridge").value)["bridge"]
         Handler.bridge = self.bridge
         Handler.publish_allowed = foxglove_parameters(_enabled_extensions())["client_topic_whitelist"]
+        binary = lichtblick.bridge_binary(get_package_prefix)
+        Handler.live = lichtblick.LiveBridge(lichtblick.command(binary) if binary else None)
         Handler.nodes = staticmethod(lambda: node_names(self.get_node_names_and_namespaces()))
         if self.bridge == "foxglove":
             self._latch_copies()
@@ -759,6 +785,7 @@ class WebServerNode(Node):
 
     def destroy_node(self):
         self.httpd.shutdown()
+        Handler.live.close()
         super().destroy_node()
 
 

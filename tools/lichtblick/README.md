@@ -30,8 +30,9 @@ simulation (`sim:=true`) has no IMU, so the IMU line stays empty there.
 
 ## R2 live
 
-Lichtblick can also show R2 while it drives, with the same layout. Your computer must be on R2's WiFi
-(or on its cable), with ssh access to the Pi.
+Lichtblick can also show R2 while it drives, with the same layout. The easy way is the console's **Open in
+Lichtblick** button, in Live (see the [manual](../../MANUAL.md#live)). Without the console, with these scripts:
+your computer must be on R2's WiFi (or on its cable), with ssh access to the Pi.
 
 - **Windows**: `powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1` (add
   `-Key C:\path\to\key` if you log in with a key). Lichtblick opens by itself, already connected.

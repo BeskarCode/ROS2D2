@@ -12,12 +12,15 @@ from r2_web.http_body import origin_ok
 PATH = "/rosbridge"
 
 
+def is_upgrade(headers):
+    connection = [t.strip().lower() for t in (headers.get("Connection") or "").split(",")]
+    return (headers.get("Upgrade") or "").lower() == "websocket" and "upgrade" in connection
+
+
 def upgrade_ok(headers, names):
     """(0, "") when it may go through; (400, why) if it is not a WebSocket upgrade; (403, why) if
     the page is not one of the Pi's own (here Origin is required, unlike the POSTs)."""
-    upgrade = (headers.get("Upgrade") or "").lower()
-    connection = [t.strip().lower() for t in (headers.get("Connection") or "").split(",")]
-    if upgrade != "websocket" or "upgrade" not in connection:
+    if not is_upgrade(headers):
         return 400, "not a websocket upgrade"
     if not headers.get("Origin") or not origin_ok(headers, names):
         return 403, "origin not allowed"

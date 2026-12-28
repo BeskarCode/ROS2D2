@@ -157,3 +157,33 @@ def test_a_reconnect_gets_a_new_relay(relay_server):
 def test_rosbridge_only_listens_inside_the_pi():
     src = (ROOT / "launch" / "web.launch.py").read_text(encoding="utf-8")
     assert '"address": "127.0.0.1"' in src and '"address": ""' not in src
+
+
+def test_lichtblick_gets_its_own_read_only_relay(relay_server, monkeypatch):
+    calls = []
+
+    class Live:
+        port = relay_server.fake.port
+        join = staticmethod(lambda: calls.append("join") or (0, ""))
+        leave = staticmethod(lambda: calls.append("leave"))
+    monkeypatch.setattr(Handler, "live", Live)
+    page = {**UPGRADE, "Origin": f"http://{relay_server.host}"}
+    assert raw_get(relay_server, "/lichtblick", page)[0] == 403 and calls == []      # a web page: refused, nothing started
+    s = socket.create_connection(("127.0.0.1", relay_server.server_address[1]), timeout=5)
+    head = {**UPGRADE, "Host": relay_server.host, "Origin": "file://"}
+    s.sendall(("GET /lichtblick HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in head.items()) + "\r\n").encode())
+    resp = b""
+    while b"\r\n\r\n" not in resp:
+        resp += s.recv(1)
+    assert resp.startswith(b"HTTP/1.1 101") and calls == ["join"]
+    sent = ws_probe.frame('{"op":"subscribe","subscriptions":[]}')
+    s.sendall(sent)
+    assert recv_exact(s, len(sent)) == sent
+    s.sendall(ws_probe.frame('{"op":"advertise","channels":[{"id":1,"topic":"/foot/cmd_vel"}]}'))
+    assert recv_exact(s, 1) == b""                                                   # publishing closes it
+    s.close()
+    for _ in range(50):
+        if calls == ["join", "leave"]:
+            break
+        threading.Event().wait(0.1)
+    assert calls == ["join", "leave"]

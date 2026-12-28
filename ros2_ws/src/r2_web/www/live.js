@@ -24,6 +24,7 @@ import { showStream, stopStream, streamUrl } from './mjpeg.js';
 import { GESTURES, gestureView } from './gestureview.js';
 import { MODE_LABELS } from './modesform.js';
 import { onSaveKey, toast } from './savekey.js';
+import { initLichtblick } from './lichtblick.js';
 
 /** What this page publishes on its own (the header adds STOP and /pico/telemetry_request): nothing. */
 export const LIVE_PUBLISHES = [];
@@ -57,6 +58,7 @@ function setView(v) {
   if (view3d) view3d.redraw();
 }
 document.querySelectorAll('#viewsel button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.v)));
+initLichtblick({ group: $('lblick'), open: $('lbopen'), help: $('lbhelp') });
 $('model3d').innerHTML = Object.entries(MODELS).map(([k, m]) => `<option value="${k}">${m.label}</option>`).join('');
 $('model3d').value = MODELS[pref('model', 'vladimirov')] ? pref('model', 'vladimirov') : 'simple';
 $('model3d').onchange = () => { keep('model', $('model3d').value); if (view3d) view3d.setModel($('model3d').value).catch(() => {}); };

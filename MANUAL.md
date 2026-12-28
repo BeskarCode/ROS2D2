@@ -114,18 +114,20 @@ controllers](#setup--modes-and-controllers); a goal by a click, the map and the 
 [Motion](#setup--motion); the simulator, in Setup → [Advanced](#setup--advanced). The old Navigation
 page (`nav.html`) leads here, and `nav.html#settings` to Setup → Motion.
 
-**R2 live in 3D, in Lichtblick.** With [Lichtblick](https://github.com/lichtblick-suite/lichtblick) (free,
-no account) on your computer you can watch R2 in 3D while it drives: its model, the lidar points around
-it and the graphs of what was asked and what was measured. There is no button in the console yet: it
-opens from the computer, with a script in `tools/lichtblick`.
-1. Put the computer on R2's WiFi (or the Pi on your home cable). You need ssh access to the Pi.
-2. Windows: `powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1`. Linux or macOS:
-   `./live.sh pi@10.42.0.1`. On Windows, Lichtblick opens by itself, already connected.
-3. Choose the "R2 runs" layout. To end, close the script's window.
+**R2 live in 3D, in Lichtblick.** The **Open in Lichtblick** button (at the top of *What R2 sees*) opens this
+computer's [Lichtblick](https://github.com/lichtblick-suite/lichtblick) app (free, no account) already
+connected to R2: its 3D model, the lidar points around it and the graphs of what was asked and what was
+measured, while it drives. The first time:
+1. Install Lichtblick on the computer.
+2. On Windows, run `lichtblick-links.cmd` once: Lichtblick does not register its links well and the button
+   would not open it. Download it from the **?** beside the button.
+3. Press the button and let the browser open Lichtblick.
+4. Choose the "R2 runs" layout ([how to import it](tools/lichtblick/README.md)).
 
-It only looks: nobody can drive R2 or change anything through that connection, and once it is closed
-nothing keeps running on the Pi. The [full guide](tools/lichtblick/README.md#r2-live) says what each panel
-shows.
+If it does not open, a help window gives these steps and the address to connect by hand:
+`ws://<R2's address>:8080/lichtblick`. It only looks: nobody can drive R2 or change anything through that
+connection. The Pi only works for it while somebody is connected (three computers at most) and stops 10 s
+after the last one leaves. If the Pi does not have foxglove_bridge, the button is not shown.
 
 ---
 

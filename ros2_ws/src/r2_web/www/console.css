@@ -232,6 +232,7 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
   border-bottom: 1px solid var(--line); }
 .r2dlg .body { padding: 14px 18px; }
 .r2dlg .body p { margin: 0 0 10px; }
+.r2dlg a { color: var(--blue); }
 .r2dlg .warn { color: var(--amber); display: flex; gap: 8px; align-items: baseline; }
 .r2dlg .acts { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
 .r2dlg button { background: var(--line); color: var(--text); border: 1px solid var(--line2); border-radius: 6px; padding: 6px 14px;

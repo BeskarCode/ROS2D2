@@ -121,18 +121,20 @@ controllers](#setup--modes-and-controllers); el destino por clic, el mapa y la r
 [Motion](#setup--motion); el simulador, en Setup → [Advanced](#setup--advanced). La antigua página
 Navigation (`nav.html`) lleva aquí, y `nav.html#settings` a Setup → Motion.
 
-**R2 en directo en 3D, en Lichtblick.** Con [Lichtblick](https://github.com/lichtblick-suite/lichtblick)
-(gratis, sin cuenta) en el ordenador, puedes ver a R2 en 3D mientras se mueve: su modelo, los puntos del
-lidar a su alrededor y las gráficas de lo pedido y lo medido. Todavía no hay un botón en la consola: se
-abre desde el ordenador, con un script que está en `tools/lichtblick`.
-1. Pon el ordenador en la WiFi de R2 (o la Pi en el cable de casa). Hace falta entrar en la Pi por ssh.
-2. Windows: `powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1`. Linux o macOS:
-   `./live.sh pi@10.42.0.1`. En Windows, Lichtblick se abre solo, ya conectado.
-3. Elige el diseño "R2 runs". Para acabar, cierra la ventana del script.
+**R2 en directo en 3D, en Lichtblick.** El botón **Open in Lichtblick** (arriba, en *What R2 sees*) abre la
+aplicación [Lichtblick](https://github.com/lichtblick-suite/lichtblick) (gratis, sin cuenta) de este
+ordenador ya conectada a R2: su modelo en 3D, los puntos del lidar a su alrededor y las gráficas de lo
+pedido y lo medido, mientras se mueve. La primera vez:
+1. Instala Lichtblick en el ordenador.
+2. En Windows, ejecuta una vez `lichtblick-links.cmd`: Lichtblick no registra bien sus enlaces y el botón no
+   lo abriría. Se descarga desde la **?** que hay junto al botón.
+3. Pulsa el botón y deja que el navegador abra Lichtblick.
+4. Elige el diseño "R2 runs" ([cómo se importa](tools/lichtblick/README_es.md)).
 
-Solo mira: por esa conexión no se puede mover a R2 ni cambiar nada, y al cerrarla no queda nada en
-marcha en la Pi. La [guía completa](tools/lichtblick/README_es.md#r2-en-directo) dice qué enseña cada
-panel.
+Si no se abre, sale una ayuda con estos pasos y la dirección para conectarse a mano:
+`ws://<dirección de R2>:8080/lichtblick`. Solo mira: por esa conexión no se puede mover a R2 ni cambiar nada.
+La Pi solo trabaja para ella mientras hay alguien conectado (tres ordenadores como mucho) y lo deja a los 10 s de
+irse el último. Si la Pi no tiene instalado foxglove_bridge, el botón no sale.
 
 ---
 

@@ -20,6 +20,7 @@ NOT_ROSBRIDGE = {
     "/api/bridge": "web server route (which bridge)",
     "/api/nodes": "web server route (the node list with foxglove_bridge)",
     "/api/latched": "web server route (a latched value with foxglove_bridge)",
+    "/api/lichtblick": "web server route (whether this Pi can show R2 live in Lichtblick)",
 }
 # names built from two templates: what they stand for
 DYNAMIC = {}           # e.g. {("x.js", "/cameras/*/*"): ["/cameras/*/faces", "/cameras/*/camera_info"]}
