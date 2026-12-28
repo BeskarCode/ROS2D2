@@ -2,7 +2,7 @@
 // node --test ros2_ws/src/r2_web/test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { iconClass, itemStates, loadBars, modePills } from '../www/headerlogic.js';
+import { iconClass, itemStates, levelWarning, loadBars, modePills } from '../www/headerlogic.js';
 import { statusPills } from '../www/statuspills.js';
 
 const now = 100000;
@@ -137,4 +137,18 @@ test('headerView: what statusbar.js draws comes from here, titles and all', () =
   assert.equal(bars['pico-mem'].fill, 0);
   assert.equal(bars['pico-temp'].title, 'Pico temperature: 31 °C');
   assert.ok(bars['pico-temp'].fill > 0 && bars['pico-temp'].fill < 1);
+});
+
+test('levelWarning: an IMU that reads a lot of tilt, or was never levelled, asks to level it', () => {
+  const at = (patch) => levelWarning({ ...all, tilt: 1, tiltAt: now - 100, ...patch }, now);
+  assert.equal(at({}), null);
+  const w = at({ tilt: 34.9 });                        // 2026-12-28: levelled long ago, the box moved since
+  assert.match(w.text, /35°/);
+  assert.equal(w.href, 'setup.html#sensors/imu');
+  assert.match(at({ imu: { connected: true, levelled: false, in_use: true } }).text, /not levelled yet/);
+  assert.equal(at({ tilt: 34.9, tiltAt: now - 5000 }), null);        // an old reading says nothing
+  assert.equal(at({ tilt: 34.9, run: 'sim' }), null);
+  assert.equal(at({ tilt: 34.9, imu: { connected: true, levelled: true, in_use: false } }), null);
+  assert.equal(at({ tilt: 34.9, imuAt: now - 9000 }), null);         // no IMU node: its icon says so
+  assert.equal(byKey(itemStates({ ...all, tilt: 34.9, tiltAt: now }, now)).imu.state, 'bad');
 });

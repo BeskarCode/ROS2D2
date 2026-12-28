@@ -78,7 +78,7 @@ from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allo
                                        is_auto_off_error, is_error, lines_for_mega_line,
                                        pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, BootGate, loop_json, SpeedLoop, SpeedWatch, turn_ask, parse_pad_report,
                                        parse_pad_cut,
-                                       parse_track_line, split_lines, twist_to_units)
+                                       parse_track_line, split_lines, twist_to_units, level_problem)
 
 
 class MegaBridgeNode(Node):
@@ -130,6 +130,8 @@ class MegaBridgeNode(Node):
                                    min_speed=0.0)   # turn by the IMU's gyro; turn_ask sets the least turn
         self.asked_w = 0.0
         self.gyro, self.gyro_t = 0.0, None
+        self.imu_status = (None, None)   # the last /imu/status (dict) and /imu/tilt (degrees), each with
+        self.imu_tilt = (None, None)     # when it came: no automatic mode starts with the IMU not level
         self.loop_log_t = 0.0
         self.loop_said = None        # the last thing the loop logged (stuck / no odometry), once each
         self.bind_watch = BindWatch()    # the combos again until the Mega confirms them
@@ -160,6 +162,9 @@ class MegaBridgeNode(Node):
         self.create_subscription(Odometry, self.param("odom_topic"), self._on_odom, 10)
         if not self.param("turn_rate_from_odom"):
             self.create_subscription(Imu, "/imu/data", self._on_imu, 10)
+            # not in the simulator: the IMU there is the real board, which may lie anyhow on the bench
+            self.create_subscription(String, "/imu/status", self._on_imu_status, 10)
+            self.create_subscription(Float32, "/imu/tilt", self._on_imu_tilt, 10)
         self.create_subscription(String, "/mega/command", self._on_command, 10)
         self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._send_bindings(fresh=True), 10)
         # virtual Navs: only the newest packet of each counts (depth 1), sent by _pad_tick
@@ -477,6 +482,22 @@ class MegaBridgeNode(Node):
         self.get_logger().error(f"impact ({msg.data:.1f} m/s²): R2 hit something"
                                 + (", autonomous mode off" if off else ""))
 
+    def _on_imu_status(self, msg):
+        try:
+            status = json.loads(msg.data)
+        except ValueError:
+            return
+        if isinstance(status, dict):
+            self.imu_status = (status, time.monotonic())
+
+    def _on_imu_tilt(self, msg):
+        self.imu_tilt = (msg.data, time.monotonic())
+
+    def _level_problem(self):
+        now = time.monotonic()
+        (status, at), (tilt, tilt_at) = self.imu_status, self.imu_tilt
+        return level_problem(status, None if at is None else now - at, tilt, None if tilt_at is None else now - tilt_at)
+
     def _on_imu(self, msg):
         self.gyro, self.gyro_t = msg.angular_velocity.z, time.monotonic()
 
@@ -510,6 +531,12 @@ class MegaBridgeNode(Node):
         self.pub_auto.publish(Bool(data=on))
         if changed_on or mode != old_mode:
             self.get_logger().info(f"autonomous mode ON ({mode})" if on else f"autonomous mode OFF ({reason})")
+        problem = self._level_problem() if on and changed_on else ""
+        if problem:                      # R2 does not start: off again at once, and it says why
+            self._stop_auto()
+            self.get_logger().error(f"{problem}: autonomous mode off. Level it in Setup → IMU")
+            self._publish_loop_warning(f"{problem}: level it in Setup → IMU")
+            return
         if sound:
             self._mode_sound(*sound)
 

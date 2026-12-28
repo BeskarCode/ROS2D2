@@ -11,12 +11,13 @@ import { createStopButton } from './stopbutton.js';
 import { toast } from './savekey.js';
 import { HARDWARE_URL, parseHardware, setHardware } from './hardware.js';
 import { headerParts, scanAgeOf } from './statuspills.js';
-import { headerView, itemStates } from './headerlogic.js';
+import { headerView, itemStates, levelWarning } from './headerlogic.js';
 import { trackHeader } from './panel.js';
 
 const st = { run: null, hw: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false,
-  imu: null, imuAt: null, gesture: '' };
+  imu: null, imuAt: null, tilt: null, tiltAt: null, gesture: '' };
 let system = null;               // api/system?telemetry=1: the Pi's CPU, RAM and temperature for the bars
+let levelBar = null;             // the strip under the header: the IMU is not level
 let box = null, heartAt = 0, started = false;
 const itemWatchers = [];
 
@@ -66,7 +67,11 @@ function buildHeader(header) {
   logo.className = 'logo';
   logo.src = h.astromech.src;
   logo.alt = h.astromech.alt;
-  header.replaceChildren(brand, nav, box, stop, logo);
+  levelBar = document.createElement('div');
+  levelBar.className = 'levelbar';
+  levelBar.hidden = true;
+  levelBar.setAttribute('role', 'alert');
+  header.replaceChildren(brand, nav, box, stop, logo, levelBar);   // inside: --header-bottom counts it
 }
 
 function bars(label, list, href) {
@@ -87,9 +92,26 @@ function bars(label, list, href) {
   return g;
 }
 
+let levelText = '';
+function renderLevel(now) {
+  const w = levelWarning(st, now);
+  if ((w ? w.text : '') === levelText) return;     // only when it changes: the button is not rebuilt under the finger
+  levelText = w ? w.text : '';
+  levelBar.hidden = !w;
+  if (!w) { levelBar.replaceChildren(); return; }
+  const text = document.createElement('span');
+  text.textContent = w.text;
+  const go = document.createElement('a');
+  go.className = 'btn';
+  go.href = w.href;
+  go.append(icon('fa-ruler-horizontal'), document.createTextNode('Level the IMU'));
+  levelBar.replaceChildren(icon('fa-triangle-exclamation'), text, go);
+}
+
 function render() {
   if (!box) return;
   const now = Date.now();
+  renderLevel(now);
   st.ros = heartAt ? now - heartAt < 3000 : st.ros;
   const v = headerView(st, system, now);
   const modes = v.modes.map((m) => {
@@ -144,6 +166,7 @@ function start() {
   subscribe('/imu/status', 'std_msgs/msg/String', (m) => {
     try { st.imu = JSON.parse(m.data); st.imuAt = Date.now(); } catch { /* a frame that is not JSON is not ours */ }
   }, 500);
+  subscribe('/imu/tilt', 'std_msgs/msg/Float32', (m) => { st.tilt = m.data; st.tiltAt = Date.now(); }, 500);
   subscribe('/gestures/state', 'std_msgs/msg/String', (m) => {    // only sent while Gestures is on
     try { st.gesture = JSON.parse(m.data).state || ''; } catch { /* not ours */ }
   }, 1000);

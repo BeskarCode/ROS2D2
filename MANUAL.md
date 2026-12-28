@@ -545,7 +545,7 @@ the pills say **not connected** and the buttons wait.
 
 - **Telemetry** (the same switch as System): **Live** reads only while it is on and the tab is open.
 - **Pills**: connected (or simulated), frames a second, checksum errors (wiring or baud rate), port,
-  box, and whether it is **levelled**.
+  box, and whether it is **levelled**. While it is not level (never levelled, or it reads more than 10° standing still) a red strip under the header of every page says so, with a button to this tab, and R2 starts no automatic mode; the controller drives as always.
 - **Live**: the **sphere** is the world seen from R2: sky above, floor below, a line every 10° of
   pitch, the heading round its middle; the arrows are R2 (X red forward, Y green left, Z blue up) and the
   **yellow** one is the acceleration without gravity. Drag it to look from another side. Next to it, R2

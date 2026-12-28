@@ -7,6 +7,8 @@ import { MODE_LABELS } from './modesform.js';
 import { statusPills } from './statuspills.js';
 import { CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, USED_RAM, ringFill, zone } from './systemfmt.js';
 
+export const LEVEL_MAX_TILT = 10;  // degrees, as r2_shadow_bridge's protocol.py: the bridge starts no automatic mode above it
+const TILT_STALE_MS = 2000;
 const IMU_STALE_MS = 3000;        // as imulogic.js: no /imu/status this long = no IMU node
 
 // the pills' colour as a state: '' is "not known yet"
@@ -28,13 +30,27 @@ function padItem(key, side, pads) {
   return p && p !== 'none' ? item(key, icon, 'ok', `${title}: ${p}`) : item(key, icon, 'off', `${title}: none paired`);
 }
 
-function imuItem(imu, at, now) {
+/** The strip under the header while the IMU is not level: { text, href } or null. "levelled" alone is not
+ *  enough: an old levelling with the box moved reads tens of degrees standing still (2026-12-28: 35).
+ *  Nothing in the simulation: the IMU there is the real board, lying anyhow. */
+export function levelWarning(s, now) {
+  const imu = s.imu;
+  if (s.run === 'sim' || !imu || s.imuAt == null || now - s.imuAt > IMU_STALE_MS) return null;
+  if (!imu.connected || imu.in_use === false) return null;
+  const tilt = s.tiltAt != null && now - s.tiltAt <= TILT_STALE_MS ? s.tilt : null;
+  if (imu.levelled && !(tilt > LEVEL_MAX_TILT)) return null;
+  const what = imu.levelled ? `The IMU is not level: it reads ${Math.round(tilt)}°` : 'The IMU is not levelled yet';
+  return { text: `${what}. R2 starts no automatic mode until it is levelled, standing still on a flat floor.`, href: HREF.imu };
+}
+
+function imuItem(imu, at, now, level) {
   const title = 'The IMU (BNO085): /imu/status';
   if (at == null) return item('imu', 'fa-compass', 'unknown', `${title} (not heard yet)`);
   if (!imu || now - at > IMU_STALE_MS) return item('imu', 'fa-compass', 'bad', `${title}: no IMU node`);
   if (imu.in_use === false) return item('imu', 'fa-compass', 'off', `${title}: not in use`);
   if (!imu.connected) return item('imu', 'fa-compass', 'bad', `${title}: not connected`);
   if (imu.error) return item('imu', 'fa-compass', 'bad', `${title}: ${imu.error}`);
+  if (imu.levelled && level) return item('imu', 'fa-compass', 'bad', `${title}: ${level.text}`);
   if (!imu.levelled) return item('imu', 'fa-compass', 'warn', `${title}: not levelled yet`);
   return item('imu', 'fa-compass', 'ok', `${title}: ${imu.simulate ? 'simulated' : 'connected'}, levelled`);
 }
@@ -46,7 +62,7 @@ export function itemStates(s, now) {
   const p = Object.fromEntries(statusPills(s, now).map((x) => [x.key, x]));
   const from = (key) => item(key, p[key].icon, STATE_OF[p[key].cls] ?? 'unknown', `${p[key].text} · ${p[key].title}`);
   const cams = Object.keys(s.cams || {}).length;
-  const out = [{ ...from('run'), icon: 'r2' }, from('hw'), from('wifi'), from('ros'), from('mega'), from('pico'), from('lidar'), imuItem(s.imu, s.imuAt, now),
+  const out = [{ ...from('run'), icon: 'r2' }, from('hw'), from('wifi'), from('ros'), from('mega'), from('pico'), from('lidar'), imuItem(s.imu, s.imuAt, now, levelWarning(s, now)),
     cams ? from('cam') : item('cam', 'fa-video', 'off', 'No camera in cameras.yaml'),
     padItem('padF', 'F', s.pads), padItem('padD', 'D', s.pads)];
   if (p.simdome) out.push(item('simdome', 'fa-flask', 'warn', p.simdome.title));

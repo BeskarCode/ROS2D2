@@ -16,7 +16,7 @@ PUBLISH = (
 SUBSCRIBE = (
     "/dome/speed_cmd", "/r2/track_mode", "/r2/mode", "/r2/auto_mode", "/r2/modes/reload",
     "/mega/tx", "/mega/log", "/mega/connected", "/mega/pads", "/pico/state", "/pico/mirror", "/dome/angle_estimate",
-    "/cameras/*/faces", "/cameras/*/camera_info", "/ranges", "/imu/data", "/imu/status", "/marker/mask/compressed",
+    "/cameras/*/faces", "/cameras/*/camera_info", "/ranges", "/imu/data", "/imu/status", "/imu/tilt", "/marker/mask/compressed",
     "/marker/pick_result", "/come/state", "/follow/state", "/come/preview", "/gestures/state", "/odom", "/scan", "/scan_raw",
     "/wander/state", "/nav/state", "/sim/world", "/sim/sensors", "/lidar/info", "/web/heartbeat",
 )

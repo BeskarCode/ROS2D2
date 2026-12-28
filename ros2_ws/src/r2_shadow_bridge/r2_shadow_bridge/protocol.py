@@ -323,6 +323,25 @@ def impact_lines(auto_on):
     return ["ROS:AUTO:0\n"] if auto_on else []
 
 
+LEVEL_MAX_TILT = 10.0     # degrees: standing on its feet R2 never reads this much, unless the levelling is wrong
+
+
+def level_problem(status, status_age, tilt, tilt_age):
+    """Why an automatic mode must not start because of the IMU's levelling, or "" when it may. status: the
+    last /imu/status (dict or None), tilt: the last /imu/tilt (degrees); ages in s, None = never heard.
+    "levelled" alone is not enough: 2026-12-28 it had an old levelling and read 35 degrees standing still.
+    No IMU, or one not in use, is not a levelling problem: the turn loop already looks after that."""
+    if status is None or status_age is None or status_age > 3.0:
+        return ""
+    if not status.get("connected") or not status.get("in_use", True):
+        return ""
+    if not status.get("levelled"):
+        return "the IMU is not levelled"
+    if tilt is not None and tilt_age is not None and tilt_age <= 1.0 and tilt > LEVEL_MAX_TILT:
+        return f"the IMU is not level: it reads {tilt:.0f} degrees"
+    return ""
+
+
 _AUTO_LINE = re.compile(r"AUTO (?:ON(?: ([a-z]+))?|OFF ([a-z]+))$")
 _BIND_OK = re.compile(r"BIND OK ([A-Z0-9_]+) ([a-z]+)$")
 _BIND_ERR = re.compile(r"ERR (BIND FULL|unknown combo|unknown mode)$")

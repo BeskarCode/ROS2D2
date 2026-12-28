@@ -64,6 +64,10 @@ a.pill { text-decoration: none; }
 /* each part of the droid as a quiet icon: grey while fine, colour only when something is wrong
    (headerlogic.js); the Pi's and the Pico's load as small bars, coloured only in their high zones */
 header { --st-fine: #5d6573; --st-off: #30363d; --bar-bg: #222831; }
+.levelbar { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px;
+  border-radius: 6px; background: rgba(248,81,73,.15); color: var(--red); font-weight: 600; }
+.levelbar[hidden] { display: none; }
+.levelbar .btn { padding: 6px 12px; border-radius: 6px; background: var(--red); color: #fff; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; }
 .sticons { display: inline-flex; gap: 2px; align-items: center; }
 .sticon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--r-s);
           color: var(--st-fine); text-decoration: none; font-size: 14px; }

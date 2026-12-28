@@ -572,7 +572,7 @@ sin placa, las píldoras dicen **not connected** y los botones esperan.
 - **Telemetry** (el mismo interruptor que System): **Live** solo lee mientras está encendido y la
   pestaña abierta.
 - **Píldoras**: conectada (o simulada), tramas por segundo, errores de checksum (cableado o velocidad),
-  puerto, postura de la caja y si está **nivelada** (levelled).
+  puerto, postura de la caja y si está **nivelada** (levelled). Mientras no esté nivelada (nunca se niveló, o marca más de 10° estando quieto), una franja roja bajo la cabecera de todas las páginas lo avisa, con un botón a esta pestaña, y R2 no arranca ningún modo automático; el mando conduce como siempre.
 - **Live**: la **esfera** es el mundo visto desde R2: cielo arriba, suelo abajo, una línea cada 10° de
   cabeceo y el rumbo alrededor; las flechas son R2 (X roja adelante, Y verde a la izquierda, Z azul
   arriba) y la **amarilla** es la aceleración sin la gravedad. Se arrastra para mirarla desde otro lado.
