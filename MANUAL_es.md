@@ -89,7 +89,8 @@ en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
   mientras R2 está localizado, el mapa de slam_toolbox y la ruta de patrulla (mira
   [Navigation](#navigation)). *Layers*, plegado: haces de los sensores, rastro, mapa y ruta, que el 2D
   siga a R2 (el mapa se queda centrado en R2 mientras avanza; este navegador lo recuerda), que el 3D
-  siga a R2, la habitación 3D y el modelo 3D.
+  siga a R2, la habitación 3D y el modelo 3D. Arrastra el mapa 2D para moverlo y usa la rueda para
+  acercarlo; **Centre on R2** vuelve a poner a R2 en el medio, al tamaño de siempre.
 - **What it does and why**: el estado del navegador en una frase con su motivo (*avoiding: chair
   ahead*) y, cuando algo lo para, **quién**: *Stopped by tof_floor: no floor (47 cm; the floor is 35 to
   45 cm)* (*memory*: algo que vio hace un momento y ahora no ve ningún sensor). Después, el rumbo respecto a hacia dónde mira R2 y cuánto sitio libre hay, la velocidad pedida y la

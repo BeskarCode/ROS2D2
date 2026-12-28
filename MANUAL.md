@@ -83,7 +83,8 @@ stacked on a narrow screen with *What R2 sees* first:
   sensor's beam, the free circle, the safety circle, the heading it chose and, while R2 is localized,
   slam_toolbox's map and the patrol route (see [Navigation](#navigation)). *Layers*, folded: sensor
   beams, trail, map and route, 2D follows R2 (the map stays centred on R2 as it moves; remembered in
-  this browser), 3D follows R2, the 3D room and the 3D model.
+  this browser), 3D follows R2, the 3D room and the 3D model. Drag the 2D map to move it and turn the
+  wheel to zoom; **Centre on R2** puts R2 back in the middle at the usual size.
 - **What it does and why**: the navigator's state in one sentence with its reason (*avoiding: chair
   ahead*) and, when something stops it, **who**: *Stopped by tof_floor: no floor (47 cm; the floor is 35
   to 45 cm)* (*memory*: something it saw a moment ago and no sensor sees now). Then the heading against where R2 faces and how much room is free, the speed asked for and the

@@ -34,7 +34,11 @@
   .sees { display: grid; gap: 4px; flex: 1; min-height: 240px; background: var(--canvas); }
   .sees.v-both { grid-template-columns: 1fr 1fr; }
   .sees.v-2d .pane3d, .sees.v-3d .pane2d { display: none; }
-  .pane2d { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+  .pane2d { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+  .pane2d canvas { cursor: grab; touch-action: none; }
+  .pane2d canvas:active { cursor: grabbing; }
+  #centre2d { position: absolute; right: 8px; bottom: 8px; z-index: var(--z-raised); opacity: .85; }
+  #centre2d:hover { opacity: 1; }
   canvas#map { width: 100%; height: auto; max-height: 100%; aspect-ratio: 3 / 2; display: block; object-fit: contain; }
   .pane3d { position: relative; min-width: 0; min-height: 240px; }
   .pane3d canvas { display: block; width: 100%; height: 100%; }
@@ -116,7 +120,7 @@
           <button id="lbhelp" title="Lichtblick did not open? What it needs" aria-label="Help: Lichtblick"><i class="fa-solid fa-circle-question"></i></button></span>
         <span class="v" id="pose">–</span></h2>
       <div class="sees v-both" id="sees">
-        <div class="pane2d"><canvas id="map" width="900" height="600" aria-label="R2 from above: the lidar, the sensors, the safety circle and the heading"></canvas></div>
+        <div class="pane2d"><canvas id="map" width="900" height="600" aria-label="R2 from above: the lidar, the sensors, the safety circle and the heading"></canvas><button id="centre2d" title="R2 in the middle of the map, at the usual size. Drag the map to move it, turn the wheel to zoom"><i class="fa-solid fa-crosshairs"></i>Centre on R2</button></div>
         <div class="pane3d" id="view3d"><div class="msg">3D view</div></div>
       </div>
       <details class="fold"><summary><i class="fa-solid fa-layer-group"></i> Layers</summary>
