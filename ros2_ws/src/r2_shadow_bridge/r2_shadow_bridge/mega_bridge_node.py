@@ -98,6 +98,7 @@ class MegaBridgeNode(Node):
         # Feet: no encoders, so these come from measuring the droid (foot_calibrate)
         p("drive_units_per_mps", 50.0)
         p("auto_max_units", 35)      # the most drive an automatic mode may use (the speed loop's ceiling)
+        p("auto_push", 25.0)        # rolling: units per m/s still missing, over what keeps it rolling (0 = the old way)
         p("auto_restart", 0.7)      # after a short stop, start at this much of the power that moved R2 (0 = from 0)
         p("stop_sound", "S1:$11")    # played when the Pi stops a mode (blocked, runaway, impact): as it starts
         p("auto_max_turn_units", 40)  # the most turn an automatic mode may use (30 could not turn it in place)
@@ -125,7 +126,8 @@ class MegaBridgeNode(Node):
         self.speed_watch = SpeedWatch()
         self.asked_mps = 0.0         # the navigation's last forward speed (m/s)
         # the navigation's speed, measured by the lidar
-        self.loop = SpeedLoop(max_units=self.param("auto_max_units"), restart=self.param("auto_restart"))
+        self.loop = SpeedLoop(max_units=self.param("auto_max_units"), restart=self.param("auto_restart"),
+                              push=self.param("auto_push"), lead_s=0.35 if self.param("auto_push") else 0.5)
         self.turn_loop = SpeedLoop(max_units=self.param("auto_max_turn_units"), moving=0.05, up_per_s=20.0,
                                    min_speed=0.0)   # turn by the IMU's gyro; turn_ask sets the least turn
         self.asked_w = 0.0

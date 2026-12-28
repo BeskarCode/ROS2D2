@@ -175,3 +175,15 @@ def test_a_low_box_can_be_remembered_for_half_a_minute():
     assert len(nav.pts) > 0
     nav.step(31.0, (0.0, 0.0, 0.0), [], clear(), True)
     assert len(nav.pts) == 0
+
+
+def test_what_it_passes_well_clear_of_hardly_slows_it():
+    # 2026-12-28: things 0.9 m off at 60 deg, nothing ahead: it crept at 0.075 of 0.25 m/s
+    from r2_nav.nav_core import side_slow
+    c = shape_cfg(safety_radius=0.66, turn_room=0.63 + 0.05)
+    beside = [(0.45, 0.78), (0.45, -0.78)]
+    assert side_slow(beside, 0.0, c) == pytest.approx(0.8)
+    assert side_slow(beside, 0.0, dict(c, body=None)) < 0.65             # without the shape: as before
+    assert side_slow([(0.5, 0.50)], 0.0, c) == pytest.approx(0.3)        # 6 cm from its side: slowly
+    assert side_slow([(0.5, 0.78)], math.radians(50), c) < 0.8           # it turns towards it
+    assert side_slow([(1.5, 0.0)], 0.0, c) == 1.0

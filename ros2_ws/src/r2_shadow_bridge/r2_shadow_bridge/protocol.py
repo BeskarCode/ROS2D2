@@ -99,15 +99,22 @@ class SpeedLoop:
     After a short stop (under restart_s) the same way it starts at restart of the least power that broke it
     away the last times, or near what it already pushed without moving, not at 0: the floor's resistance is
     learned across the stops (2026-12-28: one-scan stops cost 1-2 s standing each). restart 0 = off.
+    push > 0: rolling, the power is what keeps it rolling (roll, learned: a part of the break-away first,
+    then corrected slowly) plus push units per m/s still missing. R2 gathers speed like a mass and the lidar
+    sees it ~0.45 s late: adding to the power while too slow and taking it off while too fast swung between
+    6 and 16 units, standing still every 2-3 s (2026-12-28). push 0 = that older way (the turn loop).
     asked and measured in m/s along R2's front (negative = backwards); returns the drive units."""
 
+    ROLL = 0.6                     # of the break-away: what keeps it rolling, until it learns it
+    GENTLE_FROM, GENTLE = 9.0, 0.6  # units; of up_per_s: what is added before the lidar sees it roll is a lunge
+    ROLL_LEARN = 12.0              # units/s per m/s of error: how fast roll is corrected
     MOVING = 0.03                  # m/s: below this R2 is standing (rf2o drifts ~0.01 still)
     TRIED = 0.8                    # of the power that did not move it: where it goes on after a short stop
     STOOD_S = 0.3                  # s standing while pushed before moving counts as a break-away (not still rolling)
 
     def __init__(self, max_units=35, up_per_s=12.0, gain_up=40.0, gain_down=200.0, ease=0.85, stuck_s=3.0,
                  min_speed=0.12, moving=0.03, wrong_s=0.5, lead_s=0.5, hold=0.4, down_per_s=20.0,
-                 restart=0.0, restart_s=3.0):
+                 restart=0.0, restart_s=3.0, push=0.0):
         self.max_units, self.up_per_s, self.ease, self.min_speed = max_units, up_per_s, ease, min_speed
         self.MOVING, self.wrong_s = moving, wrong_s
         self.wrong_at, self.wrong_way = None, False
@@ -118,11 +125,13 @@ class SpeedLoop:
         self.hold_f, self.down_per_s, self.hold = hold, down_per_s, 0.0
         self.restart, self.restart_s = restart, restart_s
         self.breaks, self.break_sign, self.tried, self.drove_at = [], 0, 0.0, None
+        self.push, self.roll = push, None
 
     def reset(self):
         """Stopped, and nothing remembered: the next start is from 0."""
         self._stop()
         self.breaks, self.break_sign, self.tried, self.drove_at = [], 0, 0.0, None
+        self.roll = None
 
     def _stop(self):
         self.stood_at = None
@@ -167,16 +176,28 @@ class SpeedLoop:
         if v >= self.MOVING and not self.moving:
             if self._stood(t):
                 if sign != self.break_sign:
-                    self.breaks, self.break_sign = [], sign
+                    self.breaks, self.break_sign, self.roll = [], sign, None
                 self.breaks = (self.breaks + [self.u])[-3:]
             self.hold = self.u * self.hold_f                   # moving, it never needs less than this
             self.stood_at, self.tried = None, 0.0
+            if self.push:                                      # one hard start (a bump) is not the floor's friction
+                need = self.ROLL * (min(self.breaks) if self.breaks else self.u)
+                self.roll = need if self.roll is None else min(max(self.roll, 0.75 * need), 1.4 * need)
+                self.hold = min(self.hold, self.roll)
             self.moving, self.u = True, self.u * self.ease     # it broke away: ease off, as a thumb does
         elif v < self.MOVING:
             self.stood_at = t if self.stood_at is None else self.stood_at
+            if self.push and self.moving and self.breaks:      # it stalled: go on from near what moves it
+                self.u = max(self.u, min(self.breaks) * self.restart)
             self.moving, self.hold = False, 0.0                # standing again: the next break-away eases too
         if v < self.MOVING:
-            du = self.up_per_s * dt                    # standing: push a little more, like a thumb
+            up = self.up_per_s                         # standing: push a little more, like a thumb; with push,
+            if self.push and self.u >= self.GENTLE_FROM:   # gently where R2 may already be starting to roll
+                up *= self.GENTLE
+            du = up * dt
+        elif self.push:
+            self.roll = min(max(0.0, self.roll + self.ROLL_LEARN * (want - v) * dt), float(self.max_units))
+            du = min(self.roll + self.push * (want - ahead) - self.u, 2 * self.up_per_s * dt)
         elif ahead < want:
             du = min(self.up_per_s * dt, self.gain_up * (want - ahead) * dt)
         else:

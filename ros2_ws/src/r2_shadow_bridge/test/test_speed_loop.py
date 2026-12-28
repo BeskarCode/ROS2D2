@@ -350,3 +350,75 @@ def test_two_stops_in_a_row_do_not_forget_what_it_pushed():
         t += DT
         loop.step(t, asked, 0.0)
     assert loop.step(t + DT, 0.16, 0.0) >= 14
+
+
+class Heavy:
+    """R2 as the runs of 2026-12-28 show it: it gathers speed like a mass, it needs more power to start
+    than to keep going (more still when it goes slowly) and the lidar sees the speed ~0.4 s late."""
+
+    def __init__(self, accel=0.045, drag=0.4, roll=10, start=16, late=0.22, seed=1):
+        import random
+        self.a, self.b, self.roll, self.start, self.late = accel, drag, roll, start, late
+        self.rnd = random.Random(seed)
+        self.patch = [self.rnd.uniform(-1.5, 1.5) for _ in range(300)]
+
+    def drive(self, loop, asked, s=30.0):
+        import math
+        dt, v, x, u, meas, pos, sent, out = 0.02, 0.0, 0.0, 0, 0.0, [0.0] * 60, [0] * 10, []
+        for i in range(int(s / dt)):
+            if i % 5 == 0:
+                k = int(self.late / dt)
+                meas = (pos[-1 - k] - pos[-16 - k]) / 0.3 + self.rnd.gauss(0, 0.008)
+            if i % 3 == 0:
+                u = loop.step(i * dt, asked, meas)
+            sent.append(u)
+            u_now = sent[-5]
+            if v > 0 or u_now >= self.start:
+                f = self.roll + self.patch[int(x / 0.25) % 300] + (self.start - self.roll) * 0.6 * math.exp(-v / 0.03)
+                v = max(0.0, max(v, 1e-3) + dt * (self.a * (u_now - f) - self.b * v))
+            x += v * dt
+            pos.append(x)
+            out.append(v)
+        return out
+
+
+FLOORS = [dict(), dict(roll=8, start=13), dict(accel=0.04, roll=13, start=20), dict(accel=0.055, drag=0.6, roll=7, start=11),
+          dict(accel=0.035, roll=15, start=24)]
+
+
+def feet_loop(**over):
+    return SpeedLoop(**dict(dict(restart=0.7, push=25.0, lead_s=0.35), **over))
+
+
+def swing(vs):
+    return max(vs[250:]) - min(vs[250:])           # after 5 s
+
+
+def test_it_rolls_steadily_instead_of_stopping_every_2_s():
+    old = Heavy().drive(SpeedLoop(restart=0.7), 0.12)
+    assert swing(old) > 0.10                        # the jerks of 2026-12-28
+    for f in FLOORS:
+        for asked in (0.12, 0.2, 0.3):
+            vs = Heavy(**f).drive(feet_loop(), asked)
+            assert min(vs[250:]) > 0.3 * asked, (f, asked)       # it never stands still
+            mean = sum(vs[250:]) / len(vs[250:])
+            assert abs(mean - asked) < 0.04, (f, asked, mean)
+            assert max(vs) < asked + 0.15, (f, asked)            # never a runaway
+
+
+def test_with_push_a_stop_is_still_at_once_and_the_ceiling_holds():
+    loop = feet_loop()
+    broke_away(loop, 0.0, 15)
+    assert loop.step(9.0, 0.0, 0.2) == 0
+    loop, t = feet_loop(max_units=20), 0.0
+    for _ in range(400):
+        t += DT
+        assert 0 <= loop.step(t, 0.4, 0.05) <= 20
+
+
+def test_with_push_the_other_way_learns_afresh():
+    loop, t = feet_loop(), 0.0
+    for sign in (1, -1):
+        for _ in range(60):
+            t += DT
+            assert loop.step(t, 0.2 * sign, 0.0 if loop.u < 15 else 0.1 * sign) * sign >= 0

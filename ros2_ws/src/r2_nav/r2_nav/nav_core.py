@@ -126,6 +126,8 @@ NAV2_MODES = ("goto", "patrol")   # the modes Nav2 may drive in (through the nav
 REPEAT_ARRIVAL_S = 0.5   # s after reaching a map goal: a plan goal on the same spot is the old one, in flight
 # the Mega bridge's units (m/s and rad/s to foot units): bridge_units.BridgeUnits, kept calibrated by the nodes
 SIDE_SLOW_MIN = 0.3        # things beside the path slow R2 down to this fraction at most
+SIDE_CLEAR = 0.20          # m: with the body block, what passes at least this far from it slows R2 less...
+SIDE_CLEAR_MIN = 0.8       # ...down to this fraction (2026-12-28: at 0.35 m from its side it crept at 0.075 m/s)
 WANDER_DETOUR_S = 5.0    # s Patrol / Free roam keep the way out of a search before the head's course counts again
 REAR_ROOM = 0.15         # m behind the body that must be free (and seen) to back up
 NO_VIEW_AHEAD = "no sensor looks ahead (lidar or front sensor reporting): not moving where it cannot see"
@@ -534,6 +536,21 @@ def nearest_ahead(points):
     p = as_points(points)
     p = p[p[:, 0] > 0]
     return float(np.hypot(p[:, 0], p[:, 1]).min()) if len(p) else 3.0
+
+
+def side_slow(points, heading, cfg):
+    """The fraction of the speed that what lies beside the way leaves (SIDE_SLOW_MIN..1): the nearer, the
+    slower. With the body block, what passes SIDE_CLEAR or more from R2's side, straight on and along the
+    heading it turns to, slows it to SIDE_CLEAR_MIN at most. What is in the way is not slowed for here:
+    clearance() and in_the_way() do that."""
+    slow = lambda d: max(0.0, min(1.0, (d - cfg["safety_radius"]) / cfg["slow_from"]))   # noqa: E731
+    p = as_points(points)
+    least = max(SIDE_SLOW_MIN, slow(nearest_ahead(p)))
+    if not cfg.get("body") or not len(p):
+        return least
+    off = np.minimum(np.abs(p[:, 1]), np.abs(p[:, 1] * math.cos(heading) - p[:, 0] * math.sin(heading)))
+    close = p[off < way_half(cfg) + SIDE_CLEAR]
+    return max(least, min(SIDE_CLEAR_MIN, max(SIDE_SLOW_MIN, slow(nearest_ahead(close)))))
 
 
 def stop_distances(sensors, cfg):
@@ -1483,7 +1500,7 @@ class Navigator:
         self.stuck_counted = False
         self.sudden_until, self.sudden_skip = -math.inf, False
         slow = lambda dist: max(0.0, min(1.0, (dist - R) / cfg["slow_from"]))   # noqa: E731
-        d.v = vmax * min(slow(clear), max(SIDE_SLOW_MIN, slow(nearest_ahead(pts)))) * max(0.0, math.cos(heading))
+        d.v = vmax * min(slow(clear), side_slow(pts, heading, cfg)) * max(0.0, math.cos(heading))
         d.w = max(-wm, min(wm, 1.0 * heading))
         d.heading = heading
         d.state = "forward"
@@ -1695,7 +1712,7 @@ class Navigator:
         w = max(-wm, min(wm, 1.0 * heading))
         # slower the closer things are: fully for what is in the way, partly for what is beside it
         slow = lambda dist: max(0.0, min(1.0, (dist - R) / cfg["slow_from"]))   # noqa: E731
-        v = vmax * min(slow(clear), max(SIDE_SLOW_MIN, slow(nearest_ahead(pts)))) * max(0.0, math.cos(heading))
+        v = vmax * min(slow(clear), side_slow(pts, heading, cfg)) * max(0.0, math.cos(heading))
         state = "avoiding" if abs(wrap(heading - want)) > math.radians(12) else "going"
         why = ("steering round an obstacle" if state == "avoiding" else "heading for the goal") + f", {pd:.2f} m to go"
         intruder = in_the_way(pts, cfg, brake)
