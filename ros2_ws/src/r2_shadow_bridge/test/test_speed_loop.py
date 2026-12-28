@@ -225,3 +225,128 @@ def test_turn_ask_rolling_correction_is_not_an_in_place_turn():
     assert turn_ask(0.075, 0.2, 0.12, 0.5, 0.1) == 0.2       # rolling: as asked
     assert turn_ask(0.05, 0.03, 0.12, 0.5, 0.1) == 0.5       # standing (below v_min/2): the least that turns
     assert turn_ask(0.0, -0.1, 0.12, 0.5, 0.1) == -0.5
+
+
+# 2026-12-28 on the droid: the lidar saw something in the circle for one scan, again and again (38 stops in
+# 69 s). Each stop took the power back to 0 and it needed 1-2 s to break away again: "va a golpes".
+FLOOR_28 = dict(breakaway=14, per_unit=0.03, tau=0.8)
+
+
+def blinks(every_s=3.0, stop_s=0.1, v=0.16):
+    return lambda t: 0.0 if t >= every_s and t % every_s < stop_s else v
+
+
+def still_share(out, after=3.0):
+    vs = [v for (t, _, v) in out if t >= after]
+    return sum(v < 0.03 for v in vs) / len(vs)
+
+
+def test_after_a_short_stop_it_starts_near_the_power_that_moved_it():
+    before = run_profile(SpeedLoop(), Droid(**FLOOR_28), blinks(), 30.0)
+    after = run_profile(SpeedLoop(restart=0.7), Droid(**FLOOR_28), blinks(), 30.0)
+    assert still_share(after) < 0.7 * still_share(before)
+    assert max(v for (_, _, v) in after) <= max(v for (_, _, v) in before) + 0.02     # and it lunges no more
+
+
+def broke_away(loop, t, at_units, sign=1):
+    """Drive loop until it reaches at_units standing, then moving; returns the time after."""
+    while abs(loop.step(t, 0.16 * sign, 0.0)) < at_units:
+        t += DT
+    loop.step(t + DT, 0.16 * sign, 0.08 * sign)
+    return t + 2 * DT
+
+
+def test_the_stop_itself_is_still_at_once_and_stays():
+    loop = SpeedLoop(restart=0.7)
+    t = broke_away(loop, 0.0, 16)
+    for _ in range(20):
+        assert loop.step(t, 0.0, 0.0) == 0
+        t += DT
+
+
+def test_a_restart_never_starts_at_the_power_that_breaks_away():
+    loop = SpeedLoop(restart=0.7)
+    t = broke_away(loop, 0.0, 16)
+    loop.step(t, 0.0, 0.0)
+    first = loop.step(t + DT, 0.16, 0.0)
+    assert 10 <= first <= 13
+
+
+def test_one_hard_start_does_not_raise_the_next_ones():
+    loop = SpeedLoop(restart=0.7)                 # 28 units once (a bump), 15 the other times
+    t = 0.0
+    for units in (15, 28):
+        t = broke_away(loop, t, units)
+        loop.step(t, 0.0, 0.0)
+        t += DT
+    assert loop.step(t, 0.16, 0.0) <= 12
+
+
+def test_a_long_stop_or_the_other_way_starts_from_zero():
+    loop = SpeedLoop(restart=0.7, restart_s=3.0)
+    t = broke_away(loop, 0.0, 16)
+    loop.step(t, 0.0, 0.0)
+    assert loop.step(t + 4.0, 0.16, 0.0) <= 8     # one step's ramp (dt is capped), not the remembered power
+    loop = SpeedLoop(restart=0.7)
+    t = broke_away(loop, 0.0, 16)
+    loop.step(t, 0.0, 0.0)
+    assert abs(loop.step(t + DT, -0.16, 0.0)) <= 1
+
+
+def test_still_rolling_when_it_is_asked_again_it_does_not_push():
+    loop = SpeedLoop(restart=0.7)
+    t = broke_away(loop, 0.0, 16)
+    loop.step(t, 0.0, 0.12)
+    assert loop.step(t + DT, 0.16, 0.12) <= 8     # rolling needs far less than starting
+
+
+def test_reset_from_outside_forgets_it():
+    loop = SpeedLoop(restart=0.7)                 # the bridge resets it when a loop gives up
+    t = broke_away(loop, 0.0, 16)
+    loop.reset()
+    assert loop.step(t, 0.16, 0.0) <= 1
+
+
+def test_going_on_while_still_rolling_is_not_taken_for_a_break_away():
+    loop = SpeedLoop(restart=0.7)
+    t = broke_away(loop, 0.0, 16)
+    for _ in range(4):                            # stops of one scan, R2 rolling all the time
+        loop.step(t, 0.0, 0.12)
+        loop.step(t + DT, 0.16, 0.12)
+        t += 2 * DT
+    loop.step(t, 0.0, 0.0)
+    assert 10 <= loop.step(t + DT, 0.16, 0.0) <= 13
+
+
+def one_scan_stops(t):
+    """As the droid's navigation did: a stop of one scan every 2 s, then 0.025, 0.05, 0.075 m/s."""
+    p = t % 2.0
+    return 0.0 if p < 0.1 else 0.025 if p < 0.2 else 0.05 if p < 0.3 else 0.075
+
+
+def test_a_floor_that_needs_more_power_is_learned_across_the_stops():
+    before = run_profile(SpeedLoop(), Droid(**REAL_DROID), one_scan_stops, 40.0)
+    assert still_share(before) == 1.0             # 2 s are not enough to get to 26 units: it never moved
+    after = run_profile(SpeedLoop(restart=0.7), Droid(**REAL_DROID), one_scan_stops, 40.0)
+    assert still_share(after, after=10.0) < 0.6
+    assert max(v for (_, _, v) in after) < 0.27   # 0.12 (the least it goes) + the runaway margin
+
+
+def test_what_it_pushed_without_moving_is_forgotten_after_a_long_stop():
+    loop, t = SpeedLoop(restart=0.7), 0.0
+    while loop.step(t, 0.16, 0.0) < 20:
+        t += DT
+    loop.step(t, 0.0, 0.0)
+    assert 14 <= loop.step(t + DT, 0.16, 0.0) <= 18
+    loop.step(t + 2 * DT, 0.0, 0.0)
+    assert loop.step(t + 6.0, 0.16, 0.0) <= 8
+
+
+def test_two_stops_in_a_row_do_not_forget_what_it_pushed():
+    loop, t = SpeedLoop(restart=0.7), 0.0
+    while loop.step(t, 0.16, 0.0) < 20:
+        t += DT
+    for asked in (0.0, 0.16, 0.16, 0.0):          # hardly started again, and another one-scan stop
+        t += DT
+        loop.step(t, asked, 0.0)
+    assert loop.step(t + DT, 0.16, 0.0) >= 14

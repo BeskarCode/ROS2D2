@@ -96,12 +96,18 @@ class SpeedLoop:
     otherwise (2026-12-19). It steers by where the speed is going (lead_s ahead at the speed-up it sees): the droid
     kept speeding up at 23 units to 0.46 while the lidar, late, still said too slow. Never above max_units; at max_units
     and still not moving for stuck_s: stuck, 0 until the navigation asks a stop. 0 asked = 0 at once.
+    After a short stop (under restart_s) the same way it starts at restart of the least power that broke it
+    away the last times, or near what it already pushed without moving, not at 0: the floor's resistance is
+    learned across the stops (2026-12-28: one-scan stops cost 1-2 s standing each). restart 0 = off.
     asked and measured in m/s along R2's front (negative = backwards); returns the drive units."""
 
     MOVING = 0.03                  # m/s: below this R2 is standing (rf2o drifts ~0.01 still)
+    TRIED = 0.8                    # of the power that did not move it: where it goes on after a short stop
+    STOOD_S = 0.3                  # s standing while pushed before moving counts as a break-away (not still rolling)
 
     def __init__(self, max_units=35, up_per_s=12.0, gain_up=40.0, gain_down=200.0, ease=0.85, stuck_s=3.0,
-                 min_speed=0.12, moving=0.03, wrong_s=0.5, lead_s=0.5, hold=0.4, down_per_s=20.0):
+                 min_speed=0.12, moving=0.03, wrong_s=0.5, lead_s=0.5, hold=0.4, down_per_s=20.0,
+                 restart=0.0, restart_s=3.0):
         self.max_units, self.up_per_s, self.ease, self.min_speed = max_units, up_per_s, ease, min_speed
         self.MOVING, self.wrong_s = moving, wrong_s
         self.wrong_at, self.wrong_way = None, False
@@ -110,8 +116,16 @@ class SpeedLoop:
         self.stuck = self.moving = False
         self.lead_s, self.prev, self.accel = lead_s, None, 0.0
         self.hold_f, self.down_per_s, self.hold = hold, down_per_s, 0.0
+        self.restart, self.restart_s = restart, restart_s
+        self.breaks, self.break_sign, self.tried, self.drove_at = [], 0, 0.0, None
 
     def reset(self):
+        """Stopped, and nothing remembered: the next start is from 0."""
+        self._stop()
+        self.breaks, self.break_sign, self.tried, self.drove_at = [], 0, 0.0, None
+
+    def _stop(self):
+        self.stood_at = None
         self.u, self.sign, self.at_max, self.stuck, self.moving = 0.0, 0, None, False, False
         self.prev, self.accel, self.hold = None, 0.0, 0.0
         self.wrong_at, self.wrong_way = None, False
@@ -126,12 +140,16 @@ class SpeedLoop:
                                                            # navigation waited forever thinking it crept on)
         sign = (asked > 0) - (asked < 0)
         if sign == 0 or sign != self.sign:
-            self.reset()
+            if self.sign and self._stood(self.drove_at):     # how hard it pushed without moving R2 (a floor that
+                self.tried = self.sign * self.u              # needs more): it goes on from near there
+            self._stop()
             self.sign = sign
             if sign == 0:
                 return 0
+            self.u = self._restart_units(t, sign, measured * sign)
         if self.stuck or self.wrong_way:
             return 0
+        self.drove_at = t
         want, v = abs(asked), measured * sign          # both along the way it is asked to go
         self.prev = (self.prev or []) + [(t, v)]           # how fast it is speeding up, over ~0.4 s (rf2o jitters)
         while len(self.prev) > 2 and self.prev[1][0] <= t - 0.4:
@@ -147,9 +165,15 @@ class SpeedLoop:
         else:
             self.wrong_at = None
         if v >= self.MOVING and not self.moving:
+            if self._stood(t):
+                if sign != self.break_sign:
+                    self.breaks, self.break_sign = [], sign
+                self.breaks = (self.breaks + [self.u])[-3:]
             self.hold = self.u * self.hold_f                   # moving, it never needs less than this
+            self.stood_at, self.tried = None, 0.0
             self.moving, self.u = True, self.u * self.ease     # it broke away: ease off, as a thumb does
         elif v < self.MOVING:
+            self.stood_at = t if self.stood_at is None else self.stood_at
             self.moving, self.hold = False, 0.0                # standing again: the next break-away eases too
         if v < self.MOVING:
             du = self.up_per_s * dt                    # standing: push a little more, like a thumb
@@ -169,6 +193,21 @@ class SpeedLoop:
         else:
             self.at_max = None
         return int(round(sign * self.u))
+
+    def _stood(self, t):
+        return self.stood_at is not None and t is not None and t - self.stood_at >= self.STOOD_S - 1e-9
+
+    def _restart_units(self, t, sign, v):
+        """The power to start again with after a stop: 0 unless it drove less than restart_s ago.
+        From the least of the last break-aways this way: one hard start (28 units over a bump, 15 the others)
+        must not make the next one a lunge; or near what it already pushed without moving, if that is more.
+        Still rolling, only what keeps it going (hold)."""
+        if not self.restart or self.drove_at is None or t - self.drove_at > self.restart_s:
+            return 0.0
+        broke = min(self.breaks) if self.breaks and sign == self.break_sign else 0.0
+        if v >= self.MOVING:
+            return broke * self.hold_f
+        return max(broke * self.restart, self.tried * sign * self.TRIED)
 
 
 def turn_ask(v, w, v_min, w_min, w_min_driving):
