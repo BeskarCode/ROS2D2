@@ -422,3 +422,27 @@ def test_with_push_the_other_way_learns_afresh():
         for _ in range(60):
             t += DT
             assert loop.step(t, 0.2 * sign, 0.0 if loop.u < 15 else 0.1 * sign) * sign >= 0
+
+
+def test_asked_to_slow_down_it_slows_down():
+    # 2026-12-28 13:49: asked 0.08 (0.12 is the least it goes) it rolled on at 0.17-0.26 towards a wall
+    for f in FLOORS:
+        r2 = Heavy(**f)
+        loop, dt, v, x, u, meas, pos, sent = feet_loop(), 0.02, 0.0, 0.0, 0, 0.0, [0.0] * 60, [0] * 10
+        import math
+        out = []
+        for i in range(int(14 / dt)):
+            t = i * dt
+            if i % 5 == 0:
+                k = int(r2.late / dt)
+                meas = (pos[-1 - k] - pos[-16 - k]) / 0.3
+            if i % 3 == 0:
+                u = loop.step(t, 0.3 if t < 10 else 0.12, meas)
+            sent.append(u)
+            if v > 0 or sent[-5] >= r2.start:
+                fr = r2.roll + (r2.start - r2.roll) * 0.6 * math.exp(-v / 0.03)
+                v = max(0.0, max(v, 1e-3) + dt * (r2.a * (sent[-5] - fr) - r2.b * v))
+            x += v * dt
+            pos.append(x)
+            out.append(v)
+        assert max(out[int(11.2 / dt):]) < 0.17, (f, max(out[int(11.2 / dt):]))      # 1.2 s later

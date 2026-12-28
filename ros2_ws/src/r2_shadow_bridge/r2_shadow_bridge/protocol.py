@@ -107,6 +107,8 @@ class SpeedLoop:
 
     ROLL = 0.6                     # of the break-away: what keeps it rolling, until it learns it
     GENTLE_FROM, GENTLE = 9.0, 0.6  # units; of up_per_s: what is added before the lidar sees it roll is a lunge
+    BRAKE, BRAKE_FROM = 4.0, 0.06  # times push, for what is over this many m/s too fast: asked 0.08 it rolled
+                                   # on at 0.17-0.26 (2026-12-28); nearer, gently, or it stalls
     ROLL_LEARN = 12.0              # units/s per m/s of error: how fast roll is corrected
     MOVING = 0.03                  # m/s: below this R2 is standing (rf2o drifts ~0.01 still)
     TRIED = 0.8                    # of the power that did not move it: where it goes on after a short stop
@@ -197,7 +199,9 @@ class SpeedLoop:
             du = up * dt
         elif self.push:
             self.roll = min(max(0.0, self.roll + self.ROLL_LEARN * (want - v) * dt), float(self.max_units))
-            du = min(self.roll + self.push * (want - ahead) - self.u, 2 * self.up_per_s * dt)
+            err = want - ahead
+            err += (self.BRAKE - 1) * min(0.0, err + self.BRAKE_FROM)
+            du = min(self.roll + self.push * err - self.u, 2 * self.up_per_s * dt)
         elif ahead < want:
             du = min(self.up_per_s * dt, self.gain_up * (want - ahead) * dt)
         else:

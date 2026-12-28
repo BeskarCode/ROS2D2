@@ -86,7 +86,7 @@ def test_in_the_doorway_it_goes_on_and_does_not_turn_on_the_spot():
     nav.start_forward(0.0)
     d = nav.step(0.0, (0.0, 0.0, 0.0), door(1.0, x=0.0), clear(), True)
     assert d.state == "forward" and d.v > 0, (d.state, d.why)
-    assert nav.room is False                                         # the jambs are inside the room to turn
+    assert max(nav.turn_free) < math.radians(80)                     # the jambs are where its front would sweep
 
 
 @pytest.mark.parametrize("side", [1, -1])
@@ -146,10 +146,10 @@ def _pass_by(cfg, wait=0.0):
 
 def test_with_the_body_it_remembers_what_the_lidar_saw_beside_it():
     nav, _ = _pass_by(shape_cfg())
-    assert nav.room is False                                         # no turning on the spot: the post is still there
+    assert nav.turn_free[0] < math.pi                                # turning left its front would reach the post
     assert np.hypot(nav.pts[:, 0], nav.pts[:, 1] - 0.55).min() < 0.1
     nav, _ = _pass_by(shape_cfg(), wait=35.0)
-    assert nav.room is True                                          # not for ever: whoever it was has gone
+    assert nav.turn_free == (math.pi, math.pi)                       # not for ever: whoever it was has gone
     c = parse_nav("")
     assert _pass_by(c)[0].lidar_memory.any is False                  # without the body block, as before
 
@@ -184,6 +184,112 @@ def test_what_it_passes_well_clear_of_hardly_slows_it():
     beside = [(0.45, 0.78), (0.45, -0.78)]
     assert side_slow(beside, 0.0, c) == pytest.approx(0.8)
     assert side_slow(beside, 0.0, dict(c, body=None)) < 0.65             # without the shape: as before
-    assert side_slow([(0.5, 0.50)], 0.0, c) == pytest.approx(0.3)        # 6 cm from its side: slowly
+    assert side_slow([(0.5, 0.41)], 0.0, c) == pytest.approx(0.3)        # 5 cm from its side: slowly
     assert side_slow([(0.5, 0.78)], math.radians(50), c) < 0.8           # it turns towards it
     assert side_slow([(1.5, 0.0)], 0.0, c) == 1.0
+
+
+def test_the_gap_it_leaves_beside_sets_the_speed():
+    from r2_nav.nav_core import side_slow
+    c = shape_cfg()
+    f = [side_slow([(0.5, c["half_width"] + g)], 0.0, c) for g in (0.04, 0.10, 0.14, 0.20, 0.30)]
+    assert f == sorted(f) and f[0] == pytest.approx(0.3) and f[-1] == pytest.approx(0.8)
+    assert 0.5 < f[2] < 0.7                                # 14 cm: the usual at home (it crept at 0.3)
+
+
+LIDAR_ONLY = {"lidar": dict(type="rplidar_c1", x=0.47, y=0.0, z=0.3, yaw_deg=0.0, pitch_deg=0.0, fov_deg=200.0, stop_distance=0.0)}
+
+
+def forward_step(points, **over):
+    c = shape_cfg(**over)
+    nav = Navigator(c, LIDAR_ONLY)
+    nav.start_forward(0.0)
+    return nav, nav.step(0.0, (0.0, 0.0, 0.0), np.array(points, dtype=float), {}, True, speed=0.2)
+
+
+def wall_ahead(x, half=1.0):
+    return [(x, y) for y in np.arange(-half, half, 0.02)]
+
+
+def test_it_turns_on_the_spot_while_there_is_still_room():
+    # 2026-12-28 13:46: straight at what it had seen from 8 m; it stopped 10 cm from it and could not turn
+    nav, d = forward_step(wall_ahead(1.1))
+    assert d.state == "searching" and d.v == 0 and abs(d.w) > 0 and nav.room
+    assert forward_step(wall_ahead(2.2))[1].state == "forward"            # far: it goes on, steering
+    assert forward_step(wall_ahead(1.1), body=None)[1].state != "searching"
+
+
+def test_it_does_not_turn_for_a_way_that_is_no_better():
+    ring = [(1.12 * math.cos(a), 1.12 * math.sin(a)) for a in np.arange(-math.pi, math.pi, 0.02)]
+    assert forward_step(ring)[1].state != "searching"
+
+
+def test_the_turn_ends_facing_the_free_way():
+    nav, _ = forward_step(wall_ahead(1.1))
+    th, t, wall = 0.0, 0.0, np.array(wall_ahead(1.1))
+    for _ in range(400):
+        t += 0.1
+        c, s = math.cos(-th), math.sin(-th)
+        d = nav.step(t, (0.0, 0.0, th), np.c_[c * wall[:, 0] - s * wall[:, 1], s * wall[:, 0] + c * wall[:, 1]], {}, True, speed=d_v if t > 0.1 else 0.0)
+        d_v = d.v
+        th += d.w * 0.1
+        if d.state == "forward":
+            break
+    assert d.state == "forward" and math.radians(30) < abs(th) < math.radians(120)
+
+
+# ---------- turning on the spot with its real shape (2026-12-28: a chair leg beside it, and it stayed "boxed in") ----------
+
+def test_what_is_beside_it_does_not_keep_it_from_turning_away():
+    from r2_nav.nav_core import turn_free
+    c = shape_cfg()
+    left, right = turn_free([(0.10, 0.56)], c)                           # 18 cm from its left foot
+    assert left < math.radians(80) and right > math.radians(90)
+    assert turn_free([(0.10, -0.56)], c) == (right, left)
+    assert turn_free([(2.0, 0.0)], c) == turn_free([], c) == (math.pi, math.pi)
+
+
+def test_the_turn_never_brings_its_shape_nearer_than_the_margin():
+    from r2_nav.nav_core import TURN_KEEP, body_distance, turn_free
+    c = shape_cfg()
+    for deg in range(0, 360, 15):
+        for r in (0.45, 0.50, 0.55, 0.60, 0.66):
+            x, y = r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg))
+            start = float(body_distance(np.array([x]), np.array([y]), c)[0])
+            if start <= 0:
+                continue
+            for side, free in zip((1, -1), turn_free([(x, y)], c)):
+                for a in np.arange(0, free + 1e-6, math.radians(1)):
+                    px, py = x * math.cos(a) + side * y * math.sin(a), -side * x * math.sin(a) + y * math.cos(a)
+                    d = float(body_distance(np.array([px]), np.array([py]), c)[0])
+                    assert d > min(TURN_KEEP, start) - 0.03, (deg, r, side, math.degrees(a), d)
+
+
+def test_boxed_in_it_turns_the_way_its_shape_fits():
+    leg = [(0.05, 0.52 + 0.01 * i) for i in range(4)]                    # beside its left foot
+    nav, d = forward_step(wall_ahead(0.95, 0.6) + leg)
+    t = 0.0
+    while d.state == "waiting" and t < 5:                                # it waits a moment first
+        t += 0.1
+        d = nav.step(t, (0.0, 0.0, 0.0), np.array(wall_ahead(0.95, 0.6) + leg), {}, True)
+    assert d.state == "searching" and d.w < 0
+
+
+def test_with_things_all_round_it_stays_still():
+    ring = [(0.60 * math.cos(a), 0.60 * math.sin(a)) for a in np.arange(-math.pi, math.pi, 0.05)]
+    nav = Navigator(shape_cfg(), LIDAR_ONLY)
+    nav.start_forward(0.0)
+    for i in range(80):
+        d = nav.step(i * 0.1, (0.0, 0.0, 0.0), np.array(ring), {}, True)
+        assert d.v == 0 and d.w == 0
+    assert d.state == "stuck"
+
+
+def test_a_turn_on_the_spot_is_cut_when_something_comes_where_it_would_sweep():
+    c = shape_cfg()
+    nav = Navigator(c, LIDAR_ONLY)
+    post = [(0.55, 0.25)]                                            # just left of its front
+    for w, cut in ((0.5, True), (-0.5, False)):
+        nav._step = lambda *a: (nav._sense(0.0, np.array(post), {}, {}, _decision(0, 0)), _decision(0.0, w))[-1]
+        d = nav.step(0.0, (0.0, 0.0, 0.0), np.array(post), {}, True)
+        assert (d.w == 0) is cut and d.no_turn

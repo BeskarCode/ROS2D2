@@ -61,3 +61,43 @@ def test_the_thing_across_the_ends_of_the_scan_is_measured_whole():
     m.ranges[4:7] = m.ranges[N - 7:N - 4] = 0.41
     m.intensities[4:7] = m.intensities[N - 7:N - 4] = 3
     assert not ghost_rays(m.ranges, m.intensities, INC).any()
+
+
+def looks(scans, pose=(0.0, 0.0, 0.0)):
+    """The nearest thing seen after each scan (one every 0.1 s)."""
+    s, out = SensorInputs(), []
+    for i, m in enumerate(scans):
+        s.on_scan_msg(i * 0.1, m, pose)
+        p = s.snapshot(i * 0.1).scan_xy
+        out.append(float(np.hypot(p[:, 0], p[:, 1]).min()))
+    return out
+
+
+RAYS_4CM = int(0.04 / 0.44 / INC) + 1
+
+
+def test_reflections_side_by_side_that_flicker_are_no_obstacle():
+    # 2026-12-28 13:49: 7-14 weak rays, 3-7.5 cm, one scan yes and the next ones no: it stopped every second
+    ghost, clear = scan([(400, RAYS_4CM, 0.44, 4)]), scan([])
+    assert min(looks([clear, clear, ghost, clear, ghost, ghost, clear, clear, ghost])) > 2.9
+
+
+def test_a_thin_dark_thing_that_stays_counts_after_two_tenths_of_a_second():
+    clear = scan([])
+    d = looks([clear, clear, clear] + [scan([(400 + i, RAYS_4CM, 0.44 - 0.02 * i, 3)]) for i in range(5)])
+    assert min(d[:5]) > 2.9 and max(d[5:]) < 0.45         # it comes nearer as R2 drives: still the same thing
+
+
+def test_a_dark_leg_counts_at_once():
+    clear, rays = scan([]), int(0.09 / 0.44 / INC) + 1
+    assert looks([clear, clear, clear, scan([(400, rays, 0.44, 2)])])[-1] < 0.45
+
+
+def test_with_nothing_to_compare_with_a_doubtful_thing_counts():
+    m = scan([(400, RAYS_4CM, 0.44, 3)])
+    assert looks([m])[0] < 0.45
+    s = SensorInputs()
+    for t in (0.0, 0.1, 0.2, 1.5):                        # the lidar went silent for a while
+        s.on_scan_msg(t, scan([]) if t < 1 else m, (0.0, 0.0, 0.0))
+        p = s.snapshot(t).scan_xy
+    assert np.hypot(p[:, 0], p[:, 1]).min() < 0.45

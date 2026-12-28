@@ -126,8 +126,13 @@ NAV2_MODES = ("goto", "patrol")   # the modes Nav2 may drive in (through the nav
 REPEAT_ARRIVAL_S = 0.5   # s after reaching a map goal: a plan goal on the same spot is the old one, in flight
 # the Mega bridge's units (m/s and rad/s to foot units): bridge_units.BridgeUnits, kept calibrated by the nodes
 SIDE_SLOW_MIN = 0.3        # things beside the path slow R2 down to this fraction at most
-SIDE_CLEAR = 0.20          # m: with the body block, what passes at least this far from it slows R2 less...
+SIDE_CLEAR = 0.12          # m: with the body block, what passes at least this far from it slows R2 less...
 SIDE_CLEAR_MIN = 0.8       # ...down to this fraction (2026-12-28: at 0.35 m from its side it crept at 0.075 m/s)
+SIDE_TIGHT = 0.05          # m: passing this near its side it goes at SIDE_SLOW_MIN; in between, in proportion
+PIVOT_AHEAD = 0.5          # m beyond the circle: the way it would take closes there, it turns on the spot in time
+PIVOT_SEE = 0.9            # m beyond the circle: the same when the way it wants is PIVOT_TURN or more to a side
+PIVOT_TURN = math.radians(35)
+PIVOT_GAIN = 0.5           # m more than now the way out must have: else it goes on as it was
 WANDER_DETOUR_S = 5.0    # s Patrol / Free roam keep the way out of a search before the head's course counts again
 REAR_ROOM = 0.15         # m behind the body that must be free (and seen) to back up
 NO_VIEW_AHEAD = "no sensor looks ahead (lidar or front sensor reporting): not moving where it cannot see"
@@ -540,17 +545,20 @@ def nearest_ahead(points):
 
 def side_slow(points, heading, cfg):
     """The fraction of the speed that what lies beside the way leaves (SIDE_SLOW_MIN..1): the nearer, the
-    slower. With the body block, what passes SIDE_CLEAR or more from R2's side, straight on and along the
-    heading it turns to, slows it to SIDE_CLEAR_MIN at most. What is in the way is not slowed for here:
-    clearance() and in_the_way() do that."""
+    slower. With the body block, by the gap it leaves at R2's side as it passes, straight on or along the
+    heading it turns to: SIDE_TIGHT or less SIDE_SLOW_MIN, SIDE_CLEAR beyond its way SIDE_CLEAR_MIN. What is
+    in the way is not slowed for here: clearance() and in_the_way() do that."""
     slow = lambda d: max(0.0, min(1.0, (d - cfg["safety_radius"]) / cfg["slow_from"]))   # noqa: E731
     p = as_points(points)
     least = max(SIDE_SLOW_MIN, slow(nearest_ahead(p)))
     if not cfg.get("body") or not len(p):
         return least
     off = np.minimum(np.abs(p[:, 1]), np.abs(p[:, 1] * math.cos(heading) - p[:, 0] * math.sin(heading)))
-    close = p[off < way_half(cfg) + SIDE_CLEAR]
-    return max(least, min(SIDE_CLEAR_MIN, max(SIDE_SLOW_MIN, slow(nearest_ahead(close)))))
+    ahead = p[:, 0] > 0
+    gap = (off[ahead] - cfg["half_width"] - SIDE_TIGHT) / (way_half(cfg) - cfg["half_width"] + SIDE_CLEAR - SIDE_TIGHT)
+    near = np.clip((np.hypot(p[ahead, 0], p[ahead, 1]) - cfg["safety_radius"]) / cfg["slow_from"], 0.0, 1.0)
+    k = np.maximum(near, SIDE_SLOW_MIN + (SIDE_CLEAR_MIN - SIDE_SLOW_MIN) * np.clip(gap, 0.0, 1.0))
+    return max(least, float(k.min())) if len(k) else 1.0
 
 
 def stop_distances(sensors, cfg):
@@ -865,6 +873,31 @@ def swing_free(points, v, w, cfg):
     return None
 
 
+TURN_KEEP = 0.05           # m: turning on the spot R2's shape comes no nearer than this to anything
+TURN_LEAST = 0.25          # rad: with less than this free to a side it does not turn that way (R2 swings on a little)
+TURN_STEP = math.radians(5)
+TURN_RAMP = 0.65           # rad: with less than this free the turn is cut without a ramp (from 30 deg/s it is 22 deg)
+
+
+def turn_free(points, cfg):
+    """(left, right): how far R2 can turn on the spot each way (rad, pi at most) with its real shape before
+    it comes nearer than TURN_KEEP to something. What is already nearer only counts if it gets nearer.
+    2026-12-28: with turn_room's circle a chair leg 20 cm from its side kept it from turning away from it."""
+    p = as_points(points)
+    p = p[np.hypot(p[:, 0], p[:, 1]) < body_sweep(cfg) + TURN_KEEP] if len(p) else p
+    if not len(p):
+        return math.pi, math.pi
+    a = np.arange(1, int(round(math.pi / TURN_STEP)) + 1) * TURN_STEP
+    c, s = np.cos(a)[:, None], np.sin(a)[:, None]
+    start = body_distance(p[:, 0], p[:, 1], cfg)
+    out = []
+    for side in (1, -1):
+        now = body_distance(c * p[:, 0] + side * s * p[:, 1], -side * s * p[:, 0] + c * p[:, 1], cfg)
+        bad = ((now < TURN_KEEP) & (now < start - 1e-3)).any(axis=1)
+        out.append(float(np.argmax(bad)) * TURN_STEP if bad.any() else math.pi)
+    return out[0], out[1]
+
+
 def stop_cause(sensors, ranges, stops, scan_xy, pts, cfg, brake, floor_seen):
     """Which sensor stops R2 now and why (Decision.stopped_by), or None. When several do: a floor
     sensor first, then the front sensor deepest under its stop distance, then what is inside the
@@ -997,7 +1030,9 @@ class Navigator:
         self.lidar_memory = LidarMemory(hw["memory_size_m"], hw["memory_cell_m"])   # used with the body block
         self.units = BridgeUnits()
         self.pts = np.empty((0, 2))    # everything around (this step's _sense: sensors and memories)
-        self.room = True               # nothing inside turn_room (this step's _sense)
+        self.search_back = False       # this search already turned back once
+        self.room = True               # it can turn on the spot, one way at least (this step's _sense)
+        self.turn_free = (math.pi, math.pi)   # rad free to the left and to the right, on the spot
         self.goal = None
         self.goal_source = "odom"      # "odom" (set_goal), "map" (set_path_goal, light tier) or "nav2"
         self.remaining = math.inf      # map goal: m of planned path still to go (the progress watchdog's distance)
@@ -1325,7 +1360,12 @@ class Navigator:
             if len(beside):
                 pts = np.vstack((pts, beside))
         self.pts = pts
-        self.room = turn_room(pts, self.cfg["turn_room"])
+        if self.cfg.get("body"):
+            self.turn_free = turn_free(pts, self.cfg)
+            self.room = max(self.turn_free) >= TURN_LEAST
+        else:
+            self.room = turn_room(pts, self.cfg["turn_room"])
+            self.turn_free = (math.pi, math.pi) if self.room else (0.0, 0.0)
         self.cause = stop_cause(self.sensors, ranges, stops, scan_xy, pts, self.cfg, self.brake, self.floor_seen)
         too_close = next((n for n in front if ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n]), None)
         floor_why = None
@@ -1348,6 +1388,33 @@ class Navigator:
         if self.wandering:
             vmax = min(vmax, cfg["wander"]["max_speed"])
         return wm, vmax
+
+    def _can_turn(self, side):
+        """Room to turn on the spot to that side (+ left, - right)?"""
+        return self.turn_free[0 if side > 0 else 1] >= TURN_LEAST
+
+    def _within_turn(self, b):
+        """Can it turn on the spot as far as this bearing (the short way)?"""
+        return abs(b) <= self.turn_free[0 if b >= 0 else 1]
+
+    def _pivot(self, pts, th, heading, clear):
+        """With the body block: the way it would take closes soon and another one is freer: True, and the
+        search for a way out starts now, while there is still room to turn (2026-12-28: it drove straight at
+        what it had seen from 8 m, stopped 10 cm from it and could not turn any more)."""
+        cfg, half = self.cfg, corridor(self.cfg)
+        if not cfg.get("body") or not self.room:
+            return False
+        R, ahead = cfg["safety_radius"], clearance(pts, 0.0, half)
+        if not (clear < R + PIVOT_AHEAD or (abs(heading) > PIVOT_TURN and ahead < R + PIVOT_SEE)):
+            return False
+        best, best_clear = best_way_out(pts, half, lambda b: self._sees(b) and self._within_turn(b))
+        if best is None or best_clear < min(clear, ahead) + PIVOT_GAIN or abs(best) < math.radians(15):
+            return False
+        self.moved_at = self.prev_heading_odom = None
+        self.searching, self.search_back, self.turned, self.last_th = True, False, 0.0, th
+        self.search_dir = 1 if best >= 0 else -1
+        self.search_need, self.search_min = min(best_clear, SEARCH_WANT_M), 0.0
+        return True
 
     def _step_forward(self, now, pose, scan_xy, ranges, stops, d):
         """Go forward: one decision (see start_forward)."""
@@ -1373,7 +1440,7 @@ class Navigator:
             need = self.search_need if self.turned < SEARCH_RELAX else R + cfg["search_free"]
             if (self.turned >= self.search_min and too_close is None
                     and in_the_way(pts, cfg, self.brake) is None
-                    and clearance(pts, 0.0, cfg["half_width"]) >= max(need, R + cfg["search_free"])):
+                    and clearance(pts, 0.0, corridor(cfg) if cfg.get("body") else cfg["half_width"]) >= max(need, R + cfg["search_free"])):
                 # a way out straight ahead: carry on along it (wandering: for a while, whatever the head says)
                 self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
                 self.forward_th = th
@@ -1387,7 +1454,13 @@ class Navigator:
                 d.state, d.why = "gave up", self.gave_up
                 d.events.append("give_up")
                 return d
-            elif not self.room:
+            elif not self._can_turn(self.search_dir) and self._can_turn(-self.search_dir) and not self.search_back:
+                # something is in the way of the turn: the other way round, once
+                self.search_dir, self.search_back = -self.search_dir, True
+                d.w = cfg["search_turn"] * wm * self.search_dir
+                d.state, d.heading, d.why = "searching", 0.0, "no more room to turn that way: turning the other way"
+                return d
+            elif not self._can_turn(self.search_dir):
                 # something came inside the room to turn: no more turning. Below: wait, back up if it can,
                 # and search again once there is room
                 self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
@@ -1433,6 +1506,11 @@ class Navigator:
             self.moved_at = None
             d.hard_stop, d.state, d.why = True, "waiting", "something appeared ahead: waiting"
             return d
+        if too_close is None and intruder is None and not stuck and not self.ladder.active and self._pivot(pts, th, heading, clear):
+            d.hard_stop = True
+            d.w = cfg["search_turn"] * wm * self.search_dir
+            d.state, d.heading, d.why = "searching", 0.0, "the way ahead closes: turning on the spot to a free way"
+            return d
         if (too_close is not None or clear < R + cfg["search_near"] or abs(heading) > math.radians(cfg["search_wide_deg"]) or stuck
                 or intruder is not None):
             d.hard_stop = True
@@ -1469,7 +1547,7 @@ class Navigator:
                 return d
             self.moved_at = None
             self.prev_heading_odom = None          # after the search it picks its way afresh
-            self.searching, self.turned, self.last_th = True, 0.0, th
+            self.searching, self.search_back, self.turned, self.last_th = True, False, 0.0, th
             self.search_need = 0.0                 # set below when it saw a better way
             # pushing something the sensors do not see: straight ahead looks free, so it must turn away first
             self.search_min = SEARCH_MIN_AFTER_PUSH if pushing else 0.0
@@ -1481,12 +1559,14 @@ class Navigator:
             else:
                 # the most open way it sees all round, not only +-60 deg (2026-12-19: it turned into
                 # the harder way); it then wants that much room ahead before it leaves
-                best, best_clear = best_way_out(pts, corridor(cfg), self._sees)
+                best, best_clear = best_way_out(pts, corridor(cfg), lambda b: self._sees(b) and self._within_turn(b))
                 if best is None:
                     self.search_dir = 1 if clearance(pts, math.radians(60), cfg["half_width"]) >= clearance(pts, math.radians(-60), cfg["half_width"]) else -1
                 else:
                     self.search_dir = 1 if best >= 0 else -1
                     self.search_need = min(best_clear, SEARCH_WANT_M)
+            if not self._can_turn(self.search_dir):
+                self.search_dir = -self.search_dir
             if pushing:
                 self.last_push = (now, self.search_dir)
             d.events.append("blocked")
@@ -1602,6 +1682,7 @@ class Navigator:
         if pose is not None and not all(math.isfinite(v) for v in pose):
             pose = None          # a NaN pose is no odometry: it stops (it threw from the obstacle memory before)
         self.cause, self.room, self.pts = None, True, np.empty((0, 2))
+        self.turn_free = (math.pi, math.pi)
         d = self._step(now, pose, scan_xy, ranges, auto_on, speed, lost)
         d.floor = floor_bands(self.sensors)
         if d.v <= 0 and d.state not in NOT_AN_OBSTACLE:
@@ -1609,9 +1690,9 @@ class Navigator:
         for blind, why in ((d.v > 0 and not self._sees(0.0), NO_VIEW_AHEAD), (d.v < 0 and not self._sees(math.pi), NO_VIEW_BEHIND)):
             if blind:
                 d.v, d.hard_stop, d.why = 0.0, True, why
-        if not self.room and d.v < TURN_ONLY_V:
+        if d.v < TURN_ONLY_V and min(self.turn_free) < TURN_RAMP:
             d.no_turn = True                       # also what is left of the last turn's ramp
-            if d.w != 0:
+            if d.w != 0 and not (self.room and self._can_turn(d.w)):
                 d.w = 0.0
                 if d.v < 1e-3:                     # (it was not backing up either: that asks for no turn)
                     d.hard_stop = True
@@ -1773,6 +1854,8 @@ class Navigator:
                     self.turn_dir = -1 if intruder[1] > 0 else 1
                 else:
                     self.turn_dir = 1 if clearance(pts, math.radians(60), cfg["half_width"]) >= clearance(pts, math.radians(-60), cfg["half_width"]) else -1
+                if not self._can_turn(self.turn_dir) and self._can_turn(-self.turn_dir):
+                    self.turn_dir = -self.turn_dir
             if blocked or self.free_t < cfg["free_s"]:
                 self.free_t = 0.0 if blocked else self.free_t + dt
                 d.hard_stop = blocked

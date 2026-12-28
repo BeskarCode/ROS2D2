@@ -20,14 +20,20 @@ STALE = 0.5          # s: a sensor older than this is not reporting
 
 GHOST_NEAR = 0.7     # m from the lidar: farther, a speck stops nobody
 GHOST_WEAK = 6       # intensity: things under 1 m give 13 or more (95 %), the reflections 2-4
-GHOST_WIDE = 0.03    # m: a weak thing at least this wide is real (a black shoe, a leg)
+GHOST_WIDE = 0.03    # m: a weak thing narrower than this is a reflection
+GHOST_SURE = 0.08    # m: a weak thing at least this wide counts at once (a black shoe, a leg); in between, several
+                     # reflections side by side look like one thing for a scan (7.5 cm at most): it must stay
+GHOST_SCANS = 3      # scans in a row at the same place (0.2 s): 1 false obstacle in 4118 scans, 92 without
+GHOST_MOVE = 0.05    # m a thing may move from one scan to the next, seen from the lidar
+GHOST_GAP_S = 0.35   # s without scans: nothing to compare with, everything counts
 GHOST_JOIN = 0.05    # m between rays next to each other of the same thing
 
 
-def ghost_rays(ranges, intensities, angle_increment):
+def ghost_rays(ranges, intensities, angle_increment, doubtful=None):
     """Which rays are reflections, not things: near, weak and narrow, all three (2026-12-28: 283 of 284
     lidar stops on the droid came from them). Every other ray counts as always; with no intensities (or
-    all as weak: a simulator) none is a reflection."""
+    all as weak: a simulator) none is a reflection. doubtful: a list that gets the weak things between
+    GHOST_WIDE and GHOST_SURE wide, as (their rays, x, y seen from the lidar)."""
     r = np.asarray(ranges, dtype=np.float64)
     out = np.zeros(len(r), dtype=bool)
     q = np.asarray(intensities, dtype=np.float64)
@@ -43,9 +49,35 @@ def ghost_rays(ranges, intensities, angle_increment):
     for g in groups:
         span = (g[-1] - g[0]) % len(r) + 1
         d = r[g].min()
-        if d < GHOST_NEAR and q[g].max() <= GHOST_WEAK and span * abs(angle_increment) * d < GHOST_WIDE:
-            out[g] = True
+        if d < GHOST_NEAR and q[g].max() <= GHOST_WEAK:
+            wide = span * abs(angle_increment) * d
+            if wide < GHOST_WIDE:
+                out[g] = True
+            elif wide < GHOST_SURE and doubtful is not None:
+                m = g[len(g) // 2]
+                doubtful.append((g, r[m] * np.cos(m * angle_increment), r[m] * np.sin(m * angle_increment)))
     return out
+
+
+class GhostFilter:
+    """ghost_rays() scan after scan: a weak thing GHOST_WIDE to GHOST_SURE wide counts once it has been at
+    the same place GHOST_SCANS scans in a row. A reflection flickers; a thin dark leg stays."""
+
+    def __init__(self):
+        self.last = []            # [(time, [(x, y), ...])] of the scans before, the newest last
+
+    def rays(self, now, ranges, intensities, angle_increment):
+        doubtful = []
+        out = ghost_rays(ranges, intensities, angle_increment, doubtful)
+        if self.last and not 0 <= now - self.last[-1][0] <= GHOST_GAP_S:
+            self.last = []
+        if len(self.last) >= GHOST_SCANS - 1:             # else nothing to compare with: everything counts
+            for g, x, y in doubtful:
+                if not all(any(math.hypot(x - a, y - b) <= GHOST_MOVE * k for a, b in seen)
+                           for k, (_, seen) in enumerate(reversed(self.last), 1)):
+                    out[g] = True
+        self.last = (self.last + [(now, [(x, y) for _, x, y in doubtful])])[-(GHOST_SCANS - 1):]
+        return out
 
 
 _TRIG = {}       # (rays, angle_min, angle_increment, yaw) -> (cos, sin) of every ray
@@ -90,6 +122,7 @@ class SensorInputs:
         self.ranges = {}            # name -> (time, raw, filtered)
         self.filters = {}
         self.scan = None            # (time, points)
+        self.ghosts = GhostFilter()
         self.armed = None           # when the current mode started (the lidar may only spin from then on)
 
     def arm(self, now):
@@ -128,7 +161,7 @@ class SensorInputs:
             if callable(m):
                 m = m()
             r = m.ranges
-            ghosts = ghost_rays(r, getattr(m, "intensities", ()), m.angle_increment)
+            ghosts = self.ghosts.rays(self.scan[0], r, getattr(m, "intensities", ()), m.angle_increment)
             if ghosts.any():
                 r = np.where(ghosts, np.inf, r)
             self.scan = (self.scan[0], scan_points(r, m.angle_min, m.angle_increment,
