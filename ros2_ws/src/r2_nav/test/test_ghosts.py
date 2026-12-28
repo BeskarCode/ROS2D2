@@ -101,3 +101,59 @@ def test_with_nothing_to_compare_with_a_doubtful_thing_counts():
         s.on_scan_msg(t, scan([]) if t < 1 else m, (0.0, 0.0, 0.0))
         p = s.snapshot(t).scan_xy
     assert np.hypot(p[:, 0], p[:, 1]).min() < 0.45
+# The place (2026-12-28, strict truth on the day's bags: 43 of 4841 real things dropped without it, 29 with
+# it): a thin dark leg stays where it is in the room while R2 drives; a reflection travels with R2.
+
+def room(things, x, specks=()):
+    """What the lidar at (x, 0), looking along +x, sees of things at (X, Y, intensity), 2 rays each; specks:
+    (first ray, distance, intensity), fixed to R2."""
+    rays = [(int(round((math.atan2(Y, X - x) + math.pi) / INC)), 2, math.hypot(X - x, Y), q) for X, Y, q in things]
+    return scan(rays + [(i, 2, d, q) for i, d, q in specks])
+
+
+def drive(scan_at, xs, dt=0.1, odom=True):
+    """The nearest thing seen after each scan, one every dt with the lidar at each x."""
+    s, out = SensorInputs(), []
+    for i, x in enumerate(xs):
+        s.on_scan_msg(i * dt, scan_at(x), (0.0, 0.0, 0.0))
+        p = s.snapshot(i * dt, odom=(x, 0.0, 0.0) if odom else None).scan_xy
+        out.append(float(np.hypot(p[:, 0], p[:, 1]).min()))
+    return out
+
+
+ALONG = [0.025 * i for i in range(17)]                    # 0.25 m/s, 0.4 m
+
+
+def leg(x):
+    return room([(0.9, 0.1, 3)], x)                       # a black chair leg, 2 rays: 0.5-1.2 cm
+
+
+def test_a_thin_dark_leg_that_stays_in_the_room_counts_once_r2_has_moved():
+    d = drive(leg, ALONG)
+    assert max(d[-4:]) < 0.65                             # seen before R2 gets to it
+
+
+def test_a_speck_that_travels_with_r2_is_still_a_reflection():
+    assert min(drive(lambda x: room([], x, [(400, 0.41, 3)]), ALONG)) > 2.5
+
+
+def test_a_speck_where_r2_saw_through_before_is_a_reflection():
+    # it flickers at places R2 had already looked past
+    seen = [i for i, d in enumerate(drive(lambda x: room([(x + 0.45, 0.1, 3)] if round(x / 0.025) % 4 == 3 else [], x), ALONG)) if d < 2.5]
+    assert not seen
+
+
+def test_without_odometry_or_standing_still_the_filter_is_the_one_before():
+    assert min(drive(lambda x: leg(0.35), ALONG, odom=False)) > 2.5
+    s = SensorInputs()
+    for i in range(20):
+        s.on_scan_msg(i * 0.1, leg(0.35), (0.0, 0.0, 0.0))
+        p = s.snapshot(i * 0.1, odom=(0.35, 0.0, 0.0)).scan_xy
+        assert np.hypot(p[:, 0], p[:, 1]).min() > 2.5
+
+
+def test_the_place_never_drops_anything_the_filter_before_kept():
+    # whatever the looks say, a thing that is not weak, near and narrow counts
+    for thing in ((0.9, 0.1, 12), (1.3, 0.1, 3)):
+        a, b = drive(lambda x: room([thing], x), ALONG), drive(lambda x: room([thing], x), ALONG, odom=False)
+        assert all(p <= q for p, q in zip(a, b))

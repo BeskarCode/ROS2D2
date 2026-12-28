@@ -371,9 +371,9 @@ class NavigatorNode(Node):
         dt = self.period if self.last is None else max(0.01, min(0.5, now - self.last))
         self.last = now
         lidar_name = next((n for n, s in self.sensors.items() if is_lidar(s)), None)
-        snap = self.inputs.snapshot(now, lidar_name)
-        scan_xy, ranges, raw, filtered = snap.scan_xy, snap.ranges, snap.raw, snap.ranges
         odom_ok = self.odom_t is not None and now - self.odom_t < ODOM_STALE
+        snap = self.inputs.snapshot(now, lidar_name, self.pose if odom_ok else None)
+        scan_xy, ranges, raw, filtered = snap.scan_xy, snap.ranges, snap.raw, snap.ranges
         auto = self.auto_on
         if (mine, auto) != self.running:
             self._mode_changed(mine, auto)

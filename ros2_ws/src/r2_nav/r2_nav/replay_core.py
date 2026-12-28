@@ -166,8 +166,8 @@ def replay(msgs, cfg, sensors, period=0.1, hw=None):
                     nav.cancel()
             q = quality[1] if quality and now - quality[0] <= QUALITY_STALE else {}
             nav.odom_quality, nav.slip = q.get("quality"), bool(q.get("slip", False))
-            snap = inputs.snapshot(now, lidar_name)
             odom_ok = odom_t is not None and now - odom_t < ODOM_STALE
+            snap = inputs.snapshot(now, lidar_name, pose if odom_ok else None)
             dec = nav.step(now, pose if odom_ok else None, snap.scan_xy, snap.ranges, auto,
                            speed=brake_speed(out[0], seen_v), lost=snap.lost)
             out = (0.0, 0.0) if not auto else shape(out, dec.v, dec.w, dec.hard_stop, cfg, dt, dec.no_turn)

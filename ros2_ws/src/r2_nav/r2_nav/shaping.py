@@ -27,6 +27,13 @@ GHOST_SCANS = 3      # scans in a row at the same place (0.2 s): 1 false obstacl
 GHOST_MOVE = 0.05    # m a thing may move from one scan to the next, seen from the lidar
 GHOST_GAP_S = 0.35   # s without scans: nothing to compare with, everything counts
 GHOST_JOIN = 0.05    # m between rays next to each other of the same thing
+# The place: a weak speck where R2's looks from elsewhere ended too is a thing, a reflection travels with R2
+LOOK_MOVE = 0.10     # m the lidar must have moved: from the same spot a reflection fixed to R2 repeats too
+LOOK_S = 5.0         # s a look is kept...
+LOOK_EVERY = 0.2     # ...and s between one and the next: 25 looks, 70 KB
+LOOK_HITS = 2        # looks that ended there, and at least twice as many as those that went past
+LOOK_IN = 0.04       # m: a ray this close to the speck's distance ended at it
+LOOK_PAST = 0.10     # m: rays this much longer went past it, there was nothing
 
 
 def ghost_rays(ranges, intensities, angle_increment, doubtful=None):
@@ -61,12 +68,48 @@ def ghost_rays(ranges, intensities, angle_increment, doubtful=None):
 
 class GhostFilter:
     """ghost_rays() scan after scan: a weak thing GHOST_WIDE to GHOST_SURE wide counts once it has been at
-    the same place GHOST_SCANS scans in a row. A reflection flickers; a thin dark leg stays."""
+    the same place GHOST_SCANS scans in a row. A reflection flickers; a thin dark leg stays.
+    With the lidar's place in the room (angle_min, x, y, heading, in odom) a speck of any width counts when
+    earlier looks from elsewhere ended there too (_stood): that rule only gives things back, it drops none."""
 
     def __init__(self):
         self.last = []            # [(time, [(x, y), ...])] of the scans before, the newest last
+        self.looks = []           # [(time, x, y, heading, ranges)], one every LOOK_EVERY s, the newest last
 
-    def rays(self, now, ranges, intensities, angle_increment):
+    def rays(self, now, ranges, intensities, angle_increment, place=None):
+        out = self._rays(now, ranges, intensities, angle_increment)
+        if place is None:
+            self.looks = []
+            return out
+        r = np.asarray(ranges, dtype=np.float32)
+        self.looks = [k for k in self.looks if 0 <= now - k[0] <= LOOK_S and len(k[4]) == len(r)]
+        if self.looks and out.any():
+            self._stood(out, r, angle_increment, *place)
+        if not self.looks or now - self.looks[-1][0] >= LOOK_EVERY:
+            self.looks.append((now, *place[1:], r))
+        return out
+
+    def _stood(self, out, r, inc, angle_min, x, y, th):
+        """Takes out of `out` (the rays to drop) the specks where the looks from elsewhere ended too."""
+        far = [k for k in self.looks if math.hypot(k[1] - x, k[2] - y) >= LOOK_MOVE]
+        if len(far) < LOOK_HITS:
+            return
+        kx, ky, kth = np.array([k[1:4] for k in far]).T
+        seen, row = np.stack([k[4] for k in far]), np.arange(len(far))[:, None]
+        g = np.flatnonzero(out)
+        for s in np.split(g, np.flatnonzero(np.diff(g) > 2) + 1):
+            m = s[len(s) // 2]
+            a = th + angle_min + m * inc
+            dx, dy = x + r[m] * math.cos(a) - kx, y + r[m] * math.sin(a) - ky
+            d = np.hypot(dx, dy)[:, None]
+            ray = np.rint((np.arctan2(dy, dx) - kth - angle_min) / inc).astype(int)[:, None]
+            there = seen[row, (ray + np.array([-1, 0, 1])) % len(r)]
+            ended = int((np.abs(there - d) <= LOOK_IN).any(1).sum())
+            past = int((np.isfinite(there) & (there > d + LOOK_PAST)).all(1).sum())
+            if ended >= LOOK_HITS and ended >= 2 * past:
+                out[s] = False
+
+    def _rays(self, now, ranges, intensities, angle_increment):
         doubtful = []
         out = ghost_rays(ranges, intensities, angle_increment, doubtful)
         if self.last and not 0 <= now - self.last[-1][0] <= GHOST_GAP_S:
@@ -154,14 +197,20 @@ class SensorInputs:
         self.ranges.pop(name, None)
         self.filters.pop(name, None)
 
-    def snapshot(self, now, lidar_name=None):
+    def snapshot(self, now, lidar_name=None, odom=None):
+        """odom: (x, y, heading) of R2 now, or None when there is no fresh odometry: without it a thin dark
+        thing near the lidar cannot be told from a reflection by its place (GhostFilter)."""
         fresh = self.scan and now - self.scan[0] < self.stale
         if fresh and self.scan[1] is None:              # a scan not turned into points yet (only if it counts)
             m, (x, y, yaw) = self._raw
             if callable(m):
                 m = m()
             r = m.ranges
-            ghosts = self.ghosts.rays(self.scan[0], r, getattr(m, "intensities", ()), m.angle_increment)
+            place = None
+            if odom is not None:
+                c, s = math.cos(odom[2]), math.sin(odom[2])
+                place = (m.angle_min, odom[0] + c * x - s * y, odom[1] + s * x + c * y, odom[2] + yaw)
+            ghosts = self.ghosts.rays(self.scan[0], r, getattr(m, "intensities", ()), m.angle_increment, place)
             if ghosts.any():
                 r = np.where(ghosts, np.inf, r)
             self.scan = (self.scan[0], scan_points(r, m.angle_min, m.angle_increment,

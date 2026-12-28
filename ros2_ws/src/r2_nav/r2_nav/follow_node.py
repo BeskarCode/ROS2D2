@@ -353,7 +353,7 @@ class FollowNode(Node):
             return
 
         now = self._now()
-        snap = self.inputs.snapshot(now, next((n for n, s in self.sensors.items() if is_lidar(s)), None))
+        snap = self.inputs.snapshot(now, next((n for n, s in self.sensors.items() if is_lidar(s)), None), self._pose(now))
         if self.active == "come":
             self._tick_come(now, snap)
             return
