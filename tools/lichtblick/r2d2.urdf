@@ -5,9 +5,9 @@
 <robot name="r2d2">
   <link name="base_link">
     <visual>
-      <origin xyz="0 0 0" rpy="0 0 1.5708"/>  <!-- the model faces -Y; base_link faces +X -->
+      <origin xyz="0 0 0" rpy="0 0 1.5708"/>  <!-- the mesh is in metres, its origin under the outer feet's axle -->
       <geometry>
-        <mesh filename="file:///C:/Claude/R2D2/ROS2D2/tools/lichtblick/r2d2-vladimirov.glb" scale="1.119 1.119 1.119"/>
+        <mesh filename="file:///C:/Claude/R2D2/ROS2D2/tools/lichtblick/r2d2-vladimirov.glb" scale="1 1 1"/>
       </geometry>
     </visual>
   </link>
