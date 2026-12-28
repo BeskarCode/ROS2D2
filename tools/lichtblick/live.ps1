@@ -1,7 +1,8 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 # Lichtblick connected to R2, live and read only (Windows). README.md: "R2 live".
-#   powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1 [-Key C:\path\to\key] [-Port 8765]
-param([Parameter(Mandatory = $true)][string]$Login, [string]$Key = '', [int]$Port = 8765,
+#   powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1 [-Key C:\path\to\key] [-Port 8765] [-HostKeyAlias name]
+#   -HostKeyAlias: the name R2's host key is saved under in known_hosts, when its address changes (cable, DHCP)
+param([Parameter(Mandatory = $true)][string]$Login, [string]$Key = '', [int]$Port = 8765, [string]$HostKeyAlias = '',
       [string]$Lichtblick = "$env:LOCALAPPDATA\Programs\lichtblick\Lichtblick.exe")
 $pi = $Login.Split('@')[-1]
 if (-not (Test-Connection $pi -Count 2 -Quiet)) {
@@ -15,6 +16,7 @@ $remote = "f=`$(mktemp) && echo $b64 | base64 -d > `$f && bash `$f $Port; rm -f 
 $opts = @('-tt', '-o', 'ExitOnForwardFailure=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=5',
           '-L', "127.0.0.1:${Port}:127.0.0.1:$Port")
 if ($Key) { $opts += @('-i', $Key) }
+if ($HostKeyAlias) { $opts += @('-o', "HostKeyAlias=$HostKeyAlias") }
 # Lichtblick opens once the bridge answers through the tunnel
 $url = [Uri]::EscapeDataString("ws://localhost:$Port")
 $wait = Start-Job -ArgumentList $Port, $Lichtblick, $url {

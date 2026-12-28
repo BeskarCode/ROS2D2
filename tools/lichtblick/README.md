@@ -35,6 +35,8 @@ Lichtblick can also show R2 while it drives, with the same layout. Your computer
 
 - **Windows**: `powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1` (add
   `-Key C:\path\to\key` if you log in with a key). Lichtblick opens by itself, already connected.
+  If the Pi's address changes (your home cable), `-HostKeyAlias 10.42.0.1` uses R2's host key you
+  already have.
 - **Linux, macOS**: `./live.sh pi@10.42.0.1`, and in Lichtblick **Open connection** →
   **Foxglove WebSocket** → `ws://localhost:8765`.
 

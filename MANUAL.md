@@ -114,6 +114,19 @@ controllers](#setup--modes-and-controllers); a goal by a click, the map and the 
 [Motion](#setup--motion); the simulator, in Setup → [Advanced](#setup--advanced). The old Navigation
 page (`nav.html`) leads here, and `nav.html#settings` to Setup → Motion.
 
+**R2 live in 3D, in Lichtblick.** With [Lichtblick](https://github.com/lichtblick-suite/lichtblick) (free,
+no account) on your computer you can watch R2 in 3D while it drives: its model, the lidar points around
+it and the graphs of what was asked and what was measured. There is no button in the console yet: it
+opens from the computer, with a script in `tools/lichtblick`.
+1. Put the computer on R2's WiFi (or the Pi on your home cable). You need ssh access to the Pi.
+2. Windows: `powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1`. Linux or macOS:
+   `./live.sh pi@10.42.0.1`. On Windows, Lichtblick opens by itself, already connected.
+3. Choose the "R2 runs" layout. To end, close the script's window.
+
+It only looks: nobody can drive R2 or change anything through that connection, and once it is closed
+nothing keeps running on the Pi. The [full guide](tools/lichtblick/README.md#r2-live) says what each panel
+shows.
+
 ---
 
 ## Navigation

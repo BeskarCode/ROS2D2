@@ -121,6 +121,19 @@ controllers](#setup--modes-and-controllers); el destino por clic, el mapa y la r
 [Motion](#setup--motion); el simulador, en Setup → [Advanced](#setup--advanced). La antigua página
 Navigation (`nav.html`) lleva aquí, y `nav.html#settings` a Setup → Motion.
 
+**R2 en directo en 3D, en Lichtblick.** Con [Lichtblick](https://github.com/lichtblick-suite/lichtblick)
+(gratis, sin cuenta) en el ordenador, puedes ver a R2 en 3D mientras se mueve: su modelo, los puntos del
+lidar a su alrededor y las gráficas de lo pedido y lo medido. Todavía no hay un botón en la consola: se
+abre desde el ordenador, con un script que está en `tools/lichtblick`.
+1. Pon el ordenador en la WiFi de R2 (o la Pi en el cable de casa). Hace falta entrar en la Pi por ssh.
+2. Windows: `powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1`. Linux o macOS:
+   `./live.sh pi@10.42.0.1`. En Windows, Lichtblick se abre solo, ya conectado.
+3. Elige el diseño "R2 runs". Para acabar, cierra la ventana del script.
+
+Solo mira: por esa conexión no se puede mover a R2 ni cambiar nada, y al cerrarla no queda nada en
+marcha en la Pi. La [guía completa](tools/lichtblick/README_es.md#r2-en-directo) dice qué enseña cada
+panel.
+
 ---
 
 ## Navigation

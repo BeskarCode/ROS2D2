@@ -35,6 +35,8 @@ estar en la WiFi de R2 (o en su cable) y poder entrar en la Pi por ssh.
 
 - **Windows**: `powershell -ExecutionPolicy Bypass -File live.ps1 -Login pi@10.42.0.1` (añade
   `-Key C:\ruta\a\la\clave` si entras con clave). Lichtblick se abre solo, ya conectado.
+  Si la dirección de la Pi cambia (el cable de casa), `-HostKeyAlias 10.42.0.1` usa la clave que ya
+  tienes guardada de R2.
 - **Linux, macOS**: `./live.sh pi@10.42.0.1` y, en Lichtblick, **Open connection** →
   **Foxglove WebSocket** → `ws://localhost:8765`.
 
