@@ -18,6 +18,36 @@ from r2_nav.nav_core import RangeFilter, ramp
 STALE = 0.5          # s: a sensor older than this is not reporting
 
 
+GHOST_NEAR = 0.7     # m from the lidar: farther, a speck stops nobody
+GHOST_WEAK = 6       # intensity: things under 1 m give 13 or more (95 %), the reflections 2-4
+GHOST_WIDE = 0.03    # m: a weak thing at least this wide is real (a black shoe, a leg)
+GHOST_JOIN = 0.05    # m between rays next to each other of the same thing
+
+
+def ghost_rays(ranges, intensities, angle_increment):
+    """Which rays are reflections, not things: near, weak and narrow, all three (2026-12-28: 283 of 284
+    lidar stops on the droid came from them). Every other ray counts as always; with no intensities (or
+    all as weak: a simulator) none is a reflection."""
+    r = np.asarray(ranges, dtype=np.float64)
+    out = np.zeros(len(r), dtype=bool)
+    q = np.asarray(intensities, dtype=np.float64)
+    if len(q) != len(r) or not len(r) or not (q > GHOST_WEAK).any():
+        return out
+    near = np.flatnonzero(np.isfinite(r) & (r > 0.0) & (r < GHOST_NEAR + GHOST_JOIN))
+    if not len(near):
+        return out
+    new = (np.diff(near) > 2) | (np.abs(np.diff(r[near])) > GHOST_JOIN)
+    groups = np.split(near, np.flatnonzero(new) + 1)
+    if len(groups) > 1 and groups[0][0] + len(r) - groups[-1][-1] <= 2 and abs(r[groups[0][0]] - r[groups[-1][-1]]) <= GHOST_JOIN:
+        groups[0] = np.concatenate((groups.pop(), groups[0]))        # one thing across the scan's ends
+    for g in groups:
+        span = (g[-1] - g[0]) % len(r) + 1
+        d = r[g].min()
+        if d < GHOST_NEAR and q[g].max() <= GHOST_WEAK and span * abs(angle_increment) * d < GHOST_WIDE:
+            out[g] = True
+    return out
+
+
 _TRIG = {}       # (rays, angle_min, angle_increment, yaw) -> (cos, sin) of every ray
 
 
@@ -97,7 +127,11 @@ class SensorInputs:
             m, (x, y, yaw) = self._raw
             if callable(m):
                 m = m()
-            self.scan = (self.scan[0], scan_points(m.ranges, m.angle_min, m.angle_increment,
+            r = m.ranges
+            ghosts = ghost_rays(r, getattr(m, "intensities", ()), m.angle_increment)
+            if ghosts.any():
+                r = np.where(ghosts, np.inf, r)
+            self.scan = (self.scan[0], scan_points(r, m.angle_min, m.angle_increment,
                                                    m.range_min, m.range_max, x, y, yaw))
         scan_xy = self.scan[1] if fresh else None
         ranges, raw, ages, lost = {}, {}, {}, []
