@@ -33,7 +33,8 @@ PRINT_PARTS += ["ear", "ear_blank"]
 # the HDMI jack's optional pieces on the back: FPC kit holder or blank cover
 PRINT_PARTS += ["hdmi_holder", "hdmi_cover"]
 # the cradle screwed to the droid (the box drops in standing), its corner test piece and the drill template
-PRINT_PARTS += ["cradle", "cradle_test", "cradle_drill_template"]
+PRINT_PARTS += ["cradle", "cradle_test", "cradle_drill_template", "tray_raised", "tray_raised_drill_template",
+                "tray_flat", "tray_flat_drill_template"]
 # the battery meter's window alone, to try the meter in before printing the whole face
 PRINT_PARTS += ["meter_test"]
 # blanks for the unused connectors (stl/blanks/): one per connector, and all ten on one plate

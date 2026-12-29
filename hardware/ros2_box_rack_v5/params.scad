@@ -201,12 +201,12 @@ wall_tab_y = [8, 81.7];              // the main face's bottom tabs (the second 
 
 // --- cradle (cradle.scad): a base screwed to the droid's chassis, the box drops in standing --------------------
 // Frame round the box's footprint (W x D), 4 walls cradle_h high over the box's floor plane (z = 0), a ledge under
-// the box's edge (open centre), press ribs on the walls, snap tabs into the lower ear pockets (those ears off), M3
+// the box's edge (open centre), centring ribs on the walls, snap tabs into the lower ear pockets (those ears off), M3
 // inserts from below (screws up through the chassis).
 cradle_h = 25;                       // walls over the box's floor plane
 cradle_t = 3;                        // wall
-cradle_gap = 0.2;                    // free play per side round the box, without the ribs
-cradle_rib_w = 2;  cradle_rib_in = 0.3;   // ribs: width, and how far they reach into the box's outline (the press)
+cradle_gap = 0.4;                    // free play per side round the box, without the ribs
+cradle_rib_w = 2;  cradle_rib_in = 0;     // ribs: width, and how far they reach into the box's outline (0 = flush: at 0.2 / 0.3 the printed box did not go in)
 cradle_ledge = 6;  cradle_floor_t = 3;    // ledge under the box's edge (inwards from the box's outline), its thickness
 cradle_chamfer = 2;                  // 45 deg lead-in on the walls' inner top edge
 cradle_corner_r = 1.5;               // relief in the inner corners (the box's edge never bottoms there)

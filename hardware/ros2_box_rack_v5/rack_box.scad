@@ -20,6 +20,8 @@ include <no_ams.scad>
 include <blanks.scad>
 include <imu_mounts.scad>
 include <cradle.scad>
+include <tray_raised.scad>
+include <tray_flat.scad>
 
 part = "wall";
 ga = "pico";  gb = "pi";  led = "VL1";
@@ -353,6 +355,37 @@ else if (part == "echo_bom") {
 else if (part == "check_screws_vs_parts") intersection() { hardware(kind); printed(); }
 // --- the cradle (cradle.scad) ---
 else if (part == "cradle") print_cradle();
+else if (part == "tray_raised") print_tray_raised();
+else if (part == "tray_raised_drill_template") tray_template();
+else if (part == "tray_flat") print_tray_flat();
+else if (part == "tray_flat_drill_template") tray_flat_template();
+else if (part == "check_flat_vs_box") intersection() { tray_flat(); tray_box_room(flat_play); }
+else if (part == "check_flat_vs_meter") intersection() { tray_flat(); tray_turned(tk) tray_meter_zone(); }
+else if (part == "check_flat_driver") intersection() { tray_flat(); flat_driver_zone(); }
+else if (part == "check_flat_screws") intersection() { tray_flat(); flat_screw_holes(m3_clear - 0.2); }
+else if (part == "check_flat_heads_vs_box") intersection() { flat_heads(); cube([W, D, H]); }
+else if (part == "check_flat_strap") intersection() { tray_flat(); flat_strap_zone(); }
+else if (part == "check_flat_vs_pi_frame") intersection() {
+    tray_flat(); tray_turned(tk)
+    union() {
+        marco(model);
+        for (p = marco_screws()) translate([p[0], D + marco_t - 0.01, p[1]]) rotate([-90, 0, 0]) cylinder(d = m3_head_d, h = 3, $fn = 32);
+        pi_ports(40, model, cradle_plug_m);
+    }
+}
+else if (part == "check_tray_vs_box") intersection() { tray_raised(); tray_box_room(); }
+else if (part == "check_tray_vs_meter") intersection() { tray_raised(); tray_turned(tk) tray_meter_zone(); }
+else if (part == "check_tray_free_zone") intersection() { tray_raised(); tray_free_zone(); }
+else if (part == "check_tray_driver") intersection() { tray_raised(); tray_driver_zone(); }
+else if (part == "check_tray_screws") intersection() { tray_raised(); tray_screw_holes(m3_clear - 0.2); }
+else if (part == "check_tray_vs_pi_frame") intersection() {
+    tray_raised(); tray_turned(tk)
+    union() {
+        marco(model);
+        for (p = marco_screws()) translate([p[0], D + marco_t - 0.01, p[1]]) rotate([-90, 0, 0]) cylinder(d = m3_head_d, h = 3, $fn = 32);
+        pi_ports(40, model, cradle_plug_m);
+    }
+}
 else if (part == "cradle_test") print_cradle_test();
 else if (part == "cradle_drill_template") cradle_drill_template();
 else if (part == "check_cradle_test_has_tooth") intersection() { cradle_test_box(); cradle_tooth(cradle_tab_sites[0]); }

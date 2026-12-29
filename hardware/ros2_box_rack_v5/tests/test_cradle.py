@@ -1,5 +1,5 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-"""The cradle: a base screwed to the droid's chassis; the box drops in standing, held by press ribs and snap tabs
+"""The cradle: a base screwed to the droid's chassis; the box drops in standing, centred by ribs and held by snap tabs
 in the lower ear pockets. The box itself does not change."""
 import pytest
 
@@ -19,16 +19,16 @@ def test_height(lay):
 
 
 def test_fit_values(lay):
-    assert lay["cradle_gap"] == 0.2 and lay["cradle_rib_in"] == 0.3 and lay["cradle_h"] == 25
+    assert lay["cradle_gap"] == 0.4 and lay["cradle_rib_in"] == 0 and lay["cradle_h"] == 25
 
 
 def test_only_ribs_and_teeth_touch_box():
     assert is_empty("check_cradle_vs_box")                              # no ribs, no teeth: free all round
 
 
-def test_ribs_press(lay):
+def test_ribs_centre_without_press(lay):               # printed with 0.3 of press per side the box did not go in
     assert len(lay["cradle_ribs"]) == 8
-    assert not is_empty("check_cradle_ribs_vs_box")
+    assert is_empty("check_cradle_ribs_vs_box")
 
 
 def test_floor_screw_heads_free():
