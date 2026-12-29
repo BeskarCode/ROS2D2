@@ -448,6 +448,13 @@ def parse_path_goal(text):
     return out
 
 
+CURVE_AHEAD = 1.3          # m beyond the circle: the way it goes closes there, it starts a curve to a freer one
+CURVE_GAIN = 0.4           # m more than now that way must have
+CURVE_MIN, CURVE_MAX = math.radians(15), math.radians(120)   # less: steering does it; more: on the spot
+CURVE_DONE = math.radians(12)     # this near the way it wanted: straight on along it
+CURVE_KEEP = 0.12          # m kept between R2's shape and things along the curve
+CURVE_SPEEDS = (1.0, 0.8, 0.6)    # of the most speed, tried in this order: slower is tighter
+CURVE_LEAST = 0.12         # m/s: asked less, the feet roll at this (the bridge's SpeedLoop)
 PIVOT_FINISH = 0.6                         # of the way to the freer way, at least, before going on
 PIVOT_FINISH_MAX = math.radians(45)
 SEARCH_MIN_AFTER_PUSH = math.radians(45)   # after a push the lidar caught: turn at least this before going on
@@ -886,6 +893,33 @@ def swing_free(points, v, w, cfg):
     return None
 
 
+def curve_free(points, v0, w0, v, w, turn, cfg, step=0.2):
+    """R2, now at (v0, w0), goes on at v m/s turning at w rad/s until it has turned `turn` rad, with its own
+    ramps: nothing in its way nor nearer its shape than CURVE_KEEP all along. The way free ahead at the end
+    (m), or None."""
+    p = as_points(points)
+    x = y = th = 0.0
+    vi, wi, t = v0, w0, 0.0
+    ax, aw = cfg["accel"], math.radians(cfg["turn_accel_deg"])
+    start = body_distance(p[:, 0], p[:, 1], cfg) if len(p) else None
+    q = p
+    while abs(th) < abs(turn):
+        vi, wi = ramp(vi, v, ax * step), ramp(wi, w, aw * step)
+        th += wi * step
+        x, y, t = x + vi * math.cos(th) * step, y + vi * math.sin(th) * step, t + step
+        if t > 10.0:
+            return None
+        if not len(p):
+            continue
+        c, s = math.cos(th), math.sin(th)
+        dx, dy = p[:, 0] - x, p[:, 1] - y
+        q = np.column_stack((c * dx + s * dy, -s * dx + c * dy))
+        near = body_distance(q[:, 0], q[:, 1], cfg)
+        if ((near < CURVE_KEEP) & (near < start - 1e-3)).any() or in_the_way(q, cfg, braking(vi, cfg)) is not None:
+            return None
+    return clearance(q, 0.0, corridor(cfg))
+
+
 TURN_KEEP = 0.05           # m: turning on the spot R2's shape comes no nearer than this to anything
 TURN_LEAST = 0.25          # rad: with less than this free to a side it does not turn that way (R2 swings on a little)
 TURN_STEP = math.radians(5)
@@ -1080,6 +1114,8 @@ class Navigator:
         self.detour_until = -math.inf  # wandering: until then the way out of a search wins over the head's course
         self.brake = 0.0               # m it needs to stop at the speed it goes now
         self.speed = 0.0               # m/s the feet are doing now (step's speed)
+        self.w_out = 0.0               # rad/s R2 turns at now, from its last two headings
+        self.turn_at = None            # (time, heading) of the last step
         self.odom_quality = None       # /odom/quality: None = unknown (no check), "commands_only" or "scan_matched"
         self.slip = False              # the feet are told to turn and the IMU sees no turn
         self.jams = self.turn_jams = 0   # times in a row the feet pushed hard and R2 did not move / turn (/foot/loop)
@@ -1121,6 +1157,8 @@ class Navigator:
         self.search_dir = 0
         self.turned = 0.0              # rad turned while searching
         self.last_th = None
+        self.curve_th = None           # Go forward: the way (odom) it is going round to, without stopping
+        self.curve_side = 0
         self.moved_at = None           # Go forward: (time, x, y) of the last 0.15 m of progress
         self.ladder = RecoveryLadder(self.cfg["recover_wait_s"], self.cfg["reverse_max"], self.cfg["reverse_speed"])
         self.ladder_again = -math.inf  # until then a new block skips the ladder (it just ended)
@@ -1412,6 +1450,40 @@ class Navigator:
         """Can it turn on the spot as far as this bearing (the short way)?"""
         return abs(b) <= self.turn_free[0 if b >= 0 else 1]
 
+    def _curve(self, pts, th, heading, clear):
+        """With the body block: (v, w) to go round to a freer way without stopping, or None. By hand R2 is
+        driven like that (2026-12-29: 0.5 m/s, turning as it rolls with half the power); on the spot, on an
+        uneven floor, its feet drag sideways: jerks, slips and up to 39 cm off its place."""
+        cfg, half = self.cfg, corridor(self.cfg)
+        if not cfg.get("body") or self.speed < 0.05 and self.curve_th is None:
+            self.curve_th = None
+            return None
+        wm, vmax = self._limits()
+        ahead = clearance(pts, 0.0, half)
+        if self.curve_th is not None:
+            turn = wrap(self.curve_th - th)
+            if abs(turn) <= CURVE_DONE or math.copysign(1, turn) != self.curve_side:
+                self.curve_th, self.forward_th = None, th       # there: straight on along it
+                if self.wandering:
+                    self.detour_until = self.last_t + WANDER_DETOUR_S      # as after a search
+                return None
+        else:
+            R = cfg["safety_radius"]
+            if min(clear, ahead) >= R + CURVE_AHEAD:
+                return None
+            best, best_clear = best_way_out(pts, half, lambda b: self._sees(b) and CURVE_MIN <= abs(b) <= CURVE_MAX)
+            if best is None or best_clear < min(clear, ahead) + CURVE_GAIN:
+                return None
+            turn, self.curve_side = best, math.copysign(1, best)
+        for k in CURVE_SPEEDS:
+            v, w = max(k * vmax, min(vmax, CURVE_LEAST)), math.copysign(wm, turn)
+            end = curve_free(pts, self.speed, self.w_out, v, w, turn, cfg)
+            if end is not None and end >= cfg["safety_radius"] + cfg["search_free"]:
+                self.curve_th = wrap(th + turn)
+                return v, w
+        self.curve_th = None
+        return None
+
     def _pivot(self, pts, th, heading, clear):
         """With the body block: the way it would take closes soon and another one is freer: True, and the
         search for a way out starts now, while there is still room to turn (2026-12-28: it drove straight at
@@ -1530,6 +1602,12 @@ class Navigator:
         if intruder is not None and too_close is None and now < self.sudden_until:
             self.moved_at = None
             d.hard_stop, d.state, d.why = True, "waiting", "something appeared ahead: waiting"
+            return d
+        curve = self._curve(pts, th, heading, clear) if too_close is None and intruder is None and not stuck and not self.ladder.active else None
+        if curve is not None:
+            d.v, d.w = curve
+            d.heading = wrap(self.curve_th - th)
+            d.state, d.why = "forward", f"going round to a freer way ({math.degrees(d.heading):+.0f} deg)"
             return d
         if too_close is None and intruder is None and not stuck and not self.ladder.active and self._pivot(pts, th, heading, clear):
             d.hard_stop = True
@@ -1748,6 +1826,10 @@ class Navigator:
         self.brake = brake
         self.dt = dt
         self.speed = speed
+        if pose is not None:
+            if self.turn_at is not None and 0.02 <= now - self.turn_at[0] <= 0.5:
+                self.w_out = 0.6 * self.w_out + 0.4 * wrap(pose[2] - self.turn_at[1]) / (now - self.turn_at[0])
+            self.turn_at = (now, pose[2])
         # a front sonar also needs the way R2 covers before the filter believes what it sees (it waits
         # for its turn in the ring); a ToF reads every few ms, its lag is nothing at these speeds
         react = max(0.0, speed) * self.reaction

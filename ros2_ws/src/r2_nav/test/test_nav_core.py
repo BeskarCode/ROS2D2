@@ -1746,3 +1746,53 @@ def test_pushing_ahead_without_moving_it_looks_for_another_way():
     nav.jams = 2
     d = run(nav, 2, t0=0.5)[-1]
     assert d.v <= 0 and d.state != "forward", (d.state, d.why)
+
+
+# ---------- 2026-12-29: round in a curve, as it is driven by hand, instead of stopping to turn ----------
+BODY = dict(half_width=0.38, safety_radius=0.66, max_speed=0.3, max_turn_deg=30, slow_from=0.4,
+            body=dict(front=0.58, front_half_width=0.25, feet_front=0.21, feet_back=0.18, margin=0.08))
+
+
+def _wall(x, y0, y1):
+    n = int(abs(y1 - y0) / 0.05) + 1
+    return [(x, y0 + (y1 - y0) * i / (n - 1)) for i in range(n)]
+
+
+def test_it_goes_round_to_the_freer_way_without_stopping():
+    from r2_nav.nav_core import clearance, corridor
+    c = cfg(**dict(BODY, **NO_LADDER))
+    nav = Navigator(c, SENSORS)
+    nav.start_forward(0.0)
+    wall = _wall(2.2, -3.0, 1.0)                                # closed ahead and to the right, open to the left
+    x = y = th = v = 0.0
+    states, t = [], 0.0
+    for _ in range(120):
+        co, si = math.cos(th), math.sin(th)
+        pts = [(co * (a - x) + si * (b - y), -si * (a - x) + co * (b - y)) for a, b in wall]
+        d = nav.step(t, (x, y, th), pts, clear_ranges(), True, speed=v)
+        states.append(d.state)
+        v += max(-0.025, min(0.025, d.v - v))
+        th += d.w * 0.1
+        x, y, t = x + v * math.cos(th) * 0.1, y + v * math.sin(th) * 0.1, t + 0.1
+    assert set(states) == {"forward"}                           # never on the spot
+    assert math.degrees(th) > 30 and math.hypot(x, y) > 2.0, (x, y, math.degrees(th))
+    assert clearance(pts, 0.0, corridor(c)) > 1.5
+
+
+def test_a_curve_that_does_not_fit_is_not_taken():
+    from r2_nav.nav_core import curve_free
+    c = cfg(**BODY)
+    left = math.radians(60)
+    assert curve_free([], 0.2, 0.0, 0.3, math.radians(30), left, c) == 3.0
+    assert curve_free(_wall(2.5, -2, 2), 0.2, 0.0, 0.3, math.radians(30), left, c) is not None
+    assert curve_free(_wall(1.0, -2, 2), 0.2, 0.0, 0.3, math.radians(30), left, c) is None      # too near to go round
+    beside = [(0.5, 0.75), (0.6, 0.75), (0.7, 0.75)]            # a box where the front would swing
+    assert curve_free(beside, 0.2, 0.0, 0.3, math.radians(30), left, c) is None
+
+
+def test_standing_still_it_does_not_start_a_curve():
+    c = cfg(**dict(BODY, **NO_LADDER))
+    nav = Navigator(c, SENSORS)
+    nav.start_forward(0.0)
+    d = nav.step(0.0, (0, 0, 0), _wall(1.3, -3, 1.0), clear_ranges(), True, speed=0.0)
+    assert nav.curve_th is None and "going round" not in d.why
