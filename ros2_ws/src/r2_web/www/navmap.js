@@ -4,6 +4,7 @@
 // the room (in simulation), the droid at its pose, the safety circle, each distance
 // sensor's beam as long as its reading, the lidar's points, the goal, the chosen heading and
 // the trail. Click the floor = goal; drag an obstacle = move it; right-click = remove it.
+// With opts.pan (Live, where nothing is edited) dragging moves the map and the wheel zooms.
 // Draws only when something it shows changed (drawkeys.js), or after redraw().
 import { sameFrame } from './drawkeys.js';
 import { R2, freeText, isFloor, lidarPointColours, splitScan } from './sensormath.js';
@@ -16,15 +17,29 @@ const rad = (d) => d * Math.PI / 180;
 
 // "2D follows R2": the default view's size (6.4 x 4.3 m), centred on R2 (round the origin with no pose yet)
 const HALF_X = 3.2, HALF_Y = 2.13;
-export function followView(pose) {
+export function followView(pose, zoom = 1) {
   const cx = pose ? pose.x : 0, cy = pose ? pose.y : 0;
-  return { x0: cx - HALF_X, x1: cx + HALF_X, y0: cy - HALF_Y, y1: cy + HALF_Y };
+  return { x0: cx - HALF_X * zoom, x1: cx + HALF_X * zoom, y0: cy - HALF_Y * zoom, y1: cy + HALF_Y * zoom };
+}
+// the view by hand: from 1.6 m wide (R2 and little else) to 60 m
+const HALF_MIN = 0.8, HALF_MAX = 30;
+const clampHalf = (h) => Math.min(HALF_MAX, Math.max(HALF_MIN, h));
+/** The view k times as wide, with the point (x, y) of the floor at the same place of the screen. */
+export function zoomAt(v, x, y, k) {
+  const half = (v.x1 - v.x0) / 2, q = clampHalf(half * k) / half;
+  return { x0: x - (x - v.x0) * q, x1: x + (v.x1 - x) * q, y0: y - (y - v.y0) * q, y1: y + (v.y1 - y) * q };
+}
+export function panBy(v, dx, dy) {
+  return { x0: v.x0 + dx, x1: v.x1 + dx, y0: v.y0 + dy, y1: v.y1 + dy };
 }
 
 export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
   const g = cv.getContext('2d');
   let view = followView(null);
-  const opts = { follow: false };     // follow: centred on R2 as it moves (Live's "2D follows R2")
+  // follow: centred on R2 as it moves (Live's "2D follows R2"). pan: the mouse moves and zooms the map;
+  // onHand: told when dragging lets go of follow
+  const opts = { follow: false, pan: false, onHand: null };
+  let hand = null, zoom = 1;             // the view left by hand (null: the default one), and follow's zoom
   let last = null;                       // the frame on screen
   let stale = true, drawnW = 0, drawnH = 0; // stale: draw the next frame even if it is the same
   const S = () => cv.width / (view.x1 - view.x0);
@@ -55,7 +70,7 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     if (!stale && cv.width === drawnW && cv.height === drawnH && sameFrame(last, st)) return;
     stale = false; drawnW = cv.width; drawnH = cv.height;
     last = st;
-    if (opts.follow && st.pose) view = followView(st.pose); else fit(st.world, st.map, st.mapTf);
+    if (opts.follow && st.pose) view = followView(st.pose, zoom); else if (hand) view = hand; else fit(st.world, st.map, st.mapTf);
     g.clearRect(0, 0, cv.width, cv.height);
     g.strokeStyle = '#1a2029'; g.lineWidth = 1;
     for (let x = Math.ceil(view.x0 * 2) / 2; x <= view.x1; x += 0.5) { g.beginPath(); g.moveTo(...P(x, view.y0)); g.lineTo(...P(x, view.y1)); g.stroke(); }
@@ -184,14 +199,19 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
   }
 
   // ---------- mouse ----------
-  let drag = null, moved = false;
-  const evW = (e) => { const r = cv.getBoundingClientRect(); return W((e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height); };
+  let drag = null, moved = false, pan = null;       // pan: [the floor's x, y under the pointer, its px, py] at the start
+  // the canvas is drawn whole and centred in its box (object-fit: contain), with bands beside it when the box is wider
+  const evW = (e) => {
+    const r = cv.getBoundingClientRect(), k = Math.min(r.width / cv.width, r.height / cv.height);
+    return W((e.clientX - r.left - (r.width - cv.width * k) / 2) / k, (e.clientY - r.top - (r.height - cv.height * k) / 2) / k);
+  };
   const hit = (x, y) => (last && last.world ? last.world.obstacles.find((o) => (o.kind === 'post'
     ? Math.hypot(x - o.x, y - o.y) < Math.max(o.r, 0.08) : Math.abs(x - o.x) < o.w / 2 && Math.abs(y - o.y) < o.h / 2)) : null);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const [x, y] = evW(e);
+    if (opts.pan) { if (e.button === 0) { pan = [x, y, e.clientX, e.clientY]; moved = false; cv.setPointerCapture(e.pointerId); } return; }
     const o = hit(x, y);
     moved = false;
     if (e.button === 2) { if (o) onRemove(o.id); return; }
@@ -199,16 +219,39 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     if (o) { drag = o; cv.setPointerCapture(e.pointerId); }
   });
   cv.addEventListener('pointermove', (e) => {
+    if (pan) {
+      if (!moved && Math.hypot(e.clientX - pan[2], e.clientY - pan[3]) < 4) return;       // a click that shakes
+      moved = true;
+      if (opts.follow) { opts.follow = false; if (opts.onHand) opts.onHand(); }
+      const [x, y] = evW(e);
+      hand = view = panBy(view, pan[0] - x, pan[1] - y);
+      stale = true;
+      return;
+    }
     if (!drag) return;
     const [x, y] = evW(e);
     drag.x = x; drag.y = y; moved = true;
     stale = true;                        // moved here, in the world on screen: show it now
     onMove(drag.id, x, y, false);
   });
+  cv.addEventListener('wheel', (e) => {
+    if (!opts.pan) return;
+    e.preventDefault();
+    const k = e.deltaY > 0 ? 1.15 : 1 / 1.15;
+    if (opts.follow && last && last.pose) zoom = clampHalf(HALF_X * zoom * k) / HALF_X;
+    else hand = view = zoomAt(view, ...evW(e), k);
+    stale = true;
+  }, { passive: false });
+  cv.addEventListener('pointercancel', () => { pan = null; });
   cv.addEventListener('pointerup', (e) => {
+    if (pan) { pan = null; return; }
     if (drag && moved) onMove(drag.id, drag.x, drag.y, true);
     else if (!drag && e.button === 0) onGoal(...evW(e));
     drag = null;
   });
-  return { draw, opts, redraw: () => { stale = true; } };
+  /** R2 in the middle at the usual size (with no pose yet, the default view). */
+  function centre() {
+    zoom = 1; hand = last && last.pose ? followView(last.pose) : null; stale = true;
+  }
+  return { draw, opts, centre, redraw: () => { stale = true; } };
 }

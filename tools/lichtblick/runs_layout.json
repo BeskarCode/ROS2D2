@@ -1,7 +1,7 @@
 {
   "configById": {
     "3D!r2scene": {
-      "foxglovePanelTitle": "R2: lidar and sensors",
+      "lichtblickPanelTitle": "R2: lidar and sensors",
       "followTf": "base_link",
       "topics": {
         "/scan": {
@@ -80,7 +80,7 @@
       "followMode": "follow-position"
     },
     "Plot!r2speed": {
-      "foxglovePanelTitle": "Speed: asked and measured (m/s)",
+      "lichtblickPanelTitle": "Speed: asked and measured (m/s)",
       "paths": [
         {
           "value": "/foot/cmd_vel.linear.x",
@@ -105,7 +105,7 @@
       "sidebarDimension": 240
     },
     "Plot!r2turn": {
-      "foxglovePanelTitle": "Turn: asked and measured (rad/s)",
+      "lichtblickPanelTitle": "Turn: asked and measured (rad/s)",
       "paths": [
         {
           "value": "/foot/cmd_vel.angular.z",
@@ -136,7 +136,7 @@
       "sidebarDimension": 240
     },
     "Plot!r2ranges": {
-      "foxglovePanelTitle": "Pico sensors (m)",
+      "lichtblickPanelTitle": "Pico sensors (m)",
       "paths": [
         {
           "value": "/range/sonar_front.range",
@@ -185,7 +185,7 @@
       "sidebarDimension": 240
     },
     "RawMessages!r2why": {
-      "foxglovePanelTitle": "Why (navigator)",
+      "lichtblickPanelTitle": "Why (navigator)",
       "topicPath": "/nav/state.data",
       "diffEnabled": false,
       "diffMethod": "custom",
