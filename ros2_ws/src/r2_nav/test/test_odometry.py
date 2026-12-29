@@ -182,6 +182,17 @@ def test_a_real_speed_is_not_taken_for_a_jump():
     assert dr.laser_rejected == 0 and dr.x == pytest.approx(0.8, abs=0.05)
 
 
+def test_driving_fast_by_hand_is_not_taken_for_a_jump():
+    # with the controller the Pi sends no commands: 0.77 m/s was the fastest in the hand-driven run of 2026-12-29
+    dr, _ = drive_laser(0.77, foot=(0, 0))
+    assert dr.laser_rejected == 0 and dr.x == pytest.approx(1.54, abs=0.1)
+
+
+def test_faster_than_by_hand_with_no_command_is_still_a_jump():
+    dr, _ = drive_laser(1.0, foot=(0, 0))
+    assert dr.laser_rejected > 0 and dr.x < 0.2
+
+
 def test_without_imu_the_turn_speed_is_the_real_one_too():
     dr, w = DeadReckoning(), []
     for i in range(41):

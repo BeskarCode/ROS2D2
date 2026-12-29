@@ -21,7 +21,7 @@ LASER_STALE = 0.3         # s: an older laser odometry is not used (rf2o runs at
 # A laser odometry step is not believed when it jumps further than R2 can go (a reflection, someone
 # walking past the lidar) or turns the other way to the IMU; then the commands are used for that step
 LASER_JUMP_K = 2.0        # at most this many times the commanded speed...
-LASER_MAX_IDLE_MPS = 0.5  # ...or this, with the feet still (driving by hand reaches 0.4 m/s)
+LASER_MAX_IDLE_MPS = 0.8  # ...or this, with no command: driving by hand reached 0.77 m/s (2026-12-29), and 0.5 lost 40 % of the way
 LASER_TURN_MIN = 0.03     # rad: smaller turns are noise, their sign means nothing
 # The loop runs at 20 Hz and rf2o at 10: the speed comes from the time between laser odometries, not from
 # the loop's. Over this many of them: they arrive some ms early or late, and one alone would jump with that
