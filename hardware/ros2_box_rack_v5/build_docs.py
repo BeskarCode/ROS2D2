@@ -63,14 +63,18 @@ g.PRINTED = [
     ("ear_blank.stl", "5 tapas ciegas para los rebajes sin oreja (4, o 5 con la base)", "5 blanks for the pockets without an ear (4, or 5 with the cradle)"),
     ("frame_pi4.stl", "Marco trasero para la Pi 4 (Ethernet arriba)", "Back frame for the Pi 4 (Ethernet at the top)"),
     ("frame_pi5.stl", "o bien: marco trasero para la Pi 5 (Ethernet abajo)", "or: back frame for the Pi 5 (Ethernet at the bottom)"),
-    ("cradle.stl", "Opcional, en lugar de las orejas de abajo: la base que va atornillada al R2 (la caja entra de pie a presión)",
-     "Optional, instead of the lower ears: the cradle screwed to the R2 (the box drops in standing, a press fit)"),
-    ("cradle_test.stl", "Opcional: probeta de una esquina de la base, para ajustar la presión antes",
+    ("cradle.stl", "Opcional, en lugar de las orejas de abajo: la base que va atornillada al R2 (la caja entra de pie y la sujetan 3 pestañas)",
+     "Optional, instead of the lower ears: the cradle screwed to the R2 (the box drops in standing, held by 3 tabs)"),
+    ("cradle_test.stl", "Opcional: probeta de una esquina de la base, para probar el ajuste antes",
      "Optional: one corner of the cradle, to tune the fit first"),
     ("meter_test.stl", "Opcional: solo la ventana del medidor de batería, para probar el tuyo antes de imprimir la pared",
      "Optional: only the battery meter's window, to try yours before printing the main face"),
     ("cradle_drill_template.stl", "Opcional: plantilla para marcar los 4 taladros de la base en el chasis",
      "Optional: template to mark the cradle's 4 holes on the chassis"),
+    ("tray_flat.stl", "Opcional, en lugar de la base y las orejas: bandeja baja, sin pestañas, con cinta de velcro (plantilla: `tray_flat_drill_template.stl`)",
+     "Optional, instead of the cradle and the ears: low tray, no tabs, with a velcro strap (template: `tray_flat_drill_template.stl`)"),
+    ("tray_raised.stl", "Opcional: la misma idea, 40 mm en alto y separada 25 mm de la pared (plantilla: `tray_raised_drill_template.stl`)",
+     "Optional: the same idea, 40 mm up and 25 mm off the wall (template: `tray_raised_drill_template.stl`)"),
     ("push_rod.stl", "Varilla del pulsador DISPLAY", "DISPLAY push rod"),
     ("shell_fan.stl", "Opcional, en lugar de `shell.stl`: la tapa con hueco para un ventilador de 30 mm sobre la Pi (paso 9)",
      "Optional, instead of `shell.stl`: the shell with an opening for a 30 mm fan over the Pi (step 9)"),
@@ -177,9 +181,14 @@ g.STEPS = [
             "chasis con la flecha hacia el frontal (XT60) y marca los 4 centros por sus agujeritos de 2 mm. Los 4 insertos M3 van "
             "en el chasis: taládralo a 4,0 mm (unos 6 de fondo) y mételos a ras. Atornilla la base desde arriba con 4 M3 × 12 por "
             "los agujeros pasantes de sus 4 resaltes (solo delante y detrás: por los lados no sobresale nada). Imprime antes `cradle_test.stl` y prueba con la caja: si "
-            "entra muy dura o floja, cambia `cradle_rib_in` en `params.scad` (0,3 mm); si la pestaña no hace clic, "
+            "entra muy dura o floja, cambia `cradle_gap` en `params.scad` (0,4 mm de holgura por lado); si la pestaña no hace clic, "
             "`cradle_tooth` (1,5 mm); si cuesta mucho sacarla o sale sola, `cradle_tooth_release` (35°). Baja la caja recta "
-            "hasta el clic; para sacarla, tira de ella hacia arriba con fuerza (o abre las pestañas con el dedo)."},
+            "hasta el clic; para sacarla, tira de ella hacia arriba con fuerza (o abre las pestañas con el dedo). "
+            "**Con una bandeja (opcional, de pie):** `tray_flat.stl` va directa al chasis, con 4 M3 × 8 y 1 mm libre por lado; "
+            "`tray_raised.stl` levanta la caja 40 mm y la separa 25 mm de la pared, con 4 M3 × 12 y sitio para 3 mm de espuma por lado. "
+            "Marca los 4 taladros con su plantilla y pon los insertos M3 en el chasis, como con la base. Atorníllala con la caja fuera, "
+            "pasa una cinta de velcro de 20 mm por las ranuras de delante y de detrás, mete la caja sin orejas (con tapas ciegas en los "
+            "8 rebajes), en cualquiera de los dos sentidos, y cierra la cinta por encima del techo."},
      "en": {"title": "USB, ears and onto the R2", "text": "Bring the micro-USB out of the notch in the back, down the outside, and plug its USB-A into a Pi "
             "USB port: it is the plug you see outside the box in the picture (it is not loose). Through it the Pi gets the sensor data and flashes the Pico firmware. "
             "Choose how the box sits: standing, with the 4 ears in the pockets by the floor, or lying on the shell's "
@@ -192,9 +201,14 @@ g.STEPS = [
             "the arrow towards the front (XT60) and mark the 4 centres through its 2 mm holes. The 4 M3 inserts go in the "
             "chassis: drill it 4.0 mm (about 6 deep) and set them flush. Screw the cradle down from above with 4 M3 × 12 "
             "through the through holes of its 4 bosses (front and back only: nothing sticks out past the sides). Print `cradle_test.stl` first and try it with the box: if it "
-            "goes in too hard or too loose, change `cradle_rib_in` in `params.scad` (0.3 mm); if the tab does not click, "
+            "goes in too hard or too loose, change `cradle_gap` in `params.scad` (0.4 mm free per side); if the tab does not click, "
             "`cradle_tooth` (1.5 mm); if the box is too hard to pull out or comes out by itself, `cradle_tooth_release` "
-            "(35°). Lower the box straight in until it clicks; to take it out, pull it up firmly (or open the tabs with a finger)."}},
+            "(35°). Lower the box straight in until it clicks; to take it out, pull it up firmly (or open the tabs with a finger). "
+            "**With a tray (optional, standing):** `tray_flat.stl` goes right on the chassis, with 4 M3 × 8 and 1 mm free per side; "
+            "`tray_raised.stl` lifts the box 40 mm and keeps it 25 mm off the wall, with 4 M3 × 12 and room for 3 mm of foam per side. "
+            "Mark the 4 holes with its template and set the M3 inserts in the chassis, as with the cradle. Screw it down with the box out, "
+            "pass a 20 mm velcro strap through the slots at the front and the back, put the box in without ears (blanks in the 8 pockets), "
+            "either way round, and close the strap over the roof."}},
 ]
 g.STEPS.append(
     {"n": 9, "extra_views": ["shell_fan", "oled_imu"],

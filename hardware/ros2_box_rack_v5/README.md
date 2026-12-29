@@ -89,6 +89,21 @@ Every screw goes into a **heat-set insert**, the boards' too (M2.5 for the Pi, M
 
 PETG, 0.2 mm, 0.4 nozzle, no supports.
 
+## Cradle and trays for the R2 (optional)
+
+Three ways to hold the box standing inside the R2 without the lower ears. Print **one**. All three have been printed and tried.
+
+<img src="print_guide/img/tray_flat.png" alt="Flat tray" width="360"> <img src="print_guide/img/tray_raised.png" alt="Raised tray" width="360">
+
+| STL | What it is | Held by | Screws into the chassis |
+|---|---|---|---|
+| `stl/cradle.stl` | cradle with 0.4 mm free per side | 3 tabs that click | 4 M3 × 12 |
+| `stl/tray_flat.stl` | low tray, 1 mm free per side | a 20 mm velcro strap over the roof | 4 M3 × 8 |
+| `stl/tray_raised.stl` | tray 40 mm up and 25 mm off the wall, with room for 3 mm of foam per side | a 20 mm velcro strap over the roof | 4 M3 × 12 |
+
+In the trays the box goes in either way round, without ears. Each has its template to mark the holes
+(`cradle_drill_template.stl`, `tray_flat_drill_template.stl` and `tray_raised_drill_template.stl`). They print without supports.
+
 ## Shell with a fan (optional)
 
 ![Shell with a fan](assembly/img/shell_fan.png)

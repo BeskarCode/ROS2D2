@@ -90,6 +90,21 @@ Todos los tornillos van a **insertos térmicos**, también los de las placas (M2
 
 PETG, 0,2 mm, boquilla 0,4, sin soportes.
 
+## Base y bandejas para el R2 (opcional)
+
+Tres formas de sujetar la caja de pie dentro del R2 sin las orejas de abajo. Imprime **una**. Las tres están impresas y probadas.
+
+<img src="print_guide/img/tray_flat.png" alt="Bandeja baja" width="360"> <img src="print_guide/img/tray_raised.png" alt="Bandeja en alto" width="360">
+
+| STL | Qué es | Sujeción | Tornillos al chasis |
+|---|---|---|---|
+| `stl/cradle.stl` | base con 0,4 mm de holgura por lado | 3 pestañas que hacen clic | 4 M3 × 12 |
+| `stl/tray_flat.stl` | bandeja baja, 1 mm libre por lado | cinta de velcro de 20 mm por encima del techo | 4 M3 × 8 |
+| `stl/tray_raised.stl` | bandeja 40 mm en alto y a 25 mm de la pared, con sitio para 3 mm de espuma por lado | cinta de velcro de 20 mm por encima del techo | 4 M3 × 12 |
+
+En las bandejas la caja entra en cualquiera de los dos sentidos, sin orejas. Cada una tiene su plantilla para marcar los
+taladros (`cradle_drill_template.stl`, `tray_flat_drill_template.stl` y `tray_raised_drill_template.stl`). Se imprimen sin soportes.
+
 ## Tapa con ventilador (opcional)
 
 ![Tapa con ventilador](assembly/img/shell_fan.png)

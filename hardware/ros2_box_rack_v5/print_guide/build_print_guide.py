@@ -35,7 +35,7 @@ VIEWS = {"wall_multicolor": WALL, "wall_monocolor": WALL, "wall_led_multicolor":
          "wall_led_lenses_multicolor": WALL, "wall_led_cone_multicolor": WALL, "wall_led_cone_monocolor": WALL,
          "led_lenses": "35,0,25", "led_lenses_cone": "35,0,25", "base": PART, "shell": "235,0,25", "push_rod": PART,
          "frame_pi4": PART, "frame_pi5": PART, "hdmi_holder": PART, "hdmi_cover": PART,
-         "cradle": PART, "meter_test": PART,
+         "cradle": PART, "tray_flat": PART, "tray_raised": PART, "meter_test": PART,
          "ear": "55,0,35", "ear_blank": PART, "blanks_all": PART}
 
 # --- the guide: every text as (Spanish, English) -----------------------------------------------------------
@@ -77,6 +77,8 @@ CHECKLIST = [
      "**Ears and blanks:** 5 × `ear.stl` (4 and 1 spare) and 4 × `ear_blank.stl`."),
     ("**Base para el R2 (opcional, en lugar de las orejas de abajo):** `cradle.stl` y una `ear_blank.stl` más (5).",
      "**Cradle for the R2 (optional, instead of the lower ears):** `cradle.stl` and one more `ear_blank.stl` (5)."),
+    ("**Bandeja para el R2 (opcional, en lugar de la base y de todas las orejas):** `tray_flat.stl` o `tray_raised.stl`, y 8 × `ear_blank.stl`.",
+     "**Tray for the R2 (optional, instead of the cradle and of every ear):** `tray_flat.stl` or `tray_raised.stl`, and 8 × `ear_blank.stl`."),
     ("**Tapas de conectores (opcional):** las de `blanks/` de los conectores que no uses.",
      "**Connector blanks (optional):** those in `blanks/` for the connectors you don't use."),
 ]
@@ -296,19 +298,34 @@ SECTIONS = [
        ("Si montas una Raspberry Pi 5.", "If you fit a Raspberry Pi 5."),
        ("Cara exterior sobre la cama.", "Outer face on the bed.")),
       ]),
-    (("4 · Base para el R2 (opcional)", "4 · Cradle for the R2 (optional)"),
-     ("En lugar de las orejas de abajo: va atornillada al chasis y la caja entra de pie, a presión.",
-      "Instead of the lower ears: it is screwed to the chassis and the box drops in standing, a press fit."),
+    (("4 · Base o bandeja para el R2 (opcional)", "4 · Cradle or tray for the R2 (optional)"),
+     ("En lugar de las orejas de abajo: va atornillada al chasis y la caja entra de pie. O una bandeja con cinta de velcro, sin pestañas. Elige una.",
+      "Instead of the lower ears: it is screwed to the chassis and the box drops in standing. Or a tray with a velcro strap, no tabs. Pick one."),
      [("cradle", ["cradle.stl", "cradle_test.stl", "cradle_drill_template.stl"], ("Base para el R2", "Cradle"),
        ("Un marco con tres pestañas que entran en los rebajes de las orejas de abajo, abierto delante del medidor. "
-        "`cradle_test.stl` es una esquina, para ajustar la presión; `cradle_drill_template.stl` marca los 4 taladros.",
+        "`cradle_test.stl` es una esquina, para probar el ajuste; `cradle_drill_template.stl` marca los 4 taladros.",
         "A frame with three snap tabs that go into the lower ears' pockets, open in front of the meter. "
-        "`cradle_test.stl` is one corner, to tune the press fit; `cradle_drill_template.stl` marks the 4 holes."),
+        "`cradle_test.stl` is one corner, to try the fit; `cradle_drill_template.stl` marks the 4 holes."),
        ("Si quieres sacar la caja del R2 sin herramientas. Imprime antes la esquina de prueba.",
         "If you want to take the box out of the R2 without tools. Print the test corner first."),
        ("Suelo sobre la cama. Al terminar, corta las uniones finas de debajo de cada pestaña.",
         "Floor on the bed. When done, cut the thin ties under each tab.")),
-      ]),
+      ("tray_flat", ["tray_flat.stl", "tray_flat_drill_template.stl"], ("Bandeja baja", "Flat tray"),
+       ("Una bandeja sin pestañas, atornillada directa al chasis: 1 mm libre por lado, paredes solo en las 4 esquinas y ranuras "
+        "para una cinta de velcro de 20 mm por encima del techo. La caja entra en cualquiera de los dos sentidos, sin orejas.",
+        "A tray without tabs, screwed right on the chassis: 1 mm free per side, walls only at the 4 corners and slots for a 20 mm "
+        "velcro strap over the roof. The box goes in either way round, without ears."),
+       ("Si quieres meter y sacar la caja sin forzar nada. 4 M3 × 8 a insertos en el chasis.",
+        "If you want to put the box in and out without forcing anything. 4 M3 × 8 into inserts in the chassis."),
+       ("Tal cual, suelo sobre la cama, sin soportes.", "As it is, floor on the bed, no supports.")),
+      ("tray_raised", ["tray_raised.stl", "tray_raised_drill_template.stl"], ("Bandeja en alto", "Raised tray"),
+       ("Como la baja, pero sobre un pie: 40 mm por encima del suelo del R2 y volada 25 mm para separar la caja de la pared. "
+        "Deja 3 mm por lado para tiras de espuma.",
+        "As the flat one, but on a foot: 40 mm over the R2's floor, overhanging 25 mm to keep the box off the wall. It leaves 3 mm "
+        "per side for foam strips."),
+       ("Si abajo estorba algo o la caja queda pegada a una pared. 4 M3 × 12 a insertos en el chasis.",
+        "If something is in the way at the bottom or the box sits against a wall. 4 M3 × 12 into inserts in the chassis."),
+       ("De pie, tal cual, sin soportes.", "Standing, as it is, no supports."))]),
     (("5 · HDMI trasero (opcional)", "5 · HDMI on the back (optional)"),
      ("La base ya trae la ventana del HDMI y dos insertos M3. Según lo que pongas ahí:",
       "The base already has the HDMI window and two M3 inserts. Depending on what goes there:"),

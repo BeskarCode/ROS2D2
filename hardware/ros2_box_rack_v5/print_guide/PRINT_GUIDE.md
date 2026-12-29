@@ -18,6 +18,7 @@ Which files to print and when to pick one or another. Only for the rack box (`ha
 - **HDMI on the back (optional):** `hdmi_holder.stl` or `hdmi_cover.stl`, or neither (see its section).
 - **Ears and blanks:** 5 × `ear.stl` (4 and 1 spare) and 4 × `ear_blank.stl`.
 - **Cradle for the R2 (optional, instead of the lower ears):** `cradle.stl` and one more `ear_blank.stl` (5).
+- **Tray for the R2 (optional, instead of the cradle and of every ear):** `tray_flat.stl` or `tray_raised.stl`, and 8 × `ear_blank.stl`.
 - **Connector blanks (optional):** those in `blanks/` for the connectors you don't use.
 
 ### Which wall?
@@ -294,9 +295,9 @@ Closes the back window round the Pi's USB and Ethernet jacks. The Pi 4 and the P
 
 **How to print:** Outer face on the bed.
 
-## 4 · Cradle for the R2 (optional)
+## 4 · Cradle or tray for the R2 (optional)
 
-Instead of the lower ears: it is screwed to the chassis and the box drops in standing, a press fit.
+Instead of the lower ears: it is screwed to the chassis and the box drops in standing. Or a tray with a velcro strap, no tabs. Pick one.
 
 ### Cradle
 
@@ -304,11 +305,35 @@ Instead of the lower ears: it is screwed to the chassis and the box drops in sta
 
 **Files:** `stl/cradle.stl` · `stl/cradle_test.stl` · `stl/cradle_drill_template.stl`
 
-**What it is:** A frame with three snap tabs that go into the lower ears' pockets, open in front of the meter. `cradle_test.stl` is one corner, to tune the press fit; `cradle_drill_template.stl` marks the 4 holes.
+**What it is:** A frame with three snap tabs that go into the lower ears' pockets, open in front of the meter. `cradle_test.stl` is one corner, to try the fit; `cradle_drill_template.stl` marks the 4 holes.
 
 **When:** If you want to take the box out of the R2 without tools. Print the test corner first.
 
 **How to print:** Floor on the bed. When done, cut the thin ties under each tab.
+
+### Flat tray
+
+<img src="img/tray_flat.png" alt="Flat tray" width="480">
+
+**Files:** `stl/tray_flat.stl` · `stl/tray_flat_drill_template.stl`
+
+**What it is:** A tray without tabs, screwed right on the chassis: 1 mm free per side, walls only at the 4 corners and slots for a 20 mm velcro strap over the roof. The box goes in either way round, without ears.
+
+**When:** If you want to put the box in and out without forcing anything. 4 M3 × 8 into inserts in the chassis.
+
+**How to print:** As it is, floor on the bed, no supports.
+
+### Raised tray
+
+<img src="img/tray_raised.png" alt="Raised tray" width="480">
+
+**Files:** `stl/tray_raised.stl` · `stl/tray_raised_drill_template.stl`
+
+**What it is:** As the flat one, but on a foot: 40 mm over the R2's floor, overhanging 25 mm to keep the box off the wall. It leaves 3 mm per side for foam strips.
+
+**When:** If something is in the way at the bottom or the box sits against a wall. 4 M3 × 12 into inserts in the chassis.
+
+**How to print:** Standing, as it is, no supports.
 
 ## 5 · HDMI on the back (optional)
 

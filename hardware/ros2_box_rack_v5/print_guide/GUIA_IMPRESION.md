@@ -18,6 +18,7 @@ Qué ficheros imprimir y cuándo elegir uno u otro. Solo para la caja rack (`har
 - **HDMI trasero (opcional):** `hdmi_holder.stl` o `hdmi_cover.stl`, o ninguno (ver su apartado).
 - **Orejas y tapas ciegas:** 5 × `ear.stl` (4 y 1 de repuesto) y 4 × `ear_blank.stl`.
 - **Base para el R2 (opcional, en lugar de las orejas de abajo):** `cradle.stl` y una `ear_blank.stl` más (5).
+- **Bandeja para el R2 (opcional, en lugar de la base y de todas las orejas):** `tray_flat.stl` o `tray_raised.stl`, y 8 × `ear_blank.stl`.
 - **Tapas de conectores (opcional):** las de `blanks/` de los conectores que no uses.
 
 ### ¿Qué pared?
@@ -294,9 +295,9 @@ Cierra la ventana de la trasera alrededor de los USB y el Ethernet de la Pi. La 
 
 **Cómo imprimir:** Cara exterior sobre la cama.
 
-## 4 · Base para el R2 (opcional)
+## 4 · Base o bandeja para el R2 (opcional)
 
-En lugar de las orejas de abajo: va atornillada al chasis y la caja entra de pie, a presión.
+En lugar de las orejas de abajo: va atornillada al chasis y la caja entra de pie. O una bandeja con cinta de velcro, sin pestañas. Elige una.
 
 ### Base para el R2
 
@@ -304,11 +305,35 @@ En lugar de las orejas de abajo: va atornillada al chasis y la caja entra de pie
 
 **Ficheros:** `stl/cradle.stl` · `stl/cradle_test.stl` · `stl/cradle_drill_template.stl`
 
-**Qué es:** Un marco con tres pestañas que entran en los rebajes de las orejas de abajo, abierto delante del medidor. `cradle_test.stl` es una esquina, para ajustar la presión; `cradle_drill_template.stl` marca los 4 taladros.
+**Qué es:** Un marco con tres pestañas que entran en los rebajes de las orejas de abajo, abierto delante del medidor. `cradle_test.stl` es una esquina, para probar el ajuste; `cradle_drill_template.stl` marca los 4 taladros.
 
 **Cuándo:** Si quieres sacar la caja del R2 sin herramientas. Imprime antes la esquina de prueba.
 
 **Cómo imprimir:** Suelo sobre la cama. Al terminar, corta las uniones finas de debajo de cada pestaña.
+
+### Bandeja baja
+
+<img src="img/tray_flat.png" alt="Bandeja baja" width="480">
+
+**Ficheros:** `stl/tray_flat.stl` · `stl/tray_flat_drill_template.stl`
+
+**Qué es:** Una bandeja sin pestañas, atornillada directa al chasis: 1 mm libre por lado, paredes solo en las 4 esquinas y ranuras para una cinta de velcro de 20 mm por encima del techo. La caja entra en cualquiera de los dos sentidos, sin orejas.
+
+**Cuándo:** Si quieres meter y sacar la caja sin forzar nada. 4 M3 × 8 a insertos en el chasis.
+
+**Cómo imprimir:** Tal cual, suelo sobre la cama, sin soportes.
+
+### Bandeja en alto
+
+<img src="img/tray_raised.png" alt="Bandeja en alto" width="480">
+
+**Ficheros:** `stl/tray_raised.stl` · `stl/tray_raised_drill_template.stl`
+
+**Qué es:** Como la baja, pero sobre un pie: 40 mm por encima del suelo del R2 y volada 25 mm para separar la caja de la pared. Deja 3 mm por lado para tiras de espuma.
+
+**Cuándo:** Si abajo estorba algo o la caja queda pegada a una pared. 4 M3 × 12 a insertos en el chasis.
+
+**Cómo imprimir:** De pie, tal cual, sin soportes.
 
 ## 5 · HDMI trasero (opcional)
 
