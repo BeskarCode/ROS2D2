@@ -18,9 +18,12 @@ motors, sounds and lights. **The controller always wins.**
 
 <p align="center"><img src="media/r2d2-nandomadrid.jpg" alt="NandoMadrid's R2-D2, the droid ROS2D2 is built for" width="420"></p>
 
+<p align="center"><a href="https://youtu.be/8dV5-jNOtcA"><img src="media/video-r2d2-driving.jpg" alt="Video: R2-D2 driving on his own, with the telemetry beside" width="560"></a><br>
+<b>Video:</b> <a href="https://youtu.be/8dV5-jNOtcA">R2-D2 driving on his own, lidar only</a></p>
+
 <p align="center"><img src="media/console-navigation-modes.gif" alt="The web console: R2 navigating with the lidar and its sensors"></p>
 
-[Video](https://youtu.be/Smfn6zQICm0) · [Build thread on astromech.net](https://astromech.net/forums/showthread.php?47099) · [User manual](MANUAL.md) ([castellano](MANUAL_es.md)) · [Hardware](HARDWARE.md) · [The box](hardware/ros2_box_rack_v5) · [Printed parts on Thingiverse](https://www.thingiverse.com/Magodcito/collections/44491354/things)
+[The same drive in Lichtblick (video)](https://youtu.be/gD1WBNKOeOY) · [Simulator video](https://youtu.be/Smfn6zQICm0) · [Build thread on astromech.net](https://astromech.net/forums/showthread.php?47099) · [User manual](MANUAL.md) ([castellano](MANUAL_es.md)) · [Hardware](HARDWARE.md) · [The box](hardware/ros2_box_rack_v5) · [Printed parts on Thingiverse](https://www.thingiverse.com/Magodcito/collections/44491354/things)
 
 ## What it does
 
