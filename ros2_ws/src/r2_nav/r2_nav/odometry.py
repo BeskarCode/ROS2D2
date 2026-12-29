@@ -23,6 +23,9 @@ LASER_STALE = 0.3         # s: an older laser odometry is not used (rf2o runs at
 LASER_JUMP_K = 2.0        # at most this many times the commanded speed...
 LASER_MAX_IDLE_MPS = 0.5  # ...or this, with the feet still (driving by hand reaches 0.4 m/s)
 LASER_TURN_MIN = 0.03     # rad: smaller turns are noise, their sign means nothing
+# The loop runs at 20 Hz and rf2o at 10: the speed comes from the time between laser odometries, not from
+# the loop's. Over this many of them: they arrive some ms early or late, and one alone would jump with that
+LASER_SPEED_STEPS = 2
 # How good /odom is: "scan_matched" while rf2o's steps are used, else "commands_only" (from what was
 # sent to the feet: R2 pushing something it cannot see still "moves")
 QUALITIES = ("scan_matched", "commands_only")
@@ -81,7 +84,8 @@ class DeadReckoning:
         self.imu = None           # (time, yaw)
         self.imu_offset = None    # odom heading = IMU yaw + offset (set the first time the IMU is used)
         self.laser = None         # (time, x, y, th) of the laser odometry, in its own frame
-        self.laser_prev = None    # its (x, y, th) at our previous step
+        self.laser_prev = None    # the (time, x, y, th) of the last one used
+        self.laser_steps = []     # [(seconds, ahead, turned)] of the last LASER_SPEED_STEPS, for the speed
         self.last = None
         self.laser_used = False   # the last step's movement came from the laser odometry
         self.laser_rejected = 0   # laser steps not believed so far (laser_step_ok)
@@ -100,50 +104,58 @@ class DeadReckoning:
         self.laser = (now, x, y, th)
 
     def step(self, now):
-        """Integrate up to `now`; returns (x, y, th, v, w)."""
+        """Integrate up to `now`; returns (x, y, th, v, w). Between two laser odometries R2 is where the
+        last one left it, at the speed it measured."""
         if self.last is None:
             self.last = now
             return self.x, self.y, self.th, 0.0, 0.0
-        dt = max(0.0, min(0.5, now - self.last))
+        dt = tick = max(0.0, min(0.5, now - self.last))
         self.last = now
         v = w = 0.0
         if self.foot and now - self.foot[0] < FOOT_LASTS:
             v, w = self.foot[1] / self.drive_per_mps, self.foot[2] / self.turn_per_radps
         th0 = self.th
         # the laser odometry's step since our previous one, in R2's own frame (ahead, left, turned)
-        laser_step = None
+        laser_step, new = None, False
         if self.laser and now - self.laser[0] < LASER_STALE:
-            lx, ly, lth = self.laser[1:]
+            t, lx, ly, lth = self.laser
             if self.laser_prev is not None:
-                px, py, pth = self.laser_prev
+                pt, px, py, pth = self.laser_prev
                 c, s = math.cos(-pth), math.sin(-pth)
                 laser_step = ((lx - px) * c - (ly - py) * s, (lx - px) * s + (ly - py) * c, wrap(lth - pth))
-            self.laser_prev = (lx, ly, lth)
+                new = t > pt
+                if new:
+                    dt = max(dt, min(0.5, t - pt))    # what this step took: since the last laser odometry
+            self.laser_prev = (t, lx, ly, lth)
         else:
-            self.laser_prev = None                    # back later: start from there, no jump
+            self.laser_prev, self.laser_steps = None, []      # back later: start from there, no jump
         imu_fresh = self.imu and now - self.imu[0] < IMU_STALE
         if imu_fresh and self.imu_offset is None:
             self.imu_offset = wrap(self.th - self.imu[1])
         imu_turn = wrap(self.imu[1] + self.imu_offset - th0) if imu_fresh else None
         if laser_step is not None and not laser_step_ok(laser_step, v, dt, imu_turn):
             laser_step = None                         # the commands drive this step (laser_prev moved on)
+            self.laser_steps = []
             self.laser_rejected += 1
+        elif new:
+            self.laser_steps = (self.laser_steps + [(dt, laser_step[0], laser_step[2])])[-LASER_SPEED_STEPS:]
+        took = sum(k[0] for k in self.laser_steps)
         self.laser_used = laser_step is not None
         if imu_fresh:
             th1 = wrap(self.imu[1] + self.imu_offset)
-            if dt > 0:
-                w = wrap(th1 - th0) / dt              # what it really turned
+            if tick > 0:
+                w = wrap(th1 - th0) / tick            # what it really turned
         else:
             self.imu_offset = None                    # back on the IMU later: start from where we are
             if laser_step is not None:
                 th1 = wrap(th0 + laser_step[2])
-                w = laser_step[2] / dt if dt > 0 else 0.0
+                w = sum(k[2] for k in self.laser_steps) / took if took > 0 else 0.0
             else:
                 th1 = wrap(th0 + w * dt)
         mid = th0 + wrap(th1 - th0) / 2
         if laser_step is not None:
             ahead, left = laser_step[0], laser_step[1]
-            v = ahead / dt if dt > 0 else 0.0
+            v = sum(k[1] for k in self.laser_steps) / took if took > 0 else 0.0
         else:
             ahead, left = v * dt, 0.0
         self.x += ahead * math.cos(mid) - left * math.sin(mid)
