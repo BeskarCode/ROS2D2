@@ -18,7 +18,7 @@ motors, sounds and lights. **The controller always wins.**
 
 <p align="center"><img src="media/r2d2-nandomadrid.jpg" alt="NandoMadrid's R2-D2, the droid ROS2D2 is built for" width="420"></p>
 
-<p align="center"><a href="https://youtu.be/8dV5-jNOtcA"><img src="media/video-r2d2-driving.jpg" alt="Video: R2-D2 driving on his own, with the telemetry beside" width="560"></a><br>
+<p align="center"><a href="https://youtu.be/8dV5-jNOtcA"><img src="media/video-r2d2-driving-play.jpg" alt="Video: R2-D2 driving on his own, with the telemetry beside" width="560"></a><br>
 <a href="https://youtu.be/8dV5-jNOtcA"><b>▶ Watch the video:</b> R2-D2 driving on his own, lidar only</a></p>
 
 <p align="center"><img src="media/console-navigation-modes.gif" alt="The web console: R2 navigating with the lidar and its sensors"></p>
