@@ -569,3 +569,18 @@ def test_driving_against_a_hard_start_is_not_a_jam():
     # 24 units to break away and the lidar 0.4 s late: it must go, not rest
     r2, loop = Heavy(accel=0.035, roll=15, start=24), feet_loop(jam_s=1.2)
     assert mean(r2.drive(loop, 0.2)[250:]) > 0.15 and loop.jams == 0
+
+
+def test_rolling_back_as_it_turns_is_not_a_sign_wrong_round():
+    # 2026-12-29 13:38: asked to go on after a turn, still turning and rolling back at 0.10: the mode went off
+    loop, t = feet_loop(jam_s=1.2), 0.0
+    for i in range(30):
+        t += DT
+        loop.step(t, 0.12, -0.10, turning=i < 24)
+        assert not loop.wrong_way
+    loop, t = feet_loop(jam_s=1.2), 0.0
+    while not loop.wrong_way:                           # straight on and pushing: it is, and it still stops
+        t += DT
+        loop.step(t, 0.12, -0.10)
+        assert t < 2.0
+    assert loop.step(t + DT, 0.12, -0.10) == 0

@@ -117,6 +117,7 @@ class SpeedLoop:
     ROLL_LEARN = 12.0              # units/s per m/s of error: how fast roll is corrected
     MOVING = 0.03                  # m/s: below this R2 is standing (rf2o drifts ~0.01 still)
     TRIED = 0.8                    # of the power that did not move it: where it goes on after a short stop
+    WRONG_FROM = 8.0               # units: with less, what moves R2 the other way is not this push
     JAM = 0.85                     # of max_units: pushing that hard without moving is a jam (a shake eases it a bit)
     JAM_SLOWER = 0.7               # each try after a jam adds power this much slower
     JAM_FORGET_S = 20.0            # a jam this long ago does not count any more
@@ -175,7 +176,7 @@ class SpeedLoop:
         self.prev, self.accel, self.hold = None, 0.0, 0.0
         self.wrong_at, self.wrong_way = None, False
 
-    def step(self, t, asked, measured):
+    def step(self, t, asked, measured, turning=False):
         dt = 0.0 if self.t is None else min(0.5, max(0.0, t - self.t))
         self.t = t
         if abs(asked) < self.min_speed / 2:
@@ -210,7 +211,9 @@ class SpeedLoop:
         t0, v0 = self.prev[0]
         self.accel = (v - v0) / (t - t0) if t - t0 >= 0.2 else 0.0
         ahead = v + self.accel * self.lead_s if v >= self.MOVING else v   # where it is going, not where it was
-        if v <= -self.MOVING:                          # going the other way: a sign wrong round, never push on
+        if v <= -self.MOVING and not turning and (not self.push or self.u >= self.WRONG_FROM):
+            # going the other way: a sign wrong round, never push on. Not while R2 turns: with a foot slipping it
+            # rolls back up to 0.16 m/s as it turns (2026-12-29: 4 of 7 runs ended by this at 5 units)
             self.wrong_at = t if self.wrong_at is None else self.wrong_at
             if t - self.wrong_at >= self.wrong_s:
                 self.wrong_way, self.u = True, 0.0

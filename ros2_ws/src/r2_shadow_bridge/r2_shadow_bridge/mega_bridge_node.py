@@ -139,6 +139,7 @@ class MegaBridgeNode(Node):
                                            brake_from=0.2, restart=self.param("auto_restart"), restart_s=30.0)
                                       if turn_push else {}))
         self.jams_said = 0
+        self.seen_ok = (-math.inf, 0.0)      # (time, m/s): the last speed the lidar's odometry gave
         self.asked_w = 0.0
         self.gyro, self.gyro_t = 0.0, None
         self.imu_status = (None, None)   # the last /imu/status (dict) and /imu/tilt (degrees), each with
@@ -624,11 +625,16 @@ class MegaBridgeNode(Node):
         if not cal_fresh:            # the navigation's speed, held by what the lidar measures; calibration is exact
             want = self.asked_mps if (fresh and self.auto_on) else 0.0
             measured = self.speed_watch.along(0.3)
+            if measured is not None:
+                self.seen_ok = (time.monotonic(), measured)
+            elif time.monotonic() - self.seen_ok[0] <= 0.4:
+                measured = self.seen_ok[1]       # two poses came together: the last speed, not a cut of the power
             if want and (measured is None or time.monotonic() - self.speed_watch.poses[-1][0] > 0.5):
                 self._loop_log("no lidar odometry (/odom_rf2o): the feet stay still")
                 drive = self.loop.step(time.monotonic(), 0.0, 0.0)
             else:
-                drive = self.loop.step(time.monotonic(), want, measured or 0.0)
+                spinning = self.gyro_t is not None and time.monotonic() - self.gyro_t <= 0.3 and abs(self.gyro) > 0.15
+                drive = self.loop.step(time.monotonic(), want, measured or 0.0, turning=spinning)
                 if self.loop.stuck:
                     return self._loop_gave_up(f"pushing and R2 does not move, {self.loop.jams} tries")
                 elif self.loop.wrong_way:
