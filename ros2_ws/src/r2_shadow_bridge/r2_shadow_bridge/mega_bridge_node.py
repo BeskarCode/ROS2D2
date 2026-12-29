@@ -99,6 +99,7 @@ class MegaBridgeNode(Node):
         p("drive_units_per_mps", 50.0)
         p("auto_max_units", 35)      # the most drive an automatic mode may use (the speed loop's ceiling)
         p("auto_push", 25.0)        # rolling: units per m/s still missing, over what keeps it rolling (0 = the old way)
+        p("auto_turn_push", 30.0)   # the same for the turn: units per rad/s still missing (0 = the old way)
         p("auto_restart", 0.7)      # after a short stop, start at this much of the power that moved R2 (0 = from 0)
         p("stop_sound", "S1:$11")    # played when the Pi stops a mode (blocked, runaway, impact): as it starts
         p("auto_max_turn_units", 40)  # the most turn an automatic mode may use (30 could not turn it in place)
@@ -127,9 +128,17 @@ class MegaBridgeNode(Node):
         self.asked_mps = 0.0         # the navigation's last forward speed (m/s)
         # the navigation's speed, measured by the lidar
         self.loop = SpeedLoop(max_units=self.param("auto_max_units"), restart=self.param("auto_restart"),
-                              push=self.param("auto_push"), lead_s=0.35 if self.param("auto_push") else 0.5)
+                              push=self.param("auto_push"), lead_s=0.35 if self.param("auto_push") else 0.5,
+                              jam_s=1.2)
+        # turn by the IMU's gyro; turn_ask sets the least turn. auto_turn_push 0 = the old way (up from 0 at each
+        # turn, then up and down: 2026-12-29 1.6 s to start, 42 deg/s, almost standing, and again)
+        turn_push = self.param("auto_turn_push")
         self.turn_loop = SpeedLoop(max_units=self.param("auto_max_turn_units"), moving=0.05, up_per_s=20.0,
-                                   min_speed=0.0)   # turn by the IMU's gyro; turn_ask sets the least turn
+                                   min_speed=0.0, jam_s=1.0, calm_s=0.15,
+                                   **(dict(push=turn_push, lead_s=0.2, start=14.0, gentle_from=24.0, roll=0.8,
+                                           brake_from=0.2, restart=self.param("auto_restart"), restart_s=30.0)
+                                      if turn_push else {}))
+        self.jams_said = 0
         self.asked_w = 0.0
         self.gyro, self.gyro_t = 0.0, None
         self.imu_status = (None, None)   # the last /imu/status (dict) and /imu/tilt (degrees), each with
@@ -458,6 +467,25 @@ class MegaBridgeNode(Node):
         self.get_logger().error(why + (": autonomous mode off" if off else ""))
         self._publish_loop_warning(why)
 
+    def _not_jammed(self, now):
+        """False while the feet rest after a jam. Both loops rest together: with one still pushing, the foot
+        that slips goes on slipping. The navigator hears of it in /foot/loop and tries the other way round."""
+        loops = (self.loop, self.turn_loop)
+        jams = max(x.jams for x in loops)
+        if jams > self.jams_said:
+            what = "turn" if self.turn_loop.jams >= self.loop.jams else "move"
+            text = f"pushing and R2 does not {what} (the feet slip or it is jammed): rest and again, slower ({jams})"
+            self.get_logger().warning(text)
+            self._publish_loop_warning(text)
+        self.jams_said = jams
+        rest = [x.rest_until for x in loops if x.resting(now)]
+        if not rest:
+            return True
+        for x in loops:
+            if not x.resting(now):
+                x.rest(now, max(rest))
+        return False
+
     def _publish_loop_warning(self, text):
         """A loop warning on /foot/loop too, so the run history shows it on its timeline."""
         self.pub_loop.publish(String(data=loop_json(None, None, None, None, None, None, None, None, warning=text)))
@@ -527,6 +555,9 @@ class MegaBridgeNode(Node):
         if (on, reason, mode) == (self.auto_on, self.auto_reason, self.mode):
             return
         changed_on = on != self.auto_on or self.auto_reason is None
+        if changed_on:                       # a mode starts (or ends) with no jams from before
+            for x in (self.loop, self.turn_loop):
+                x.jams, x.rest_until = 0, None
         self.auto_on, self.auto_reason, self.mode = on, reason, mode
         self.pub_mode.publish(String(data=mode))
         self.pub_auto_reason.publish(String(data=reason))
@@ -599,7 +630,7 @@ class MegaBridgeNode(Node):
             else:
                 drive = self.loop.step(time.monotonic(), want, measured or 0.0)
                 if self.loop.stuck:
-                    return self._loop_gave_up(f"not moving at {self.loop.max_units} units for {self.loop.stuck_s:.0f} s")
+                    return self._loop_gave_up(f"pushing and R2 does not move, {self.loop.jams} tries")
                 elif self.loop.wrong_way:
                     return self._loop_gave_up("R2 drives the other way to the one asked (a sign wrong round?)")
                 elif drive:
@@ -615,16 +646,16 @@ class MegaBridgeNode(Node):
                 if self.turn_loop.wrong_way:
                     return self._loop_gave_up("R2 turns the other way to the one asked (IMU invert_yaw or Sabertooth sign?)")
                 elif self.turn_loop.stuck:
-                    return self._loop_gave_up(f"not turning at {self.turn_loop.max_units} units for "
-                                              f"{self.turn_loop.stuck_s:.0f} s")
-            foot = (drive, turn)
+                    return self._loop_gave_up(f"pushing and R2 does not turn, {self.turn_loop.jams} tries")
+            foot = (drive, turn) if self._not_jammed(now) else (0, 0)
             if self.auto_on and now - self.loop_log_t >= 0.2:     # what the loops did, to read back after a run
                 self.loop_log_t = now
                 self.get_logger().info(f"loop: want {want:+.2f} seen {measured if measured is not None else float('nan'):+.2f} "
                                        f"u {self.loop.u:.1f} drive {drive} | w {w_want:+.2f} gyro {self.gyro:+.2f} "
                                        f"u {self.turn_loop.u:.1f} turn {turn}")
                 self.pub_loop.publish(String(data=loop_json(want, measured, self.loop.u, drive, w_want, self.gyro,
-                                                            self.turn_loop.u, turn)))
+                                                            self.turn_loop.u, turn,
+                                                            jams=(self.loop.jams, self.turn_loop.jams))))
         line, self.foot_sent_stop = foot_tick(fresh, self.auto_on, *foot, self.foot_sent_stop)
         if line:
             self._write(line)

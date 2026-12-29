@@ -18,6 +18,7 @@ through the same safety as everything else; this node stays the only way from Na
   in   /nav/route         std_msgs/String            map_nav's route (latched): a new one lets the plan's goals in again
   in   /odom              nav_msgs/Odometry          where R2 is (the simulator, later the odometry)
   in   /odom/quality      std_msgs/String            JSON from dead_reckoning: commands-only odometry or slips -> the lidar checks progress
+  in   /foot/loop         std_msgs/String            JSON from the Mega bridge: the feet pushed and R2 did not move -> it tries another way
   in   /scan              sensor_msgs/LaserScan      the lidar, already cut to what R2 does not hide
   in   /range/<name>      sensor_msgs/Range          each distance sensor of sensors.yaml
   in   /r2/auto_mode      std_msgs/Bool              from the Mega bridge (latched)
@@ -55,7 +56,7 @@ from r2_nav.profile import nav_settings, nav_tier
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.modes import WANDER_MODES, nav_mode
 from r2_nav.nav_core import (PATH_STALE, REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator,
-                             NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_wander, is_lidar,
+                             NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_wander, foot_jams, is_lidar,
                              brake_speed, load_nav, nav2_hold_lost, nav2_request_allowed, parse_path_goal, patrol_map_held, state_json, twist_of, wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
@@ -182,6 +183,8 @@ class NavigatorNode(Node):
         # how good /odom is (dead_reckoning): with commands-only odometry the lidar checks the progress
         self.quality = None         # (time, {"quality", "slip", ...}) of the last /odom/quality
         self.create_subscription(String, "/odom/quality", self._on_quality, 10)
+        self.jams = None            # (time, moving, turning): the feet's jams of the last /foot/loop
+        self.create_subscription(String, "/foot/loop", self._on_foot_loop, 10)
         self._subscribe_ranges()
         self.create_timer(1.0, self._reload_sensors)
         self.period = 1.0 / self.hw["rate_hz"]          # 10 Hz on a Pi 4, 20 Hz on a Pi 5 (the profile)
@@ -212,6 +215,11 @@ class NavigatorNode(Node):
             return
         if isinstance(s, dict):
             self.mn_state = (self._now(), s)
+
+    def _on_foot_loop(self, m):
+        jams = foot_jams(m.data)
+        if jams is not None:
+            self.jams = (self._now(), *jams)
 
     def _on_quality(self, m):
         try:
@@ -404,6 +412,7 @@ class NavigatorNode(Node):
         # an /odom/quality older than 2 s (or none, as in the simulator): unknown, no extra check
         q = self.quality[1] if self.quality and now - self.quality[0] <= QUALITY_STALE else {}
         self.nav.odom_quality, self.nav.slip = q.get("quality"), bool(q.get("slip", False))
+        self.nav.jams, self.nav.turn_jams = self.jams[1:] if self.jams and now - self.jams[0] <= QUALITY_STALE else (0, 0)
         d = self.nav.step(now, self.pose if odom_ok else None, scan_xy, ranges, auto, speed=brake_speed(self.out[0], self.seen_v), lost=snap.lost)
         if waiting and d.state == "idle":
             d.why = "waiting for the wander node"

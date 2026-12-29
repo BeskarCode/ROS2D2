@@ -102,7 +102,12 @@ class SpeedLoop:
     push > 0: rolling, the power is what keeps it rolling (roll, learned: a part of the break-away first,
     then corrected slowly) plus push units per m/s still missing. R2 gathers speed like a mass and the lidar
     sees it ~0.45 s late: adding to the power while too slow and taking it off while too fast swung between
-    6 and 16 units, standing still every 2-3 s (2026-12-28). push 0 = that older way (the turn loop).
+    6 and 16 units, standing still every 2-3 s (2026-12-28). push 0 = that older way.
+    jam_s > 0: near max_units for jam_s and, on average, not moving: jammed or slipping. It rests rest_s and
+    tries again from low and slower, jam_tries times, then stuck. The average, not each reading: the shaking of
+    a slipping foot looks like turning now and then (2026-12-29: 8 s pushing at 40 units on a change of floor).
+    calm_s: standing, it moves when the mean of the last calm_s says so.
+    start: the units a first start begins at (well below what moves R2 on any floor seen).
     asked and measured in m/s along R2's front (negative = backwards); returns the drive units."""
 
     ROLL = 0.6                     # of the break-away: what keeps it rolling, until it learns it
@@ -112,11 +117,15 @@ class SpeedLoop:
     ROLL_LEARN = 12.0              # units/s per m/s of error: how fast roll is corrected
     MOVING = 0.03                  # m/s: below this R2 is standing (rf2o drifts ~0.01 still)
     TRIED = 0.8                    # of the power that did not move it: where it goes on after a short stop
+    JAM = 0.85                     # of max_units: pushing that hard without moving is a jam (a shake eases it a bit)
+    JAM_SLOWER = 0.7               # each try after a jam adds power this much slower
+    JAM_FORGET_S = 20.0            # a jam this long ago does not count any more
     STOOD_S = 0.3                  # s standing while pushed before moving counts as a break-away (not still rolling)
 
     def __init__(self, max_units=35, up_per_s=12.0, gain_up=40.0, gain_down=200.0, ease=0.85, stuck_s=3.0,
                  min_speed=0.12, moving=0.03, wrong_s=0.5, lead_s=0.5, hold=0.4, down_per_s=20.0,
-                 restart=0.0, restart_s=3.0, push=0.0):
+                 restart=0.0, restart_s=3.0, push=0.0, start=0.0, gentle_from=GENTLE_FROM, roll=ROLL,
+                 brake_from=BRAKE_FROM, jam_s=0.0, rest_s=0.8, jam_tries=3, calm_s=0.0):
         self.max_units, self.up_per_s, self.ease, self.min_speed = max_units, up_per_s, ease, min_speed
         self.MOVING, self.wrong_s = moving, wrong_s
         self.wrong_at, self.wrong_way = None, False
@@ -128,14 +137,39 @@ class SpeedLoop:
         self.restart, self.restart_s = restart, restart_s
         self.breaks, self.break_sign, self.tried, self.drove_at = [], 0, 0.0, None
         self.push, self.roll = push, None
+        self.start, self.gentle_from, self.roll_part, self.brake_from = start, gentle_from, roll, brake_from
+        self.jam_s, self.rest_s, self.jam_tries = jam_s, rest_s, jam_tries
+        self.calm_s = calm_s
+        self.recent, self.jams, self.jam_at, self.rest_until = [], 0, None, None
+        self.calm = []                 # the last readings while standing (calm_s)
 
     def reset(self):
         """Stopped, and nothing remembered: the next start is from 0."""
         self._stop()
         self.breaks, self.break_sign, self.tried, self.drove_at = [], 0, 0.0, None
         self.roll = None
+        self.jams, self.jam_at, self.rest_until = 0, None, None
+
+    def resting(self, t):
+        return self.rest_until is not None and t < self.rest_until
+
+    def rest(self, t, until):
+        """Nothing until then (this loop jammed, or the other one did: a foot slips with both), then from low."""
+        self._stop()
+        self.rest_until, self.tried, self.drove_at = until, 0.0, None
+
+    def _jammed(self, t, v):
+        """Near the ceiling for jam_s and on average not moving."""
+        self.recent = [x for x in self.recent if x[0] > t - self.jam_s - 1e-9] + [(t, self.u, v)]
+        if t - self.recent[0][0] < 0.9 * self.jam_s:
+            return False
+        if sum(x[2] for x in self.recent) / len(self.recent) >= self.MOVING:
+            self.jams = 0                              # it really moves: out of the jam
+            return False
+        return min(x[1] for x in self.recent) >= self.JAM * self.max_units
 
     def _stop(self):
+        self.recent, self.calm = [], []
         self.stood_at = None
         self.u, self.sign, self.at_max, self.stuck, self.moving = 0.0, 0, None, False, False
         self.prev, self.accel, self.hold = None, 0.0, 0.0
@@ -150,6 +184,11 @@ class SpeedLoop:
             asked = math.copysign(self.min_speed, asked)   # a bit slower: the least it goes (standing, the
                                                            # navigation waited forever thinking it crept on)
         sign = (asked > 0) - (asked < 0)
+        if self.resting(t):
+            return 0
+        self.rest_until = None
+        if self.jams and not self.stuck and t - self.jam_at > self.JAM_FORGET_S:
+            self.jams = 0
         if sign == 0 or sign != self.sign:
             if self.sign and self._stood(self.drove_at):     # how hard it pushed without moving R2 (a floor that
                 self.tried = self.sign * self.u              # needs more): it goes on from near there
@@ -162,6 +201,9 @@ class SpeedLoop:
             return 0
         self.drove_at = t
         want, v = abs(asked), measured * sign          # both along the way it is asked to go
+        if self.calm_s and not self.moving:            # standing: a shake is not a break-away
+            self.calm = [x for x in self.calm if x[0] > t - self.calm_s - 1e-9] + [(t, v)]
+            v = sum(x[1] for x in self.calm) / len(self.calm)
         self.prev = (self.prev or []) + [(t, v)]           # how fast it is speeding up, over ~0.4 s (rf2o jitters)
         while len(self.prev) > 2 and self.prev[1][0] <= t - 0.4:
             self.prev.pop(0)
@@ -175,6 +217,11 @@ class SpeedLoop:
                 return 0
         else:
             self.wrong_at = None
+        if self.jam_s and self._jammed(t, v):
+            self.jams, self.jam_at = self.jams + 1, t
+            self.rest(t, t + self.rest_s)
+            self.stuck = self.jams >= self.jam_tries
+            return 0
         if v >= self.MOVING and not self.moving:
             if self._stood(t):
                 if sign != self.break_sign:
@@ -183,7 +230,7 @@ class SpeedLoop:
             self.hold = self.u * self.hold_f                   # moving, it never needs less than this
             self.stood_at, self.tried = None, 0.0
             if self.push:                                      # one hard start (a bump) is not the floor's friction
-                need = self.ROLL * (min(self.breaks) if self.breaks else self.u)
+                need = self.roll_part * (min(self.breaks) if self.breaks else self.u)
                 self.roll = need if self.roll is None else min(max(self.roll, 0.75 * need), 1.4 * need)
                 self.hold = min(self.hold, self.roll)
             self.moving, self.u = True, self.u * self.ease     # it broke away: ease off, as a thumb does
@@ -194,13 +241,13 @@ class SpeedLoop:
             self.moving, self.hold = False, 0.0                # standing again: the next break-away eases too
         if v < self.MOVING:
             up = self.up_per_s                         # standing: push a little more, like a thumb; with push,
-            if self.push and self.u >= self.GENTLE_FROM:   # gently where R2 may already be starting to roll
+            if self.push and self.u >= self.gentle_from:   # gently where R2 may already be starting to roll
                 up *= self.GENTLE
-            du = up * dt
+            du = up * self.JAM_SLOWER ** self.jams * dt
         elif self.push:
             self.roll = min(max(0.0, self.roll + self.ROLL_LEARN * (want - v) * dt), float(self.max_units))
             err = want - ahead
-            err += (self.BRAKE - 1) * min(0.0, err + self.BRAKE_FROM)
+            err += (self.BRAKE - 1) * min(0.0, err + self.brake_from)
             du = min(self.roll + self.push * err - self.u, 2 * self.up_per_s * dt)
         elif ahead < want:
             du = min(self.up_per_s * dt, self.gain_up * (want - ahead) * dt)
@@ -228,11 +275,11 @@ class SpeedLoop:
         must not make the next one a lunge; or near what it already pushed without moving, if that is more.
         Still rolling, only what keeps it going (hold)."""
         if not self.restart or self.drove_at is None or t - self.drove_at > self.restart_s:
-            return 0.0
+            return self.start if v < self.MOVING else 0.0
         broke = min(self.breaks) if self.breaks and sign == self.break_sign else 0.0
         if v >= self.MOVING:
             return broke * self.hold_f
-        return max(broke * self.restart, self.tried * sign * self.TRIED)
+        return max(self.start, broke * self.restart, self.tried * sign * self.TRIED)
 
 
 def turn_ask(v, w, v_min, w_min, w_min_driving):
@@ -507,7 +554,7 @@ class BootGate:
         self.waiting = False
 
 
-def loop_json(want, seen, drive_u, drive, w_want, gyro, turn_u, turn, warning=""):
+def loop_json(want, seen, drive_u, drive, w_want, gyro, turn_u, turn, warning="", jams=(0, 0)):
     """/foot/loop: what the speed and turn loops did (the journal's "loop:" line), for the run
     history. A missing or non-finite measure is null."""
     import json
@@ -518,7 +565,7 @@ def loop_json(want, seen, drive_u, drive, w_want, gyro, turn_u, turn, warning=""
         return round(v, 3)
     return json.dumps({"want": r(want), "seen": r(seen), "drive_u": r(drive_u), "drive": r(drive),
                        "w_want": r(w_want), "gyro": r(gyro), "turn_u": r(turn_u), "turn": r(turn),
-                       "warning": warning})
+                       "jams": jams[0], "turn_jams": jams[1], "warning": warning})
 
 
 SILENT_OFF_REASONS = ("boot", "disconnected")

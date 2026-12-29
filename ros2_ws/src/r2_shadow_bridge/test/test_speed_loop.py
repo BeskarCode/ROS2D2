@@ -446,3 +446,126 @@ def test_asked_to_slow_down_it_slows_down():
             pos.append(x)
             out.append(v)
         assert max(out[int(11.2 / dt):]) < 0.17, (f, max(out[int(11.2 / dt):]))      # 1.2 s later
+
+
+# ---------- the turn on the spot, and the feet slipping (2026-12-29) ----------
+class Turning:
+    """R2 turning on the spot as the runs of 2026-12-28/29 show it: ~28 units (23-34) to start, ~22 slow it down
+    while it turns, 0.075 rad/s² per unit over that, and an uneven floor: it changes with where R2 points."""
+
+    def __init__(self, seed, run=22, extra=5, rough=7, caught=False):
+        import math
+        import random
+        self.rnd, self.w, self.a, self.caught = random.Random(seed), 0.0, 0.0, caught
+        self.waves = [(self.rnd.uniform(0, 2 * math.pi), n, self.rnd.uniform(0.4, 1)) for n in (3, 7, 13)]
+        self.run, self.extra, self.rough = run + self.rnd.uniform(-3, 3), extra + self.rnd.uniform(-2, 3), rough
+        self.sent = [0, 0]
+
+    def step(self, units):
+        import math
+        self.sent.append(units)
+        u, dt = self.sent.pop(0), DT / 5
+        shake = 0.012
+        if self.caught:                                # a foot slips: it shakes, R2 does not turn
+            return self.rnd.gauss(0, 0.06 if u > 25 else shake)
+        for _ in range(5):
+            f = self.run + self.rough * sum(g * math.sin(n * self.a + p) for p, n, g in self.waves) / 1.5
+            if self.w < 0.01 and u < f + self.extra:
+                self.w = 0.0
+            else:
+                self.w = max(0.0, self.w + (0.075 * (u - f) - 0.25 * self.w) * dt)
+            self.a += self.w * dt
+        return self.w + self.rnd.gauss(0, shake)
+
+
+def turn_loop(**over):
+    return SpeedLoop(**dict(dict(max_units=40, moving=0.05, up_per_s=20.0, min_speed=0.0, push=30.0, lead_s=0.2,
+                                 start=14.0, gentle_from=24.0, roll=0.8, brake_from=0.2, restart=0.7, restart_s=30.0,
+                                 jam_s=1.0, calm_s=0.15), **over))
+
+
+def old_turn_loop():
+    return SpeedLoop(max_units=40, moving=0.05, up_per_s=20.0, min_speed=0.0)
+
+
+def turns(make, n=40, s=6.0, **floor):
+    """(s to start, share of the time almost standing once it turns, fastest) for each of n floors."""
+    out = []
+    for seed in range(n):
+        loop, r2, seen, ws = make(), Turning(seed, **floor), 0.0, []
+        for i in range(int(s / DT)):
+            seen = r2.step(loop.step(i * DT, 0.52, seen))
+            ws.append(r2.w)
+        i = next((i for i, w in enumerate(ws) if w > 0.14), len(ws))
+        after = ws[i + 10:] or [0.0]
+        out.append((i * DT, sum(w < 0.09 for w in after) / len(after), max(ws)))
+    return out
+
+
+def mean(xs):
+    xs = list(xs)
+    return sum(xs) / len(xs)
+
+
+def test_a_turn_starts_sooner_and_does_not_stop_half_way():
+    old, new = turns(old_turn_loop), turns(turn_loop)
+    assert 1.4 < mean(x[0] for x in old) < 2.0          # as measured on the droid: 1.6 s
+    assert mean(x[1] for x in old) > 0.02               # ...and almost standing now and then: the jerks
+    assert mean(x[0] for x in new) < 0.75 * mean(x[0] for x in old)
+    assert mean(x[1] for x in new) < 0.01
+    assert max(x[2] for x in new) < 1.0 < max(x[2] for x in old)      # rad/s: no lurch
+
+
+def test_on_a_smooth_floor_the_turn_does_not_lurch():
+    assert max(x[2] for x in turns(turn_loop, run=11, extra=3, rough=2)) < 0.85      # asked 0.52
+
+
+def test_a_slipping_foot_rests_and_tries_again_slower_then_gives_up():
+    loop, r2, seen, us = turn_loop(), Turning(3, caught=True), 0.0, []
+    for i in range(int(30 / DT)):
+        us.append(loop.step(i * DT, 0.52, seen))
+        seen = r2.step(us[-1])
+        if loop.stuck:
+            break
+    assert loop.stuck and loop.jams == 3
+    assert len(us) * DT < 16
+    rests = [i for i in range(1, len(us)) if us[i] == 0 and us[i - 1] > 0]
+    assert len(rests) == 3 and rests[0] * DT < 4.0      # the first stop: it was 8 s at 40 units
+    assert sum(u >= 36 for u in us) * DT < 4.0          # little time at full power
+    to_top = [next(j for j in range(a, len(us)) if us[j] >= 32) - a for a in (0, rests[0], rests[1])]
+    assert to_top[0] < to_top[1] < to_top[2]            # each try slower
+
+
+def test_shaking_does_not_hide_the_slip():
+    # the old way: a reading of the shaking foot over 0.05 rad/s now and then started its 3 s afresh
+    loop, t = old_turn_loop(), 0.0
+    shaking = [0.0, 0.0, 0.06, 0.0, -0.05, 0.0, 0.07, -0.06]
+    for i in range(160):
+        t += DT
+        loop.step(t, 0.52, shaking[i % 8])
+    assert not loop.stuck                               # 8 s pushing
+    loop, t = turn_loop(), 0.0
+    for i in range(160):
+        t += DT
+        loop.step(t, 0.52, shaking[i % 8])
+    assert loop.jams >= 1
+
+
+def test_it_moves_after_a_jam_and_the_jams_are_forgotten():
+    loop, t = turn_loop(), 0.0
+    while not loop.jams:
+        t += DT
+        loop.step(t, 0.52, 0.0)
+    assert loop.resting(t) and loop.step(t + 0.75, 0.52, 0.0) == 0
+    t += 0.8
+    assert 0 < loop.step(t, 0.52, 0.0) <= 15            # from low again
+    for _ in range(40):
+        t += DT
+        loop.step(t, 0.52, 0.4)
+    assert loop.jams == 0
+
+
+def test_driving_against_a_hard_start_is_not_a_jam():
+    # 24 units to break away and the lidar 0.4 s late: it must go, not rest
+    r2, loop = Heavy(accel=0.035, roll=15, start=24), feet_loop(jam_s=1.2)
+    assert mean(r2.drive(loop, 0.2)[250:]) > 0.15 and loop.jams == 0

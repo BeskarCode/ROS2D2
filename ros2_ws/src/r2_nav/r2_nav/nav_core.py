@@ -376,6 +376,17 @@ def clamp_param(name, value):
     return value
 
 
+def foot_jams(text):
+    """(moving, turning) jams of a /foot/loop line, or None: a warning or an old bridge says nothing of them."""
+    try:
+        d = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or d.get("want") is None:
+        return None
+    return tuple(n if isinstance(n, int) and not isinstance(n, bool) else 0 for n in (d.get("jams"), d.get("turn_jams")))
+
+
 def ramp(current, wanted, max_step):
     """One step towards `wanted`, no bigger than max_step: no jumps for the feet."""
     return current + max(-max_step, min(max_step, wanted - current))
@@ -437,6 +448,8 @@ def parse_path_goal(text):
     return out
 
 
+PIVOT_FINISH = 0.6                         # of the way to the freer way, at least, before going on
+PIVOT_FINISH_MAX = math.radians(45)
 SEARCH_MIN_AFTER_PUSH = math.radians(45)   # after a push the lidar caught: turn at least this before going on
 
 
@@ -1069,6 +1082,8 @@ class Navigator:
         self.speed = 0.0               # m/s the feet are doing now (step's speed)
         self.odom_quality = None       # /odom/quality: None = unknown (no check), "commands_only" or "scan_matched"
         self.slip = False              # the feet are told to turn and the IMU sees no turn
+        self.jams = self.turn_jams = 0   # times in a row the feet pushed hard and R2 did not move / turn (/foot/loop)
+        self.jam_turned = False        # already turning the other way because of it
         self.progress = ScanProgress()
         self.seen = np.empty((0, 2))   # _sense's points without the memory's (ScanProgress)
         self._sees = lambda b: False   # set every step: does a reporting sensor look along bearing b
@@ -1413,7 +1428,9 @@ class Navigator:
         self.moved_at = self.prev_heading_odom = None
         self.searching, self.search_back, self.turned, self.last_th = True, False, 0.0, th
         self.search_dir = 1 if best >= 0 else -1
-        self.search_need, self.search_min = min(best_clear, SEARCH_WANT_M), 0.0
+        # finish the turn it decided: the way ahead looks as free as before it started, and it went on and
+        # turned again by turns (2026-12-29: 6 s without moving, 12 changes)
+        self.search_need, self.search_min = min(best_clear, SEARCH_WANT_M), min(PIVOT_FINISH * abs(best), PIVOT_FINISH_MAX)
         return True
 
     def _step_forward(self, now, pose, scan_xy, ranges, stops, d):
@@ -1432,6 +1449,8 @@ class Navigator:
             self.moved_at = None                   # standing still on purpose is not being stuck
             d.state, d.why = "holding", "looking around"
             return d
+        if not self.turn_jams:
+            self.jam_turned = False
         if self.searching:
             d.hard_stop = True                     # turning on the spot: no rolling on meanwhile
             if self.last_th is not None:
@@ -1453,6 +1472,12 @@ class Navigator:
                 self._count_give_up(pose)
                 d.state, d.why = "gave up", self.gave_up
                 d.events.append("give_up")
+                return d
+            elif self.turn_jams >= 2 and not self.jam_turned and self._can_turn(-self.search_dir):
+                # the feet slip or R2 is caught that way, also slowly: free it by turning the other way
+                self.search_dir, self.jam_turned, self.search_min = -self.search_dir, True, 0.0
+                d.w = cfg["search_turn"] * wm * self.search_dir
+                d.state, d.heading, d.why = "searching", 0.0, "the feet push and R2 does not turn: turning the other way"
                 return d
             elif not self._can_turn(self.search_dir) and self._can_turn(-self.search_dir) and not self.search_back:
                 # something is in the way of the turn: the other way round, once
@@ -1496,7 +1521,7 @@ class Navigator:
             self.moved_at = (now, x, y)
         latched = self.ladder.active and self.ladder_stuck   # straight ahead may look free: it is not
         pushing = self._no_progress(now) or (latched and self.ladder_push)
-        stuck = now - self.moved_at[0] > cfg["forward_stuck_s"] or pushing or latched
+        stuck = now - self.moved_at[0] > cfg["forward_stuck_s"] or pushing or latched or self.jams >= 2
         intruder = in_the_way(pts, cfg, self.brake)
         if intruder is not None and not self.had_intruder and too_close is None and cfg["sudden_wait_s"] > 0:
             # something just stepped in front (a person walking past): stay still a moment

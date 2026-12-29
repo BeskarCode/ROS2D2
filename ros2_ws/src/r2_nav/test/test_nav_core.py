@@ -1704,3 +1704,45 @@ def test_driving_ahead_beside_something_still_steers():
     nav.set_goal(3.0, 0.6)
     d = run(nav, 3, scan=[(-0.05, -0.38)])[-1]
     assert d.v >= 0.03 and d.w > 0 and not d.no_turn
+
+
+# ---------- 2026-12-29: the feet push and R2 does not move ----------
+def test_foot_jams_reads_the_bridges_line():
+    from r2_nav.nav_core import foot_jams
+    assert foot_jams('{"want": 0.0, "jams": 0, "turn_jams": 2, "warning": ""}') == (0, 2)
+    assert foot_jams('{"want": 0.0, "warning": ""}') == (0, 0)          # a bridge from before
+    for bad in ('{"want": null, "jams": 3, "warning": "x"}', "", "[1]", "nonsense"):
+        assert foot_jams(bad) is None
+
+
+def test_the_feet_slip_turning_one_way_it_tries_the_other_way_once():
+    nav = Navigator(cfg(**NO_LADDER), SENSORS)
+    nav.start_forward(0.0)
+    d = run(nav, 5, scan=wall_ahead())[-1]
+    first = math.copysign(1, d.w)
+    assert d.state == "searching"
+    nav.turn_jams = 1                                           # the first time the feet rest and try again, slower
+    assert run(nav, 5, scan=wall_ahead(), t0=0.5)[-1].w * first > 0
+    nav.turn_jams = 2
+    out = run(nav, 10, scan=wall_ahead(), t0=1.0)
+    assert "R2 does not turn" in out[0].why and all(d.w * first < 0 and d.v == 0 for d in out)   # and it stays that way
+    nav.turn_jams = 0                                           # free: it goes on turning, no swinging back
+    assert run(nav, 5, scan=wall_ahead(), t0=2.0)[-1].w * first < 0
+
+
+def test_the_other_way_only_with_room():
+    nav = Navigator(cfg(**NO_LADDER), SENSORS)
+    nav.start_forward(0.0)
+    run(nav, 3, scan=wall_ahead())
+    nav.turn_jams = 2
+    for d in run(nav, 5, scan=wall_ahead() + BESIDE, t0=0.3):   # something beside it: nothing turns
+        assert d.w == 0 and d.v == 0 and d.no_turn
+
+
+def test_pushing_ahead_without_moving_it_looks_for_another_way():
+    nav = Navigator(cfg(**NO_LADDER), SENSORS)
+    nav.start_forward(0.0)
+    assert run(nav, 5)[-1].state == "forward"
+    nav.jams = 2
+    d = run(nav, 2, t0=0.5)[-1]
+    assert d.v <= 0 and d.state != "forward", (d.state, d.why)

@@ -484,7 +484,7 @@ from r2_shadow_bridge.protocol import loop_json
 def test_loop_json_has_the_journal_fields():
     d = _json.loads(loop_json(0.2, 0.18, 21.4, 21, 0.5, 0.45, 30.2, 30))
     assert d == {"want": 0.2, "seen": 0.18, "drive_u": 21.4, "drive": 21, "w_want": 0.5, "gyro": 0.45,
-                 "turn_u": 30.2, "turn": 30, "warning": ""}
+                 "turn_u": 30.2, "turn": 30, "jams": 0, "turn_jams": 0, "warning": ""}
 
 
 def test_loop_json_without_a_measure_has_seen_null():
