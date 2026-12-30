@@ -67,4 +67,5 @@ explore:                # Explore: R2 maps the place on his own (needs slam:=map
   max_speed: 0.20       # m/s
   radius: 8             # m round where it was switched on: it goes no further
   max_minutes: 15       # then it stops
-  go_back: false        # true: back to where it was switched on when it ends; the map is saved as "explore"
+  go_back: false        # all seen (the map is saved as "explore"): false: goes on round the places it left longest
+                        # ago, until the time is up; true: back to where it was switched on, and stops

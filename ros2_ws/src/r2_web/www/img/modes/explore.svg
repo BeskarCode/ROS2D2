@@ -39,5 +39,5 @@
     <path d="M7 0 L3 -3 L3 3 Z" fill="#e6edf3"/>
   </g>
   <text x="12" y="20" fill="#e6edf3" font-family="system-ui, sans-serif" font-size="12" font-weight="700">Explore</text>
-  <text x="12" y="172" fill="#8b949e" font-family="system-ui, sans-serif" font-size="10">goes to the edges of what he knows, until he has seen it all</text>
+  <text x="12" y="172" fill="#8b949e" font-family="system-ui, sans-serif" font-size="10">goes to what he has not seen, then to what he left longest ago</text>
 </svg>

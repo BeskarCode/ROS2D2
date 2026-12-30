@@ -263,10 +263,40 @@ def test_start_unreachable_still_saves_and_says_so():
     assert len([g for g in r.goals if g == r.goals[-1]]) == 3       # three tries, no more
 
 
-def test_go_back_false_saves_where_it_is():
+def test_all_seen_he_goes_on_round_the_places_he_left_longest_ago():
     r = Run(two_rooms(door=True), cfg={**CFG, "go_back": False})
     finish(r)
-    assert r.out.state == "done" and r.saves == 1 and len(r.goals) == 1
+    assert r.x.state == "strolling" and r.saves == 1 and len(r.goals) == 2
+    for _ in range(12):
+        r.t += 20                                    # the way there
+        r.arrive()
+        r.go(2)
+    been = r.goals[1:]
+    assert r.x.state == "strolling" and r.saves == 1 and len(been) >= 12
+    assert any(x < 2.5 for x, _y in been) and any(x > 3.5 for x, _y in been)        # both rooms
+    assert all(math.dist(a, b) > 0.8 for a, b in zip(been, been[1:]))
+    r.t = 15 * 60 + 1
+    r.go(3)
+    assert r.out.state == "done" and "time" in r.out.why
+
+
+def test_a_place_he_cannot_get_to_is_left_for_later():
+    r = Run(two_rooms(door=True), cfg={**CFG, "go_back": False})
+    finish(r)
+    first = r.goals[-1]
+    r.nav = ("gave up", "someone in the way")
+    r.go(8)
+    assert r.x.state == "strolling" and math.dist(r.goals[-1], first) > 0.8
+
+
+def test_a_new_edge_goes_before_the_stroll():
+    r = Run(two_rooms(door=True), cfg={**CFG, "go_back": False})
+    finish(r)
+    r.t += 200                                       # and one given up long ago counts again
+    r.arrive(two_rooms(door=True))                  # the next place is already chosen
+    r.arrive()
+    r.go(3)
+    assert r.x.state == "exploring"
 
 
 def test_no_map_for_30_s_stops_and_gives_no_goal():

@@ -73,8 +73,8 @@ export const GROUPS = [
   ['Explore', 'fa-compass', [
     { key: 'explore.max_speed', label: 'top speed', min: 0.05, max: 0.3, step: 0.01, unit: 'm/s', help: 'slow: the map comes out better' },
     { key: 'explore.radius', label: 'how far from the start', min: 2, max: 30, step: 1, unit: 'm', help: 'round where Explore was switched on: it looks for nothing further off' },
-    { key: 'explore.max_minutes', label: 'time limit', min: 1, max: 60, step: 1, unit: 'min', help: 'then it keeps what it has' },
-    { key: 'explore.go_back', label: 'go back to the start at the end', bool: true },
+    { key: 'explore.max_minutes', label: 'time limit', min: 1, max: 60, step: 1, unit: 'min', help: 'then it stops' },
+    { key: 'explore.go_back', label: 'all seen: back to the start', bool: true, help: 'on: back to where it was switched on, and stops; off: goes on round the places it left longest ago' },
   ]],
   ['Sensors', 'fa-satellite-dish', [
     { key: 'filter', label: 'smooth the distance sensors', bool: true },

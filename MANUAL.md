@@ -169,11 +169,12 @@ is from the start.
 
 **Explore**: R2 moves about on his own towards what he has not seen yet (Free roam goes where there is room). He looks for the edges of what is on the map (floor he knows
 beside floor he has not seen), goes to the one that is worth most for how far it is, waits for the map to
-grow and looks again. When there are none left he stops and saves the map as `explore`; with *go back to the start at
-the end* on (off as it comes) he returns first to where he was switched on. It needs the map on: *New map* in [Map and route](#map-and-route); without it, Live says
+grow and looks again. When there are none left he saves the map as `explore` and
+goes on round the places he has not been to for longest, until he is switched off or the time is up; with
+*all seen: back to the start* on (off as it comes) he goes back to where he was switched on and stops. It needs the map on: *New map* in [Map and route](#map-and-route); without it, Live says
 *needs the map on* and he does not move. He goes slowly (20 cm/s), no further than 8 m from the start and for
 15 minutes at most; the three can be changed in Setup → [Motion](#setup--motion) → *Explore*. An edge he
-cannot get to is left and he tries another; if he cannot get back, he stays where he is and says so. Live says what
+cannot get to is left and he tries another (again after 3 minutes: it may have been someone in the way). Live says what
 he is doing, for how long and why. He gives goals only: the safety circle, the braking and the sensors work as
 in *Go to a point*, and touching the stick takes the control back at once. Switched off half-way, the map is still
 there: save it in *Map and route*. Only tried in the simulator so far.
@@ -228,7 +229,7 @@ measure it on the droid), what to do when blocked (Go to a point: how long it wa
 backs up, when a try counts and how long the way must be clear), Go forward's slow search, **Patrol and
 Free roam** (top speed, Patrol's radius, how often it changes course and by how much, how often and how
 long it stops to look round, how big a face must be for a hello, how long a hello lasts and the wait
-before another, when it turns away, how straight it heads home), **Explore** (top speed, how far, for how long, whether it goes back), and the distance sensors. The hello
+before another, when it turns away, how straight it heads home), **Explore** (top speed, how far, for how long, what it does when all is seen), and the distance sensors. The hello
 and the sounds while looking round are in `nav.yaml` (`wander: hello`, `idle_sounds`). The safety circle cannot be smaller than 40 cm (half the body is 36 cm).
 The safety circle must stay wider than *half the body width* and *room to turn* at least as wide: a change that
 breaks that is refused, and the console's info line says why (for example `turn_room: must be at least half_width`).
@@ -615,7 +616,7 @@ folded, and its **?** shows the help:
 | Blocked (Go to a point, Patrol) | when blocked, may back up | give up after, wait for the way, back up, backing-up speed, a try after, clear for |
 | Go forward | search turn speed, room to turn | free to leave, search when gap beyond, boxed in under, stuck after, wait before backing up, keep to its side, wait for something that appears |
 | Patrol and Free roam | top speed, Patrol radius | new course every, from, … to, course change, from, … to, stops to look, looks round for, from, … to, says hello to a face from, hello lasts up to, no new hello for, turns away after, back towards the start ± |
-| Explore | top speed, how far from the start, time limit | go back to the start at the end |
+| Explore | top speed, how far from the start, time limit | all seen: back to the start |
 | Sensors | smooth the distance sensors | remember what only the sensors saw |
 
 A slider applies at once (try it in the simulator); **Save** keeps every group in

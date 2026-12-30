@@ -24,6 +24,9 @@ BAD_M = 0.5           # m round an edge that was given up: the same edge
 SNAP_M = 0.5          # m from R2 to the nearest floor he can plan from
 SIZE_GAIN = 0.5       # how much a large edge makes up for being further
 TRAIL_M = 0.4         # m between two points of where he has been
+PLACE_M = 1.2         # m: the places he goes round once all is seen are this far apart
+MIN_PLACE_WAY_M = 1.0 # m: a nearer one is where he is
+AGE_STEP_S = 30.0     # s: among places seen about as long ago, the nearest
 EXPLAINED_M = 0.35    # m: a wall this near a low thing is what the sonar heard
 STEP_LENGTH = 1.2     # m of real way for each m of the wave (it goes in 4 and 8 directions by turns)
 
@@ -147,6 +150,32 @@ def edges(grid, pose, plan_radius, bad=(), start=None, radius=None):
     return sorted(out, key=lambda e: e.way - SIZE_GAIN * e.size)
 
 
+def places(grid, pose, plan_radius, visits, now, start=None, radius=None):
+    """Everything seen: where to go now, [(x, y, seconds since he was near, m of way), ...], the longest ago
+    first. One place per PLACE_M square, the most open of it. visits: [(x, y, t), ...]."""
+    res = grid.resolution
+    can_be = ~blocked_mask(grid, plan_radius)
+    here = _start_cell(can_be, grid, pose)
+    if here is None:
+        return []
+    steps = _wave(can_be, *here)
+    room = cv2.distanceTransform(np.pad(can_be.astype(np.uint8), 1), cv2.DIST_L2, 3)[1:-1, 1:-1]
+    room[steps * res < MIN_PLACE_WAY_M] = 0
+    side, out = max(1, round(PLACE_M / res)), []
+    for r0 in range(0, grid.height, side):
+        for c0 in range(0, grid.width, side):
+            part = room[r0:r0 + side, c0:c0 + side]
+            r, c = np.unravel_index(int(np.argmax(part)), part.shape)
+            if part[r, c] <= 0:
+                continue
+            x, y = (float(v) for v in grid.to_world(r0 + r, c0 + c))
+            if radius is not None and start is not None and math.dist((x, y), start) > radius:
+                continue
+            last = max((t for vx, vy, t in visits if math.dist((vx, vy), (x, y)) <= PLACE_M), default=-math.inf)
+            out.append((x, y, now - last, float(steps[r0 + r, c0 + c]) * res * STEP_LENGTH))
+    return sorted(out, key=lambda p: (-min(p[2], 1e6) // AGE_STEP_S, p[3]))
+
+
 class LowThings:
     """What the distance sensors found and the lidar cannot see (a low box), on the map: it stays for
     the whole run, so the plan goes round it."""
@@ -186,6 +215,7 @@ GAVE_UP_WAIT_S = 5.0    # s for a newer map after an edge that could not be reac
 STILL_S = 25.0          # s without STILL_M of progress: the goal is given up
 STILL_M = 0.15
 GOAL_MAX_S = 120.0      # s for one goal
+RETRY_EDGE_S = 180.0    # s an edge given up is left alone: it may have been someone in the way
 BACK_TRIES = 3          # times he sets off for the start before he stays where he is
 LOST_S = 30.0           # s without a map or a pose: stopped
 SAME_EDGE_M = 0.3       # m: an edge still there after going to it
@@ -198,13 +228,15 @@ RESULTS = ("arrived", "gave up")
 class ExploreOut:
     goal: tuple | None = None     # a new goal (x, y) to send, once
     frame: str = "map"            # the frame it goes in: odom until R2 is localized
-    state: str = "waiting"        # waiting, exploring, returning, done, stopped
+    state: str = "waiting"        # waiting, exploring, strolling, returning, done, stopped
     why: str = ""
     save: bool = False            # save the map now, once
 
 
 class Explorer:
-    """The run: an edge, a newer map, the next edge...; then back to the start and the map saved.
+    """The run: an edge, a newer map, the next edge... With none left he saves the map and goes on round the
+    places he has not been to for longest, until he is switched off or the time is up (a new edge goes
+    first); with go_back he goes back to the start instead, and stops there.
     cfg: plan_radius (nav.yaml map) and the explore block (radius, max_minutes, go_back), read live."""
 
     def __init__(self, cfg):
@@ -214,7 +246,7 @@ class Explorer:
     def start(self, now):
         self.t0, self.start_at = now, None
         self.state, self.why = "waiting", "waiting for the map"
-        self.bad, self.goals, self.dropped = [], 0, 0
+        self.bad, self.goals, self.dropped = [], 0, 0      # bad: (centre, when it was given up)
         self.seen_t = now             # when there was last a map and a pose
         self.goal = self.edge = None  # the goal out now and its edge (None: the way back)
         self.goal_t = self.moved_t = now
@@ -223,6 +255,8 @@ class Explorer:
         self.last_edge = None         # the edge he arrived at, to see whether it is still there
         self.empty = 0
         self.back_tries = 0
+        self.visits = []              # (x, y, t): where he has been and when, for the places to go round
+        self.saved = False            # the map with everything seen, once
         self.ended = ""               # why there is nothing more to explore
 
     def cancel(self, why):
@@ -246,6 +280,7 @@ class Explorer:
         self.seen_t = now
         if self.start_at is None:
             self.start_at = (pose[0], pose[1])
+        self._been(now, pose)
         frame = "map" if loc_ok else "odom"
         if self.goal is not None:
             self._watch(now, pose, maps, nav)
@@ -270,7 +305,7 @@ class Explorer:
             result, why = "gave up", "not getting any nearer"
         if result is None and now - self.goal_t >= GOAL_MAX_S:
             result, why = "gave up", "taking too long"
-        late = self.state == "exploring" and now - self.t0 >= self.cfg["max_minutes"] * 60
+        late = self.state in ("exploring", "strolling") and now - self.t0 >= self.cfg["max_minutes"] * 60
         if result is None and not late:
             return
         edge, self.goal = self.edge, None
@@ -286,30 +321,45 @@ class Explorer:
             return
         if late:
             return
+        if edge is None:                          # a place to go round: no newer map to wait for
+            if result != "arrived":
+                self.visits.append((*self.last_goal, now))         # left for later
+                self.wait = (maps, now + GAVE_UP_WAIT_S)
+                self.why = f"left a place ({why or 'gave up'}): another one"
+            return
         if result == "arrived":
             self.last_edge = edge
             self.wait = (maps, now + MAP_WAIT_S)
             self.why = "waiting for a newer map"
         else:
-            self._drop(edge)
+            self._drop(now, edge)
             self.wait = (maps, now + GAVE_UP_WAIT_S)
             self.why = f"left an edge ({why or 'gave up'}): waiting for a newer map"
 
-    def _drop(self, edge):
-        self.bad.append(edge.centre)
+    def _been(self, now, pose):
+        if self.visits and math.dist(self.visits[-1][:2], pose[:2]) < TRAIL_M:
+            self.visits[-1] = (*self.visits[-1][:2], now)
+        else:
+            self.visits.append((pose[0], pose[1], now))
+
+    def _drop(self, now, edge):
+        self.bad.append((edge.centre, now))
         self.dropped += 1
 
     def _look(self, now, pose, grid, maps, frame):
+        self.bad = [b for b in self.bad if now - b[1] < RETRY_EDGE_S or self.cfg["go_back"]]
         got = self._edges(grid, pose)
         if self.last_edge is not None:
             last, self.last_edge = self.last_edge, None
             if any(math.dist(e.centre, last.centre) < SAME_EDGE_M for e in got):
-                self._drop(last)                  # he went there and it is still an edge: nothing to win
+                self._drop(now, last)                  # he went there and it is still an edge: nothing to win
                 got = self._edges(grid, pose)
         if not got:
             self.empty += 1
             if self.empty >= EMPTY_LOOKS:
-                return self._finish(now, pose, frame, "everything he can reach is on the map")
+                if self.cfg["go_back"]:
+                    return self._finish(now, pose, frame, "everything he can reach is on the map")
+                return self._stroll(now, pose, grid, maps, frame)
             self.wait = (maps, now + MAP_WAIT_S)
             self.why = "no edges left: looking again on a newer map"
             return self._out()
@@ -319,8 +369,22 @@ class Explorer:
         self.state, self.why = "exploring", f"going to an edge {got[0].way:.1f} m away, {len(got)} left"
         return self._give(now, pose, got[0].goal, frame)
 
+    def _stroll(self, now, pose, grid, maps, frame):
+        """All seen: on to where he has not been for longest."""
+        got = places(grid, pose, self.cfg["plan_radius"], self.visits, now, self.start_at, self.cfg["radius"])
+        self.state, save, self.saved = "strolling", not self.saved, True
+        if not got:
+            self.wait = (maps, now + GAVE_UP_WAIT_S)
+            self.why = "all seen, and nowhere else he can get to from here"
+            return ExploreOut(None, "map", self.state, self.why, save=save)
+        self.edge, self.goals = None, self.goals + 1
+        self.why = f"all seen: going to a place {got[0][3]:.1f} m away he has not been to lately"
+        out = self._give(now, pose, got[0][:2], frame)
+        out.save = save
+        return out
+
     def _edges(self, grid, pose):
-        return edges(grid, pose, self.cfg["plan_radius"], self.bad, self.start_at, self.cfg["radius"])
+        return edges(grid, pose, self.cfg["plan_radius"], [b[0] for b in self.bad], self.start_at, self.cfg["radius"])
 
     def _finish(self, now, pose, frame, why):
         self.ended = why
@@ -331,6 +395,7 @@ class Explorer:
         return self._ended_out()
 
     def _give(self, now, pose, goal, frame):
+        self.last_goal = goal
         self.goal, self.goal_t, self.moved_t, self.moved_at = goal, now, now, (pose[0], pose[1])
         return ExploreOut(goal, frame, self.state, self.why)
 

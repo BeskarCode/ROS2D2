@@ -119,6 +119,8 @@ OBSTACLE_QUIET = 3.0     # s between two "obstacle" sounds
 HALF_WIDTH = 0.36        # m: half the droid's width (feet), for the corridor it needs
 PROGRESS_RESETS = 0.5    # m closer to the goal since the last failed try: the count starts again
 DRIFT_AWAY = 0.5         # m further from the goal than the closest it got: counts as a try
+EXPLORE_MEMORY_S = 6.0   # s at most in Explore: in 30 s the sonars' echoes off a door's sides add up and close it (9 of 12
+                         # crossings of a 1.4 m door, 12 of 12 with 6 s); what is low and near stays on its map instead
 LOW_READ_M = 0.6         # m: a sonar or ToF reading up to this goes on Explore's map: further off its cone is too wide to say where
 LOW_SEND_S = 30.0        # s it is given for
 LOW_TIMES = 3            # readings in the same place before it does: a ghost echo is one
@@ -1411,7 +1413,8 @@ class Navigator:
         A sensor that now sees past what it put there takes it back (free)."""
         if pose is None or self.cfg["memory_s"] <= 0:
             return None
-        self.memory.decay_s = self.cfg["memory_s"]           # it may change from the console
+        keep = self.cfg["memory_s"]                          # it may change from the console
+        self.memory.decay_s = min(keep, EXPLORE_MEMORY_S) if self.exploring else keep
         views = []
         for k, (n, s) in enumerate(self.sensors.items()):
             if is_lidar(s) or n not in ranges:

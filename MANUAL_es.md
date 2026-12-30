@@ -176,11 +176,12 @@ Patrol, a cuánto está del inicio.
 
 **Explore**: R2 se mueve él solo hacia lo que todavía no ha visto (Free roam va hacia donde hay sitio). Busca los bordes de lo que ya está en el mapa (suelo que
 conoce junto a suelo que no ha visto), va al que más merece la pena para lo lejos que está, espera a que el
-mapa crezca y vuelve a mirar. Cuando no quedan más, se para y guarda el mapa como `explore`; con *go back to the start at the
-end* encendido (viene apagado) vuelve antes a donde se encendió. Necesita el mapa encendido: *New map* en [Map and route](#map-and-route); sin él, Live dice *needs
+mapa crezca y vuelve a mirar. Cuando no quedan más, guarda el mapa como `explore` y sigue
+por los sitios que lleva más tiempo sin visitar, hasta que lo apagas o se acaba el tiempo; con *all seen: back to
+the start* encendido (viene apagado) vuelve a donde se encendió y se para. Necesita el mapa encendido: *New map* en [Map and route](#map-and-route); sin él, Live dice *needs
 the map on* y no se mueve. Va despacio (20 cm/s), no se aleja más de 8 m del inicio y dura 15 minutos como
 mucho; las tres cosas se cambian en Setup → [Motion](#setup--motion) → *Explore*. Un borde al que no puede llegar lo deja y
-prueba con otro; si no puede volver, se queda donde está y lo dice. En Live sale qué hace, cuánto
+prueba con otro (y lo reintenta a los 3 minutos: podía ser alguien en medio). En Live sale qué hace, cuánto
 lleva y por qué. Solo da destinos: el círculo de seguridad, las frenadas y los sensores funcionan como en *Go to a
 point*, y tocar el stick devuelve el control al momento. Si lo apagas a medias, el mapa sigue ahí: guárdalo
 en *Map and route*. De momento solo está probado en el simulador.
@@ -236,7 +237,7 @@ espera, cuánto retrocede, cuándo cuenta un intento y cuánto tiempo debe queda
 búsqueda lenta de Go forward, **Patrol and Free roam** (velocidad máxima, radio de Patrol, cada cuánto y
 cuánto cambia de rumbo, cada cuánto y cuánto rato se para a mirar, lo grande que tiene que ser una cara
 para saludarla, cuánto dura el saludo y lo que espera para otro, cuándo se da la vuelta y lo recto que
-vuelve a casa), **Explore** (velocidad máxima, hasta dónde, cuánto tiempo y si vuelve) y los sensores de distancia. El sonido del saludo y los de mientras mira están en
+vuelve a casa), **Explore** (velocidad máxima, hasta dónde, cuánto tiempo y qué hace cuando lo ha visto todo) y los sensores de distancia. El sonido del saludo y los de mientras mira están en
 `nav.yaml` (`wander: hello`, `idle_sounds`). El círculo de seguridad no puede
 ser menor de 40 cm (medio cuerpo son 36 cm). El círculo de seguridad tiene que ser más ancho que *half the
 body width* y *room to turn* al menos igual: un cambio que lo rompa se rechaza, y la línea de información de la
@@ -641,7 +642,7 @@ plegado, y su **?** muestra la ayuda:
 | Blocked (Go to a point, Patrol) | when blocked, may back up | give up after, wait for the way, back up, backing-up speed, a try after, clear for |
 | Go forward | search turn speed, room to turn | free to leave, search when gap beyond, boxed in under, stuck after, wait before backing up, keep to its side, wait for something that appears |
 | Patrol and Free roam | top speed, Patrol radius | new course every, from, … to, course change, from, … to, stops to look, looks round for, from, … to, says hello to a face from, hello lasts up to, no new hello for, turns away after, back towards the start ± |
-| Explore | top speed, how far from the start, time limit | go back to the start at the end |
+| Explore | top speed, how far from the start, time limit | all seen: back to the start |
 | Sensors | smooth the distance sensors | remember what only the sensors saw |
 
 Un deslizador se aplica al momento (pruébalo en el simulador); **Save** guarda todos los grupos en

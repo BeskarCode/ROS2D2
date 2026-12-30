@@ -33,7 +33,7 @@ motors, sounds and lights. **The controller always wins.**
   R2 for a couple of seconds and he turns, centres his dome and comes to stop in front of you),
   gestures (hand signs beside your face, each doing what you give it once: come here, a controller
   combo or a MarcDuino command), explore (he goes towards what he has not seen yet: the edges of his map,
-  until there are none left; tried in the simulator, not on the
+  and then the places he left longest ago; tried in the simulator, not on the
   droid yet), and go to a point (for the simulator: to try the sensors' layout before building it).
 - **Sees around itself**: an RPLIDAR C1, VL53L0X and HC-SR04 distance sensors read by a
   Raspberry Pi Pico, and an IMU (Adafruit BNO085, or an MPU6050).

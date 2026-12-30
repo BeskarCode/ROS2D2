@@ -32,7 +32,7 @@ export function comeLabel(st) {
   return t;
 }
 
-const EXPLORE = { waiting: 'getting ready', exploring: 'exploring', returning: 'going back', done: 'finished', stopped: 'stopped' };
+const EXPLORE = { waiting: 'getting ready', exploring: 'exploring', strolling: 'all seen, still going round', returning: 'going back', done: 'finished', stopped: 'stopped' };
 
 /** Explore's state in words, from /explore/state ({state, why, seconds}). st null: nothing comes from its
  *  node, which only runs with the map on. */
