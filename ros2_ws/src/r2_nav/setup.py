@@ -31,6 +31,7 @@ setup(
             "dead_reckoning = r2_nav.dead_reckoning_node:main",
             "nav = r2_nav.nav_node:main",
             "map_nav = r2_nav.map_nav_node:main",
+            "explore = r2_nav.explore_node:main",
         ],
     },
 )

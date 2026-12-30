@@ -20,6 +20,7 @@ topics:
   - /follow/state
   - /come/state
   - /gestures/state
+  - /explore/state
   - /map_nav/state
   - /nav/path_goal
   - /nav/plan
@@ -32,6 +33,8 @@ topics:
   - /foot/cmd_vel
   - /nav2/cmd_vel
   - /nav/goal
+  - /explore/goal
+  - /nav/low_points
   - /nav/cancel
   - /dome/speed_cmd
   - /mega/tx

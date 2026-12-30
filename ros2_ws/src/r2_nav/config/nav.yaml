@@ -63,3 +63,8 @@ map:                    # map_nav: Go to a point on the map and Patrol along a r
   off_path_m: 0.5       # m off the plan and it plans again from where R2 is
   downsample: null      # map cells merged per side to plan faster (null = the hardware's)
   fallback_s: 15.0      # s lost on the map before Go to a point gives up
+explore:                # Explore: R2 maps the place on his own (needs slam:=mapping)
+  max_speed: 0.20       # m/s
+  radius: 8             # m round where it was switched on: it goes no further
+  max_minutes: 15       # then it goes back
+  go_back: true         # back to where it was switched on when it ends; the map is saved as "explore"

@@ -303,3 +303,32 @@ class Explorer:
 
     def _out(self):
         return ExploreOut(None, "map", self.state, self.why)
+
+
+NO_PATH_S = 6.0        # s map_nav may go on finding no way (it tries again every 5 s on a Pi 4)
+NOT_TAKEN_S = 3.0      # s for map_nav to take a goal
+ODOM_SETTLE_S = 1.5    # s before the navigator's "arrived" can be about this goal and not the last one
+AT_WORK = ("following", "no path", "lost", "fallback")
+
+
+class GoalWatch:
+    """How the goal given is going, from what map_nav (goals on the map) or the navigator (goals in
+    odom) say: their last word about the goal before is not about this one."""
+
+    def __init__(self):
+        self.sent(0.0, "map")
+
+    def sent(self, now, frame):
+        self.t, self.frame, self.taken, self.no_path_t = now, frame, False, None
+
+    def look(self, now, plan, plan_why, nav):
+        """plan, plan_why: /map_nav/state's state and goal_why. nav: /nav/state's state."""
+        if self.frame == "odom":
+            return (nav, nav) if nav in RESULTS and now - self.t >= ODOM_SETTLE_S else ("busy", "")
+        self.taken = self.taken or plan in AT_WORK
+        self.no_path_t = None if plan != "no path" else self.no_path_t if self.no_path_t is not None else now
+        if self.no_path_t is not None and now - self.no_path_t >= NO_PATH_S:
+            return "gave up", plan_why
+        if plan != "idle" or not (self.taken or now - self.t >= NOT_TAKEN_S):
+            return "busy", ""
+        return ("arrived", "") if plan_why == "arrived" and self.taken else ("gave up", plan_why)

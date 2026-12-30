@@ -1796,3 +1796,27 @@ def test_standing_still_it_does_not_start_a_curve():
     nav.start_forward(0.0)
     d = nav.step(0.0, (0, 0, 0), _wall(1.3, -3, 1.0), clear_ranges(), True, speed=0.0)
     assert nav.curve_th is None and "going round" not in d.why
+
+
+def test_explore_settings_and_top_speed():
+    from r2_nav.nav_core import DEFAULTS, explore_param_error
+    assert DEFAULTS["explore"] == {"max_speed": 0.20, "radius": 8, "max_minutes": 15, "go_back": True}
+    assert parse_nav("explore: {radius: 4}")["explore"] == {**DEFAULTS["explore"], "radius": 4}
+    for bad in ("max_speed: 0.5", "radius: 1", "max_minutes: 0", "go_back: 1", "speed: 0.1"):
+        with pytest.raises(NavConfigError):
+            parse_nav(f"explore: {{{bad}}}")
+    assert explore_param_error("max_speed", 0.3) is None and explore_param_error("go_back", False) is None
+    nav = Navigator(cfg(), SENSORS)
+    before = nav._limits()[1]
+    nav.exploring = True
+    assert nav._limits()[1] == pytest.approx(0.20) and before > 0.20
+
+
+def test_low_points_are_given_in_odom():
+    nav = Navigator(cfg(memory_s=30.0), SENSORS)
+    pose = (2.0, 1.0, math.pi / 2)                    # R2 looks along +y
+    assert nav.low_points(1.0, pose) == []
+    nav.memory.add(1.0, pose, [(0.7, 0.0)], 1)
+    (x, y), = nav.low_points(1.1, pose)
+    assert abs(x - 2.0) < 0.08 and abs(y - 1.7) < 0.08
+    assert nav.low_points(1.1, None) == []

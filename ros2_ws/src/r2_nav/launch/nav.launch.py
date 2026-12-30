@@ -66,6 +66,10 @@ def generate_launch_description():
              respawn=True, respawn_delay=2.0, condition=IfCondition(LaunchConfiguration("map_nav")),
              parameters=[{"config": LaunchConfiguration("nav_config"),
                           "slam": LaunchConfiguration("slam"), "map": LaunchConfiguration("map")}]),
+        # Explore's head, with the map planner: it looks at the map and gives the next goal
+        Node(package="r2_nav", executable="explore", name="explore", output="screen",
+             respawn=True, respawn_delay=2.0, condition=IfCondition(LaunchConfiguration("map_nav")),
+             parameters=[{"config": LaunchConfiguration("nav_config"), "slam": LaunchConfiguration("slam")}]),
         # every automatic run recorded (a bag + its summary, Setup -> Runs), in a process of its own
         Node(package="r2_nav", executable="run_recorder", name="run_recorder", output="screen",
              respawn=True, respawn_delay=2.0,

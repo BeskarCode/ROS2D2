@@ -33,3 +33,4 @@ come:                   # R2 comes to whoever stares at him; started by the cont
   search_s: 5           # s searching with the dome before giving up, 0-20
   still_frac: 0.04      # box centre movement as a fraction of picture width, 0.01-0.15
   frontal_tol: 0.25     # nose offset / eye distance (firmware side), 0.05-0.5
+explore: {combo: null, sound_on: "", sound_off: ""}   # R2 maps the place on his own (nav.yaml explore:); needs slam:=mapping

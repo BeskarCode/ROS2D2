@@ -26,7 +26,7 @@ PI5_MIN_KB = 7 * 1024 * 1024        # MemTotal is under the nominal size: this s
 
 # r2_nav.modes.MODES, copied: r2_nav depends on r2_sensors, not the other way round
 # (r2_nav/test/test_hardware_modes.py keeps them in step)
-MODES = ("goto", "forward", "patrol", "follow", "free", "come", "gestures")
+MODES = ("goto", "forward", "patrol", "follow", "free", "come", "gestures", "explore")
 
 _GATES = {"modes": MODES, "face_tracking": True, "slam": True, "waypoint_patrol": True}
 _CAPS = {

@@ -10,6 +10,8 @@ plan never holds up the navigator's tick. It gives goals, never velocities; the 
   in   /odom              nav_msgs/Odometry          R2 in odom (raw, read at the tick)
   in   /scan              sensor_msgs/LaserScan      raw, matched against the map twice a second
   in   /nav/goal          geometry_msgs/PoseStamped  frame "map": the goal; any other: drops the map goal
+  in   /explore/goal      geometry_msgs/PoseStamped  Explore: the explore node's goals (then /nav/goal is not read)
+  in   /nav/low_points    std_msgs/String            Explore: JSON [[x, y], ...] odom, to plan round
   in   /nav/cancel        std_msgs/Empty             forget the goal
   in   /nav/route         std_msgs/String            JSON [[x, y], ...] (map, latched): Patrol's route
   in   /r2/mode, /r2/auto_mode                       which mode, autonomous on
@@ -45,7 +47,8 @@ from tf2_msgs.msg import TFMessage
 from r2_nav.grid_map import GridMap
 from r2_nav.localization import LocalizationWatch, match_ratio
 from r2_nav.map_nav_core import MapNav
-from r2_nav.modes import nav_mode
+from r2_nav.explore_core import LowThings, with_robot
+from r2_nav.modes import goal_wanted, leaves_explore, nav_mode
 from r2_nav.nav_core import DEFAULTS, NavConfigError, config_path, is_lidar, load_nav
 from r2_nav.navigator_node import read_pose
 from r2_nav.profile import mode_refusal, nav_settings, nav_tier
@@ -174,6 +177,8 @@ class MapNavNode(Node):
         self.route = []
         self.route_text = None
         self.mode, self.auto = None, False
+        self.tier = backend          # this hardware's; Explore always plans here (Nav2 knows no low things)
+        self.low = LowThings()       # Explore: what the lidar does not see, on the map
         self.note = None             # (time, text) of the last command's result
         self.saving = None           # (deadline, name, future) while serialize_map works
         self.maps, self.maps_t = [], -math.inf
@@ -209,7 +214,9 @@ class MapNavNode(Node):
         self.create_subscription(Odometry, "/odom", lambda b: self.odom_in.put(self._now(), b), 10, raw=True)
         self.scan_raw = None
         self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data, raw=True)
-        self.create_subscription(PoseStamped, "/nav/goal", self._on_goal, 10)
+        for topic in ("/nav/goal", "/explore/goal"):
+            self.create_subscription(PoseStamped, topic, lambda m, t=topic: self._on_goal(m, t), 10)
+        self.create_subscription(String, "/nav/low_points", self._on_low, 10)
         self.create_subscription(Empty, "/nav/cancel", lambda _m: self.mn.on_cancel(), 10)
         self.create_subscription(String, "/nav/route", self._on_route, latched)
         self.create_subscription(String, "/r2/mode", self._on_mode, latched)
@@ -372,7 +379,24 @@ class MapNavNode(Node):
         self.map_error = ""
         self.grid = GridMap.from_fields(m.info.width, m.info.height, m.info.resolution,
                                         o.position.x, o.position.y, m.data)
-        self.mn.on_map(self.grid)
+        self._plan_grid()
+
+    def _plan_grid(self):
+        """The map the plan uses. In Explore, with what the distance sensors found and with R2 himself
+        in it (he may stand on floor the lidar has not seen)."""
+        if self.grid is None:
+            return
+        grid = self.grid
+        if self.mode == "explore":
+            pose = self._pose_map(self._now())
+            grid = self.low.overlay(grid if pose is None else with_robot(grid, pose))
+        self.mn.on_map(grid)
+
+    def _on_low(self, m):
+        if self.mode != "explore" or self.map_odom is None:
+            return
+        if self.low.add([compose(self.map_odom, (x, y, 0.0))[:2] for x, y in json.loads(m.data)]):
+            self._plan_grid()
 
     def _odom_pose(self, now):
         got = self.odom_in.peek()
@@ -393,7 +417,9 @@ class MapNavNode(Node):
     def _on_scan(self, data):
         self.scan_raw = data
 
-    def _on_goal(self, m):
+    def _on_goal(self, m, topic="/nav/goal"):
+        if not goal_wanted(self.mode, topic):
+            return
         if m.header.frame_id == "map":
             self.mn.on_goal(self._now(), m.pose.position.x, m.pose.position.y)
         else:
@@ -417,7 +443,16 @@ class MapNavNode(Node):
         self._set_route(points)
 
     def _on_mode(self, m):
+        changed = leaves_explore(self.mode, m.data)
         self.mode = m.data
+        if changed:                                    # both run as goto: the goal is dropped here
+            self.mn.on_cancel()
+            if self.goal_handle is not None or self.unsent is not None:
+                self._nav2_request({"action": "cancel"}, None)
+            self.mn.sent = None
+            self.mn.backend = "light" if self.mode == "explore" else self.tier
+            self.low.clear()
+            self._plan_grid()
         self.mn.on_mode(nav_mode(self.mode), self.auto)
 
     def _on_auto(self, m):
@@ -547,8 +582,9 @@ class MapNavNode(Node):
             why = self.note[1]
         r = lambda v: None if v is None else round(v, 3)   # noqa: E731
         self.pub_state.publish(String(data=json.dumps({
-            "state": out.state, "why": why, "loc": loc, "match": r(self.match),
+            "state": out.state, "why": why, "goal_why": out.why, "loc": loc, "match": r(self.match),
             "pose_map": None if pose is None else [r(v) for v in pose],
+            "map_odom": None if self.map_odom is None else [round(v, 4) for v in self.map_odom],
             "remaining": r(out.remaining), "path": [[r(x), r(y)] for x, y in out.path],
             "route": [[x, y] for x, y in self.route], "route_i": out.route_i,
             "maps": self.maps, "map": self.map_name, "slam": self.slam, "tier": self.mn.backend,

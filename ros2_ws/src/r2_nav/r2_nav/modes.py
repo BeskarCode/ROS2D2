@@ -15,8 +15,8 @@ import yaml
 from r2_nav.sound import SOUND
 
 USER_MODES = os.path.expanduser("~/.config/ros2d2/modes.yaml")
-# the firmware's order: ... MODE_COME, MODE_GESTURES
-MODES = ("goto", "forward", "patrol", "follow", "free", "come", "gestures")
+# the firmware's order: ... MODE_COME, MODE_GESTURES, MODE_EXPLORE
+MODES = ("goto", "forward", "patrol", "follow", "free", "come", "gestures", "explore")
 # Hand gestures the dome camera recognises (HaGRID names, hand_gesture_recognition); no_gesture is never mapped
 GESTURES = ("one", "two", "three", "four", "five", "like", "dislike", "ok", "call")
 _DIRS = ("UP", "DOWN", "LEFT", "RIGHT")
@@ -41,6 +41,7 @@ DEFAULTS = {
     # the virtual Navs), md:<text> (sent to the Mega as is). No other movement: see parse_modes.
     "gestures": dict(_COMMON, sound_recognized="", camera="cam1", hold_s=0.7, cooldown_s=2.0,
                      map={"call": "come"}),
+    "explore": dict(_COMMON),                       # its settings are nav.yaml's explore block
 }
 FOLLOW_RANGES = {"hue_tol": (2, 40), "light_tol": (10, 120), "distance": (0.8, 4), "max_speed": (0.05, 0.4),
                  "search_s": (0, 20)}
@@ -202,6 +203,18 @@ WANDER_MODES = ("patrol", "free")                  # the wander node chooses whe
 def nav_mode(mode):
     """Which of NAV_MODES the navigator runs for /r2/mode, or None when another node drives.
     None (an old bridge) and "" (autonomous mode off) count as goto, as before."""
-    if not mode:
+    if not mode or mode == "explore":     # Explore: Go to a point, with the goals the explore node gives
         return "goto"
     return mode if mode in NAV_MODES else None
+
+
+def goal_wanted(mode, topic):
+    """Is a goal on this topic for the planners in this mode? In Explore only the explore node's
+    (/explore/goal): a click on the console's map does not mix in. In any other mode only /nav/goal."""
+    return (topic == "/explore/goal") == (mode == "explore")
+
+
+def leaves_explore(old, new):
+    """Into or out of Explore: the planners run both it and Go to a point as goto, so they have to
+    drop the goal themselves."""
+    return (old == "explore") != (new == "explore")

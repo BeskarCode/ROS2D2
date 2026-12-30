@@ -25,6 +25,8 @@ through the same safety as everything else; this node stays the only way from Na
   in   /wander/heading    std_msgs/Float32           Patrol / Free roam: the course (rad, odom); none for 2 s = stop
   in   /wander/hold       std_msgs/Bool              Patrol / Free roam: true = feet still (looking round, hello)
   in   /r2/mode           std_msgs/String            which mode is on (latched); it drives in goto, forward, patrol, free
+  in   /explore/goal      geometry_msgs/PoseStamped  Explore: the explore node's goals (then /nav/goal is not read)
+  out  /nav/low_points    std_msgs/String            Explore: JSON [[x, y], ...] odom, what only the distance sensors saw
   out  /foot/cmd_vel      geometry_msgs/Twist        10 Hz (20 Hz on a Pi 5), with acceleration ramps
   out  /mega/command      std_msgs/String            the sound of each event (S1:$..)
   out  /nav/state         std_msgs/String            JSON for the web console (see nav_core.state_json), at most 10 Hz
@@ -54,9 +56,9 @@ from r2_nav.bridge_units import watch_bridge_units
 from r2_nav.nav2_plan import NAV2_CMD_TOPIC
 from r2_nav.profile import nav_settings, nav_tier
 from r2_nav.lidar_gate import LidarGate, motor_policy
-from r2_nav.modes import WANDER_MODES, nav_mode
+from r2_nav.modes import WANDER_MODES, goal_wanted, leaves_explore, nav_mode
 from r2_nav.nav_core import (PATH_STALE, REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator,
-                             NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_wander, foot_jams, is_lidar,
+                             NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_explore, declare_wander, explore_param_error, foot_jams, is_lidar,
                              brake_speed, load_nav, nav2_hold_lost, nav2_request_allowed, parse_path_goal, patrol_map_held, state_json, twist_of, wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
@@ -66,6 +68,7 @@ from r2_sensors.config import Reloader, in_use
 from r2_sensors.config import config_path as sensors_path
 
 ODOM_STALE = 0.5     # s: odometry older than this is no odometry
+LOW_EVERY = 0.5      # s between two /nav/low_points (Explore)
 COURSE_STALE = 2.0   # s: no course from the wander node for this long = stop
 QUALITY_STALE = 2.0  # s: an older /odom/quality is unknown (no extra progress check)
 
@@ -116,6 +119,8 @@ class NavigatorNode(Node):
                     self.declare_parameter(f"sounds.{ev}", v[ev])
             elif k == "wander":
                 declare_wander(self, v)
+            elif k == "explore":
+                declare_explore(self, v)
             elif k in ("map", "body"):
                 continue                   # blocks, no ROS parameters: from the file (map_nav reads map)
             elif k == "reaction_s":
@@ -159,7 +164,10 @@ class NavigatorNode(Node):
         self.pub_cmd = self.create_publisher(Twist, "/foot/cmd_vel", 10)
         self.pub_sound = self.create_publisher(String, "/mega/command", 10)
         self.pub_state = self.create_publisher(String, "/nav/state", 10)
-        self.create_subscription(PoseStamped, "/nav/goal", self._on_goal, 10)
+        self.pub_low = self.create_publisher(String, "/nav/low_points", 10)
+        self.low_t = -math.inf
+        for topic in ("/nav/goal", "/explore/goal"):
+            self.create_subscription(PoseStamped, topic, lambda m, t=topic: self._on_goal(m, t), 10)
         self.create_subscription(Empty, "/nav/cancel", lambda _m: self.nav.cancel_by_user(), 10)   # also Nav2's request
         self.route_text = None      # the last /nav/route: only a different one is a new route
         self.create_subscription(String, "/nav/route", self._on_route, latched)
@@ -233,7 +241,9 @@ class NavigatorNode(Node):
         # the ROS clock is the system's (no node uses sim time): the same number, without a Time object
         return time.time()
 
-    def _on_goal(self, m):
+    def _on_goal(self, m, topic="/nav/goal"):
+        if not goal_wanted(self.mode, topic):
+            return
         if m.header.frame_id == "map":
             self.nav.allow_plan_goals()    # a new goal on the map: map_nav plans it and sends /nav/path_goal
             return
@@ -269,6 +279,12 @@ class NavigatorNode(Node):
         before = nav_mode(self.mode)
         if m.data != self.mode:
             self.nav.allow_plan_goals()    # another mode: a cancel or a give-up no longer holds the plan back
+        if leaves_explore(self.mode, m.data):
+            self.running = None            # both run as goto: entered anew at the next tick
+            if nav_mode(m.data) == "goto":
+                self.nav.cancel_by_user()  # the old goal's carrots, one in flight too, stay out until a new goal
+            else:
+                self.nav.cancel()
         self.mode = m.data
         if before is not None and nav_mode(self.mode) is None and self.out != (0.0, 0.0):
             # leaving to another mode: the zero now, before that mode's first command (not at our next tick)
@@ -290,6 +306,7 @@ class NavigatorNode(Node):
         self.nav.on_mode_change()                   # boxed-in give-ups start from 0 in every mode
         self.nav.clear_request()                    # another mode, or autonomous on / off: Nav2's request goes
         self.nav.wandering = mine in WANDER_MODES
+        self.nav.exploring = self.mode == "explore"
         if before is not None and before[0] in ("forward",) + WANDER_MODES and before[1]:
             self.nav.cancel()
         if not auto:
@@ -323,6 +340,7 @@ class NavigatorNode(Node):
         cfg = dict(self.cfg)
         cfg["sounds"] = dict(self.cfg["sounds"])
         cfg["wander"] = dict(self.cfg["wander"])
+        cfg["explore"] = dict(self.cfg["explore"])
         for p in params:
             if p.name == "config":
                 continue
@@ -333,6 +351,12 @@ class NavigatorNode(Node):
                 if err:
                     return SetParametersResult(successful=False, reason=err)
                 cfg["wander"] = dict(cfg["wander"], **{key: value})
+            elif p.name.startswith("explore."):
+                key = p.name.split(".", 1)[1]
+                err = explore_param_error(key, p.value)
+                if err:
+                    return SetParametersResult(successful=False, reason=err)
+                cfg["explore"][key] = p.value
             elif p.name.startswith("sounds."):
                 ev = p.name.split(".", 1)[1]
                 if ev not in EVENTS or (p.value and not SOUND.match(str(p.value))):
@@ -427,6 +451,10 @@ class NavigatorNode(Node):
             cmd = self.cfg["sounds"].get(ev, "")
             if cmd:
                 self.pub_sound.publish(String(data=cmd))
+        if self.nav.exploring and auto and now - self.low_t >= LOW_EVERY:
+            self.low_t = now
+            low = self.nav.low_points(now, self.pose if odom_ok else None)
+            self.pub_low.publish(String(data=json.dumps([[round(x, 2), round(y, 2)] for x, y in low])))
         d.v, d.w = v, w
         heading = None if d.heading is None else self.pose[2] + d.heading
         ignored = [n for n, s in self.sensors.items() if not s.get("enabled", True)]

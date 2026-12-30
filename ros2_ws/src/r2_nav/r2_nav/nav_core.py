@@ -76,6 +76,8 @@ DEFAULTS = {
     # map_nav (Go to a point on the map, Patrol along a route): null = the hardware profile's (profile.nav_settings)
     "map": {"tier": "auto", "plan_radius": 0.45, "lookahead": 0.8, "replan_s": None, "off_path_m": 0.5,
             "downsample": None, "fallback_s": 15.0},
+    # Explore (the explore node and the navigator's top speed meanwhile)
+    "explore": {"max_speed": 0.20, "radius": 8, "max_minutes": 15, "go_back": True},
 }
 # safety_radius stays above half the body (HALF_WIDTH): a smaller circle would let things touch a leg
 RANGES = {"safety_radius": (0.40, 1.5), "slow_from": (0.3, 3.0), "max_speed": (0.05, 0.4), "max_turn_deg": (5, 34),
@@ -94,6 +96,7 @@ BLOCKED_MODES = ("turn", "reverse", "wait")
 WANDER_RANGES = {"max_speed": (0.05, 0.4), "radius": (0.5, 10), "pause_chance": (0, 1), "greet_size": (0.02, 0.5),
                  "greet_s": (2, 60), "greet_cooldown_s": (0, 300), "blocked_s": (1, 20), "heading_home_deg": (0, 90)}
 WANDER_PAIRS = {"turn_every_s": (2, 120), "turn_deg": (10, 180), "pause_s": (0.5, 30)}   # [min, max] within these
+EXPLORE_RANGES = {"max_speed": (0.05, 0.4), "radius": (2, 30), "max_minutes": (1, 60)}
 MAP_TIERS = ("auto", "light")   # light forces the A* planner on hardware that could run Nav2
 MAP_RANGES = {"plan_radius": (0.3, 1.0), "lookahead": (0.3, 3.0), "off_path_m": (0.2, 3.0), "fallback_s": (1, 120),
               "replan_s": (0.5, 30), "downsample": (1, 4)}
@@ -221,6 +224,9 @@ def parse_nav(text):
         if k == "map":
             cfg["map"] = _parse_map(v)
             continue
+        if k == "explore":
+            cfg["explore"] = _parse_explore(v)
+            continue
         if k == "body":
             cfg["body"] = _parse_body(v)
             continue
@@ -315,6 +321,33 @@ def _parse_wander(v):
             raise NavConfigError(err)
         w[k] = list(val) if isinstance(val, tuple) else ("" if val is None else val)
     return w
+
+
+def explore_param_error(key, value):
+    """Why one explore setting is wrong ("explore.<key>: ..."), or None when it is fine."""
+    name = f"explore.{key}"
+    if key in EXPLORE_RANGES:
+        lo, hi = EXPLORE_RANGES[key]
+        return None if _number(value) and lo <= value <= hi else f"{name}: must be a number from {lo} to {hi}"
+    if key == "go_back":
+        return None if isinstance(value, bool) else f"{name}: must be true or false"
+    return f"{name}: unknown setting"
+
+
+def declare_explore(node, e):
+    """Declare the explore settings as ROS parameters "explore.<key>" (the navigator and the explore node)."""
+    for k, v in e.items():
+        node.declare_parameter(f"explore.{k}", v if isinstance(v, bool) else float(v))
+
+
+def _parse_explore(v):
+    if not isinstance(v, dict):
+        raise NavConfigError("explore: must be a block of key: value")
+    for k, val in v.items():
+        err = explore_param_error(k, val)
+        if err:
+            raise NavConfigError(err)
+    return {**DEFAULTS["explore"], **v}
 
 
 def _parse_body(v):
@@ -1110,6 +1143,7 @@ class Navigator:
         self.floor_seen = set()        # floor sensors that have given a reading since start-up
         self.forward_th = None         # Go forward: the heading it travels along (odom), or None
         self.wandering = False         # Patrol / Free roam: Go forward on the wander node's course, at wander.max_speed
+        self.exploring = False         # Explore: Go to a point at explore.max_speed
         self.hold = False              # the wander node wants the feet still (looking round, saying hello)
         self.detour_until = -math.inf  # wandering: until then the way out of a search wins over the head's course
         self.brake = 0.0               # m it needs to stop at the speed it goes now
@@ -1394,6 +1428,14 @@ class Navigator:
         self.memory.free(pose, views)
         return self.memory.points(now, pose)
 
+    def low_points(self, now, pose):
+        """What only the distance sensors saw and the memory still keeps, [(x, y), ...] in odom: Explore's
+        plan goes round it (the lidar, so the map, does not know it is there)."""
+        if pose is None or self.cfg["memory_s"] <= 0:
+            return []
+        c, s = math.cos(pose[2]), math.sin(pose[2])
+        return [(pose[0] + c * x - s * y, pose[1] + s * x + c * y) for x, y in self.memory.points(now, pose).tolist()]
+
     def _sense(self, now, scan_xy, ranges, stops, d, pose=None):
         """What is around: obstacle points (base_link), the front or floor sensor that says
         stop (or None) and, for a floor sensor, why. Adds the "obstacle" event to d. With a pose,
@@ -1440,6 +1482,8 @@ class Navigator:
         vmax = min(cfg["max_speed"], cfg["max_drive_power"] / self.units.drive_per_mps)
         if self.wandering:
             vmax = min(vmax, cfg["wander"]["max_speed"])
+        if self.exploring:
+            vmax = min(vmax, cfg["explore"]["max_speed"])
         return wm, vmax
 
     def _can_turn(self, side):

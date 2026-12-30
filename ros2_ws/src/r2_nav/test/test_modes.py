@@ -85,7 +85,7 @@ def test_nav_mode_the_navigator_runs():
 
 def test_free_roam_mode():
     from r2_nav.modes import NAV_MODES, WANDER_MODES, nav_mode
-    assert MODES[-3:] == ("free", "come", "gestures")   # the firmware's order: MODE_FREE, MODE_COME, MODE_GESTURES
+    assert MODES[-4:-1] == ("free", "come", "gestures")   # the firmware's order: MODE_FREE, MODE_COME, MODE_GESTURES
     assert parse_modes("")["free"]["combo"] is None  # no combo by default
     assert bindings(parse_modes("free: {combo: FOOT_UP_PS}")) == {"FOOT_PS_L2": "goto", "FOOT_UP_PS": "free"}
     assert nav_mode("free") == "free" and "free" in NAV_MODES
@@ -94,7 +94,7 @@ def test_free_roam_mode():
 
 def test_come_mode():
     from r2_nav.modes import COME_RANGES, drives_in, nav_mode
-    assert MODES[-2] == "come"                       # after free, like the firmware's MODE_COME
+    assert MODES[-3] == "come"                       # after free, like the firmware's MODE_COME
     cfg = parse_modes("")
     c = cfg["come"]
     assert c["combo"] is None and c["distance"] == 1.0 and c["camera"] == "cam1"
@@ -137,7 +137,7 @@ def test_modes_does_not_load_numpy():
 def test_gestures_defaults():
     from r2_nav.modes import GESTURES
     g = parse_modes("")["gestures"]
-    assert "gestures" in MODES and MODES[-1] == "gestures"
+    assert MODES[-2] == "gestures"
     assert GESTURES == ("one", "two", "three", "four", "five", "like", "dislike", "ok", "call")
     assert g["map"] == {"call": "come"} and g["hold_s"] == 0.7 and g["cooldown_s"] == 2.0
     assert g["combo"] is None and g["sound_recognized"] == "" and g["camera"] == "cam1"
@@ -197,3 +197,20 @@ def test_md_action_must_pass_the_bridge():
     assert parse_action("md:S3:x") == ("md", "S3:x")
     with pytest.raises(ModesConfigError, match="MD:, S1: or S3:"):
         parse_action("md::SE01")
+
+
+def test_explore_mode_is_the_last_and_runs_as_goto():
+    from r2_nav.modes import NAV_MODES, WANDER_MODES, drives_in, nav_mode
+    assert MODES[-1] == "explore" and parse_modes("")["explore"]["combo"] is None
+    assert bindings(parse_modes("explore: {combo: FOOT_UP_PS}"))["FOOT_UP_PS"] == "explore"
+    assert nav_mode("explore") == "goto" and "explore" not in NAV_MODES + WANDER_MODES
+    assert not drives_in("explore", "follow")
+
+
+def test_a_click_does_not_mix_with_the_explore_goals():
+    from r2_nav.modes import goal_wanted, leaves_explore
+    assert goal_wanted("explore", "/explore/goal") and not goal_wanted("explore", "/nav/goal")
+    for mode in ("goto", "patrol", "", None):
+        assert goal_wanted(mode, "/nav/goal") and not goal_wanted(mode, "/explore/goal")
+    assert leaves_explore("explore", "goto") and leaves_explore("goto", "explore") and leaves_explore(None, "explore")
+    assert not leaves_explore("explore", "explore") and not leaves_explore("goto", "patrol")

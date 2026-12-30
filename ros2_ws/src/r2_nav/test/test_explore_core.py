@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from r2_nav.explore_core import Explorer, LowThings, edges, with_robot
+from r2_nav.explore_core import Explorer, GoalWatch, LowThings, edges, with_robot
 from r2_nav.grid_map import GridMap
 
 RES = 0.05
@@ -293,3 +293,35 @@ def test_cancel_holds_until_started_again():
     r.x.start(r.t)
     r.step()
     assert r.out.state == "exploring" and len(r.goals) == 2
+
+
+# ---------- how a goal is going ----------
+def test_the_last_goals_word_is_not_this_ones():
+    w = GoalWatch()
+    w.sent(10.0, "map")
+    assert w.look(10.5, "idle", "arrived", None)[0] == "busy"      # map_nav has not taken it yet
+    assert w.look(11.0, "following", "", None)[0] == "busy"
+    assert w.look(20.0, "idle", "arrived", None) == ("arrived", "")
+    w.sent(30.0, "map")
+    assert w.look(33.5, "idle", "arrived", None)[0] == "gave up"   # never taken
+    w.sent(40.0, "map")
+    w.look(41.0, "following", "", None)
+    assert w.look(50.0, "idle", "gave up: lost on the map", None) == ("gave up", "gave up: lost on the map")
+
+
+def test_no_way_there_is_given_up_after_a_second_try():
+    w = GoalWatch()
+    w.sent(0.0, "map")
+    assert w.look(1.0, "no path", "no route through", None)[0] == "busy"
+    assert w.look(3.0, "following", "", None)[0] == "busy"         # found one
+    assert w.look(4.0, "no path", "no route through", None)[0] == "busy"
+    assert w.look(10.5, "no path", "no route through", None) == ("gave up", "no route through")
+
+
+def test_goals_in_odom_follow_the_navigator():
+    w = GoalWatch()
+    w.sent(0.0, "odom")
+    assert w.look(0.5, "idle", "arrived", "arrived")[0] == "busy"
+    assert w.look(5.0, "off", "", "going")[0] == "busy"
+    assert w.look(6.0, "off", "", "gave up")[0] == "gave up"
+    assert w.look(7.0, None, "", "arrived")[0] == "arrived"
