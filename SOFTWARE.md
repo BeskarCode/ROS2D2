@@ -15,7 +15,7 @@ on the Arduino Mega's serial port. Taken from the live graph of the Raspberry Pi
   (`/marker`).
 - **Modes** (middle) decide what to do: `navigator` (go to a point, go forward, patrol), `wander`
   (free roam), `follow` (follow a colour, come here, gestures) and `dome_tracker` (the dome looks
-  at a face). They publish what they want: `/foot/cmd_vel` for the feet, `/dome/speed_cmd` for
+  at a face); with the map on, `explore` gives `navigator` the next edge of the map to go to. They publish what they want: `/foot/cmd_vel` for the feet, `/dome/speed_cmd` for
   the dome, `/pad/foot` and `/pad/dome` for the virtual remote, `/mega/command` for sounds and
   MarcDuino functions.
 - **`mega_bridge`** (right) is the only node that talks to the Mega. It turns those topics into

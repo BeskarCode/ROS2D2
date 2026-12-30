@@ -89,7 +89,7 @@ stacked on a narrow screen with *What R2 sees* first:
   ahead*) and, when something stops it, **who**: *Stopped by tof_floor: no floor (47 cm; the floor is 35
   to 45 cm)* (*memory*: something it saw a moment ago and no sensor sees now). Then the heading against where R2 faces and how much room is free, the speed asked for and the
   one really measured by the odometry, and the turn; in Patrol and Free roam what the head is doing,
-  in Come here what it is doing. The mode on is in the title. *Advanced*, folded: every sensor's
+  in Come here and Explore what it is doing. The mode on is in the title. *Advanced*, folded: every sensor's
   reading (the Telemetry of [Navigation](#navigation)), the age of the odometry, the tries and the
   lidar's points.
 - **Cameras**: each camera's picture, numbered left to right: the plain picture, or the one with the
@@ -152,7 +152,7 @@ a point is for the simulator: to try the sensors' layout before building it (on 
 encoders, its position drifts).
 
 **PS + L2 starts** (Setup → Modes and controllers, at the top): pick which mode PS + L2 on the foot
-controller starts: one icon per mode (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures; hover one for its name); the green text says which one
+controller starts: one icon per mode (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures, Explore; hover one for its name); the green text says which one
 is on. Only the controller switches a mode on: that keeps someone with the controller in hand
 whenever R2 starts moving by itself. **Stop** switches it off from the page; if the Mega does not answer, the log says so. Picking a mode here is
 the same as giving it PS + L2 in [Modes](#setup--modes-and-controllers): the mode that had PS + L2 gets the picked
@@ -166,6 +166,17 @@ dashed circle on the map is its radius (200 cm by default; approximate, the odom
 it the new courses point home. **Free roam** is the same without the circle, and with the lidar it picks its new courses (and the way it turns away) among the most open ones, preferring places it has not been in the last two minutes. Under the state, what the
 head is doing (*walking*, *looking around*, *saying hello*, *turning away*) and, in Patrol, how far it
 is from the start.
+
+**Explore**: R2 maps the place on his own. He looks for the edges of what is on the map (floor he knows
+beside floor he has not seen), goes to the one that is worth most for how far it is, waits for the map to
+grow and looks again. When there are none left he saves the map as `explore` and goes back to where he was
+switched on. It needs the map on: *New map* in [Map and route](#map-and-route); without it, Live says
+*needs the map on* and he does not move. He goes slowly (20 cm/s), no further than 8 m from the start and for
+15 minutes at most; the three can be changed in Setup → [Motion](#setup--motion) → *Explore*. An edge he
+cannot get to is left and he tries another; if he cannot get back, he stays where he is and says so. Live says what
+he is doing, for how long and why. He gives goals only: the safety circle, the braking and the sensors work as
+in *Go to a point*, and touching the stick takes the control back at once. Switched off half-way, the map is still
+there: save it in *Map and route*. Only tried in the simulator so far.
 
 **Go forward**: R2 drives straight on along the way it was facing, steering round things. When it is
 boxed in (or the only way out is well off to a side) it turns slowly on the spot looking for a free
@@ -217,7 +228,7 @@ measure it on the droid), what to do when blocked (Go to a point: how long it wa
 backs up, when a try counts and how long the way must be clear), Go forward's slow search, **Patrol and
 Free roam** (top speed, Patrol's radius, how often it changes course and by how much, how often and how
 long it stops to look round, how big a face must be for a hello, how long a hello lasts and the wait
-before another, when it turns away, how straight it heads home), and the distance sensors. The hello
+before another, when it turns away, how straight it heads home), **Explore** (top speed, how far, for how long, whether it goes back), and the distance sensors. The hello
 and the sounds while looking round are in `nav.yaml` (`wander: hello`, `idle_sounds`). The safety circle cannot be smaller than 40 cm (half the body is 36 cm).
 The safety circle must stay wider than *half the body width* and *room to turn* at least as wide: a change that
 breaks that is refused, and the console's info line says why (for example `turn_room: must be at least half_width`).
@@ -604,6 +615,7 @@ folded, and its **?** shows the help:
 | Blocked (Go to a point, Patrol) | when blocked, may back up | give up after, wait for the way, back up, backing-up speed, a try after, clear for |
 | Go forward | search turn speed, room to turn | free to leave, search when gap beyond, boxed in under, stuck after, wait before backing up, keep to its side, wait for something that appears |
 | Patrol and Free roam | top speed, Patrol radius | new course every, from, … to, course change, from, … to, stops to look, looks round for, from, … to, says hello to a face from, hello lasts up to, no new hello for, turns away after, back towards the start ± |
+| Explore | top speed, how far from the start, time limit | go back to the start at the end |
 | Sensors | smooth the distance sensors | remember what only the sensors saw |
 
 A slider applies at once (try it in the simulator); **Save** keeps every group in
@@ -630,7 +642,8 @@ Shadow's keeps it, marked, with a warning to pick a free one. *Dome PS + L2* is 
 cannot be given to a mode.
 *Go to a point* is for the simulator only: to try the sensors' layout before building it (without
 wheel encoders, on the droid its position drifts). *Patrol* and *Free roam* are the slow stroll looking
-at people (see [Navigation](#navigation)); Free roam has no combination until you give it one.
+at people (see [Navigation](#navigation)). *Explore* maps the place, and needs the map on. Free roam and
+Explore have no combination until you give them one.
 
 At the top, **Foot Nav PS + L2 starts**: the mode PS + L2 on the foot controller starts, one icon per
 mode (hover one for its name), and **Stop** (see [Navigation](#navigation)).
@@ -644,7 +657,7 @@ default; below 15 % the foot stick would stay inside ShadowMD's dead zone), the 
 | ![Go to a point](ros2_ws/src/r2_web/www/img/modes/goto.svg) | ![Go forward](ros2_ws/src/r2_web/www/img/modes/forward.svg) |
 | ![Patrol](ros2_ws/src/r2_web/www/img/modes/patrol.svg) | ![Follow a colour](ros2_ws/src/r2_web/www/img/modes/follow.svg) |
 | ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | ![Come here](ros2_ws/src/r2_web/www/img/modes/come.svg) |
-| ![Gestures](ros2_ws/src/r2_web/www/img/modes/gestures.svg) | |
+| ![Gestures](ros2_ws/src/r2_web/www/img/modes/gestures.svg) | ![Explore](ros2_ws/src/r2_web/www/img/modes/explore.svg) |
 
 **Follow a colour**: wear something of a clear colour, **click on it in the camera picture** and
 check how much of the picture it matches (the matches are painted magenta). Its sliders set how
@@ -704,7 +717,7 @@ here is on its way*. While the mode is on, the card and the line under the camer
 it sees (*holding like 0.4 / 0.7 s*, *done like -> md:S1:$12 · lower your hand to do it again*, *no
 face*); the picture shows each hand in a purple box with its gesture. The Mega needs ShadowMD Lite
 with the gestures mode: an older one refuses the mode's combination and the Mega bridge logs
-*update the Mega firmware*. How far from R2 a gesture still works is to be measured on the droid.
+*update the Mega firmware* (Explore needs a newer one still). How far from R2 a gesture still works is to be measured on the droid.
 
 ### Setup → System
 

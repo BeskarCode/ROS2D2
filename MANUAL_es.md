@@ -95,7 +95,7 @@ en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
   ahead*) y, cuando algo lo para, **quién**: *Stopped by tof_floor: no floor (47 cm; the floor is 35 to
   45 cm)* (*memory*: algo que vio hace un momento y ahora no ve ningún sensor). Después, el rumbo respecto a hacia dónde mira R2 y cuánto sitio libre hay, la velocidad pedida y la
   que mide de verdad la odometría, y el giro; en Patrol y Free roam, lo que hace la cabeza; en Come
-  here, lo que está haciendo. El modo encendido sale en el título. *Advanced*, plegado: la lectura de
+  here y Explore, lo que está haciendo. El modo encendido sale en el título. *Advanced*, plegado: la lectura de
   cada sensor (la Telemetry de [Navigation](#navigation)), la edad de la odometría, los intentos y los
   puntos del lidar.
 - **Cameras**: la imagen de cada cámara, numeradas de izquierda a derecha: la imagen tal cual, o la de
@@ -159,7 +159,7 @@ hecho R2. R2 solo va allí con el modo automático encendido (Go to a point, mir
 sensores antes de montarlos (en el droide, sin encoders en las ruedas, su posición deriva).
 
 **PS + L2 starts** (en Setup → Modes and controllers, arriba): eliges qué modo arranca PS + L2
-en el mando del foot: un icono por modo (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures; al pasar el ratón sale su nombre); el texto en verde dice cuál
+en el mando del foot: un icono por modo (Go to a point, Go forward, Patrol, Follow a colour, Free roam, Come here, Gestures, Explore; al pasar el ratón sale su nombre); el texto en verde dice cuál
 está en marcha. Encender un modo solo se puede desde el mando: así siempre hay alguien con el mando
 en la mano cuando R2 empieza a moverse solo. **Stop** lo apaga desde la página; si el Mega no responde, el registro lo dice. Elegir un modo aquí
 es lo mismo que darle PS + L2 en [Modes](#setup--modes-and-controllers): el modo que tenía PS + L2 se queda con la
@@ -173,6 +173,17 @@ el círculo discontinuo ámbar del mapa es su radio (200 cm por defecto; aproxim
 fuera de él los rumbos nuevos apuntan a casa. **Free roam** es lo mismo sin círculo, y con el lidar elige los rumbos nuevos (y hacia dónde se da la vuelta) entre los más despejados, prefiriendo sitios por los que no ha pasado en los dos últimos minutos. Bajo el estado sale
 lo que está haciendo la cabeza (*walking*, *looking around*, *saying hello*, *turning away*) y, en
 Patrol, a cuánto está del inicio.
+
+**Explore**: R2 hace el mapa del sitio él solo. Busca los bordes de lo que ya está en el mapa (suelo que
+conoce junto a suelo que no ha visto), va al que más merece la pena para lo lejos que está, espera a que el
+mapa crezca y vuelve a mirar. Cuando no quedan más, guarda el mapa como `explore` y vuelve a donde se
+encendió. Necesita el mapa encendido: *New map* en [Map and route](#map-and-route); sin él, Live dice *needs
+the map on* y no se mueve. Va despacio (20 cm/s), no se aleja más de 8 m del inicio y dura 15 minutos como
+mucho; las tres cosas se cambian en Setup → [Motion](#setup--motion) → *Explore*. Un borde al que no puede llegar lo deja y
+prueba con otro; si no puede volver, se queda donde está y lo dice. En Live sale qué hace, cuánto
+lleva y por qué. Solo da destinos: el círculo de seguridad, las frenadas y los sensores funcionan como en *Go to a
+point*, y tocar el stick devuelve el control al momento. Si lo apagas a medias, el mapa sigue ahí: guárdalo
+en *Map and route*. De momento solo está probado en el simulador.
 
 **Go forward**: R2 avanza recto en la dirección en la que miraba, esquivando lo que encuentra. Si se
 atasca (o la única salida queda muy a un lado) gira despacio sobre sí mismo buscando un hueco libre y
@@ -225,7 +236,7 @@ espera, cuánto retrocede, cuándo cuenta un intento y cuánto tiempo debe queda
 búsqueda lenta de Go forward, **Patrol and Free roam** (velocidad máxima, radio de Patrol, cada cuánto y
 cuánto cambia de rumbo, cada cuánto y cuánto rato se para a mirar, lo grande que tiene que ser una cara
 para saludarla, cuánto dura el saludo y lo que espera para otro, cuándo se da la vuelta y lo recto que
-vuelve a casa) y los sensores de distancia. El sonido del saludo y los de mientras mira están en
+vuelve a casa), **Explore** (velocidad máxima, hasta dónde, cuánto tiempo y si vuelve) y los sensores de distancia. El sonido del saludo y los de mientras mira están en
 `nav.yaml` (`wander: hello`, `idle_sounds`). El círculo de seguridad no puede
 ser menor de 40 cm (medio cuerpo son 36 cm). El círculo de seguridad tiene que ser más ancho que *half the
 body width* y *room to turn* al menos igual: un cambio que lo rompa se rechaza, y la línea de información de la
@@ -630,6 +641,7 @@ plegado, y su **?** muestra la ayuda:
 | Blocked (Go to a point, Patrol) | when blocked, may back up | give up after, wait for the way, back up, backing-up speed, a try after, clear for |
 | Go forward | search turn speed, room to turn | free to leave, search when gap beyond, boxed in under, stuck after, wait before backing up, keep to its side, wait for something that appears |
 | Patrol and Free roam | top speed, Patrol radius | new course every, from, … to, course change, from, … to, stops to look, looks round for, from, … to, says hello to a face from, hello lasts up to, no new hello for, turns away after, back towards the start ± |
+| Explore | top speed, how far from the start, time limit | go back to the start at the end |
 | Sensors | smooth the distance sensors | remember what only the sensors saw |
 
 Un deslizador se aplica al momento (pruébalo en el simulador); **Save** guarda todos los grupos en
@@ -656,8 +668,8 @@ Shadow la conserva, marcada, con un aviso para elegir una libre. *Dome PS + L2* 
 caras y no se puede dar a un modo.
 *Go to a point* es solo para el simulador: sirve para probar la distribución de los sensores antes de
 montarlos (sin encoders en las ruedas, en el droide su posición deriva). *Patrol* y *Free roam* son el
-paseo lento mirando a la gente (mira [Navigation](#navigation)); Free roam no tiene combinación hasta
-que le das una.
+paseo lento mirando a la gente (mira [Navigation](#navigation)). *Explore* hace el mapa del sitio, y necesita el
+mapa encendido. Free roam y Explore no tienen combinación hasta que se la das.
 
 Arriba, **Foot Nav PS + L2 starts**: el modo que arranca PS + L2 en el mando del foot, un icono por modo
 (al pasar el ratón sale su nombre), y **Stop** (mira [Navigation](#navigation)).
@@ -671,7 +683,7 @@ cuanto cambia (`remote.yaml`).
 | ![Go to a point](ros2_ws/src/r2_web/www/img/modes/goto.svg) | ![Go forward](ros2_ws/src/r2_web/www/img/modes/forward.svg) |
 | ![Patrol](ros2_ws/src/r2_web/www/img/modes/patrol.svg) | ![Follow a colour](ros2_ws/src/r2_web/www/img/modes/follow.svg) |
 | ![Free roam](ros2_ws/src/r2_web/www/img/modes/free.svg) | ![Come here](ros2_ws/src/r2_web/www/img/modes/come.svg) |
-| ![Gestures](ros2_ws/src/r2_web/www/img/modes/gestures.svg) | |
+| ![Gestures](ros2_ws/src/r2_web/www/img/modes/gestures.svg) | ![Explore](ros2_ws/src/r2_web/www/img/modes/explore.svg) |
 
 **Follow a colour**: ponte algo de un color claro, **haz clic sobre él en la imagen de la cámara** y
 mira cuánto de la imagen coincide (lo que coincide se pinta en magenta). Sus deslizadores ajustan lo
@@ -735,7 +747,7 @@ porque se lo has pedido con un gesto, la línea dice *Come here is on its way*. 
 línea bajo la imagen de la cámara en *Cameras* dicen qué ve (*holding like 0.4 / 0.7 s*, *done like
 -> md:S1:$12 · lower your hand to do it again*, *no face*); en la imagen, cada mano sale en un
 recuadro morado con su gesto. El Mega necesita ShadowMD Lite con el modo gestures: uno más antiguo
-rechaza la combinación del modo y el puente del Mega lo anota como *update the Mega firmware*. Hasta
+rechaza la combinación del modo y el puente del Mega lo anota como *update the Mega firmware* (Explore necesita uno aún más nuevo). Hasta
 qué distancia de R2 funciona un gesto queda por medir en el droide.
 
 ### Setup → System

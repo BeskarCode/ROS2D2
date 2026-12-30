@@ -17,7 +17,7 @@ Everything ROS sends starts with ROS:, so it stands apart from the console comma
   ROS:TRACK:?              ask for the state
 
   ROS:BIND:CLEAR          forget the combo bindings (answers "BIND CLEAR")
-  ROS:BIND:<COMBO>,<mode> bind a controller combo to a mode (goto|forward|patrol|follow|free|come|gestures;
+  ROS:BIND:<COMBO>,<mode> bind a controller combo to a mode (goto|forward|patrol|follow|free|come|gestures|explore;
                            none frees it);
                            answers "BIND OK <COMBO> <mode>". ROS:BIND:RESET restores the default
                            (FOOT_PS_L2 -> goto). Errors: ERR BIND FULL, ERR unknown combo/mode.
@@ -451,10 +451,10 @@ def bind_lines(bindings):
 
 def bind_refusal(text):
     """What to say about a refused binding (parse_bind_reply's ERR text). "unknown mode": the Mega's
-    firmware is older than modes.yaml (a new mode such as gestures): it needs updating."""
+    firmware is older than modes.yaml (a new mode such as explore): it needs updating."""
     if text == "unknown mode":
         return ("unknown mode: update the Mega firmware (ShadowMD Lite), it does not know every mode in"
-                " modes.yaml (gestures is new)")
+                " modes.yaml (explore is new)")
     return text
 
 

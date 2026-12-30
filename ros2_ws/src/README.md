@@ -17,7 +17,7 @@ Everything that runs on the Raspberry Pi inside R2. Each folder is a ROS 2 packa
 | [`r2_imu_bno085_cpp`](r2_imu_bno085_cpp) | The same BNO085 node in C++, the one the main launch starts (less CPU; `imu_impl:=python` for the other) |
 | [`r2_sensors`](r2_sensors) | Where each sensor sits (`sensors.yaml`), the lidar's scan cut to what R2 does not hide, its motor |
 | [`r2_pico_bridge`](r2_pico_bridge) | Talks to the Pico that reads the distance sensors (VL53L0X, HC-SR04) |
-| [`r2_nav`](r2_nav) | The automatic modes: go to a point, go forward, patrol, free roam, follow a colour, come here; and the odometry |
+| [`r2_nav`](r2_nav) | The automatic modes: go to a point, go forward, patrol, free roam, follow a colour, come here, gestures, explore; and the odometry |
 | [`r2_sim`](r2_sim) | A simulated room, R2 and Mega, to try everything without the droid |
 | [`r2_web`](r2_web) | The web console on port 8080 |
 

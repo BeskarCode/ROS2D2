@@ -1812,13 +1812,22 @@ def test_explore_settings_and_top_speed():
     assert nav._limits()[1] == pytest.approx(0.20) and before > 0.20
 
 
-def test_low_points_are_given_in_odom():
+def test_low_points_near_and_repeated_one_each_in_odom():
     nav = Navigator(cfg(memory_s=30.0), SENSORS)
+    name, s = next((n, s) for n, s in SENSORS.items() if s["type"] in ("hcsr04", "vl53l0x") and s.get("pitch_deg", 0) < 20)
     pose = (2.0, 1.0, math.pi / 2)                    # R2 looks along +y
-    assert nav.low_points(1.0, pose) == []
-    nav.memory.add(1.0, pose, [(0.7, 0.0)], 1)
-    (x, y), = nav.low_points(1.1, pose)
-    assert abs(x - 2.0) < 0.08 and abs(y - 1.7) < 0.08
-    assert nav.low_points(1.1, None) == []
-    nav.memory.add(1.2, pose, [(1.8, 0.0)], 1)        # too far for a sonar to say where it is
-    assert len(nav.low_points(1.3, pose)) == 1
+    for i in range(5):                                # not exploring: nothing
+        nav._remember(i * 0.1, pose, None, {name: 0.4})
+    assert nav.low_points(1.0) == []
+    nav.exploring = True
+    nav._remember(1.0, pose, None, {name: 0.4})       # once or twice: it may be a ghost echo
+    nav._remember(1.1, pose, None, {name: 0.4})
+    assert nav.low_points(1.1) == []
+    for i in range(4):
+        nav._remember(1.2 + i * 0.1, pose, None, {name: 0.4})
+        nav._remember(1.2 + i * 0.1, pose, None, {name: 1.0})     # too far for a sonar to say where
+    (x, y), = nav.low_points(2.0)
+    a = math.radians(s["yaw_deg"])
+    ahead, left = s["x"] + 0.4 * math.cos(a), s["y"] + 0.4 * math.sin(a)
+    assert (x, y) == pytest.approx((2.0 - left, 1.0 + ahead))
+    assert nav.low_points(40.0) == []

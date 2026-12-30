@@ -119,7 +119,9 @@ OBSTACLE_QUIET = 3.0     # s between two "obstacle" sounds
 HALF_WIDTH = 0.36        # m: half the droid's width (feet), for the corridor it needs
 PROGRESS_RESETS = 0.5    # m closer to the goal since the last failed try: the count starts again
 DRIFT_AWAY = 0.5         # m further from the goal than the closest it got: counts as a try
-LOW_NEAR_M = 1.2         # m from R2: what the distance sensors find nearer than this goes on Explore's map
+LOW_READ_M = 0.6         # m: a sonar or ToF reading up to this goes on Explore's map: further off its cone is too wide to say where
+LOW_SEND_S = 30.0        # s it is given for
+LOW_TIMES = 3            # readings in the same place before it does: a ghost echo is one
 PATH_STALE = 1.0         # s: a goal from the map plan (/nav/path_goal) older than this is no plan: hard stop
 LOCALIZED_STALE = 1.0    # s: an older /map_nav/localized (map_nav died, its last word latched) counts as lost
 PLAN_CANCELLED = "cancelled: waiting for a new goal"   # why, while a cancel keeps the plan's goals out
@@ -1145,6 +1147,7 @@ class Navigator:
         self.forward_th = None         # Go forward: the heading it travels along (odom), or None
         self.wandering = False         # Patrol / Free roam: Go forward on the wander node's course, at wander.max_speed
         self.exploring = False         # Explore: Go to a point at explore.max_speed
+        self.low, self.low_new = {}, []    # Explore: cell -> readings of something low there; the new ones (t, x, y)
         self.hold = False              # the wander node wants the feet still (looking round, saying hello)
         self.detour_until = -math.inf  # wandering: until then the way out of a search wins over the head's course
         self.brake = 0.0               # m it needs to stop at the speed it goes now
@@ -1353,6 +1356,7 @@ class Navigator:
         self.wander_give_ups, self.give_up_at = 0, None
         self.memory.clear()
         self.drops.clear()
+        self.low, self.low_new = {}, []
         if self.gave_up == WANDER_STOPPED:
             self.gave_up = None
         self._lift_nav2_give_up()
@@ -1417,6 +1421,7 @@ class Navigator:
                 # its beam passes over low things nearer than where it meets the floor: it never frees
                 if v is not None and floor_problem(s, v) == "something low" and not lidar_explains(scan_xy, s, v):
                     self.memory.add(now, pose, points_from(None, {n: v}, self.sensors), bit)
+                    self._low(now, pose, s, v * math.cos(math.radians(s["pitch_deg"])))
                 continue
             if v is None:
                 # a ToF with no echo sees nothing up to its range; a sonar's lost echo says nothing
@@ -1425,19 +1430,32 @@ class Navigator:
                 v = s["range_max"]
             elif not lidar_explains(scan_xy, s, v):
                 self.memory.add(now, pose, points_from(None, {n: v}, self.sensors), bit)
+                if v <= LOW_READ_M:
+                    self._low(now, pose, s, v)
             views.append((bit, s["x"], s["y"], math.radians(s["yaw_deg"]), math.radians(s.get("fov_deg", 0.0)) / 2, v))
         self.memory.free(pose, views)
         return self.memory.points(now, pose)
 
-    def low_points(self, now, pose):
-        """What only the distance sensors saw and the memory still keeps, [(x, y), ...] in odom: Explore's
-        plan goes round it (the lidar, so the map, does not know it is there). Only near R2: further off a
-        sonar's cone is too wide to say where."""
-        if pose is None or self.cfg["memory_s"] <= 0:
-            return []
-        c, s = math.cos(pose[2]), math.sin(pose[2])
-        return [(pose[0] + c * x - s * y, pose[1] + s * x + c * y) for x, y in self.memory.points(now, pose).tolist()
-                if math.hypot(x, y) <= LOW_NEAR_M]
+    def _low(self, now, pose, s, d):
+        """Explore: one reading of something the lidar does not see, along the middle of the sensor's cone (the
+        obstacle memory keeps the whole cone: right to stop for, but on a map it closes doors)."""
+        if not self.exploring:
+            return
+        a = math.radians(s["yaw_deg"])
+        x, y = s["x"] + d * math.cos(a), s["y"] + d * math.sin(a)
+        c, si = math.cos(pose[2]), math.sin(pose[2])
+        x, y = pose[0] + c * x - si * y, pose[1] + si * x + c * y
+        k = (math.floor(x / 0.1), math.floor(y / 0.1))
+        self.low[k] = self.low.get(k, 0) + 1
+        if self.low[k] == LOW_TIMES:
+            self.low_new.append((now, x, y))
+
+    def low_points(self, now):
+        """What only the distance sensors found lately, [(x, y), ...] in odom: Explore's plan goes round it
+        (the lidar, so the map, does not know it is there). For LOW_SEND_S, not once: map_nav cannot place it
+        until R2 is localized."""
+        self.low_new = [p for p in self.low_new if now - p[0] <= LOW_SEND_S]
+        return [p[1:] for p in self.low_new]
 
     def _sense(self, now, scan_xy, ranges, stops, d, pose=None):
         """What is around: obstacle points (base_link), the front or floor sensor that says

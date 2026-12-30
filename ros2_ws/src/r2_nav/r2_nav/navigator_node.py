@@ -453,7 +453,7 @@ class NavigatorNode(Node):
                 self.pub_sound.publish(String(data=cmd))
         if self.nav.exploring and auto and now - self.low_t >= LOW_EVERY:
             self.low_t = now
-            low = self.nav.low_points(now, self.pose if odom_ok else None)
+            low = self.nav.low_points(now)
             self.pub_low.publish(String(data=json.dumps([[round(x, 2), round(y, 2)] for x, y in low])))
         d.v, d.w = v, w
         heading = None if d.heading is None else self.pose[2] + d.heading
