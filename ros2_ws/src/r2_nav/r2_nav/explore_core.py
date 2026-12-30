@@ -27,6 +27,7 @@ TRAIL_M = 0.4         # m between two points of where he has been
 PLACE_M = 1.2         # m: the places he goes round once all is seen are this far apart
 MIN_PLACE_WAY_M = 1.0 # m: a nearer one is where he is
 AGE_STEP_S = 30.0     # s: among places seen about as long ago, the nearest
+LOW_KEEP_S = 30.0     # s a low thing stays on the map after the navigator last said it (it says each for 30 s)
 EXPLAINED_M = 0.35    # m: a wall this near a low thing is what the sonar heard
 STEP_LENGTH = 1.2     # m of real way for each m of the wave (it goes in 4 and 8 directions by turns)
 
@@ -177,28 +178,31 @@ def places(grid, pose, plan_radius, visits, now, start=None, radius=None):
 
 
 class LowThings:
-    """What the distance sensors found and the lidar cannot see (a low box), on the map: it stays for
-    the whole run, so the plan goes round it."""
+    """What the distance sensors found and the lidar cannot see (a low box), on the map, so the plan
+    goes round it. Each for LOW_KEEP_S after it was last said: someone walking past is one too, and kept for
+    the whole run they shut R2 in a corner (2026-12-30: 3 places left to go to, of 33)."""
 
     def __init__(self, cell_m=0.10):
         self.cell = cell_m
-        self.seen = {}           # cell -> the first point seen in it
+        self.seen = {}           # cell -> (the first point seen in it, when it was last said)
 
     def clear(self):
         self.seen.clear()
 
-    def add(self, points):
+    def add(self, now, points):
         """points: (x, y) on the map. True when any of them is new."""
         before = len(self.seen)
         for x, y in points:
             if math.isfinite(x) and math.isfinite(y):
-                self.seen.setdefault((math.floor(x / self.cell), math.floor(y / self.cell)), (x, y))
+                k = (math.floor(x / self.cell), math.floor(y / self.cell))
+                self.seen[k] = (self.seen[k][0] if k in self.seen else (x, y), now)
         return len(self.seen) > before
 
-    def overlay(self, grid):
+    def overlay(self, now, grid):
         """The map with them as walls (the same one when there are none). Not those near a wall the map
         has: a sonar's cone is wide and hears the wall beside the one the lidar sees."""
-        at = [c for c in (grid.to_cell(x, y) for x, y in self.seen.values()) if c is not None]
+        self.seen = {k: v for k, v in self.seen.items() if now - v[1] <= LOW_KEEP_S}
+        at = [c for c in (grid.to_cell(*p) for p, _t in self.seen.values()) if c is not None]
         if not at:
             return grid
         rows, cols = np.array(at).T

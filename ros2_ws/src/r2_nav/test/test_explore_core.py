@@ -107,27 +107,35 @@ def test_nowhere_free_near_him_is_no_edges():
 
 def test_low_things_block_and_clear():
     g, low = two_rooms(door=True), LowThings()
-    assert low.overlay(g) is g
-    low.add([(1.0, 1.0), (50.0, 50.0), (float("nan"), 0.0)])     # one outside the map, one that is no point
-    out = low.overlay(g)
+    assert low.overlay(0.0, g) is g
+    low.add(0.0, [(1.0, 1.0), (50.0, 50.0), (float("nan"), 0.0)])     # one outside the map, one that is no point
+    out = low.overlay(0.0, g)
     assert out.cells[out.to_cell(1.0, 1.0)] == 100 and g.cells[g.to_cell(1.0, 1.0)] == 0
     assert (out.cells != g.cells).sum() <= 9
     low.clear()
-    assert low.overlay(g) is g
+    assert low.overlay(0.0, g) is g
 
 
 def test_a_wall_the_map_has_explains_what_a_sonar_heard():
     g, low = two_rooms(door=True), LowThings()
-    low.add([(2.8, 3.0), (0.2, 1.0)])                # 0.2 m from the wall across, and from the left one
-    assert low.overlay(g) is g
-    low.add([(1.5, 1.0)])
-    assert (low.overlay(g).cells != g.cells).sum() == 1
+    low.add(0.0, [(2.8, 3.0), (0.2, 1.0)])                # 0.2 m from the wall across, and from the left one
+    assert low.overlay(0.0, g) is g
+    low.add(0.0, [(1.5, 1.0)])
+    assert (low.overlay(0.0, g).cells != g.cells).sum() == 1
+
+
+def test_someone_who_walked_past_the_door_does_not_shut_it_for_good():
+    g, low = two_rooms(door=True), LowThings()
+    low.add(0.0, [(1.5, 1.0)])
+    low.add(20.0, [(1.5, 1.0)])                       # said again: from then
+    assert low.overlay(45.0, g) is not g
+    assert low.overlay(51.0, g) is g
 
 
 def test_a_low_thing_in_the_door_closes_it():
     g, low = two_rooms(door=True), LowThings()
-    low.add([(3.0, 2.0)])
-    assert edges(low.overlay(g), (1.5, 2.0, 0.0), PLAN) == []
+    low.add(0.0, [(3.0, 2.0)])
+    assert edges(low.overlay(0.0, g), (1.5, 2.0, 0.0), PLAN) == []
 
 
 # ---------- the states ----------

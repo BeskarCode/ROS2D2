@@ -102,7 +102,7 @@ class ExploreNode(Node):
     def _on_low(self, m):
         map_odom = self.plan.get("map_odom")
         if self.on and map_odom is not None:
-            self.low.add([compose(map_odom, (x, y, 0.0))[:2] for x, y in json.loads(m.data)])
+            self.low.add(time.time(), [compose(map_odom, (x, y, 0.0))[:2] for x, y in json.loads(m.data)])
 
     def _on_cancel(self, _m):
         if self.on:
@@ -135,7 +135,7 @@ class ExploreNode(Node):
         if pose is not None:
             self.trail.add(pose)
         if grid is not None and pose is not None:
-            grid = self.low.overlay(with_robot(grid, pose, self.trail.points))
+            grid = self.low.overlay(time.time(), with_robot(grid, pose, self.trail.points))
         nav = self.watch.look(now, self.plan.get("state") if fresh else None, self.plan.get("goal_why", ""))
         before = self.explorer.state
         out = self.explorer.step(now, pose, self.plan.get("loc") == "ok", grid, self.maps, nav, self.slam)

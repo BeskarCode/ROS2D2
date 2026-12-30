@@ -394,13 +394,13 @@ class MapNavNode(Node):
             if pose is not None:
                 self.trail.add(pose)
                 grid = with_robot(grid, pose, self.trail.points)
-            grid = self.low.overlay(grid)
+            grid = self.low.overlay(self._now(), grid)
         self.mn.on_map(grid)
 
     def _on_low(self, m):
         if self.mode != "explore" or self.map_odom is None:
             return
-        if self.low.add([compose(self.map_odom, (x, y, 0.0))[:2] for x, y in json.loads(m.data)]):
+        if self.low.add(self._now(), [compose(self.map_odom, (x, y, 0.0))[:2] for x, y in json.loads(m.data)]):
             self._plan_grid()
 
     def _odom_pose(self, now):
