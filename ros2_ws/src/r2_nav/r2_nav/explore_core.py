@@ -23,6 +23,7 @@ MIN_WAY_M = 0.8       # m: a nearer goal would count as reached without moving
 BAD_M = 0.5           # m round an edge that was given up: the same edge
 SNAP_M = 0.5          # m from R2 to the nearest floor he can plan from
 SIZE_GAIN = 0.5       # how much a large edge makes up for being further
+EXPLAINED_M = 0.35    # m: a wall this near a low thing is what the sonar heard
 STEP_LENGTH = 1.2     # m of real way for each m of the wave (it goes in 4 and 8 directions by turns)
 
 
@@ -143,14 +144,17 @@ class LowThings:
         return len(self.seen) > before
 
     def overlay(self, grid):
-        """The map with them as walls (the same one when there are none)."""
-        if not self.seen:
+        """The map with them as walls (the same one when there are none). Not those near a wall the map
+        has: a sonar's cone is wide and hears the wall beside the one the lidar sees."""
+        at = [c for c in (grid.to_cell(x, y) for x, y in self.seen.values()) if c is not None]
+        if not at:
+            return grid
+        rows, cols = np.array(at).T
+        alone = ~blocked_mask(grid, EXPLAINED_M, unknown_blocked=False)[rows, cols]
+        if not alone.any():
             return grid
         cells = grid.cells.copy()
-        for x, y in self.seen.values():
-            at = grid.to_cell(x, y)
-            if at is not None:
-                cells[at] = 100
+        cells[rows[alone], cols[alone]] = 100
         return GridMap(grid.width, grid.height, grid.resolution, grid.origin_x, grid.origin_y, cells)
 
 
@@ -320,11 +324,17 @@ class GoalWatch:
 
     def sent(self, now, frame):
         self.t, self.frame, self.taken, self.no_path_t = now, frame, False, None
+        self.nav = None           # the navigator's word on this goal: it says it once, then it is idle
 
-    def look(self, now, plan, plan_why, nav):
-        """plan, plan_why: /map_nav/state's state and goal_why. nav: /nav/state's state."""
+    def on_nav(self, now, state):
+        """Every /nav/state."""
+        if self.nav is None and state in RESULTS and now - self.t >= ODOM_SETTLE_S:
+            self.nav = state
+
+    def look(self, now, plan, plan_why):
+        """plan, plan_why: /map_nav/state's state and goal_why."""
         if self.frame == "odom":
-            return (nav, nav) if nav in RESULTS and now - self.t >= ODOM_SETTLE_S else ("busy", "")
+            return (self.nav, "") if self.nav is not None else ("busy", "")
         self.taken = self.taken or plan in AT_WORK
         self.no_path_t = None if plan != "no path" else self.no_path_t if self.no_path_t is not None else now
         if self.no_path_t is not None and now - self.no_path_t >= NO_PATH_S:

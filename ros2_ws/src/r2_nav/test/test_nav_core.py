@@ -1820,3 +1820,5 @@ def test_low_points_are_given_in_odom():
     (x, y), = nav.low_points(1.1, pose)
     assert abs(x - 2.0) < 0.08 and abs(y - 1.7) < 0.08
     assert nav.low_points(1.1, None) == []
+    nav.memory.add(1.2, pose, [(1.8, 0.0)], 1)        # too far for a sonar to say where it is
+    assert len(nav.low_points(1.3, pose)) == 1

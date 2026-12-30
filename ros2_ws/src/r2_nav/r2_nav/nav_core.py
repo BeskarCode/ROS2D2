@@ -119,6 +119,7 @@ OBSTACLE_QUIET = 3.0     # s between two "obstacle" sounds
 HALF_WIDTH = 0.36        # m: half the droid's width (feet), for the corridor it needs
 PROGRESS_RESETS = 0.5    # m closer to the goal since the last failed try: the count starts again
 DRIFT_AWAY = 0.5         # m further from the goal than the closest it got: counts as a try
+LOW_NEAR_M = 1.2         # m from R2: what the distance sensors find nearer than this goes on Explore's map
 PATH_STALE = 1.0         # s: a goal from the map plan (/nav/path_goal) older than this is no plan: hard stop
 LOCALIZED_STALE = 1.0    # s: an older /map_nav/localized (map_nav died, its last word latched) counts as lost
 PLAN_CANCELLED = "cancelled: waiting for a new goal"   # why, while a cancel keeps the plan's goals out
@@ -1430,11 +1431,13 @@ class Navigator:
 
     def low_points(self, now, pose):
         """What only the distance sensors saw and the memory still keeps, [(x, y), ...] in odom: Explore's
-        plan goes round it (the lidar, so the map, does not know it is there)."""
+        plan goes round it (the lidar, so the map, does not know it is there). Only near R2: further off a
+        sonar's cone is too wide to say where."""
         if pose is None or self.cfg["memory_s"] <= 0:
             return []
         c, s = math.cos(pose[2]), math.sin(pose[2])
-        return [(pose[0] + c * x - s * y, pose[1] + s * x + c * y) for x, y in self.memory.points(now, pose).tolist()]
+        return [(pose[0] + c * x - s * y, pose[1] + s * x + c * y) for x, y in self.memory.points(now, pose).tolist()
+                if math.hypot(x, y) <= LOW_NEAR_M]
 
     def _sense(self, now, scan_xy, ranges, stops, d, pose=None):
         """What is around: obstacle points (base_link), the front or floor sensor that says

@@ -61,7 +61,6 @@ class ExploreNode(Node):
         self.mode, self.auto, self.on = "", False, False
         self.map_raw, self.maps, self.grid, self.grid_n = None, 0, None, -1
         self.plan, self.plan_t = {}, -math.inf
-        self.nav_state = None
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
         self.pub_goal = self.create_publisher(PoseStamped, "/explore/goal", 10)
@@ -97,7 +96,7 @@ class ExploreNode(Node):
 
     def _on_nav(self, m):
         if self.on:
-            self.nav_state = json.loads(m.data).get("state")
+            self.watch.on_nav(time.time(), json.loads(m.data).get("state"))
 
     def _on_low(self, m):
         map_odom = self.plan.get("map_odom")
@@ -123,7 +122,7 @@ class ExploreNode(Node):
         if on and not self.on:
             self.explorer.start(now)
             self.low.clear()
-            self.plan, self.plan_t, self.nav_state = {}, -math.inf, None
+            self.plan, self.plan_t = {}, -math.inf
             self.get_logger().info("exploring")
         self.on = on
         if not on:
@@ -133,7 +132,7 @@ class ExploreNode(Node):
         grid = self._map()
         if grid is not None and pose is not None:
             grid = self.low.overlay(with_robot(grid, pose))
-        nav = self.watch.look(now, self.plan.get("state") if fresh else None, self.plan.get("goal_why", ""), self.nav_state)
+        nav = self.watch.look(now, self.plan.get("state") if fresh else None, self.plan.get("goal_why", ""))
         before = self.explorer.state
         out = self.explorer.step(now, pose, self.plan.get("loc") == "ok", grid, self.maps, nav, self.slam)
         if out.goal is not None:
@@ -156,7 +155,6 @@ class ExploreNode(Node):
         m.header.frame_id = out.frame
         m.header.stamp = self.get_clock().now().to_msg()
         m.pose.position.x, m.pose.position.y, m.pose.orientation.w = float(x), float(y), 1.0
-        self.nav_state = None
         self.watch.sent(now, out.frame)
         self.pub_goal.publish(m)
         self.get_logger().info(f"{out.why}: ({x:.2f}, {y:.2f}) in {out.frame}")
