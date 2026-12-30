@@ -3,9 +3,9 @@
 // combinations each mode can take, modes.yaml as text, and a colour picked on the camera.
 // Names and order are r2_nav/modes.py's (and the firmware's ROS_COMBO_NAMES).
 
-export const MODES = ['goto', 'forward', 'patrol', 'follow', 'free', 'come', 'gestures'];
-export const MODE_LABELS = { goto: 'Go to a point', forward: 'Go forward', patrol: 'Patrol', follow: 'Follow a colour', free: 'Free roam', come: 'Come here', gestures: 'Gestures' };
-export const MODE_ICONS = { goto: 'fa-location-crosshairs', forward: 'fa-arrow-up', patrol: 'fa-bullseye', follow: 'fa-shirt', free: 'fa-shuffle', come: 'fa-hand', gestures: 'fa-hand-peace' };
+export const MODES = ['goto', 'forward', 'patrol', 'follow', 'free', 'come', 'gestures', 'explore'];
+export const MODE_LABELS = { goto: 'Go to a point', forward: 'Go forward', patrol: 'Patrol', follow: 'Follow a colour', free: 'Free roam', come: 'Come here', gestures: 'Gestures', explore: 'Explore' };
+export const MODE_ICONS = { goto: 'fa-location-crosshairs', forward: 'fa-arrow-up', patrol: 'fa-bullseye', follow: 'fa-shirt', free: 'fa-shuffle', come: 'fa-hand', gestures: 'fa-hand-peace', explore: 'fa-compass' };
 
 const DIRS = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
 export const COMBOS = [
@@ -54,6 +54,7 @@ const FIELDS = {
            'area_ref', 'distance', 'max_speed', 'search_s'],
   come: ['combo', 'sound_on', 'sound_off', 'sound_lost', 'sound_called', 'sound_arrived', 'camera', 'stare_s',
          'cooldown_s', 'max_call_m', 'distance', 'max_speed', 'search_s', 'still_frac'],
+  explore: ['combo', 'sound_on', 'sound_off'],
   gestures: ['combo', 'sound_on', 'sound_off', 'sound_recognized', 'camera', 'hold_s', 'cooldown_s', 'map'],
 };
 const NOTES = {

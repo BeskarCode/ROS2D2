@@ -34,3 +34,10 @@ test('comeLabel: Come here\'s state in words', () => {
   assert.equal(comeLabel({ state: 'approaching', why: '', distance: 2.04 }), 'coming · 204 cm');
   assert.equal(comeLabel({ state: 'arrived', why: 'arrived', distance: 1 }), 'arrived');
 });
+
+import { exploreLabel } from '../www/wanderview.js';
+test('exploreLabel: what it does, how long, why; without its node, what is missing', () => {
+  assert.equal(exploreLabel({ state: 'exploring', why: 'going to an edge 2.6 m away, 3 left', seconds: 125.4 }), 'exploring · 2:05 · going to an edge 2.6 m away, 3 left');
+  assert.equal(exploreLabel({ state: 'waiting', why: 'waiting for the map', seconds: 0 }), 'getting ready · waiting for the map');
+  assert.match(exploreLabel(null), /needs the map on/);
+});

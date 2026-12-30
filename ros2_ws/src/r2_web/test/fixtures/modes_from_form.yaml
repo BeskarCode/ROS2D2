@@ -53,3 +53,7 @@ gestures:
   hold_s: 0.7   # s held, 0.3-3
   cooldown_s: 2   # s after an action, 0-10
   map: {call: come, like: "md:S1:$12", ok: "combo:DOME_UP"}   # gesture: none | come | combo:<COMBO> | md:<MarcDuino command>
+explore:
+  combo: null
+  sound_on: ""
+  sound_off: ""

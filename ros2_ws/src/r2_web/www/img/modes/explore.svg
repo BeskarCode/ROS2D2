@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Explore: R2 goes to the edges of what he knows, the map fills in room by room, and he comes back to where he started">
+  <!-- ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com) -->
+  <defs>
+    <pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#1f2630" stroke-width="1"/></pattern>
+  </defs>
+  <rect width="320" height="180" rx="10" fill="#0d1117"/>
+  <rect width="320" height="180" rx="10" fill="url(#g)"/>
+  <!-- the floor he knows, one piece more at each edge he reaches -->
+  <g fill="#3b82f6" fill-opacity="0.16">
+    <rect x="22" y="36" width="78" height="112"/>
+    <rect x="100" y="36" width="58" height="112" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.14;0.19;0.97;1"/></rect>
+    <rect x="162" y="36" width="76" height="112" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.34;0.39;0.97;1"/></rect>
+    <rect x="238" y="36" width="60" height="112" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.54;0.59;0.97;1"/></rect>
+  </g>
+  <!-- the walls, drawn as they are seen -->
+  <g fill="none" stroke="#e6edf3" stroke-width="2.5">
+    <path d="M100 36 H22 V148 H100"/>
+    <path d="M100 36 H160 V72 M160 112 V148 H100" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.14;0.19;0.97;1"/></path>
+    <path d="M160 36 H238 M160 148 H238" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.34;0.39;0.97;1"/></path>
+    <path d="M238 36 H298 V148 H238" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.54;0.59;0.97;1"/></path>
+  </g>
+  <!-- the edge he goes to next -->
+  <g stroke="#d29922" stroke-width="2.5" stroke-dasharray="5 4">
+    <path d="M100 40 V144" opacity="1"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="1;1;0;0;1" keyTimes="0;0.14;0.17;0.98;1"/></path>
+    <path d="M162 74 V110" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.16;0.19;0.34;0.37;1"/></path>
+    <path d="M238 40 V144" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.36;0.39;0.54;0.57;1"/></path>
+  </g>
+  <path id="way" d="M50 120 L92 92 L180 92 L240 80 L270 100 L180 92 L92 92 L50 120" fill="none" stroke="#3b82f6" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.3"/>
+  <circle cx="50" cy="120" r="3" fill="#3fb950"/>
+  <g>
+    <animateMotion dur="16s" repeatCount="indefinite" rotate="auto" calcMode="linear"
+      keyPoints="0;0.105;0.105;0.289;0.289;0.418;0.494;1;1" keyTimes="0;0.13;0.19;0.33;0.39;0.53;0.62;0.92;1">
+      <mpath href="#way"/>
+    </animateMotion>
+    <rect x="-7" y="-14" width="14" height="5" rx="1.5" fill="#202833" stroke="#8b949e"/>
+    <rect x="-7" y="9" width="14" height="5" rx="1.5" fill="#202833" stroke="#8b949e"/>
+    <circle r="9" fill="#161b22" stroke="#8b949e" stroke-width="1.5"/>
+    <circle r="5.5" fill="#3b82f6" fill-opacity="0.35" stroke="#e6edf3" stroke-width="1"/>
+    <path d="M7 0 L3 -3 L3 3 Z" fill="#e6edf3"/>
+  </g>
+  <text x="12" y="20" fill="#e6edf3" font-family="system-ui, sans-serif" font-size="12" font-weight="700">Explore</text>
+  <text x="12" y="172" fill="#8b949e" font-family="system-ui, sans-serif" font-size="10">goes to the edges of what he knows, saves the map, comes back</text>
+</svg>

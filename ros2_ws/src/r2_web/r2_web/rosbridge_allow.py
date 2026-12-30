@@ -18,14 +18,14 @@ SUBSCRIBE = (
     "/mega/tx", "/mega/log", "/mega/connected", "/mega/pads", "/pico/state", "/pico/mirror", "/dome/angle_estimate",
     "/cameras/*/faces", "/cameras/*/camera_info", "/ranges", "/imu/data", "/imu/status", "/imu/tilt", "/marker/mask/compressed",
     "/marker/pick_result", "/come/state", "/follow/state", "/come/preview", "/gestures/state", "/odom", "/scan", "/scan_raw",
-    "/wander/state", "/nav/state", "/sim/world", "/sim/sensors", "/lidar/info", "/web/heartbeat",
+    "/wander/state", "/explore/state", "/nav/state", "/sim/world", "/sim/sensors", "/lidar/info", "/web/heartbeat",
 )
 SERVICES = (
     "/r2/auto_mode/disable", "/r2/track_mode/disable", "/imu/level_here", "/imu/heading_zero",
     "/imu/forget_calibration", "/imu/set_parameters", "/dome_tracker/get_parameters",
     "/dome_tracker/set_parameters", "/cameras/*/face_detector/get_parameters",
     "/cameras/*/face_detector/set_parameters", "/cameras/*/camera/set_parameters", "/navigator/set_parameters",
-    "/wander/set_parameters", "/rosapi/nodes", "/lidar/auto_align",
+    "/wander/set_parameters", "/explore/set_parameters", "/rosapi/nodes", "/lidar/auto_align",
 )
 # foxglove_bridge publishes what a page sends as VOLATILE (and the first message after an advertise
 # was lost), so with web_bridge:=foxglove a page POSTs these to /api/latched and web_console

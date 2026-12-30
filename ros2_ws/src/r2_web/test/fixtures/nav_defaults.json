@@ -72,5 +72,11 @@
     "off_path_m": 0.5,
     "downsample": null,
     "fallback_s": 15.0
+  },
+  "explore": {
+    "max_speed": 0.2,
+    "radius": 8,
+    "max_minutes": 15,
+    "go_back": true
   }
 }

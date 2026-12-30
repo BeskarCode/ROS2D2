@@ -32,6 +32,17 @@ export function comeLabel(st) {
   return t;
 }
 
+const EXPLORE = { waiting: 'getting ready', exploring: 'exploring', returning: 'going back', done: 'finished', stopped: 'stopped' };
+
+/** Explore's state in words, from /explore/state ({state, why, seconds}). st null: nothing comes from its
+ *  node, which only runs with the map on. */
+export function exploreLabel(st) {
+  if (!st || !st.state) return 'needs the map on: Setup → Motion → Map and route → New map';
+  const s = Math.round(st.seconds || 0);
+  const time = s ? ` · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
+  return `${EXPLORE[st.state] || st.state}${time}${st.why ? ` · ${st.why}` : ''}`;
+}
+
 const STATE_CLASS = { going: 'ok', arrived: 'ok', forward: 'ok', avoiding: 'warn', turning: 'warn', reversing: 'warn', waiting: 'warn',
   searching: 'warn', stop: 'bad', 'gave up': 'bad', 'no data': 'bad', 'sensor lost': 'bad', 'no odom': 'bad' };
 

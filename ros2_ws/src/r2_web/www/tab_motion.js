@@ -24,6 +24,7 @@ const HELP = {
   'Blocked (Go to a point, Patrol)': 'What R2 does when something blocks its way to a point: wait, back up, or give up.',
   'Go forward': 'Go forward drives straight on; when blocked it searches for the freest way, only where a sensor looks.',
   'Patrol and Free roam': 'Patrol and Free roam: how far from the start, how often it turns or pauses, and greeting people.',
+  Explore: 'Explore maps the place on its own: how fast, how far, for how long. It needs the map on (Map and route, New map).',
   Sensors: 'How the distance sensors are filtered and how long R2 remembers something it saw.',
 };
 const MAP_ID = 'map';
@@ -35,18 +36,18 @@ export function createMotionTab({ unsaved, log = () => {} }) {
   const cards = new Map();      // id -> { root, setUnsaved, refresh }
 
   // ---------- settings: applied live, Save keeps them ----------
-  // the wander settings are doubles on the ROS side (a pair: a double array)
-  const isInt = (k) => !k.startsWith('wander.') && Number.isInteger(P.navDefaults[k]) && FIELDS.find((f) => f.key === k)?.step >= 1;
+  // the wander and explore settings are doubles on the ROS side (a pair: a double array)
+  const isInt = (k) => !/^(wander|explore)\./.test(k) && Number.isInteger(P.navDefaults[k]) && FIELDS.find((f) => f.key === k)?.step >= 1;
   function paramValue(k, v) {
     if (typeof v === 'boolean') return { type: 1, bool_value: v };
     if (typeof v === 'string') return { type: 4, string_value: v };
     if (Array.isArray(v)) return { type: 8, double_array_value: v.map(Number) };
     return isInt(k) ? { type: 2, integer_value: Math.round(v) } : { type: 3, double_value: v };
   }
-  // a field's key -> the parameter it sets, on the navigator and (Patrol and Free roam) on the wander node too
+  // a field's key -> the parameter it sets, on the navigator and on the node of its block (wander, explore) too
   async function applyLive(key) {
     const { name, value } = liveParam(P.nav, key);
-    const nodes = name.startsWith('wander.') ? ['/navigator', '/wander'] : ['/navigator'];
+    const nodes = name.startsWith('wander.') ? ['/navigator', '/wander'] : name.startsWith('explore.') ? ['/navigator', '/explore'] : ['/navigator'];
     for (const n of nodes) {
       const r = await call(`${n}/set_parameters`, 'rcl_interfaces/srv/SetParameters', { parameters: [{ name, value: paramValue(name, value) }] });
       const res = r && r.results && r.results[0];

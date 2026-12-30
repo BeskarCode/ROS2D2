@@ -88,6 +88,11 @@ export function start() {
     const w = json(m);
     if (w) { P.wander = w; P.wanderAt = performance.now(); tell('wander'); }
   });
+  // Explore (the explore node): what it is doing, only while the mode is on
+  bus.subscribe('/explore/state', 'std_msgs/msg/String', (m) => {
+    const e = json(m);
+    if (e) { P.explore = e; P.exploreAt = performance.now(); tell('explore'); }
+  });
   // Come here (the follow node): what it is doing, only while it publishes
   bus.subscribe('/come/state', 'std_msgs/msg/String', (m) => {
     const c = json(m);
@@ -152,6 +157,7 @@ export const fresh = (at) => !!at && performance.now() - at < 1000;
 export const scanCurrent = () => fresh(P.scanAt) && !P.scanLate;
 export const stateCurrent = () => fresh(P.stateAt) && P.stateDelay != null && P.stateDelay <= STALE_S;
 export const wanderNow = () => (P.wander && performance.now() - P.wanderAt < 1000 ? P.wander : null);
+export const exploreNow = () => (P.explore && performance.now() - P.exploreAt < 2500 ? P.explore : null);   // sent at 2 Hz
 export const comeNow = () => (P.come && performance.now() - P.comeAt < 1000 ? P.come : null);
 /** The sensor that holds R2 now ({ sensor, why, reading, limits }), whatever mode drives, or null. */
 export const stoppedByNow = () => (stateCurrent() && P.state.stopped_by)

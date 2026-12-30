@@ -24,7 +24,7 @@ MAX_CLIENTS = 3           # each one gets every topic: the Pi 4 and the WiFi are
 GRACE_S = 10.0            # Lichtblick reconnects by itself after a WiFi cut: do not start it all again
 START_S = 10.0
 TOPICS = ("tf|tf_static|scan|odom|foot/cmd_vel|foot/loop|imu/data|imu/tilt|range/.*|nav/state|nav/plan|"
-          "follow/state|come/state|wander/state|r2/mode|r2/auto_mode")
+          "follow/state|come/state|wander/state|explore/state|r2/mode|r2/auto_mode")
 NOTHING = '["(?!)"]'      # matches nothing
 
 

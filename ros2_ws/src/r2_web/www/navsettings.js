@@ -11,6 +11,7 @@ export const BASIC = {
   'Blocked (Go to a point, Patrol)': ['on_blocked', 'allow_reverse'],
   'Go forward': ['turn_room', 'search_turn'],
   'Patrol and Free roam': ['wander.max_speed', 'wander.radius'],
+  Explore: ['explore.max_speed', 'explore.radius', 'explore.max_minutes'],
   Sensors: ['filter'],
 };
 
@@ -69,6 +70,12 @@ export const GROUPS = [
     { key: 'wander.blocked_s', label: 'turns away after', min: 1, max: 20, step: 0.5, unit: 's', help: 'blocked this long: a new course 120-180° away' },
     { key: 'wander.heading_home_deg', label: 'back towards the start ±', min: 0, max: 90, step: 5, unit: '°', help: 'Patrol, outside its radius: new courses point home within this' },
   ]],
+  ['Explore', 'fa-compass', [
+    { key: 'explore.max_speed', label: 'top speed', min: 0.05, max: 0.3, step: 0.01, unit: 'm/s', help: 'slow: the map comes out better' },
+    { key: 'explore.radius', label: 'how far from the start', min: 2, max: 30, step: 1, unit: 'm', help: 'round where Explore was switched on: it looks for nothing further off' },
+    { key: 'explore.max_minutes', label: 'time limit', min: 1, max: 60, step: 1, unit: 'min', help: 'then it keeps what it has' },
+    { key: 'explore.go_back', label: 'go back to the start at the end', bool: true },
+  ]],
   ['Sensors', 'fa-satellite-dish', [
     { key: 'filter', label: 'smooth the distance sensors', bool: true },
     { key: 'memory_s', label: 'remember what only the sensors saw', min: 0, max: 30, step: 0.5, unit: 's', help: 'things only a sonar or ToF saw are kept this long once beside R2 (0 = off)' },
@@ -118,7 +125,7 @@ export function liveParam(cfg, key) {
 
 export const WANDER_ORDER = ['max_speed', 'radius', 'turn_every_s', 'turn_deg', 'pause_chance', 'pause_s', 'greet_size', 'greet_s',
   'greet_cooldown_s', 'blocked_s', 'heading_home_deg', 'hello', 'idle_sounds'];
-const wval = (v) => (Array.isArray(v) ? `[${v.map((x) => (typeof x === 'string' ? `"${x}"` : x)).join(', ')}]`
+const wval = (v) => (typeof v === 'boolean' ? String(v) : Array.isArray(v) ? `[${v.map((x) => (typeof x === 'string' ? `"${x}"` : x)).join(', ')}]`
   : typeof v === 'string' ? `"${v}"` : String(Math.round(v * 1000) / 1000));
 
 // a kept value the page does not show: null, a list, a string in quotes or a number as it is

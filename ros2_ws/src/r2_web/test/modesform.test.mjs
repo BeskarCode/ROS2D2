@@ -14,6 +14,7 @@ const DEFAULTS = {
   come: { combo: null, sound_on: 'S1:$12', sound_off: 'S1:$13', sound_lost: 'S1:$22', sound_called: 'S1:$12',
           sound_arrived: 'S1:$13', camera: 'cam1', stare_s: 2.5, cooldown_s: 5, max_call_m: 4, distance: 1,
           max_speed: 0.3, search_s: 5, still_frac: 0.04 },
+  explore: { combo: null, sound_on: '', sound_off: '' },
   gestures: { combo: null, sound_on: '', sound_off: '', sound_recognized: '', camera: 'cam1', hold_s: 0.7,
               cooldown_s: 2, map: { call: 'come' } },
 };
@@ -102,11 +103,11 @@ test('startMode: the mode PS + L2 starts, or null', () => {
 });
 
 import { MODES, MODE_LABELS, MODE_ICONS } from '../www/modesform.js';
-test('Free roam: the last mode, with its label and icon; Patrol has its new icon', () => {
-  assert.deepEqual(MODES.slice(-2), ['come', 'gestures']);
+test('The last modes; Free roam with its label and icon; Patrol has its new icon', () => {
+  assert.deepEqual(MODES.slice(-3), ['come', 'gestures', 'explore']);
   assert.equal(MODE_LABELS.free, 'Free roam');
   assert.deepEqual(MODE_ICONS, { goto: 'fa-location-crosshairs', forward: 'fa-arrow-up', patrol: 'fa-bullseye',
-    follow: 'fa-shirt', free: 'fa-shuffle', come: 'fa-hand', gestures: 'fa-hand-peace' });
+    follow: 'fa-shirt', free: 'fa-shuffle', come: 'fa-hand', gestures: 'fa-hand-peace', explore: 'fa-compass' });
   const owners = comboChoices(fixedCfg(), 'goto').filter((c) => c.taken_by).map((c) => [c.name, c.taken_by]);
   assert.deepEqual(owners.find(([n]) => n === 'FOOT_DOWN_L1'), ['FOOT_DOWN_L1', 'free']);
 });

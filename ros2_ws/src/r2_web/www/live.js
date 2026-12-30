@@ -12,9 +12,9 @@ import { connect, scope } from './rosbridge.js';
 import { MODELS } from './models.js';
 import { createNavMap } from './navmap.js';
 import { createNavView3d } from './navview3d.js';
-import { P, comeNow, frameState, freeNow, interpolatedPose, loadFiles, onNav, poseText, start, stoppedByNow, wanderNow } from './navdata.js';
+import { P, comeNow, exploreNow, frameState, freeNow, interpolatedPose, loadFiles, onNav, poseText, start, stoppedByNow, wanderNow } from './navdata.js';
 import { createReadings } from './navreadings.js';
-import { comeLabel, headLabel } from './wanderview.js';
+import { comeLabel, exploreLabel, headLabel } from './wanderview.js';
 import { lateNotice, piClock } from './piclock.js';
 import { formatCm } from './units.js';
 import { Alerts, GESTURE_ICON, Tally, motionLine, stoppedText, whyLine } from './livelogic.js';
@@ -96,7 +96,8 @@ function doing() {
   $('stoppedby').textContent = stoppedText(stoppedByNow());
   $('motion').textContent = current ? motionLine(st.v, P.seenV, st.w) : '';
   const head = wanderNow(), come = comeNow();
-  $('modeline').textContent = [come ? `Come here: ${comeLabel(come)}` : '',
+  $('modeline').textContent = [mode === 'explore' ? exploreLabel(exploreNow()) : '',
+    come ? `Come here: ${comeLabel(come)}` : '',
     head ? `${headLabel(head)}${head.home_dist != null && head.radius ? ` · ${formatCm(head.home_dist)} of ${formatCm(head.radius)} from the start` : ''}` : ''].filter(Boolean).join(' · ');
   const notice = st.stamp != null ? lateNotice(current ? P.stateDelay : piClock.age(st.stamp)) : null;
   $('late').hidden = !notice;

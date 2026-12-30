@@ -16,11 +16,11 @@ const HIDDEN = {                                              // key: why it has
 test('every nav.yaml setting is on the page once', () => {
   const keys = FIELDS.map((f) => f.key);
   assert.equal(new Set(keys).size, keys.length);
-  const flat = Object.keys(CFG).filter((k) => k !== 'sounds' && k !== 'wander' && !(k in HIDDEN));
+  const flat = Object.keys(CFG).filter((k) => k !== 'sounds' && k !== 'wander' && k !== 'explore' && !(k in HIDDEN));
   // the wander block: numbers one field each, a [min, max] pair two (.0 and .1); its sounds are not on the page
   const wander = Object.entries(CFG.wander).flatMap(([k, v]) => (Array.isArray(v) && k !== 'idle_sounds' ? [`wander.${k}.0`, `wander.${k}.1`]
     : typeof v === 'number' ? [`wander.${k}`] : []));
-  assert.deepEqual([...keys].sort(), [...flat, ...wander].sort());
+  assert.deepEqual([...keys].sort(), [...flat, ...wander, ...Object.keys(CFG.explore).map((k) => `explore.${k}`)].sort());
 });
 
 test('saving from the page keeps the body block', () => {
@@ -37,6 +37,11 @@ test('toNavYaml writes every key and the sounds', () => {
   assert.match(toNavYaml({ ...CFG, accel: 1 }), /^accel: 1\.0$/m);          // stays a decimal for ROS
   assert.match(toNavYaml(CFG), /^max_turn_deg: 15$/m);
   assert.match(y, /^ {2}arrived: "S1:\$W"$/m);
+});
+
+test('the explore block: go_back stays true or false', () => {
+  const y = toNavYaml({ ...CFG, explore: { max_speed: 0.15, radius: 5, max_minutes: 10, go_back: false } });
+  assert.match(y, /^explore:\n  max_speed: 0\.15\n  radius: 5\n  max_minutes: 10\n  go_back: false$/m);
 });
 
 test('changedKeys: the ones away from the defaults', () => {
@@ -96,7 +101,7 @@ test('every r2_nav DEFAULTS key is written: in ORDER or kept', () => {
 
 test('a DEFAULTS key without a field is listed in HIDDEN with its reason', () => {
   const shown = new Set(FIELDS.map((f) => f.key));
-  const missing = Object.keys(DEFAULTS).filter((k) => !['wander', 'sounds'].includes(k) && !shown.has(k));
+  const missing = Object.keys(DEFAULTS).filter((k) => !['wander', 'explore', 'sounds'].includes(k) && !shown.has(k));
   assert.deepEqual(missing.sort(), Object.keys(HIDDEN).sort());
 });
 
