@@ -141,7 +141,8 @@ class ExploreNode(Node):
             lambda: self.low.overlay(now, with_robot(grid, pose, self.trail.points))     # only when it looks
         nav = self.watch.look(now, self.plan.get("state") if fresh else None, self.plan.get("goal_why", ""))
         before = self.explorer.state
-        out = self.explorer.step(now, pose, self.plan.get("loc") == "ok", look if look else grid, self.maps, nav, self.slam)
+        out = self.explorer.step(now, pose, self.plan.get("loc") == "ok", look if look else grid, self.maps, nav, self.slam,
+                                 self.plan.get("slam_on", False))
         if out.withdraw:
             self._withdraw()
         if out.goal is not None:

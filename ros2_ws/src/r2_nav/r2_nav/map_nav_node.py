@@ -594,6 +594,7 @@ class MapNavNode(Node):
         self.pub_state.publish(String(data=json.dumps({
             "state": out.state, "why": why, "goal_why": out.why, "loc": loc, "match": r(self.match),
             "pose_map": None if pose is None else [r(v) for v in pose],
+            "slam_on": self.watch.tf_fresh(self._now()),
             "map_odom": None if self.map_odom is None else [round(v, 4) for v in self.map_odom],
             "remaining": r(out.remaining), "path": [[r(x), r(y)] for x, y in out.path],
             "route": [[x, y] for x, y in self.route], "route_i": out.route_i,

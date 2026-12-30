@@ -145,6 +145,8 @@ CFG = {"plan_radius": PLAN, "radius": 8.0, "max_minutes": 15, "go_back": True}
 class Run:
     """R2 with a fake clock: each goal ends as asked, and the map it sees next is chosen by hand."""
 
+    slam_on, withdrawn = True, 0
+
     def __init__(self, g, pose=(1.5, 2.0, 0.0), cfg=CFG):
         self.x = Explorer(cfg)
         self.t, self.grid, self.maps, self.pose, self.loc = 0.0, g, 1, pose, True
@@ -153,12 +155,12 @@ class Run:
 
     def step(self, dt=0.5, slam="mapping"):
         self.t += dt
-        self.out = self.x.step(self.t, self.pose, self.loc, self.grid, self.maps, self.nav, slam)
+        self.out = self.x.step(self.t, self.pose, self.loc, self.grid, self.maps, self.nav, slam, self.slam_on)
         if self.out.goal is not None:
             self.goals.append(self.out.goal)
             self.nav = ("busy", "")
         self.saves += self.out.save
-        self.withdrawn = getattr(self, 'withdrawn', 0) + self.out.withdraw
+        self.withdrawn += self.out.withdraw
         return self.out
 
     def go(self, seconds):
@@ -383,17 +385,25 @@ def test_losing_the_pose_withdraws_the_goal():
     assert r.out.state == "stopped" and r.withdrawn == 1
 
 
-def test_lost_after_being_localized_gives_no_goals_until_he_is_found():
+def test_lost_with_slam_working_he_goes_on_in_odom():
     r = Run(two_rooms(door=True))
     r.step()
     r.loc, r.nav = False, ("gave up", "lost on the map")
+    r.go(8)
+    assert len(r.goals) >= 2 and r.x.state == "exploring"
+
+
+def test_no_goals_while_slam_says_nothing():
+    r = Run(two_rooms(door=True))
+    r.step()
+    r.loc, r.slam_on, r.nav = False, False, ("gave up", "lost on the map")
     for _ in range(100):
         r.maps += 1
         r.step()
-    assert len(r.goals) == 1 and "lost" in r.out.why
-    r.loc = True
+    assert len(r.goals) == 1 and "slam_toolbox" in r.out.why
+    r.slam_on = True
     r.go(1)
-    assert len(r.goals) == 2 and r.x.found
+    assert len(r.goals) == 2
 
 
 def test_no_new_map_gives_no_goals():

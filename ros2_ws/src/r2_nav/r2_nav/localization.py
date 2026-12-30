@@ -72,6 +72,10 @@ class LocalizationWatch:
     def why(self):
         return self._why
 
+    def tf_fresh(self, now):
+        """map -> odom keeps coming: slam_toolbox is working, whatever the match says."""
+        return self._last_tf is not None and now - self._last_tf <= self.tf_stale_s
+
     def _lose(self, why):
         self._lost = True
         self._ok = False

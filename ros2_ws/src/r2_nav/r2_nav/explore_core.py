@@ -264,7 +264,6 @@ class Explorer:
         self.visits = []              # (x, y, t): where he has been and when, for the places to go round
         self.saved = False            # the map with everything seen, once
         self.ended = ""               # why there is nothing more to explore
-        self.found = False            # localized once in this run: from then on no goals in odom
         self.maps_n, self.maps_t = None, now       # the last map and when it came
 
     def cancel(self, why):
@@ -273,18 +272,18 @@ class Explorer:
     def seconds(self, now):
         return now - self.t0
 
-    def step(self, now, pose, loc_ok, grid, maps, nav, slam="mapping"):
+    def step(self, now, pose, loc_ok, grid, maps, nav, slam="mapping", slam_on=True):
         """One look at how it goes (_step). A goal dropped without another in its place is withdrawn: else
         map_nav and the navigator go on to it, the run over or not (a door that opens a minute later)."""
         goal, ended = self.goal, self.state in ("done", "stopped")
-        out = self._step(now, pose, loc_ok, grid, maps, nav, slam)
+        out = self._step(now, pose, loc_ok, grid, maps, nav, slam, slam_on)
         if self.goal is None:
             out.withdraw = (goal is not None and nav[0] != "arrived") or (not ended and self.state in ("done", "stopped"))
         return out
 
-    def _step(self, now, pose, loc_ok, grid, maps, nav, slam):
+    def _step(self, now, pose, loc_ok, grid, maps, nav, slam, slam_on):
         """pose: (x, y, th) on the map, or None. grid: the map, or what gives it (only called to look). maps: how many have come. nav: ("busy" | "arrived" |
-        "gave up", why) of the last goal given."""
+        "gave up", why) of the last goal given. slam_on: its map -> odom keeps coming."""
         if self.state in ("done", "stopped"):
             return self._out()
         if slam != "mapping":
@@ -298,17 +297,18 @@ class Explorer:
         if self.start_at is None:
             self.start_at = (pose[0], pose[1])
         self._been(now, pose)
-        self.found = self.found or loc_ok
         if maps != self.maps_n:
             self.maps_n, self.maps_t = maps, now
-        frame = "map" if self.found else "odom"
+        frame = "map" if loc_ok else "odom"
         if self.goal is not None:
             self._watch(now, pose, maps, nav)
             if self.goal is not None or self.state == "done":
                 return self._ended_out()
         if self.state != "returning" and now - self.t0 >= self.cfg["max_minutes"] * 60:
             return self._finish(now, pose, frame, "time limit")
-        blind = "lost on the map" if self.found and not loc_ok else "no new map" if now - self.maps_t >= MAP_OLD_S else ""
+        # only what does not match the map (he turned to where it has nothing yet) is no reason to wait:
+        # slam_toolbox adds it as he moves, standing still he would stay lost for good (2026-12-30)
+        blind = "slam_toolbox says nothing" if not slam_on else "no new map" if now - self.maps_t >= MAP_OLD_S else ""
         if blind and self.state != "returning":
             self.why = f"{blind}: waiting, no goals meanwhile"
             return self._out()
