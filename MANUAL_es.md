@@ -174,10 +174,10 @@ fuera de él los rumbos nuevos apuntan a casa. **Free roam** es lo mismo sin cí
 lo que está haciendo la cabeza (*walking*, *looking around*, *saying hello*, *turning away*) y, en
 Patrol, a cuánto está del inicio.
 
-**Explore**: R2 hace el mapa del sitio él solo. Busca los bordes de lo que ya está en el mapa (suelo que
+**Explore**: R2 se mueve él solo hacia lo que todavía no ha visto (Free roam va hacia donde hay sitio). Busca los bordes de lo que ya está en el mapa (suelo que
 conoce junto a suelo que no ha visto), va al que más merece la pena para lo lejos que está, espera a que el
-mapa crezca y vuelve a mirar. Cuando no quedan más, guarda el mapa como `explore` y vuelve a donde se
-encendió. Necesita el mapa encendido: *New map* en [Map and route](#map-and-route); sin él, Live dice *needs
+mapa crezca y vuelve a mirar. Cuando no quedan más, se para y guarda el mapa como `explore`; con *go back to the start at the
+end* encendido (viene apagado) vuelve antes a donde se encendió. Necesita el mapa encendido: *New map* en [Map and route](#map-and-route); sin él, Live dice *needs
 the map on* y no se mueve. Va despacio (20 cm/s), no se aleja más de 8 m del inicio y dura 15 minutos como
 mucho; las tres cosas se cambian en Setup → [Motion](#setup--motion) → *Explore*. Un borde al que no puede llegar lo deja y
 prueba con otro; si no puede volver, se queda donde está y lo dice. En Live sale qué hace, cuánto

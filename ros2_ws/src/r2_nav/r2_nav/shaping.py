@@ -159,11 +159,15 @@ class Snapshot:
         self.ages = ages            # {name: s since its last reading}
 
 
+BACK_READINGS = 3    # readings after a silence before a sensor counts as back: what its filter needs to say something
+
+
 class SensorInputs:
     def __init__(self, stale=STALE):
         self.stale = stale
         self.ranges = {}            # name -> (time, raw, filtered)
         self.filters = {}
+        self.back = {}              # name -> readings since it came back after a silence, until BACK_READINGS
         self.scan = None            # (time, points)
         self.ghosts = GhostFilter()
         self.armed = None           # when the current mode started (the lidar may only spin from then on)
@@ -180,6 +184,12 @@ class SensorInputs:
         prev = self.ranges.get(name)
         if prev is not None and now - prev[0] >= self.stale:
             f.reset()                               # back after a silence: no old history mixed in
+            if use_filter:
+                self.back[name] = 0
+        if name in self.back:
+            self.back[name] += 1
+            if self.back[name] >= BACK_READINGS or not use_filter:
+                del self.back[name]
         self.ranges[name] = (now, reading, f.update(reading) if use_filter else reading)
 
     def on_scan(self, now, points):
@@ -195,6 +205,7 @@ class SensorInputs:
     def forget(self, name):
         """An ignored sensor: as if it had never reported."""
         self.ranges.pop(name, None)
+        self.back.pop(name, None)
         self.filters.pop(name, None)
 
     def snapshot(self, now, lidar_name=None, odom=None):
@@ -222,6 +233,9 @@ class SensorInputs:
             if now - t >= self.stale:
                 lost.append(name)                   # it reported, then went silent
                 self.filters.get(name, RangeFilter()).reset()
+                continue
+            if name in self.back:                   # its filter says "nothing" until it has enough: for a floor
+                lost.append(name)                   # sensor that would be a hole, remembered for 30 s
                 continue
             raw[name], ranges[name] = r, val
         if lidar_name and self.scan:

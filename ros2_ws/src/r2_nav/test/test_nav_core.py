@@ -1800,7 +1800,7 @@ def test_standing_still_it_does_not_start_a_curve():
 
 def test_explore_settings_and_top_speed():
     from r2_nav.nav_core import DEFAULTS, explore_param_error
-    assert DEFAULTS["explore"] == {"max_speed": 0.20, "radius": 8, "max_minutes": 15, "go_back": True}
+    assert DEFAULTS["explore"] == {"max_speed": 0.20, "radius": 8, "max_minutes": 15, "go_back": False}
     assert parse_nav("explore: {radius: 4}")["explore"] == {**DEFAULTS["explore"], "radius": 4}
     for bad in ("max_speed: 0.5", "radius: 1", "max_minutes: 0", "go_back: 1", "speed: 0.1"):
         with pytest.raises(NavConfigError):

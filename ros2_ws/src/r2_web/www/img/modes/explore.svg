@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Explore: R2 goes to the edges of what he knows, the map fills in room by room, and he comes back to where he started">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Explore: R2 goes to the edges of what he knows, and the map fills in room by room">
   <!-- ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com) -->
   <defs>
     <pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#1f2630" stroke-width="1"/></pattern>
@@ -25,11 +25,11 @@
     <path d="M162 74 V110" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.16;0.19;0.34;0.37;1"/></path>
     <path d="M238 40 V144" opacity="0"><animate attributeName="opacity" dur="16s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.36;0.39;0.54;0.57;1"/></path>
   </g>
-  <path id="way" d="M50 120 L92 92 L180 92 L240 80 L270 100 L180 92 L92 92 L50 120" fill="none" stroke="#3b82f6" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.3"/>
+  <path id="way" d="M50 120 L92 92 L180 92 L240 80 L270 100" fill="none" stroke="#3b82f6" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.3"/>
   <circle cx="50" cy="120" r="3" fill="#3fb950"/>
   <g>
     <animateMotion dur="16s" repeatCount="indefinite" rotate="auto" calcMode="linear"
-      keyPoints="0;0.105;0.105;0.289;0.289;0.418;0.494;1;1" keyTimes="0;0.13;0.19;0.33;0.39;0.53;0.62;0.92;1">
+      keyPoints="0;0.214;0.214;0.587;0.587;0.847;1;1" keyTimes="0;0.13;0.19;0.33;0.39;0.53;0.66;1">
       <mpath href="#way"/>
     </animateMotion>
     <rect x="-7" y="-14" width="14" height="5" rx="1.5" fill="#202833" stroke="#8b949e"/>
@@ -39,5 +39,5 @@
     <path d="M7 0 L3 -3 L3 3 Z" fill="#e6edf3"/>
   </g>
   <text x="12" y="20" fill="#e6edf3" font-family="system-ui, sans-serif" font-size="12" font-weight="700">Explore</text>
-  <text x="12" y="172" fill="#8b949e" font-family="system-ui, sans-serif" font-size="10">goes to the edges of what he knows, saves the map, comes back</text>
+  <text x="12" y="172" fill="#8b949e" font-family="system-ui, sans-serif" font-size="10">goes to the edges of what he knows, until he has seen it all</text>
 </svg>

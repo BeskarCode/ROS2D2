@@ -51,6 +51,27 @@ def test_goto_on_the_map_gives_a_carrot_then_the_final_goal():
     assert out.final and out.target == pytest.approx((2.0, 1.0), abs=0.1)
 
 
+def test_a_wide_way_is_taken_first_the_narrow_one_when_there_is_no_other():
+    occ = _walls()
+    occ[:, 60] = True
+    occ[2:24, 60] = False                             # a 1.1 m gap near the start, a 1.7 m one further off
+    occ[42:76, 60] = False
+    both = _grid(occ)
+    occ[42:76, 60] = True
+    narrow = _grid(occ)
+
+    def crossing(grid, wide):
+        mn = MapNav(CFG)
+        mn.wide = wide
+        mn.on_map(grid)
+        mn.on_mode("goto", True)
+        mn.on_goal(0.0, 2.0, -1.3)
+        path = mn.step(0.0, (-2.0, -1.3, 0.0), "ok").path
+        return max(y for _x, y in path)
+    assert crossing(both, 0.0) < 0 < crossing(both, 0.65)
+    assert crossing(narrow, 0.65) < 0
+
+
 def test_replans_when_off_the_path():
     mn = _goto()
     first = mn.step(0.0, (-2.0, -1.0, 0.0), "ok").path

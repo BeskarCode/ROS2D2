@@ -40,8 +40,8 @@ test('toNavYaml writes every key and the sounds', () => {
 });
 
 test('the explore block: go_back stays true or false', () => {
-  const y = toNavYaml({ ...CFG, explore: { max_speed: 0.15, radius: 5, max_minutes: 10, go_back: false } });
-  assert.match(y, /^explore:\n  max_speed: 0\.15\n  radius: 5\n  max_minutes: 10\n  go_back: false$/m);
+  const y = toNavYaml({ ...CFG, explore: { max_speed: 0.15, radius: 5, max_minutes: 10, go_back: true } });
+  assert.match(y, /^explore:\n  max_speed: 0\.15\n  radius: 5\n  max_minutes: 10\n  go_back: true$/m);
 });
 
 test('changedKeys: the ones away from the defaults', () => {

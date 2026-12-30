@@ -77,7 +77,7 @@ DEFAULTS = {
     "map": {"tier": "auto", "plan_radius": 0.45, "lookahead": 0.8, "replan_s": None, "off_path_m": 0.5,
             "downsample": None, "fallback_s": 15.0},
     # Explore (the explore node and the navigator's top speed meanwhile)
-    "explore": {"max_speed": 0.20, "radius": 8, "max_minutes": 15, "go_back": True},
+    "explore": {"max_speed": 0.20, "radius": 8, "max_minutes": 15, "go_back": False},
 }
 # safety_radius stays above half the body (HALF_WIDTH): a smaller circle would let things touch a leg
 RANGES = {"safety_radius": (0.40, 1.5), "slow_from": (0.3, 3.0), "max_speed": (0.05, 0.4), "max_turn_deg": (5, 34),

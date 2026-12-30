@@ -32,7 +32,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.serialization import deserialize_message
 from std_msgs.msg import Bool, Empty, String
 
-from r2_nav.explore_core import Explorer, GoalWatch, LowThings, with_robot
+from r2_nav.explore_core import Explorer, GoalWatch, LowThings, Trail, with_robot
 from r2_nav.grid_map import GridMap
 from r2_nav.map_nav_node import compose, to_child
 from r2_nav.nav_core import DEFAULTS, NavConfigError, config_path, declare_explore, explore_param_error, load_nav
@@ -58,6 +58,7 @@ class ExploreNode(Node):
         declare_explore(self, nav["explore"])
         self.add_on_set_parameters_callback(self._on_params)
         self.explorer, self.watch, self.low = Explorer(self.cfg), GoalWatch(), LowThings()
+        self.trail = Trail()
         self.mode, self.auto, self.on = "", False, False
         self.map_raw, self.maps, self.grid, self.grid_n = None, 0, None, -1
         self.plan, self.plan_t = {}, -math.inf
@@ -122,6 +123,7 @@ class ExploreNode(Node):
         if on and not self.on:
             self.explorer.start(now)
             self.low.clear()
+            self.trail.clear()
             self.plan, self.plan_t = {}, -math.inf
             self.get_logger().info("exploring")
         self.on = on
@@ -130,8 +132,10 @@ class ExploreNode(Node):
         fresh = now - self.plan_t <= STATE_STALE
         pose = self.plan.get("pose_map") if fresh else None
         grid = self._map()
+        if pose is not None:
+            self.trail.add(pose)
         if grid is not None and pose is not None:
-            grid = self.low.overlay(with_robot(grid, pose))
+            grid = self.low.overlay(with_robot(grid, pose, self.trail.points))
         nav = self.watch.look(now, self.plan.get("state") if fresh else None, self.plan.get("goal_why", ""))
         before = self.explorer.state
         out = self.explorer.step(now, pose, self.plan.get("loc") == "ok", grid, self.maps, nav, self.slam)

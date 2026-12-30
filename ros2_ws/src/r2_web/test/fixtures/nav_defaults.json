@@ -77,6 +77,6 @@
     "max_speed": 0.2,
     "radius": 8,
     "max_minutes": 15,
-    "go_back": true
+    "go_back": false
   }
 }

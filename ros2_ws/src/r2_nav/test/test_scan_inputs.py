@@ -95,3 +95,23 @@ def test_a_scan_given_as_a_function_is_only_loaded_when_a_snapshot_needs_it():
     assert np.allclose(snap.scan_xy, np.array(old_points(m, *pose)), atol=1e-9)
     inputs.snapshot(1.18, "lidar")
     assert loads == [1]                              # once, for the newest scan
+
+
+def test_a_floor_sensor_back_after_a_silence_is_not_a_hole():
+    s = SensorInputs(stale=0.5)
+    for i in range(5):
+        s.on_range("floor", i * 0.1, 0.39)
+    assert s.snapshot(0.4).ranges["floor"] == pytest.approx(0.39)
+    assert s.snapshot(2.0).lost == ["floor"]
+    s.on_range("floor", 3.0, 0.39)                      # back: its filter has too little to say "floor"
+    s.on_range("floor", 3.1, 0.39)
+    snap = s.snapshot(3.1)
+    assert snap.lost == ["floor"] and "floor" not in snap.ranges
+    s.on_range("floor", 3.2, 0.39)
+    snap = s.snapshot(3.2)
+    assert snap.lost == [] and snap.ranges["floor"] == pytest.approx(0.39)
+    s.on_range("floor", 5.0, None)                      # a real hole after a silence is one from the third reading
+    s.on_range("floor", 5.1, None)
+    s.on_range("floor", 5.2, None)
+    snap = s.snapshot(5.2)
+    assert snap.lost == [] and snap.ranges["floor"] is None

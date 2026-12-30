@@ -23,6 +23,7 @@ MIN_WAY_M = 0.8       # m: a nearer goal would count as reached without moving
 BAD_M = 0.5           # m round an edge that was given up: the same edge
 SNAP_M = 0.5          # m from R2 to the nearest floor he can plan from
 SIZE_GAIN = 0.5       # how much a large edge makes up for being further
+TRAIL_M = 0.4         # m between two points of where he has been
 EXPLAINED_M = 0.35    # m: a wall this near a low thing is what the sonar heard
 STEP_LENGTH = 1.2     # m of real way for each m of the wave (it goes in 4 and 8 directions by turns)
 
@@ -35,20 +36,42 @@ class Edge:
     way: float        # m to the goal
 
 
-def with_robot(grid, pose, foot_m=FOOT_M):
-    """The map with R2 in it: widened with unknown cells until he and MARGIN_M round him are inside,
-    and the unknown floor he stands on free. The lidar does not see behind him: when he sets off,
-    the map can begin ahead of his own feet. Walls stay."""
+def with_robot(grid, pose, been=(), foot_m=FOOT_M):
+    """The map with R2 in it: widened with unknown cells until he, where he has been (Trail) and MARGIN_M
+    round them are inside, and the unknown floor he stands on or drove over free. The lidar does not see
+    behind him: when he sets off, the map can begin ahead of his own feet, and the way back there would
+    have no goal. Walls stay."""
     res = grid.resolution
-    fx, fy = (pose[0] - grid.origin_x) / res, (pose[1] - grid.origin_y) / res
+    at = [((x - grid.origin_x) / res, (y - grid.origin_y) / res) for x, y in [pose[:2], *been]]
     m = MARGIN_M / res
-    left, below = max(0, math.ceil(m - fx)), max(0, math.ceil(m - fy))
-    right, above = max(0, math.ceil(fx + m - grid.width)), max(0, math.ceil(fy + m - grid.height))
+    left, below = (max(0, math.ceil(m - min(p[i] for p in at))) for i in (0, 1))
+    right = max(0, math.ceil(max(p[0] for p in at) + m - grid.width))
+    above = max(0, math.ceil(max(p[1] for p in at) + m - grid.height))
     cells = np.pad(grid.cells, ((below, above), (left, right)), constant_values=UNKNOWN)
-    yy, xx = np.ogrid[:cells.shape[0], :cells.shape[1]]
-    under = (xx + 0.5 - fx - left) ** 2 + (yy + 0.5 - fy - below) ** 2 <= (foot_m / res) ** 2
-    cells[under & (cells == UNKNOWN)] = 0
+    r = foot_m / res
+    for fx, fy in at:
+        fx, fy = fx + left, fy + below
+        x0, y0 = max(0, math.floor(fx - r)), max(0, math.floor(fy - r))
+        part = cells[y0:math.ceil(fy + r) + 1, x0:math.ceil(fx + r) + 1]
+        if (part == UNKNOWN).any():
+            yy, xx = np.ogrid[:part.shape[0], :part.shape[1]]
+            under = (xx + x0 + 0.5 - fx) ** 2 + (yy + y0 + 0.5 - fy) ** 2 <= r ** 2
+            part[under & (part == UNKNOWN)] = 0
     return GridMap(cells.shape[1], cells.shape[0], res, grid.origin_x - left * res, grid.origin_y - below * res, cells)
+
+
+class Trail:
+    """Where R2 has been on the map, a point every TRAIL_M."""
+
+    def __init__(self):
+        self.points = []
+
+    def clear(self):
+        self.points = []
+
+    def add(self, pose):
+        if not self.points or math.dist(self.points[-1], pose[:2]) >= TRAIL_M:
+            self.points.append((pose[0], pose[1]))
 
 
 def _wave(free, row, col):
@@ -163,6 +186,7 @@ GAVE_UP_WAIT_S = 5.0    # s for a newer map after an edge that could not be reac
 STILL_S = 25.0          # s without STILL_M of progress: the goal is given up
 STILL_M = 0.15
 GOAL_MAX_S = 120.0      # s for one goal
+BACK_TRIES = 3          # times he sets off for the start before he stays where he is
 LOST_S = 30.0           # s without a map or a pose: stopped
 SAME_EDGE_M = 0.3       # m: an edge still there after going to it
 AT_START_M = 0.5        # m from where he set off: he is back
@@ -198,6 +222,7 @@ class Explorer:
         self.wait = None              # (maps received then, until): for a newer map before looking again
         self.last_edge = None         # the edge he arrived at, to see whether it is still there
         self.empty = 0
+        self.back_tries = 0
         self.ended = ""               # why there is nothing more to explore
 
     def cancel(self, why):
@@ -232,6 +257,8 @@ class Explorer:
             if maps <= self.wait[0] and now < self.wait[1]:
                 return self._out()
             self.wait = None
+        if self.state == "returning":
+            return self._give(now, pose, self.start_at, frame)
         return self._look(now, pose, grid, maps, frame)
 
     def _watch(self, now, pose, maps, nav):
@@ -248,6 +275,11 @@ class Explorer:
             return
         edge, self.goal = self.edge, None
         if self.state == "returning":
+            self.back_tries += 1
+            if result != "arrived" and self.back_tries < BACK_TRIES:      # someone in the way, a door half shut
+                self.wait = (maps, now + GAVE_UP_WAIT_S)
+                self.why = f"{self.ended}: trying to go back again ({why})"
+                return
             self.state = "done"
             self.why = self.ended + (": back at the start" if result == "arrived"
                                      else f": stayed here, the start could not be reached ({why})")

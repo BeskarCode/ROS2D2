@@ -125,7 +125,8 @@ class MapNav:
         self.arrived_near = max(ARRIVED_NEAR_M, cfg.get("goal_tolerance", 0.25) + ARRIVED_MARGIN_M)
         self.backend = backend
         self.grid = None          # the map, downsampled
-        self.blocked = None
+        self.blocked = self.blocked_wide = None
+        self.wide = 0.0           # m from walls the plan tries first (Explore: where he can also turn), 0 = no
         self.mode, self.auto = None, False
         self.goal = None          # Go to a point: (x, y) on the map
         self.dropped = ""         # why the last goal was dropped (said while there is none)
@@ -154,11 +155,12 @@ class MapNav:
         ds = int(self.cfg["downsample"])
         self.grid = grid.downsample(ds) if ds > 1 else grid
         self.blocked = blocked_mask(self.grid, self.cfg["plan_radius"])
+        self.blocked_wide = blocked_mask(self.grid, self.wide) if self.wide > self.cfg["plan_radius"] else None
         self.plan_t = None        # plan again on the new map
 
     def clear_map(self):
         """The map cannot be used (the node refused it): no plan until a good one comes."""
-        self.grid, self.blocked = None, None
+        self.grid = self.blocked = self.blocked_wide = None
         self._forget_plan()
 
     def on_goal(self, now, x, y):
@@ -432,7 +434,11 @@ class MapNav:
 
     def _plan(self, now, target, pose):
         self.plans += 1
-        path = plan_path(self.grid, self.blocked, pose[:2], target, START_SNAP_M, GOAL_SNAP_M)
+        path = None
+        if self.blocked_wide is not None:
+            path = plan_path(self.grid, self.blocked_wide, pose[:2], target, START_SNAP_M, GOAL_SNAP_M)
+        if path is None:
+            path = plan_path(self.grid, self.blocked, pose[:2], target, START_SNAP_M, GOAL_SNAP_M)
         self.plan_target, self.plan_t, self.s = target, now, 0.0
         if path is None:
             self.path, self.plan_note = None, ""

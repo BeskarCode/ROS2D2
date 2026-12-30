@@ -167,10 +167,10 @@ it the new courses point home. **Free roam** is the same without the circle, and
 head is doing (*walking*, *looking around*, *saying hello*, *turning away*) and, in Patrol, how far it
 is from the start.
 
-**Explore**: R2 maps the place on his own. He looks for the edges of what is on the map (floor he knows
+**Explore**: R2 moves about on his own towards what he has not seen yet (Free roam goes where there is room). He looks for the edges of what is on the map (floor he knows
 beside floor he has not seen), goes to the one that is worth most for how far it is, waits for the map to
-grow and looks again. When there are none left he saves the map as `explore` and goes back to where he was
-switched on. It needs the map on: *New map* in [Map and route](#map-and-route); without it, Live says
+grow and looks again. When there are none left he stops and saves the map as `explore`; with *go back to the start at
+the end* on (off as it comes) he returns first to where he was switched on. It needs the map on: *New map* in [Map and route](#map-and-route); without it, Live says
 *needs the map on* and he does not move. He goes slowly (20 cm/s), no further than 8 m from the start and for
 15 minutes at most; the three can be changed in Setup → [Motion](#setup--motion) → *Explore*. An edge he
 cannot get to is left and he tries another; if he cannot get back, he stays where he is and says so. Live says what

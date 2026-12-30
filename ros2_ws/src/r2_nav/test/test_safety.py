@@ -120,7 +120,10 @@ def test_inputs_lost_ages_and_filter_reset():
     s = i.snapshot(0.9)                              # 0.7 s without a reading
     assert "tof_front" not in s.ranges and s.lost == ["tof_front"]
     i.on_range("tof_front", 1.0, 0.4)                # back: the old 1.0 m readings are gone
-    assert i.snapshot(1.0).ranges["tof_front"] is None   # needs 3 new readings before it believes again
+    assert i.snapshot(1.0).lost == ["tof_front"]     # needs 3 new readings before it believes again
+    i.on_range("tof_front", 1.05, 0.4)
+    i.on_range("tof_front", 1.1, 0.4)
+    assert i.snapshot(1.1).ranges["tof_front"] == pytest.approx(0.4) and i.snapshot(1.1).lost == []
 
 
 def test_the_filter_runs_on_every_reading_not_on_the_tick():

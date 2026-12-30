@@ -47,7 +47,7 @@ from tf2_msgs.msg import TFMessage
 from r2_nav.grid_map import GridMap
 from r2_nav.localization import LocalizationWatch, match_ratio
 from r2_nav.map_nav_core import MapNav
-from r2_nav.explore_core import LowThings, with_robot
+from r2_nav.explore_core import LowThings, Trail, with_robot
 from r2_nav.modes import goal_wanted, leaves_explore, nav_mode
 from r2_nav.nav_core import DEFAULTS, NavConfigError, config_path, is_lidar, load_nav
 from r2_nav.navigator_node import read_pose
@@ -179,6 +179,8 @@ class MapNavNode(Node):
         self.mode, self.auto = None, False
         self.tier = backend          # this hardware's; Explore always plans here (Nav2 knows no low things)
         self.low = LowThings()       # Explore: what the lidar does not see, on the map
+        self.trail = Trail()         # Explore: where he has been
+        self.turn_room = nav["turn_room"]
         self.note = None             # (time, text) of the last command's result
         self.saving = None           # (deadline, name, future) while serialize_map works
         self.maps, self.maps_t = [], -math.inf
@@ -389,7 +391,10 @@ class MapNavNode(Node):
         grid = self.grid
         if self.mode == "explore":
             pose = self._pose_map(self._now())
-            grid = self.low.overlay(grid if pose is None else with_robot(grid, pose))
+            if pose is not None:
+                self.trail.add(pose)
+                grid = with_robot(grid, pose, self.trail.points)
+            grid = self.low.overlay(grid)
         self.mn.on_map(grid)
 
     def _on_low(self, m):
@@ -451,7 +456,9 @@ class MapNavNode(Node):
                 self._nav2_request({"action": "cancel"}, None)
             self.mn.sent = None
             self.mn.backend = "light" if self.mode == "explore" else self.tier
+            self.mn.wide = self.turn_room if self.mode == "explore" else 0.0
             self.low.clear()
+            self.trail.clear()
             self._plan_grid()
         self.mn.on_mode(nav_mode(self.mode), self.auto)
 

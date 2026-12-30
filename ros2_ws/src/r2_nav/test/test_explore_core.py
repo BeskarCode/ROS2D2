@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from r2_nav.explore_core import Explorer, GoalWatch, LowThings, edges, with_robot
+from r2_nav.explore_core import Explorer, GoalWatch, LowThings, Trail, edges, with_robot
 from r2_nav.grid_map import GridMap
 
 RES = 0.05
@@ -36,6 +36,16 @@ def test_robot_outside_his_own_map_still_gets_goals():
     pose = (0.0, 0.0, 0.0)
     got = edges(with_robot(g, pose), pose, PLAN)
     assert got and got[0].goal[0] > 0.7
+
+
+def test_the_way_back_to_a_start_the_lidar_never_saw():
+    trail = Trail()
+    for i in range(21):
+        trail.add((i * 0.1, 0.0, 0.0))
+    assert len(trail.points) in (5, 6)                  # one every 0.4 m
+    big = with_robot(corridor(), (2.0, 0.0, 0.0), trail.points)
+    assert big.cells[big.to_cell(0.0, 0.0)] == 0 and big.cells[big.to_cell(0.0, 0.7)] != 0
+    assert big.to_cell(-0.6, 0.0) is not None
 
 
 def test_with_robot_never_frees_a_wall_and_keeps_the_map():
@@ -244,7 +254,13 @@ def test_start_unreachable_still_saves_and_says_so():
     finish(r)
     r.nav = ("gave up", "no route through")
     r.go(3)
+    assert r.out.state == "returning" and "again" in r.out.why and r.saves == 0
+    for _ in range(2):
+        r.go(6)
+        r.nav = ("gave up", "no route through")
+        r.go(1)
     assert r.out.state == "done" and r.saves == 1 and "stayed" in r.out.why
+    assert len([g for g in r.goals if g == r.goals[-1]]) == 3       # three tries, no more
 
 
 def test_go_back_false_saves_where_it_is():
