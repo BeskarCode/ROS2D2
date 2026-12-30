@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from r2_nav.explore_core import LowThings, edges, with_robot
+from r2_nav.explore_core import Explorer, LowThings, edges, with_robot
 from r2_nav.grid_map import GridMap
 
 RES = 0.05
@@ -110,3 +110,186 @@ def test_a_low_thing_in_the_door_closes_it():
     g, low = two_rooms(door=True), LowThings()
     low.add([(3.0, 2.0)])
     assert edges(low.overlay(g), (1.5, 2.0, 0.0), PLAN) == []
+
+
+# ---------- the states ----------
+CFG = {"plan_radius": PLAN, "radius": 8.0, "max_minutes": 15, "go_back": True}
+
+
+class Run:
+    """R2 with a fake clock: each goal ends as asked, and the map it sees next is chosen by hand."""
+
+    def __init__(self, g, pose=(1.5, 2.0, 0.0), cfg=CFG):
+        self.x = Explorer(cfg)
+        self.t, self.grid, self.maps, self.pose, self.loc = 0.0, g, 1, pose, True
+        self.nav, self.goals, self.saves, self.out = ("busy", ""), [], 0, None
+        self.x.start(self.t)
+
+    def step(self, dt=0.5, slam="mapping"):
+        self.t += dt
+        self.out = self.x.step(self.t, self.pose, self.loc, self.grid, self.maps, self.nav, slam)
+        if self.out.goal is not None:
+            self.goals.append(self.out.goal)
+            self.nav = ("busy", "")
+        self.saves += self.out.save
+        return self.out
+
+    def go(self, seconds):
+        for _ in range(int(seconds / 0.5)):
+            self.step()
+
+    def arrive(self, new_map=None):
+        self.pose, self.nav = (*self.goals[-1], 0.0), ("arrived", "")
+        self.step()
+        if new_map is not None:
+            self.grid = new_map
+        self.maps += 1                               # the map made from there comes after
+        self.step()
+
+
+def all_seen():
+    c = two_rooms(door=True).cells.copy()
+    c[c == -1] = 0
+    return grid(c, 0.0, 0.0)
+
+
+def test_goes_to_an_edge_then_waits_for_a_newer_map():
+    r = Run(two_rooms(door=True))
+    r.step()
+    assert r.out.state == "exploring" and len(r.goals) == 1
+    r.go(5)
+    assert len(r.goals) == 1                         # said once
+    r.pose, r.nav = (*r.goals[0], 0.0), ("arrived", "")
+    r.go(10)
+    assert len(r.goals) == 1 and "map" in r.out.why  # the old map would give the same edge
+
+
+def test_finished_goes_back_to_the_start_then_saves_once():
+    r = Run(two_rooms(door=True))
+    r.step()
+    r.arrive(all_seen())
+    r.go(2)
+    r.maps += 1                                      # a second look at a newer map: still nothing
+    r.go(2)
+    assert r.out.state == "returning" and math.dist(r.goals[-1], (1.5, 2.0)) < 0.01
+    r.arrive()
+    r.go(5)
+    assert r.out.state == "done" and r.saves == 1 and len(r.goals) == 2
+
+
+def test_same_edge_after_arriving_is_dropped():
+    r = Run(two_rooms(door=True))
+    r.step()
+    for _ in range(12):
+        if r.x.state != "exploring":
+            break
+        r.arrive()                                   # the map never changes: every edge is dropped in the end
+        r.go(2)
+    assert r.x.state == "returning" and r.x.dropped >= 1
+
+
+def test_no_progress_for_25_s_gives_the_edge_up():
+    r = Run(two_rooms(door=True))
+    r.step()
+    r.go(24)
+    assert r.x.dropped == 0
+    r.go(3)
+    assert r.x.dropped == 1
+
+
+def test_moving_slowly_is_progress():
+    r = Run(two_rooms(door=True))
+    r.step()
+    for _ in range(60):
+        r.pose = (r.pose[0] + 0.02, 2.0, 0.0)
+        r.step()
+    assert r.x.dropped == 0
+
+
+def test_given_up_edge_waits_only_a_little():
+    r = Run(two_rooms(door=True))
+    r.step()
+    r.nav = ("gave up", "boxed in")
+    r.go(7)
+    assert r.x.dropped == 1 and (len(r.goals) == 2 or r.x.state != "exploring" or "map" in r.out.why)
+
+
+def test_time_limit_goes_back():
+    r = Run(two_rooms(door=True), cfg={**CFG, "max_minutes": 1})
+    r.step()
+    for i in range(130):
+        r.pose = (2.3 + 0.2 * (i // 20 % 2), 2.0, 0.0)     # to and fro, never there
+        r.step()
+    assert r.out.state == "returning" and "time" in r.out.why
+
+
+def finish(r):
+    r.step()
+    r.arrive(all_seen())
+    r.go(2)
+    r.maps += 1
+    r.go(2)
+
+
+def test_start_unreachable_still_saves_and_says_so():
+    r = Run(two_rooms(door=True))
+    finish(r)
+    r.nav = ("gave up", "no route through")
+    r.go(3)
+    assert r.out.state == "done" and r.saves == 1 and "stayed" in r.out.why
+
+
+def test_go_back_false_saves_where_it_is():
+    r = Run(two_rooms(door=True), cfg={**CFG, "go_back": False})
+    finish(r)
+    assert r.out.state == "done" and r.saves == 1 and len(r.goals) == 1
+
+
+def test_no_map_for_30_s_stops_and_gives_no_goal():
+    r = Run(None)
+    r.go(29)
+    assert r.out.state == "waiting"
+    r.go(3)
+    assert r.out.state == "stopped" and "map" in r.out.why and not r.goals
+
+
+def test_losing_the_pose_half_way_stops():
+    r = Run(two_rooms(door=True))
+    r.step()
+    r.pose = None
+    r.go(32)
+    assert r.out.state == "stopped" and r.saves == 0 and len(r.goals) == 1
+
+
+def test_without_slam_it_never_gives_a_goal():
+    for slam in ("off", "localize"):
+        r = Run(two_rooms(door=True))
+        for _ in range(50):
+            r.step(slam=slam)
+        assert r.out.state == "stopped" and "slam:=mapping" in r.out.why and not r.goals
+
+
+def test_goals_are_in_odom_until_it_is_localized():
+    r = Run(two_rooms(door=True))
+    r.loc = False
+    r.step()
+    assert r.out.frame == "odom"
+
+
+def test_a_place_with_nothing_to_see_is_done_without_moving():
+    r = Run(grid(box(6, 4), 0.0, 0.0), pose=(3.0, 2.0, 0.0))
+    r.step()
+    r.maps += 1
+    r.go(3)
+    assert r.out.state == "done" and not r.goals and r.saves == 1   # he is at the start already
+
+
+def test_cancel_holds_until_started_again():
+    r = Run(two_rooms(door=True))
+    r.step()
+    r.x.cancel("cancelled")
+    r.go(60)
+    assert r.out.state == "stopped" and r.out.why == "cancelled" and len(r.goals) == 1
+    r.x.start(r.t)
+    r.step()
+    assert r.out.state == "exploring" and len(r.goals) == 2
