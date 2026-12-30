@@ -7,6 +7,10 @@ The STLs are also on Thingiverse: <https://www.thingiverse.com/thing:7442514> (a
 A mount for the RPLIDAR C1, hanging upside down from the droid, with an adjustable tilt to level
 the lidar's scan or aim it a little at the floor.
 
+Where it goes on the author's R2: under the skirt, on top of the front leg.
+
+<img src="../../media/lidar-position.jpg" alt="The lidar on R2: under the skirt, on top of the front leg" width="300">
+
 ![The lidar mount: the two parts, assembled, and at +45° and -30°](renders/lidar_mount.png)
 
 Two printed parts:

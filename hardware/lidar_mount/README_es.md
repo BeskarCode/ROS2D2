@@ -7,6 +7,10 @@ Los STL están también en Thingiverse: <https://www.thingiverse.com/thing:74425
 Un soporte para el RPLIDAR C1, colgado boca abajo del droide, con inclinación ajustable para nivelar
 el barrido del lidar o apuntarlo un poco al suelo.
 
+Dónde va en el R2 del autor: bajo el faldón, encima de la pata delantera.
+
+<img src="../../media/lidar-position.jpg" alt="El lidar en R2: bajo el faldón, encima de la pata delantera" width="300">
+
 ![El soporte del lidar: las dos piezas, montado, y a +45° y -30°](renders/lidar_mount.png)
 
 Dos piezas impresas:
