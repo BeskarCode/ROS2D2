@@ -158,6 +158,7 @@ class Run:
             self.goals.append(self.out.goal)
             self.nav = ("busy", "")
         self.saves += self.out.save
+        self.withdrawn = getattr(self, 'withdrawn', 0) + self.out.withdraw
         return self.out
 
     def go(self, seconds):
@@ -355,6 +356,65 @@ def test_cancel_holds_until_started_again():
     r.x.start(r.t)
     r.step()
     assert r.out.state == "exploring" and len(r.goals) == 2
+
+
+def test_a_goal_dropped_is_withdrawn_once():
+    r = Run(two_rooms(door=True), cfg={**CFG, "max_minutes": 1, "go_back": False})
+    r.step()
+    r.go(27)                                         # not getting any nearer
+    assert r.x.dropped == 1 and r.withdrawn == 1
+    r.go(40)
+    assert r.out.state == "done" and r.x.goal is None
+    assert r.withdrawn >= 2 and not r.out.withdraw   # and at the end
+
+
+def test_arriving_withdraws_nothing():
+    r = Run(two_rooms(door=True))
+    r.step()
+    r.arrive(all_seen())
+    assert r.withdrawn == 0
+
+
+def test_losing_the_pose_withdraws_the_goal():
+    r = Run(two_rooms(door=True))
+    r.step()
+    r.pose = None
+    r.go(32)
+    assert r.out.state == "stopped" and r.withdrawn == 1
+
+
+def test_lost_after_being_localized_gives_no_goals_until_he_is_found():
+    r = Run(two_rooms(door=True))
+    r.step()
+    r.loc, r.nav = False, ("gave up", "lost on the map")
+    for _ in range(100):
+        r.maps += 1
+        r.step()
+    assert len(r.goals) == 1 and "lost" in r.out.why
+    r.loc = True
+    r.go(1)
+    assert len(r.goals) == 2 and r.x.found
+
+
+def test_no_new_map_gives_no_goals():
+    r = Run(two_rooms(door=True), cfg={**CFG, "go_back": False})
+    r.step()
+    r.pose, r.nav = (*r.goals[0], 0.0), ("arrived", "")
+    r.go(120)
+    n = len(r.goals)
+    r.go(60)
+    assert "no new map" in r.out.why and len(r.goals) == n
+    r.maps += 1
+    r.go(3)
+    assert "no new map" not in r.out.why
+
+
+def test_the_map_is_only_worked_out_to_look():
+    r = Run(two_rooms(door=True))
+    g, calls = r.grid, []
+    r.grid = lambda: calls.append(1) or g
+    r.go(10)
+    assert len(r.goals) == 1 and len(calls) == 1
 
 
 # ---------- how a goal is going ----------

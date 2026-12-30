@@ -72,6 +72,27 @@ def test_a_wide_way_is_taken_first_the_narrow_one_when_there_is_no_other():
     assert crossing(narrow, 0.65) < 0
 
 
+def test_explore_over_with_the_way_shut_stays_over_when_it_opens():
+    from r2_nav.explore_core import Explorer
+    mn = _goto(closed_wall_grid(), (2.0, 0.0))
+    x = Explorer({"plan_radius": CFG["plan_radius"], "radius": 8.0, "max_minutes": 1, "go_back": False})
+    pose = (-2.0, 0.0, 0.0)
+    x.start(0.0)
+    x.start_at, x.state = pose[:2], "exploring"
+    x._give(0.0, pose, (2.0, 0.0), "map")
+    t = 0.0
+    while t < 70:
+        t += 0.5
+        assert mn.step(t, pose, "ok").state in ("no path", "idle")
+        if x.step(t, pose, True, closed_wall_grid(), int(t), ("busy", "")).withdraw:
+            mn.on_cancel()
+    assert x.state == "done"
+    mn.on_map(room_grid())
+    for i in range(40):
+        out = mn.step(t + i, pose, "ok")
+        assert out.state == "idle" and out.target is None
+
+
 def test_replans_when_off_the_path():
     mn = _goto()
     first = mn.step(0.0, (-2.0, -1.0, 0.0), "ok").path

@@ -10,7 +10,8 @@ holds up the navigator's tick. Only while Explore is on with the autonomous mode
   in   /nav/state         std_msgs/String    the navigator: "arrived" / "gave up" (goals in odom)
   in   /nav/low_points    std_msgs/String    what only the distance sensors saw (odom)
   in   /nav/cancel        std_msgs/Empty     stop exploring until the mode is switched on again
-  out  /explore/goal      geometry_msgs/PoseStamped  the next goal: map, or odom until R2 is localized
+  out  /explore/goal      geometry_msgs/PoseStamped  the next goal: map, or odom until R2 is localized; with no
+                                                     frame, the last one is withdrawn (one topic: in order)
   out  /map_nav/cmd       std_msgs/String    at the end: save the map as "explore"
   out  /explore/state     std_msgs/String    JSON for the console, 2 Hz while it is on
 
@@ -107,6 +108,7 @@ class ExploreNode(Node):
     def _on_cancel(self, _m):
         if self.on:
             self.explorer.cancel("cancelled: switch the mode off and on to explore again")
+            self._withdraw()          # a goal given while the cancel was on its way
 
     def _map(self):
         if self.map_raw is not None and self.grid_n != self.maps:
@@ -122,6 +124,7 @@ class ExploreNode(Node):
         on = self.mode == "explore" and self.auto
         if on and not self.on:
             self.explorer.start(now)
+            self._withdraw()          # one of a run before (this node may have died)
             self.low.clear()
             self.trail.clear()
             self.plan, self.plan_t = {}, -math.inf
@@ -134,11 +137,13 @@ class ExploreNode(Node):
         grid = self._map()
         if pose is not None:
             self.trail.add(pose)
-        if grid is not None and pose is not None:
-            grid = self.low.overlay(time.time(), with_robot(grid, pose, self.trail.points))
+        look = None if grid is None or pose is None else \
+            lambda: self.low.overlay(now, with_robot(grid, pose, self.trail.points))     # only when it looks
         nav = self.watch.look(now, self.plan.get("state") if fresh else None, self.plan.get("goal_why", ""))
         before = self.explorer.state
-        out = self.explorer.step(now, pose, self.plan.get("loc") == "ok", grid, self.maps, nav, self.slam)
+        out = self.explorer.step(now, pose, self.plan.get("loc") == "ok", look if look else grid, self.maps, nav, self.slam)
+        if out.withdraw:
+            self._withdraw()
         if out.goal is not None:
             self._send(now, out)
         if out.save:
@@ -150,6 +155,9 @@ class ExploreNode(Node):
             "state": out.state, "why": out.why, "goals": x.goals, "dropped": x.dropped,
             "seconds": round(x.seconds(now)), "start": None if x.start_at is None else [round(v, 2) for v in x.start_at],
             "stamp": round(now, 3)})))
+
+    def _withdraw(self):
+        self.pub_goal.publish(PoseStamped())      # no frame: no goal
 
     def _send(self, now, out):
         x, y = out.goal

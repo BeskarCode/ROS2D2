@@ -1831,6 +1831,10 @@ def test_low_points_near_and_repeated_one_each_in_odom():
     ahead, left = s["x"] + 0.4 * math.cos(a), s["y"] + 0.4 * math.sin(a)
     assert (x, y) == pytest.approx((2.0 - left, 1.0 + ahead))
     assert nav.low_points(40.0) == []
+    for i in range(3):                                # back at it later: said again, and while he looks at it
+        nav._remember(40.0 + i * 0.1, pose, None, {name: 0.4})
+    nav._remember(65.0, pose, None, {name: 0.4})
+    assert len(nav.low_points(90.0)) == 1 and nav.low_points(96.0) == []
     assert nav.memory.decay_s == 6.0                  # shorter than nav.yaml's 30 s, only here
     nav.exploring = False
     nav._remember(41.0, pose, None, {name: 0.4})

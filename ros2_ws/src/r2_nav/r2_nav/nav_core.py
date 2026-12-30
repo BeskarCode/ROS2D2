@@ -1149,7 +1149,7 @@ class Navigator:
         self.forward_th = None         # Go forward: the heading it travels along (odom), or None
         self.wandering = False         # Patrol / Free roam: Go forward on the wander node's course, at wander.max_speed
         self.exploring = False         # Explore: Go to a point at explore.max_speed
-        self.low, self.low_new = {}, []    # Explore: cell -> readings of something low there; the new ones (t, x, y)
+        self.low, self.low_new = {}, {}    # Explore: cell -> readings of something low there; -> (last read, x, y), said
         self.hold = False              # the wander node wants the feet still (looking round, saying hello)
         self.detour_until = -math.inf  # wandering: until then the way out of a search wins over the head's course
         self.brake = 0.0               # m it needs to stop at the speed it goes now
@@ -1358,7 +1358,7 @@ class Navigator:
         self.wander_give_ups, self.give_up_at = 0, None
         self.memory.clear()
         self.drops.clear()
-        self.low, self.low_new = {}, []
+        self.low, self.low_new = {}, {}
         if self.gave_up == WANDER_STOPPED:
             self.gave_up = None
         self._lift_nav2_give_up()
@@ -1450,15 +1450,16 @@ class Navigator:
         x, y = pose[0] + c * x - si * y, pose[1] + si * x + c * y
         k = (math.floor(x / 0.1), math.floor(y / 0.1))
         self.low[k] = self.low.get(k, 0) + 1
-        if self.low[k] == LOW_TIMES:
-            self.low_new.append((now, x, y))
+        if self.low[k] >= LOW_TIMES:
+            self.low_new[k] = (now, *self.low_new.get(k, (now, x, y))[1:])
 
     def low_points(self, now):
         """What only the distance sensors found lately, [(x, y), ...] in odom: Explore's plan goes round it
-        (the lidar, so the map, does not know it is there). For LOW_SEND_S, not once: map_nav cannot place it
-        until R2 is localized."""
-        self.low_new = [p for p in self.low_new if now - p[0] <= LOW_SEND_S]
-        return [p[1:] for p in self.low_new]
+        (the lidar, so the map, does not know it is there). For LOW_SEND_S after its last reading, not
+        once: map_nav cannot place it until R2 is localized. Seen again later, it is said again."""
+        for k in [k for k, p in self.low_new.items() if now - p[0] > LOW_SEND_S]:
+            del self.low_new[k], self.low[k]
+        return [p[1:] for p in self.low_new.values()]
 
     def _sense(self, now, scan_xy, ranges, stops, d, pose=None):
         """What is around: obstacle points (base_link), the front or floor sensor that says

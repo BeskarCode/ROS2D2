@@ -30,6 +30,7 @@ AGAINST_WALL = "R2 is against a wall: nowhere free to start from"
 START_BLOCKED = "R2 is too close to a wall (or off the map): moving away first"
 ODOM_GOAL = "replaced by an odom goal"
 MAP_GROWING = "not localized yet: the map is still growing"
+NO_WIDE_S = 30.0     # s: a search that finds no way looks over the whole map (long on a Pi 4)
 CANCELLED = "cancelled: waiting for a new goal"       # nav2 Patrol after /nav/cancel (the navigator holds too)
 CANCEL = {"action": "cancel"}
 NAV2_DOWN = "Nav2 not available"
@@ -126,6 +127,7 @@ class MapNav:
         self.backend = backend
         self.grid = None          # the map, downsampled
         self.blocked = self.blocked_wide = None
+        self.no_wide = (None, 0.0)   # (goal, until): no wide way there, not looked for again before
         self.wide = 0.0           # m from walls the plan tries first (Explore: where he can also turn), 0 = no
         self.mode, self.auto = None, False
         self.goal = None          # Go to a point: (x, y) on the map
@@ -435,8 +437,9 @@ class MapNav:
     def _plan(self, now, target, pose):
         self.plans += 1
         path = None
-        if self.blocked_wide is not None:
+        if self.blocked_wide is not None and (target != self.no_wide[0] or now >= self.no_wide[1]):
             path = plan_path(self.grid, self.blocked_wide, pose[:2], target, START_SNAP_M, GOAL_SNAP_M)
+            self.no_wide = (target, now + NO_WIDE_S) if path is None else (None, 0.0)
         if path is None:
             path = plan_path(self.grid, self.blocked, pose[:2], target, START_SNAP_M, GOAL_SNAP_M)
         self.plan_target, self.plan_t, self.s = target, now, 0.0

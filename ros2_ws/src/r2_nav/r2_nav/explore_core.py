@@ -222,6 +222,7 @@ GOAL_MAX_S = 120.0      # s for one goal
 RETRY_EDGE_S = 180.0    # s an edge given up is left alone: it may have been someone in the way
 BACK_TRIES = 3          # times he sets off for the start before he stays where he is
 LOST_S = 30.0           # s without a map or a pose: stopped
+MAP_OLD_S = 60.0        # s without a new map: slam_toolbox is not working, no goals on the old one
 SAME_EDGE_M = 0.3       # m: an edge still there after going to it
 AT_START_M = 0.5        # m from where he set off: he is back
 EMPTY_LOOKS = 2         # looks without an edge, on different maps, that mean there is none left
@@ -235,6 +236,7 @@ class ExploreOut:
     state: str = "waiting"        # waiting, exploring, strolling, returning, done, stopped
     why: str = ""
     save: bool = False            # save the map now, once
+    withdraw: bool = False        # the goal out now no longer holds: nobody may drive to it
 
 
 class Explorer:
@@ -262,6 +264,8 @@ class Explorer:
         self.visits = []              # (x, y, t): where he has been and when, for the places to go round
         self.saved = False            # the map with everything seen, once
         self.ended = ""               # why there is nothing more to explore
+        self.found = False            # localized once in this run: from then on no goals in odom
+        self.maps_n, self.maps_t = None, now       # the last map and when it came
 
     def cancel(self, why):
         self.state, self.why, self.goal = "stopped", why, None
@@ -270,7 +274,16 @@ class Explorer:
         return now - self.t0
 
     def step(self, now, pose, loc_ok, grid, maps, nav, slam="mapping"):
-        """pose: (x, y, th) on the map, or None. maps: how many have come. nav: ("busy" | "arrived" |
+        """One look at how it goes (_step). A goal dropped without another in its place is withdrawn: else
+        map_nav and the navigator go on to it, the run over or not (a door that opens a minute later)."""
+        goal, ended = self.goal, self.state in ("done", "stopped")
+        out = self._step(now, pose, loc_ok, grid, maps, nav, slam)
+        if self.goal is None:
+            out.withdraw = (goal is not None and nav[0] != "arrived") or (not ended and self.state in ("done", "stopped"))
+        return out
+
+    def _step(self, now, pose, loc_ok, grid, maps, nav, slam):
+        """pose: (x, y, th) on the map, or None. grid: the map, or what gives it (only called to look). maps: how many have come. nav: ("busy" | "arrived" |
         "gave up", why) of the last goal given."""
         if self.state in ("done", "stopped"):
             return self._out()
@@ -285,13 +298,20 @@ class Explorer:
         if self.start_at is None:
             self.start_at = (pose[0], pose[1])
         self._been(now, pose)
-        frame = "map" if loc_ok else "odom"
+        self.found = self.found or loc_ok
+        if maps != self.maps_n:
+            self.maps_n, self.maps_t = maps, now
+        frame = "map" if self.found else "odom"
         if self.goal is not None:
             self._watch(now, pose, maps, nav)
             if self.goal is not None or self.state == "done":
                 return self._ended_out()
         if self.state != "returning" and now - self.t0 >= self.cfg["max_minutes"] * 60:
             return self._finish(now, pose, frame, "time limit")
+        blind = "lost on the map" if self.found and not loc_ok else "no new map" if now - self.maps_t >= MAP_OLD_S else ""
+        if blind and self.state != "returning":
+            self.why = f"{blind}: waiting, no goals meanwhile"
+            return self._out()
         if self.wait is not None:
             if maps <= self.wait[0] and now < self.wait[1]:
                 return self._out()
@@ -351,6 +371,7 @@ class Explorer:
         self.dropped += 1
 
     def _look(self, now, pose, grid, maps, frame):
+        grid = grid() if callable(grid) else grid
         self.bad = [b for b in self.bad if now - b[1] < RETRY_EDGE_S or self.cfg["go_back"]]
         got = self._edges(grid, pose)
         if self.last_edge is not None:

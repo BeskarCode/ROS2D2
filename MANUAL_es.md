@@ -179,7 +179,7 @@ conoce junto a suelo que no ha visto), va al que más merece la pena para lo lej
 mapa crezca y vuelve a mirar. Cuando no quedan más, guarda el mapa como `explore` y sigue
 por los sitios que lleva más tiempo sin visitar, hasta que lo apagas o se acaba el tiempo; con *all seen: back to
 the start* encendido (viene apagado) vuelve a donde se encendió y se para. Necesita el mapa encendido: *New map* en [Map and route](#map-and-route); sin él, Live dice *needs
-the map on* y no se mueve. Va despacio (20 cm/s), no se aleja más de 8 m del inicio y dura 15 minutos como
+the map on* y no se mueve. Va despacio (20 cm/s), no busca nada a más de 8 m del inicio y dura 15 minutos como
 mucho; las tres cosas se cambian en Setup → [Motion](#setup--motion) → *Explore*. Un borde al que no puede llegar lo deja y
 prueba con otro (y lo reintenta a los 3 minutos: podía ser alguien en medio). En Live sale qué hace, cuánto
 lleva y por qué. Solo da destinos: el círculo de seguridad, las frenadas y los sensores funcionan como en *Go to a

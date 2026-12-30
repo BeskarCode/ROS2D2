@@ -172,7 +172,7 @@ beside floor he has not seen), goes to the one that is worth most for how far it
 grow and looks again. When there are none left he saves the map as `explore` and
 goes on round the places he has not been to for longest, until he is switched off or the time is up; with
 *all seen: back to the start* on (off as it comes) he goes back to where he was switched on and stops. It needs the map on: *New map* in [Map and route](#map-and-route); without it, Live says
-*needs the map on* and he does not move. He goes slowly (20 cm/s), no further than 8 m from the start and for
+*needs the map on* and he does not move. He goes slowly (20 cm/s), looks for nothing further than 8 m from the start and for
 15 minutes at most; the three can be changed in Setup → [Motion](#setup--motion) → *Explore*. An edge he
 cannot get to is left and he tries another (again after 3 minutes: it may have been someone in the way). Live says what
 he is doing, for how long and why. He gives goals only: the safety circle, the braking and the sensors work as

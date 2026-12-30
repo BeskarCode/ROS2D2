@@ -425,7 +425,9 @@ class MapNavNode(Node):
     def _on_goal(self, m, topic="/nav/goal"):
         if not goal_wanted(self.mode, topic):
             return
-        if m.header.frame_id == "map":
+        if topic == "/explore/goal" and not m.header.frame_id:
+            self.mn.on_cancel()                        # Explore withdraws its goal
+        elif m.header.frame_id == "map":
             self.mn.on_goal(self._now(), m.pose.position.x, m.pose.position.y)
         else:
             self.mn.on_odom_goal()                     # the user's latest goal is not on the map: drop ours
@@ -547,7 +549,8 @@ class MapNavNode(Node):
         odom = self._odom_pose(now)
         if odom is None or self.map_odom is None:
             return None
-        return compose(self.map_odom, odom)
+        pose = compose(self.map_odom, odom)
+        return pose if all(math.isfinite(v) for v in pose) else None
 
     def _match(self):
         now = self._now()

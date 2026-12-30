@@ -65,7 +65,7 @@ map:                    # map_nav: Go to a point on the map and Patrol along a r
   fallback_s: 15.0      # s lost on the map before Go to a point gives up
 explore:                # Explore: R2 maps the place on his own (needs slam:=mapping)
   max_speed: 0.20       # m/s
-  radius: 8             # m round where it was switched on: it goes no further
+  radius: 8             # m round where it was switched on: it looks for nothing further off
   max_minutes: 15       # then it stops
   go_back: false        # all seen (the map is saved as "explore"): false: goes on round the places it left longest
                         # ago, until the time is up; true: back to where it was switched on, and stops

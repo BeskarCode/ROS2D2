@@ -244,6 +244,9 @@ class NavigatorNode(Node):
     def _on_goal(self, m, topic="/nav/goal"):
         if not goal_wanted(self.mode, topic):
             return
+        if topic == "/explore/goal" and not m.header.frame_id:
+            self.nav.cancel_by_user()      # Explore withdraws its goal: nor the carrots on their way
+            return
         if m.header.frame_id == "map":
             self.nav.allow_plan_goals()    # a new goal on the map: map_nav plans it and sends /nav/path_goal
             return
