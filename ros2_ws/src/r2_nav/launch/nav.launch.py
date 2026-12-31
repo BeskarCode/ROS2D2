@@ -69,7 +69,7 @@ def generate_launch_description():
         # where R2 is on a saved map: it looks, a person confirms. In a process of its own (a search takes seconds)
         Node(package="r2_nav", executable="locate", name="locate", output="screen",
              respawn=True, respawn_delay=2.0,
-             condition=IfCondition(PythonExpression(["'", LaunchConfiguration("map_nav"), "' == 'true' and '",
+             condition=IfCondition(PythonExpression(["'", LaunchConfiguration("map_nav"), "'.lower() == 'true' and '",
                                                      LaunchConfiguration("slam"), "' == 'localize'"])),
              parameters=[{"map": LaunchConfiguration("map")}]),
         # Explore's head, with the map planner: it looks at the map and gives the next goal

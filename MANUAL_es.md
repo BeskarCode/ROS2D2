@@ -293,7 +293,7 @@ qué está haciendo: *off*, *mapping*, o *localize in* y el nombre del mapa.
   ha visto, vacío. Se vuelve a dibujar cada 5 s.
 - **Save map as…**: guarda el mapa con un nombre (minúsculas, cifras, `_` y `-`, hasta 32). Con él se
   guardan la ruta de patrulla y el sitio donde empezó el mapa. Solo mientras mapea.
-- **Localize in ▾**: elige un mapa guardado; R2 empieza donde empezó ese mapa y se encuentra en él.
+- **Localize in ▾**: elige un mapa guardado; R2 busca dónde está en él y tú dices si ha acertado (más abajo).
   Un nombre que no es un mapa guardado se rechaza (*no saved map …*).
 - **Map off**: sin mapa; R2 navega solo con la odometría, como antes.
 
@@ -302,9 +302,32 @@ sola). Mientras cambia, la cabecera dice *switching to …* y estos botones espe
 falla, dice por qué. Un aviso de la Pi (por ejemplo, que falta la odometría del lidar para mapear) sale como aviso.
 No se reinicia nada mientras conduce un modo automático.
 
+**Dónde está R2 en un mapa guardado**: al elegir un mapa guardado, R2 busca solo, parado, el sitio del
+mapa que encaja con lo que ve el lidar. No se mueve para hacerlo, y nada se da por bueno hasta que dices
+que sí. La línea de encima de los botones cuenta cómo va:
+
+- *87 %: R2 is where the map shows him now*: el mapa se dibuja con R2 donde cree que está, y los puntos del
+  lidar deberían caer en sus paredes. El porcentaje es cuántas veces acertó una búsqueda así en casas
+  simuladas, no lo bien que encajan los puntos. **Yes, he is here** lo coloca ahí; **No**, no.
+- *Cannot find where R2 is*: por debajo del 60 % no ofrece ningún sitio, y dice por qué (hay otro sitio
+  igual, un pasillo, o lo que ve no está en este mapa). Marca tú dónde está, o dale la vuelta.
+- **Place R2**: pulsa en el mapa donde está, arrastra hacia donde mira y suelta. Lo ajusta a las paredes a
+  menos de 80 cm y 30° de tu marca; si no encajan, deja tu marca y lo dice. Después, *Yes, he is here*,
+  como siempre.
+- **Turn by hand**: gira a R2 una vuelta entera sobre sí mismo con el mando, despacio, con la zona
+  despejada y sin gente cerca (las personas tapan las paredes). Así el lidar ve mucho más. *Find R2* acaba
+  la vuelta antes.
+- **Find R2**: busca otra vez, cuando quieras.
+
+Hasta que dices que sí, R2 no está localizado: un clic en el suelo no manda ningún destino, y lo dice. En
+un sitio que se ve igual desde dos lados, el lidar no puede saber cuál es: colócalo a mano. Los mapas
+guardados antes del 31 de diciembre de 2026 también valen, algo peor: vuelve a guardarlos para tener la
+imagen limpia que usa esta búsqueda.
+
 **Destinos en el mapa**: con R2 localizado (*loc ok*), un clic en el suelo en modo *Goal* manda el
-destino en el mapa, y el planificador busca el camino rodeando las paredes; si no está localizado, el
-destino va en odometría, como antes. Un destino en odometría sustituye a uno en el mapa: R2 no vuelve
+destino en el mapa, y el planificador busca el camino rodeando las paredes. Mientras mapea y no está
+localizado, el destino va en odometría; en un mapa guardado no se manda hasta que R2 está colocado y
+localizado. Un destino en odometría sustituye a uno en el mapa: R2 no vuelve
 al antiguo cuando se encuentra otra vez. Mientras mapea, R2 dice a menudo *not localized yet: the map
 is still growing*: llévalo un poco más por la habitación, o guarda el mapa y localízate en él.
 

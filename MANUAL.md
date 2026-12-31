@@ -284,7 +284,7 @@ it is doing: *off*, *mapping*, or *localize in* and the map's name.
   It is drawn again every 5 s.
 - **Save map as…**: keep the map under a name (lower-case letters, digits, `_` and `-`, up to 32). The
   patrol route and where the map started are saved with it. Only while mapping.
-- **Localize in ▾**: pick a saved map; R2 starts where that map started and finds itself on it.
+- **Localize in ▾**: pick a saved map; R2 looks for where he is on it, and you say whether he is right (below).
   A name that is not a saved map is refused (*no saved map …*).
 - **Map off**: no map; R2 navigates in odometry only, as before.
 
@@ -293,9 +293,29 @@ itself). While it switches, the header says *switching to …* and these buttons
 fails says why. A warning from the Pi (for example, no lidar odometry for mapping) shows as a notice.
 Nothing restarts while an automatic mode drives.
 
+**Where R2 is on a saved map**: once a saved map is chosen, R2 looks by himself, standing still, for the
+place on the map that matches what the lidar sees. He never moves to do it, and nothing is taken for
+granted until you say yes. The line above the buttons says how it goes:
+
+- *87 %: R2 is where the map shows him now*: the map is drawn with R2 where he thinks he is, and the
+  lidar's points should fall on its walls. The percentage is how often a search like that one was right
+  in simulated houses, not how well the points match. **Yes, he is here** puts him there; **No** does not.
+- *Cannot find where R2 is*: under 60 % no place is offered, and it says why (another place looks the
+  same, a corridor, or what he sees is not on this map). Mark where he is yourself, or turn him round.
+- **Place R2**: press on the map where he is, drag towards where he looks, and let go. He is fitted to
+  the walls within 80 cm and 30° of your mark; if they do not match, your mark stays and it says so.
+  Then *Yes, he is here*, as always.
+- **Turn by hand**: turn R2 right round on the spot with the controller, slowly, with the way clear and
+  nobody near (people hide the walls). The lidar sees much more like this. *Find R2* ends the turn early.
+- **Find R2**: look again, whenever you like.
+
+Until you say yes R2 is not localized: a click on the floor sends no goal, and says so. In a place that
+looks the same from two sides the lidar cannot tell which one it is: place him by hand. Maps saved before
+31 December 2026 work too, a little worse: save them again to keep the clean picture this search uses.
+
 **Goals on the map**: while R2 is localized (*loc ok*), a click on the floor in *Goal* mode sends the
-goal on the map, and the planner finds the way round the walls; when it is not localized, the goal
-goes in odometry, as before. A goal in odometry replaces a goal on the map: R2 does not go back to the
+goal on the map, and the planner finds the way round the walls. While mapping and not localized, the goal
+goes in odometry; on a saved map it is not sent until R2 is placed and localized. A goal in odometry replaces a goal on the map: R2 does not go back to the
 old one when it finds itself again. While mapping, R2 often reads *not localized yet: the map is still
 growing*: drive it round a little more, or save the map and localize in it.
 
