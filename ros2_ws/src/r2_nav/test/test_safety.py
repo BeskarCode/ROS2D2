@@ -67,6 +67,14 @@ def test_a_soft_slow_down_keeps_its_ramp():
     assert v == pytest.approx(0.25)
 
 
+def test_turning_the_other_way_on_the_spot_starts_from_0():
+    # 2026-12-31: asked right, 1.5 s more pushing left (the bridge turns at least at its least turn)
+    for w0, want in ((0.52, -0.52), (-0.52, 0.52)):
+        _, w = shape((0.0, w0), 0.0, want, True, cfg(), 0.1)
+        assert w * want > 0 and abs(w) < 0.1
+    assert shape((0.3, 0.4), 0.3, -0.4, False, cfg(), 0.1)[1] > 0.3        # driving, the wheel turns back smoothly
+
+
 def test_a_hard_stop_keeps_turning_smooth_and_may_still_reverse():
     v, w = shape((0.3, 0.2), 0.0, 0.0, True, cfg(), 0.1)
     assert v == 0.0 and 0 < w < 0.2                  # turning ramps down

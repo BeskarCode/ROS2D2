@@ -251,6 +251,10 @@ def shape(out, want_v, want_w, hard_stop, cfg, dt, no_turn=False):
     v, w = out
     speeding_up = abs(want_v) > abs(v) and want_v * v >= 0
     v = ramp(v, want_v, (cfg["accel"] if speeding_up else cfg["decel"]) * dt)
+    if want_w * w < 0 and abs(want_v) < 0.03:
+        # the other way on the spot: from 0. The bridge turns R2 at least at auto_min_turn whatever is asked, so the
+        # ramp back through 0 went on pushing the old way for 1.5 s, at full power (2026-12-31)
+        w = 0.0
     w = ramp(w, want_w, math.radians(cfg["turn_accel_deg"]) * dt)
     if hard_stop and want_v <= 0:
         v = min(v, 0.0)                             # a stop is a stop: forward speed cut at once (turning keeps its ramp)

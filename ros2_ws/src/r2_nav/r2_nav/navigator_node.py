@@ -58,7 +58,7 @@ from r2_nav.profile import nav_settings, nav_tier
 from r2_nav.lidar_gate import LidarGate, motor_policy
 from r2_nav.modes import WANDER_MODES, goal_wanted, leaves_explore, nav_mode
 from r2_nav.nav_core import (PATH_STALE, REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator,
-                             NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_explore, declare_wander, explore_param_error, foot_jams, is_lidar,
+                             NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_explore, declare_wander, explore_param_error, foot_jams, foot_turn, is_lidar,
                              brake_speed, load_nav, nav2_hold_lost, nav2_request_allowed, parse_path_goal, patrol_map_held, state_json, twist_of, wander_param_error)
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
@@ -228,6 +228,7 @@ class NavigatorNode(Node):
         jams = foot_jams(m.data)
         if jams is not None:
             self.jams = (self._now(), *jams)
+        self.nav.jam_side = foot_turn(m.data) or self.nav.jam_side      # resting after a jam it says 0: the last way
 
     def _on_quality(self, m):
         try:

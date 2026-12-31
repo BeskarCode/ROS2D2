@@ -1734,11 +1734,26 @@ def test_slipping_in_a_curve_it_looks_for_a_way_out_the_other_way():
         nav = Navigator(cfg(**NO_LADDER), SENSORS)
         nav.start_forward(0.0)
         assert run(nav, 3)[-1].state == "forward"
-        nav.w_asked, nav.turn_jams = asked, 1
+        nav.jam_side, nav.turn_jams = (1 if asked > 0 else -1), 1
         d = run(nav, 3, scan=wall_ahead(), t0=0.3)
         assert d[-1].state == "searching" and all(x.w * asked < 0 and x.v == 0 for x in d), (d[-1].state, d[-1].why)
         nav.turn_jams = 2                                       # and that way too: no swinging back and forth
         assert run(nav, 3, scan=wall_ahead(), t0=0.6)[-1].w * asked < 0
+
+
+def test_a_jam_of_the_way_it_turned_before_does_not_turn_it_back():
+    # 2026-12-31 12:46: it wanted right, the feet still pushed left and jammed: "the other way" was left again
+    nav = Navigator(cfg(**NO_LADDER), SENSORS)
+    nav.start_forward(0.0)
+    way = math.copysign(1, run(nav, 5, scan=wall_ahead())[-1].w)
+    nav.jam_side, nav.turn_jams = -way, 1
+    assert all(d.w * way > 0 for d in run(nav, 5, scan=wall_ahead(), t0=0.5))
+
+
+def test_foot_turn_reads_the_way_the_feet_push():
+    from r2_nav.nav_core import foot_turn
+    assert [foot_turn('{"turn": %s}' % u) for u in ("40", "-16", "0", "null")] == [1, -1, 0, 0]
+    assert foot_turn("nonsense") == foot_turn("[1]") == foot_turn('{"warning": "x"}') == 0
 
 
 def test_the_other_way_only_with_room():
