@@ -975,6 +975,8 @@ The **What happened** list goes along with it: it scrolls to what was happening 
 
 ![Looking for why R2 changed its mind: it is boxed in and turning left, with every order sent to the feet in the list](media/manual/runs-list.png)
 
+![Runs with both panels folded and the map zoomed in: more room for the graphs and the map](media/manual/runs-zoom.png)
+
 - <a id="the-run-from-above"></a>**From above**: the map R2 has been seeing up to the cursor (grey), its whole path (green), R2 at the cursor (yellow: where it faces; dashed red:
   the safety circle) and the lidar points of the scan nearest that moment, drawn where R2 was when it was
   taken (the summary keeps one a second). Runs recorded before this view say so.
@@ -1022,6 +1024,8 @@ count and are never removed. Beside it, what they take now. If a lower limit mea
 first says how many and from when, and does nothing if you cancel. With less than 2 GB free on the card nothing is recorded.
 
 ### Setup → Goals
+
+![Setup → Goals: the trophies won, how much is missing for the next ones, the records and the days](media/manual/goals.png)
 
 The trophies R2 has won driving by himself. Each one is for **one run**, from switching the mode on until it ends, with
 nobody touching the controller: by time (1, 3, 5, 10 and 15 minutes) and by distance (10, 25, 50, 100 and 250 m). A won
