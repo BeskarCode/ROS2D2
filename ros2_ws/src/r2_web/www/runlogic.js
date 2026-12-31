@@ -147,6 +147,13 @@ export function decisionSegments(ts, navState) {
   return out;
 }
 
+/** The index of the last event, of any kind, at or before t: what the list marks (-1 before the first). */
+export function eventAt(events, t) {
+  let best = -1;
+  (events || []).forEach((e, k) => { if (e.t <= t + 1e-9) best = k; });
+  return best;
+}
+
 /** The navigator's decision in force at t: the last nav/stop event at or before it, or null. */
 export function decisionAt(events, t) {
   let best = null;

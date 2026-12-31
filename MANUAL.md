@@ -815,6 +815,7 @@ the simulator and *kept* one you keep. When a mode ends, Live says **Run saved �
 
 Pick a run to open it. Everything follows **one cursor**: move the mouse over the graphs to look,
 click to pin a moment, **←** / **→** step one sample, and **Play** (1x or 2x) runs the run in real time.
+The **What happened** list goes along with it: it scrolls to what was happening at the cursor and marks it.
 
 - **From above** (left): R2's whole path faint, R2 at the cursor (yellow: where it faces; dashed red:
   the safety circle) and the lidar points of the scan nearest that moment, drawn where R2 was when it was

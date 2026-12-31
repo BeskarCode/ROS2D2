@@ -9,7 +9,7 @@ import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { formatCm, formatCmPerS } from './units.js';
-import { SERIES_COLOURS, arrowStep, decisionAt, decisionSegments, duration, endText, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
+import { SERIES_COLOURS, arrowStep, decisionAt, decisionSegments, duration, endText, eventAt, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
   runRow, scale, sensorRows, FLOOR_FAR_X } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
 import { isFloor } from './sensormath.js';
@@ -271,13 +271,24 @@ export function createRunsTab() {
 
     // One cursor for everything: hover previews, a click pins, arrows step, play runs it.
     let pinned = null, pinnedEvent = null, cur = null, playing = null;
+    // The list goes along with the cursor (only the list scrolls, never the page).
+    function follow(li) {
+      if (!li) return;
+      const box = timeline.getBoundingClientRect(), row = li.getBoundingClientRect();
+      timeline.scrollTop += row.top - box.top - (timeline.clientHeight - row.height) / 2;
+    }
     function setCursor(i, picked = null) {
       if (i < 0 || i >= ts.length) return;
       cur = i;
       const x = xOf(i);
       for (const c of cursors) { c.setAttribute('x1', x); c.setAttribute('x2', x); c.setAttribute('visibility', 'visible'); }
       const near = new Set(eventsNear(events, ts[i]));
-      timeline.querySelectorAll('li').forEach((li, k) => li.classList.toggle('near', near.has(events[k])));
+      const now = picked ? events.indexOf(picked) : eventAt(events, ts[i]);
+      timeline.querySelectorAll('li').forEach((li, k) => {
+        li.classList.toggle('near', near.has(events[k]));
+        li.classList.toggle('now', k === now);
+      });
+      if (!picked) follow(timeline.children[Math.max(0, now)]);   // picked: it is under the pointer already
       drawDecision(i, picked);
       for (const fn of listeners) fn(i);
     }
@@ -308,7 +319,7 @@ export function createRunsTab() {
       if (playing) return;
       if (pinned != null) return setCursor(pinned, pinnedEvent);
       for (const c of cursors) c.setAttribute('visibility', 'hidden');
-      timeline.querySelectorAll('li.near').forEach((li) => li.classList.remove('near'));
+      timeline.querySelectorAll('li.near, li.now').forEach((li) => li.classList.remove('near', 'now'));
     });
     timeline.addEventListener('click', (ev) => {
       const li = ev.target.closest('li');

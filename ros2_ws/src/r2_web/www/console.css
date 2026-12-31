@@ -380,6 +380,7 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .runevents li[data-kind="stop"] i { color: var(--amber); }
 .runevents li[data-kind="end"] i { color: var(--red); }
 .runevents li.near { background: var(--line); }
+.runevents li.now { background: var(--line); box-shadow: inset 3px 0 0 var(--blue); font-weight: 600; }
 .runtools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
 .runtools .muted { font-size: var(--fs-s); }
 .runview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 8px; }

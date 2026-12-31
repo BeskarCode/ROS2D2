@@ -852,6 +852,7 @@ simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved
 Elige una para abrirla. Todo sigue a **un solo cursor**: pasa el ratón por las gráficas para mirar,
 haz clic para fijar un momento, **←** / **→** avanzan una muestra y **Play** (1x o 2x) reproduce la
 ejecución a velocidad real.
+La lista **What happened** va con él: se desplaza hasta lo que pasaba en ese momento y lo marca.
 
 - **Desde arriba** (izquierda): el camino entero de R2 en tenue, R2 en el instante del cursor
   (amarillo: hacia dónde mira; rojo discontinuo: el círculo de seguridad) y los puntos del lidar del
