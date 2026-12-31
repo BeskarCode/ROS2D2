@@ -271,9 +271,9 @@ g.TXT["en"].update(title="ROS2 rack box · Assembly instructions", intro=
     "removable ears. Every screw goes into an insert. Before printing, measure what the README lists.")
 g.BOX_DIMS = (64, 95, 160)
 g.WIRING = copy.deepcopy(g.WIRING)
-g.WIRING["es"].update(meter="Medidor de batería", slot="bahías de la cara", back="frontal", pi="Pi 4 / Pi 5",
+g.WIRING["es"].update(meter="Medidor de batería", imu_p="pines 1·9·29·17", slot="bahías de la cara", back="frontal", pi="Pi 4 / Pi 5",
                       micro="micro-USB recto: sale por la muesca trasera y entra en un USB de la Pi")
-g.WIRING["en"].update(meter="Battery meter", slot="face bays", back="front", pi="Pi 4 / Pi 5",
+g.WIRING["en"].update(meter="Battery meter", imu_p="pins 1·9·29·17", slot="face bays", back="front", pi="Pi 4 / Pi 5",
                       micro="straight micro-USB: out of the back notch into a Pi USB port")
 g.TXT["es"].update(angled="Conectores: hacia dónde sale cada cable")
 g.TXT["en"].update(angled="Plugs: which way each cable goes")

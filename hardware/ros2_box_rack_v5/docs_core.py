@@ -231,7 +231,7 @@ def wiring_svg(lang):
     """Wiring diagram: power (24 V → XT60 → switch → converter → 5 V to the Pi and J1), USB, sensors."""
     t = WIRING[lang]
     e = html.escape
-    R, K, Y, B, G = "#d62828", "#222222", "#e0b000", "#2a6fdb", "#8a8a8a"
+    R, K, Y, B, G, P = "#d62828", "#222222", "#e0b000", "#2a6fdb", "#8a8a8a", "#8e44ad"
 
     def box(x, y, w, h, fill, label, sub="", tc="#fff", fs=17):
         s = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="8" fill="{fill}" stroke="#222" stroke-width="2"/>'
@@ -276,6 +276,10 @@ def wiring_svg(lang):
     s.append(wire([(690, 100), (690, 300), (520, 300), (520, 330)], Y))
     s.append(wire([(705, 128), (705, 315), (545, 315), (545, 330)], K))
     s.append(lab(512, 296, "OUT+ / OUT− → J1", 12, c="#8a6d00"))
+    # IMU: four wires to the Pi's pins, in the order of the box's label (r2_imu_bno085's README)
+    s.append(wire([(670, 225), (830, 225)], P, 4))
+    s.append(box(510, 192, 160, 64, "#5b2a86", "IMU BNO085", "VIN · GND · SDA · P0", fs=15))
+    s.append(lab(712, 217, t["imu_p"], 11, c=P, bold=True))
     # Pico board
     s.append(box(420, 330, 330, 150, "#1f7a3c", t["pico"], "Pico 2 · OLED · DISPLAY"))
     s.append(lab(510, 350, "J1 +5V / GND", 12, c="#fff"))
