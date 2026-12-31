@@ -32,8 +32,8 @@ ROS2D2 no está hecho para un solo R2: está pensado para reutilizarse en muchos
 - **Motores**: cada constructor usa los suyos, con su reducción, sus ruedas y sus controladoras.
 - **Forma de conducir**: los límites de velocidad y las rampas se ajustan en cada droide, al gusto de su constructor.
 
-Y hacer un buen modelo es mucho trabajo: medir y pesar las piezas, cómo se reparte el peso, los motores, el rozamiento
-de las ruedas, y después ajustarlo todo hasta que se mueva como el de verdad. El nuestro no valdría para el tuyo, así que
+Y hacer un buen modelo es mucho trabajo: medir las piezas, pesar todo el conjunto, cómo se reparte ese peso, los motores, el
+rozamiento de las ruedas, y después ajustarlo todo hasta que se mueva como el de verdad. El nuestro no valdría para el tuyo, así que
 cada constructor tendría que repetir ese trabajo, para un droide que ya tiene delante para probar.
 
 Lo que es igual en todos es cómo deciden los modos, las paradas de seguridad, la consola y lo que se manda al Mega.
@@ -42,5 +42,10 @@ se enciende desde la consola y los obstáculos se mueven en el navegador.
 
 No dice cómo frena o patina un droide de verdad. El agarre, cómo responden los motores con carga o cuánto patinan las
 ruedas no se pueden medir a mano, y cambian con cada suelo. Sin eso, cualquier física es solo orientativa. Se ajusta
-en cada droide, en el suelo y con sus propias grabaciones. No hemos analizado Gazebo a fondo: si ves en qué
-ayudaría, cuéntanoslo.
+en cada droide, en el suelo y con sus propias grabaciones.
+
+Para eso estamos preparando algo más sencillo: un **modo de calibración**. Llevas tu droide con el mando por unas pruebas
+guiadas, y ROS2D2 mide cómo responde y calcula sus ajustes, así que no hay que hacer ningún modelo. Está hecho, pero
+todavía no lo hemos probado en el droide; llegará aquí cuando lo esté.
+
+No hemos analizado Gazebo a fondo. Si te animas a hacer un modelo de tu droide, avísanos y lo probamos.

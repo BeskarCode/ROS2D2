@@ -32,8 +32,8 @@ ROS2D2 is not made for one R2 only: it is meant to be reused in many, and no two
 - **Motors**: each builder uses their own, with their own gearing, wheels and motor drivers.
 - **Way of driving**: the speed limits and the ramps are set on each droid, to its builder's taste.
 
-And a good model is a lot of work: measuring and weighing the parts, how the weight is spread, the motors, the friction
-of the wheels, and then adjusting it all until it moves like the real one. Ours would not be right for yours, so each
+And a good model is a lot of work: measuring the parts, weighing the whole droid, how that weight is spread, the motors, the
+friction of the wheels, and then adjusting it all until it moves like the real one. Ours would not be right for yours, so each
 builder would have to do that work again, for a droid that is already there to try things on.
 
 What is the same in all of them is how the modes decide, the safety stops, the console and what is sent to the
@@ -42,5 +42,10 @@ to install: it is switched on from the console, and the obstacles are moved in t
 
 It does not say how a droid really brakes or slips. Grip, how the motors answer under load or how much the wheels
 slip cannot be measured by hand, and they change with every floor. Without them any physics is only a rough guide.
-That is adjusted on each droid, on the floor and with its own recordings. We have not looked into Gazebo in depth:
-if you see where it would help, tell us.
+That is adjusted on each droid, on the floor and with its own recordings.
+
+For that we are working on something simpler: a **calibration mode**. You drive your droid with the controller through a
+few guided tests, and ROS2D2 measures how it answers and works out its settings, so there is no model to make. It is
+built but not tried on the droid yet, and it will come here once it is.
+
+We have not looked into Gazebo in depth. If you feel like making a model of your droid, tell us and we will try it.
