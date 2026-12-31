@@ -438,6 +438,7 @@
     #sensors .viewer:not(.max) .views { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
     #sensors .viewer:not(.max) svg#smap, #sensors .viewer:not(.max) #view3d { height: 100%; max-height: none; aspect-ratio: auto; min-height: 0; }
     #file textarea { flex: 1; min-height: 0; }
+    #motion:not([hidden]), #runs:not([hidden]) { overflow: auto; }   /* taller than the room left: Map and route's New map was cut off */
   }
   /* Setup → IMU */
   .imupills { margin: 0 0 10px; flex: none; }   /* .pills grows in the header; not here */

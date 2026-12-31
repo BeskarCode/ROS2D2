@@ -20,3 +20,7 @@ test('folder tabs: rounded top, on a baseline, the open one in front and joined 
   assert.match(c, /\.tabs button, \.subtabs button \{[^}]*border: 1px solid var\(--line2\); border-radius/);
   assert.match(c, /\.tabs button\.on, \.subtabs button\.on \{[^}]*background: var\(--bg\);[^}]*z-index: var\(--z-raised\)/);
 });
+
+test('Motion and Runs scroll on a desktop, where the page itself does not (New map was cut off, 2026-12-31)', () => {
+  assert.match(read('setup.html'), /#motion:not\(\[hidden\]\), #runs:not\(\[hidden\]\) \{ overflow: auto; \}/);
+});
