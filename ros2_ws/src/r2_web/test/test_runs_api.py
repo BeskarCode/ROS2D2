@@ -205,3 +205,16 @@ def test_the_server_wires_the_limits():
     from pathlib import Path
     src = Path(__file__).parents[1].joinpath("r2_web/web_server_node.py").read_text(encoding="utf-8")
     assert '"/api/runs/limits"' in src and "runs.set_limits(" in src
+
+
+def test_the_recording_by_its_own_name_and_by_parts():
+    from r2_web.runs_api import byte_range
+    rid = "20261224-103005_patrol"
+    assert runs_route(f"/api/runs/{rid}/{rid}.mcap") == (rid, "bag")
+    assert runs_route(f"/api/runs/{rid}/other.mcap") == (f"{rid}/other.mcap", "")
+    assert byte_range(None, 100) is None and byte_range("bytes=0-1,5-6", 100) is None
+    assert byte_range("bytes=5-1", 100) is None and byte_range("bytes=-", 100) is None
+    assert byte_range("bytes=0-9", 100) == (0, 9) and byte_range("bytes=90-", 100) == (90, 99)
+    assert byte_range("bytes=90-500", 100) == (90, 99) and byte_range("bytes=-10", 100) == (90, 99)
+    assert byte_range("bytes=-500", 100) == (0, 99)
+    assert byte_range("bytes=100-", 100) is False and byte_range("bytes=-0", 100) is False

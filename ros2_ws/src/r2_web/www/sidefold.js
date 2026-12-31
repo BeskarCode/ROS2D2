@@ -9,6 +9,7 @@ function store(key, folded) { try { localStorage.setItem(foldKey(key), folded ? 
 function stored(key) { try { return localStorage.getItem(foldKey(key)); } catch { return null; } }
 
 export function foldable(aside) {
+  if (aside.querySelector(':scope > .foldstrip')) return;     // already
   const key = aside.dataset.fold, label = aside.dataset.label || '';
   const right = aside.classList.contains('right');
   const btn = document.createElement('button');

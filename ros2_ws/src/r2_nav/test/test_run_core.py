@@ -1,8 +1,10 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 """run_core: when an automatic run starts and stops, its id, and which old runs go."""
+import json
+import shutil
 import time
 
-from r2_nav.run_core import MIN_FREE_BYTES, RunTracker, can_record, run_id, to_delete, valid_run_id
+from r2_nav.run_core import MIN_FREE_BYTES, RunTracker, can_record, read_log, run_id, to_delete, totals, update_log, valid_run_id
 
 GB = 1024 ** 3
 
@@ -78,3 +80,27 @@ def test_limits_come_from_the_config_and_a_bad_value_is_the_default():
     assert limits({}) == (50, 5)
     for bad in ("many", None, True, -1, float("nan"), float("inf"), [3]):
         assert limits({"max_runs": bad, "max_gb": bad}) == (50, 5)
+
+
+def _run(root, rid, **header):
+    (root / rid).mkdir()
+    (root / rid / "summary.json").write_text(json.dumps({"header": header}), encoding="utf-8")
+
+
+def test_the_totals_keep_what_was_driven_in_runs_removed_since(tmp_path):
+    _run(tmp_path, "20261231-122413_forward", mode="forward", start=1.0, duration_s=284.0, distance_m=42.1)
+    _run(tmp_path, "20261231-140719_patrol", mode="patrol", start=2.0, duration_s=60.0, distance_m=10.0)
+    _run(tmp_path, "20261231-150000_forward", mode="forward", start=3.0, duration_s=99.0, distance_m=99.0, sim=True)
+    (tmp_path / "20261231-160000_forward").mkdir()                       # still being recorded
+    update_log(tmp_path)
+    shutil.rmtree(tmp_path / "20261231-122413_forward")
+    t = totals(update_log(tmp_path))
+    assert (t["runs"], t["s"], t["m"], t["longest_s"]) == (2, 344.0, 52.1, 284.0)
+    assert t["modes"]["forward"]["m"] == 42.1 and t["modes"]["patrol"]["runs"] == 1
+    assert update_log(tmp_path) == read_log(tmp_path)                    # counted once
+
+
+def test_a_broken_log_or_none_counts_nothing(tmp_path):
+    assert totals(read_log(tmp_path)) == {"runs": 0, "s": 0, "m": 0, "longest_s": 0, "longest_m": 0, "modes": {}}
+    (tmp_path / "log.json").write_text("{", encoding="utf-8")
+    assert read_log(tmp_path) == {}

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { LINKS_FILE, appLink, helpHtml, liveAddress } from '../www/lichtblick.js';
+import { LINKS_FILE, appLink, helpHtml, liveAddress, runLink } from '../www/lichtblick.js';
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 
@@ -28,4 +28,10 @@ test("the help offers Windows' links file, and it is served", () => {
 test('the button is in Live, hidden until the Pi says it can', () => {
   assert.match(read('../www/index.html'), /id="lblick" hidden/);
   assert.match(read('../www/live.js'), /initLichtblick\(/);
+});
+test("Runs' button opens that run's recording, at an address that ends in .mcap", () => {
+  const u = new URL(runLink('10.42.0.1:8080', '20261231-140719_forward'));
+  assert.equal(u.searchParams.get('ds'), 'remote-file');
+  assert.equal(u.searchParams.get('ds.url'), 'http://10.42.0.1:8080/api/runs/20261231-140719_forward/20261231-140719_forward.mcap');
+  assert.match(read('../www/runs.js'), /openRun\(run\.id\)/);
 });

@@ -5,13 +5,16 @@
 
   GET  /api/runs              {"runs": [{"id", "mode", "start", "duration_s", "end_reason", "last_why",
                                "distance_m", "sim", "keep", "bytes", "ready"}]}, newest first
+                              "totals": {"runs", "s", "m", "longest_s", "longest_m", "modes": {mode: the same}}
+                              (real runs only, also those removed since)
                               and "limits": {"max_runs", "max_gb", "runs", "bytes" (what counts for
                               them now), "kept" (runs that do not count)}
   POST /api/runs/limits       {"max_runs", "max_gb"}: how many runs the Pi keeps, saved in recorder.yaml.
                               If that removes runs it only answers which ("would_remove"); sent again
                               with "remove": those ids, it saves and removes them
   GET  /api/runs/<id>         its summary.json
-  GET  /api/runs/<id>/bag     its .mcap, to replay it on a PC (tools/replay_run.py)
+  GET  /api/runs/<id>/bag     its .mcap, to replay it on a PC (tools/replay_run.py); also as
+                              /api/runs/<id>/<id>.mcap, and by parts (Range), as Lichtblick reads it
   POST /api/runs/<id>/keep    {"keep": true|false}: kept runs are never removed to make room
   POST /api/runs/<id>/delete  remove it (not the one being recorded)
 
@@ -25,7 +28,7 @@ import shutil
 
 import yaml
 
-from r2_nav.run_core import limits, to_delete
+from r2_nav.run_core import limits, read_log, to_delete, totals, update_log
 from r2_nav.run_recorder_node import USER_CONFIG, load_config
 
 RUNS_ROOT = os.path.expanduser("~/r2_runs")
@@ -93,9 +96,16 @@ class RunsApi:
                          "bag": self._mcap(path) is not None})
         max_runs, max_gb = self._limits()
         counted = [r for r in runs if not r["keep"]]
-        return 200, {"runs": runs, "limits": {
+        return 200, {"runs": runs, "totals": self._totals(), "limits": {
             "max_runs": max_runs, "max_gb": max_gb, "runs": len(counted),
             "bytes": sum(r["bytes"] for r in counted), "kept": len(runs) - len(counted)}}
+
+    def _totals(self):
+        """Time and distance R2 has driven by itself, all and by mode, also in runs already removed."""
+        try:
+            return totals(update_log(self.root))
+        except OSError:                        # no folder yet, or it cannot write: what was there
+            return totals(read_log(self.root))
 
     def _limits(self):
         try:
@@ -190,6 +200,7 @@ class RunsApi:
             return err
         if os.path.exists(os.path.join(path, "recording")):
             return 409, {"error": "this run is being recorded: switch the mode off first"}
+        self._totals()                         # it still counts in what R2 has driven
         shutil.rmtree(path, ignore_errors=True)
         return 200, {"ok": True}
 
@@ -207,4 +218,21 @@ def runs_route(path):
         rid, action = rest.rsplit("/", 1)
         if action in ("bag", "keep", "delete"):
             return rid, action
+        if action == rid + ".mcap":            # Lichtblick knows a recording by the end of its address
+            return rid, "bag"
     return rest, ""
+
+
+def byte_range(header, size):
+    """A Range header -> (first, last) bytes to send; None: all the file (no header, or not one plain
+    range); False: outside the file (416)."""
+    m = re.fullmatch(r"bytes=(\d*)-(\d*)", (header or "").strip())
+    if not m or not (m[1] or m[2]):
+        return None
+    if not m[1]:                               # the last n bytes
+        n = min(int(m[2]), size)
+        return (size - n, size - 1) if n else False
+    first, last = int(m[1]), min(int(m[2] or size - 1), size - 1)
+    if m[2] and int(m[2]) < first:
+        return None
+    return (first, last) if first < size else False

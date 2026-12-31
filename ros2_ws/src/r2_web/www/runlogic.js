@@ -1,7 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // Setup -> Runs without the DOM (node --test): a run's row in the list, why it ended, and the maths
 // of its graphs (scale, SVG points, the sample under the mouse, the events near it).
-import { formatCm } from './units.js';
+import { formatCm, formatFar } from './units.js';
 import { RUN_SERIES } from './palette.js';
 
 const NONE = '—';
@@ -36,6 +36,22 @@ export function duration(s) {
   if (!ok(s)) return NONE;
   const t = Math.round(s);
   return `${Math.floor(t / 60)}:${pad(t % 60)}`;
+}
+
+/** A long time: '45 s', '12 min', '2 h 05 min'. */
+export function longTime(s) {
+  if (!ok(s)) return NONE;
+  if (s < 60) return `${Math.round(s)} s`;
+  const min = Math.round(s / 60);
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${pad(min % 60)} min`;
+}
+
+/** What R2 has driven by itself (/api/runs "totals") as rows: all of it first, then each mode, the longest time first. */
+export function totalRows(t) {
+  if (!t || !t.runs) return [];
+  const row = (name, x) => ({ name, runs: String(x.runs), time: longTime(x.s), far: formatFar(x.m), longest: `${duration(x.longest_s)} · ${formatFar(x.longest_m)}` });
+  const modes = Object.entries(t.modes || {}).sort((a, b) => b[1].s - a[1].s);
+  return [row('All', t), ...modes.map(([m, x]) => row(m, x))];
 }
 
 function when(run) {
@@ -196,7 +212,7 @@ export function sensorRows(decision, ranges, i, radius, floors = new Set()) {
 }
 
 /** The lidar sample nearest t, as points in R2's frame (x ahead, y left), or null without a scan. */
-export function scanAt(scan, t) {
+export function scanAt(scan, t, mount = null) {
   if (!scan?.t?.length) return null;
   const i = indexAt(scan.t, t);
   const a0 = scan.angle_min[i], step = scan.angle_step[i];
@@ -206,7 +222,7 @@ export function scanAt(scan, t) {
     const a = a0 + k * step;
     points.push([r * Math.cos(a), r * Math.sin(a)]);
   });
-  return { i, points };
+  return { i, points: mount ? toWorld(points, mount.x, mount.y, mount.yaw) : points };
 }
 
 /** R2-frame points -> the odometry frame at pose (x, y, yaw). */
@@ -227,6 +243,38 @@ export function poseAt(series, t) {
   const f = a === b ? 0 : (t - ts[k - 1]) / (ts[k] - ts[k - 1]);
   const turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));     // the short way round
   return { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y), yaw: a.yaw + f * turn };
+}
+
+/** Where the lidar is on R2, { x, y, yaw }: what the run says, else (runs from before 2026-12-31) what Setup -> Sensors says now. */
+export function lidarMount(header, sensors) {
+  if (header?.lidar && ok(header.lidar.yaw)) return header.lidar;
+  const l = Object.values(sensors || {}).find((s) => String(s.type || '').startsWith('rplidar'));
+  return l && ok(l.yaw_deg) ? { x: l.x || 0, y: l.y || 0, yaw: l.yaw_deg * Math.PI / 180 } : { x: 0, y: 0, yaw: 0 };
+}
+
+/** The nearest lidar point within 30 deg of R2's front at each sample, from the run's scans (one a second): for the
+ *  runs whose own front_m took the lidar as looking ahead. */
+export function frontFrom(ts, scan, mount) {
+  const each = (scan?.t || []).map((_, i) => {
+    let best = null;
+    (scan.ranges[i] || []).forEach((r, k) => {
+      const a = scan.angle_min[i] + k * scan.angle_step[i] + mount.yaw;
+      if (ok(r) && r > 0 && Math.cos(a) >= Math.cos(Math.PI / 6) - 1e-9 && (best == null || r < best)) best = r;
+    });
+    return best;
+  });
+  return ts.map((t) => (each.length ? each[indexAt(scan.t, t)] : null));
+}
+
+export const MAP_RANGE_M = 4;                 // farther than this a scan's points are too spread to say much
+
+/** Each scan's points where R2 was when it was taken: [[[x, y], ...], ...], one list a scan (what the map is
+ *  drawn from as the run goes on). A scan with no pose gives none. */
+export function scanCloud(series, scan, mount = null) {
+  return (scan?.t || []).map((t) => {
+    const p = poseAt(series, t), s = p && scanAt(scan, t, mount);
+    return s ? toWorld(s.points.filter(([x, y]) => Math.hypot(x, y) <= MAP_RANGE_M), p.x, p.y, p.yaw) : [];
+  });
 }
 
 /** The samples a key press moves the cursor: 1, -1, or 0 for another key, one a field

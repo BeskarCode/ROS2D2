@@ -111,7 +111,7 @@ from r2_web.lidar_api import lidar_needs_restart
 from r2_web.lidar_usb_api import set_usb, usb_state
 from r2_web.mode_api import ModeJob, SlamJob, Switch
 from r2_web.clock_api import ClockJob
-from r2_web.runs_api import RunsApi, runs_route
+from r2_web.runs_api import RunsApi, byte_range, runs_route
 from r2_web.power_api import PowerJob
 from r2_web.restart_api import RestartJob
 from r2_web.cameras_api import ModesCache, save_cameras
@@ -249,7 +249,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def _send_bag(self, rid):
-        """A run's .mcap as a download, in 64 KB pieces (a run can be tens of MB)."""
+        """A run's .mcap as a download, whole or the part asked for (Range: Lichtblick opens it from
+        here), in 64 KB pieces (a run can be tens of MB)."""
         code, path = Handler.runs.bag_path(rid)
         if code != 200:
             return self._json(code, path)
@@ -259,16 +260,34 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError as e:
             return self._json(404, {"error": str(e)})
         with f:
-            self.send_response(200)
+            part = byte_range(self.headers.get("Range"), size)
+            if part is False:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return None
+            first, last = part or (0, size - 1)
+            self.send_response(206 if part else 200)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Disposition", f'attachment; filename="{rid}.mcap"')
-            self.send_header("Content-Length", str(size))
+            self.send_header("Accept-Ranges", "bytes")
+            if part:
+                self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+            left = last - first + 1
+            self.send_header("Content-Length", str(left))
             self.end_headers()
-            while True:
-                chunk = f.read(65536)
-                if not chunk:
-                    break
-                self.wfile.write(chunk)
+            f.seek(first)
+            try:
+                while left > 0:
+                    chunk = f.read(min(65536, left))
+                    if not chunk:
+                        self.close_connection = True      # shorter than promised
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True              # Lichtblick asks, reads the size and hangs up
         return None
 
     def _json(self, code, obj):

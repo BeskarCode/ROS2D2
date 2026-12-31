@@ -22,7 +22,7 @@ import time
 
 import yaml
 
-from r2_nav.run_core import RunTracker, can_record, limits, run_id, to_delete, valid_run_id
+from r2_nav.run_core import RunTracker, can_record, limits, run_id, to_delete, update_log, valid_run_id
 
 GB = 1024 ** 3
 OFF_DELAY_S = 0.5               # a mode off waits this long for /r2/auto_mode/reason
@@ -126,7 +126,9 @@ class Recorder:
     """The recorder's work, without ROS: launch(cmd) starts `ros2 bag` and returns a process (poll,
     send_signal, wait); summarize_later(run_dir, meta) makes summary.json, after the bag is closed."""
 
-    def __init__(self, cfg, launch, now, free_bytes, summarize_later, sim=False, repair_later=None, reload=None):
+    def __init__(self, cfg, launch, now, free_bytes, summarize_later, sim=False, repair_later=None, reload=None,
+                 lidar=None):
+        self.lidar = lidar or (lambda: None)     # () -> {"x", "y", "yaw"} of the lidar on R2 now (the run's own top view needs it)
         self.reload = reload            # () -> recorder.yaml as it is now: the limits may have been changed in the console
         self.cfg, self.launch, self.now = cfg, launch, now
         self.repair_later = repair_later      # (bag_dir): rewrite a bag left without its end
@@ -153,7 +155,7 @@ class Recorder:
                 self._repair_if_cut(os.path.join(path, "bag"))
                 continue
             meta = {"mode": rid.split("_", 1)[1], "version": version(), "host": socket.gethostname(),
-                    "sim": bool(self.sim), "end_reason": "power off",
+                    "sim": bool(self.sim), "end_reason": "power off", "lidar": self.lidar(),
                     "recorder_error": "the run was cut short (power off or the recorder stopped): "
                                       "summarized at the next start"}
             self.summarize_later(path, meta)
@@ -194,7 +196,7 @@ class Recorder:
             run_dir = os.path.join(self.root, run_id(mode, stamp))
         os.makedirs(run_dir)
         meta = {"mode": mode, "version": version(), "host": socket.gethostname(), "sim": bool(self.sim),
-                "recorder_start": wall}
+                "recorder_start": wall, "lidar": self.lidar()}
         self.cur = {"dir": run_dir, "proc": None, "meta": meta}
         free = self.free_bytes(self.root)
         if not can_record(free):
@@ -235,7 +237,11 @@ class Recorder:
         self.summarize_later(cur["dir"], cur["meta"])
 
     def trim(self):
-        """The oldest runs out (never the one being recorded, never a kept one)."""
+        """The oldest runs out (never the one being recorded, never a kept one); first they go in the log, for the totals."""
+        try:
+            update_log(self.root)
+        except OSError:                        # no totals is no reason to lose the runs: none removed this time
+            return []
         try:
             ids = sorted((n for n in os.listdir(self.root) if valid_run_id(n) and os.path.isdir(os.path.join(self.root, n))),
                          reverse=True)
@@ -331,7 +337,7 @@ def main(args=None):
 
             self.rec = Recorder(cfg, launch, time.time, lambda p: shutil.disk_usage(p).free, self._summarize_later,
                                 sim=self.get_parameter("sim").value, repair_later=self._repair_later,
-                                reload=lambda: load_config(self.get_parameter("config").value))
+                                reload=lambda: load_config(self.get_parameter("config").value), lidar=self._lidar)
             latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.create_subscription(String, "/r2/mode", self._on_mode, latched)
             self.create_subscription(String, "/r2/auto_mode/reason", self._on_reason, latched)
@@ -340,6 +346,19 @@ def main(args=None):
             cut = self.rec.recover()
             if cut:
                 self.get_logger().warning(f"runs cut short, summarized now: {', '.join(cut)}")
+
+        def _lidar(self):
+            """Where the lidar is on R2 now (sensors.yaml), or None."""
+            from r2_nav.shaping import lidar_pose
+            from r2_sensors.config import config_path, load_sensors
+            try:
+                default = os.path.join(get_package_share_directory("r2_sensors"), "config", "sensors.yaml")
+                sensors = load_sensors(config_path(default))
+                pose = lidar_pose(next(s for s in sensors.values() if s["type"].startswith("rplidar")))
+            except Exception as e:           # no lidar or a broken file: the run is recorded all the same
+                self.get_logger().warning(f"the lidar's position on R2 is not known: {e}")
+                return None
+            return dict(zip(("x", "y", "yaw"), pose))
 
         def _repair_later(self, bag_dir):
             """A bag left without its end (the recorder was killed): rewritten in the background."""

@@ -1,7 +1,8 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
+import { followedView } from '../www/runtop.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runRow, endText, scale, polyline, indexAt, sampleFrom, limitsText, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt, eventAt,
+import { runRow, endText, scale, polyline, indexAt, sampleFrom, limitsText, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt, eventAt, longTime, totalRows, scanCloud, lidarMount, frontFrom,
   sensorRows, scanAt, poseAt, arrowStep, toWorld, playClock, fitBox } from '../www/runlogic.js';
 
 const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
@@ -111,7 +112,7 @@ test('the Runs tab uses the runs API and its buttons', () => {
 
 test('a run with an empty bag offers no download (the API says bag: false)', () => {
   const js = src('runs.js');
-  assert.ok(js.includes("run.bag === false ? null : bag"));
+  assert.ok(js.includes("run.bag === false ? [] : [app, bag]"));
 });
 
 test('Live says where a finished run went', () => {
@@ -252,7 +253,7 @@ test('the top view box fits the path and is at least 3 m', () => {
 test('Runs shows the top view, or says it was recorded before it', () => {
   const js = src('runs.js'), top = src('runtop.js');
   assert.ok(js.includes('makeTopView(') && top.includes('recorded before the top view'));
-  assert.match(top, /export function makeTopView\(series, scan, radius\)/);
+  assert.match(top, /export function makeTopView\(series, scan, radius, mount/);
 });
 
 test('a floor sensor is never "inside" and stops R2 below its stop distance or far above it (no floor)', () => {
@@ -326,4 +327,39 @@ test('the limits line says how many runs count and how much they take', () => {
 test('Runs asks before lowering the limits removes anything', () => {
   const s = src('runs.js');
   assert.ok(s.includes("postJson('api/runs/limits'") && s.includes('would_remove') && s.includes('CONFIRM.trimRuns('));
+});
+
+test('the totals: all first, then the modes by time; nothing without runs', () => {
+  const t = { runs: 3, s: 7500, m: 461.4, longest_s: 284, longest_m: 43.4, modes: { patrol: { runs: 1, s: 20, m: 3, longest_s: 20, longest_m: 3 }, forward: { runs: 2, s: 7480, m: 458.4, longest_s: 284, longest_m: 43.4 } } };
+  assert.deepEqual(totalRows(t).map((r) => [r.name, r.time, r.far]), [['All', '2 h 05 min', '461 m'], ['forward', '2 h 05 min', '458 m'], ['patrol', '20 s', '3 m']]);
+  assert.equal(totalRows(t)[0].longest, '4:44 · 43 m');
+  assert.deepEqual([totalRows(null), totalRows({ runs: 0 })], [[], []]);
+  assert.equal(longTime(600), '10 min');
+});
+
+test('the map of a run: every scan from where R2 was, without the far points', () => {
+  const series = { t: [0, 1], x: [0, 2], y: [0, 0], yaw: [0, Math.PI / 2] };
+  const scan = { t: [0, 1], angle_min: [0, 0], angle_step: [0.1, 0.1], ranges: [[1, 9], [1, null]] };
+  const c = scanCloud(series, scan).map((s) => s.map((p) => p.map((v) => Math.round(v * 100) / 100)));
+  assert.deepEqual(c, [[[1, 0]], [[2, 1]]]);
+  assert.deepEqual(scanCloud(series, undefined), []);
+});
+
+test('the lidar is drawn where it sits on R2, turned as it is', () => {
+  const m = lidarMount({}, { lidar: { type: 'rplidar_c1', x: 0.5, y: 0, yaw_deg: 90 } });
+  assert.deepEqual(lidarMount({ lidar: { x: 1, y: 0, yaw: 0 } }, {}), { x: 1, y: 0, yaw: 0 });
+  assert.deepEqual(lidarMount({}, {}), { x: 0, y: 0, yaw: 0 });
+  const series = { t: [0], x: [0], y: [0], yaw: [0] };
+  const scan = { t: [0], angle_min: [-Math.PI / 2], angle_step: [Math.PI / 2], ranges: [[1, 2, 3]] };   // its -90 deg is R2's front
+  const [p] = scanCloud(series, scan, m)[0];
+  assert.ok(Math.abs(p[0] - 1.5) < 1e-9 && Math.abs(p[1]) < 1e-9, String(p));
+  assert.deepEqual(frontFrom([0, 0.5], scan, m), [1, 1]);
+  assert.deepEqual(frontFrom([0], scan, { x: 0, y: 0, yaw: 0 }), [2]);
+});
+
+test('the run from above, zoomed in: Play keeps R2 in the middle at that zoom; still, only when it would be out', () => {
+  const v = { x0: 0, x1: 2, y0: 0, y1: 2 };
+  assert.deepEqual(followedView(v, 1.5, 1, false), v);
+  assert.deepEqual(followedView(v, 1.5, 1, true), { x0: 0.5, x1: 2.5, y0: 0, y1: 2 });
+  assert.deepEqual(followedView(v, 5, 1, false), { x0: 4, x1: 6, y0: 0, y1: 2 });
 });

@@ -2,7 +2,9 @@
 """The run history's rules, without ROS: when an automatic run starts and stops (from /r2/mode),
 its id (the folder under ~/r2_runs/), which old runs are removed, and whether there is room to
 record. run_recorder_node.py does the work; the web console's runs_api.py checks ids the same way."""
+import json
 import math
+import os
 import re
 import time
 
@@ -63,6 +65,55 @@ def to_delete(runs, max_runs=50, max_bytes=5 * 1024 ** 3):
         count += 1
         total += r["bytes"]
     return gone
+
+
+LOG = "log.json"                        # beside the runs: a line for each real run ever made
+
+
+def read_log(root):
+    """{id: {"mode", "start", "s", "m"}} of every real run (never the simulator's), also those removed since."""
+    try:
+        with open(os.path.join(root, LOG), encoding="utf-8") as f:
+            log = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in log.items() if valid_run_id(k) and isinstance(v, dict)} if isinstance(log, dict) else {}
+
+
+def update_log(root):
+    """Adds the runs that are not in the log yet: call it before old runs are removed. Returns the log."""
+    log, new = read_log(root), False
+    for rid in sorted(os.listdir(root)):
+        if not valid_run_id(rid) or rid in log:
+            continue
+        try:
+            with open(os.path.join(root, rid, "summary.json"), encoding="utf-8") as f:
+                h = json.load(f)["header"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue                           # being recorded, or broken: it may come later
+        if h.get("sim"):
+            continue
+        s, m = (x if isinstance(x, (int, float)) and math.isfinite(x) else 0 for x in (h.get("duration_s"), h.get("distance_m")))
+        log[rid] = {"mode": h.get("mode") or rid.split("_", 1)[1], "start": h.get("start"), "s": round(s, 1), "m": round(m, 2)}
+        new = True
+    if new:
+        tmp = os.path.join(root, LOG + ".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(log, f, allow_nan=False, separators=(",", ":"))
+        os.replace(tmp, os.path.join(root, LOG))
+    return log
+
+
+def totals(log):
+    """What R2 has done by itself: {"runs", "s", "m", "longest_s", "longest_m", "modes": {mode: the same}}."""
+    def add(rows):
+        return {"runs": len(rows), "s": round(sum(r.get("s", 0) for r in rows), 1), "m": round(sum(r.get("m", 0) for r in rows), 1),
+                "longest_s": max((r.get("s", 0) for r in rows), default=0), "longest_m": max((r.get("m", 0) for r in rows), default=0)}
+    rows = list(log.values())
+    by = {}
+    for r in rows:
+        by.setdefault(r.get("mode") or "?", []).append(r)
+    return {**add(rows), "modes": {m: add(v) for m, v in sorted(by.items())}}
 
 
 def can_record(free_bytes):
