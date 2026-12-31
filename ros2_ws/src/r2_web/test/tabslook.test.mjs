@@ -21,6 +21,13 @@ test('folder tabs: rounded top, on a baseline, the open one in front and joined 
   assert.match(c, /\.tabs button\.on, \.subtabs button\.on \{[^}]*background: var\(--bg\);[^}]*z-index: var\(--z-raised\)/);
 });
 
-test('Motion and Runs scroll on a desktop, where the page itself does not (New map was cut off, 2026-12-31)', () => {
-  assert.match(read('setup.html'), /#motion:not\(\[hidden\]\), #runs:not\(\[hidden\]\) \{ overflow: auto; \}/);
+test('Motion scrolls on a desktop, where the page itself does not (New map was cut off, 2026-12-31)', () => {
+  assert.match(read('setup.html'), /#motion:not\(\[hidden\]\) \{ overflow: auto; \}/);
+});
+
+test('Runs shows a whole run without scrolling on a desktop (owner, 2026-12-31)', () => {
+  const h = read('setup.html');
+  assert.match(h, /#runs \.rundetail:has\(> \.rungraphs\) \{ display: grid;/);
+  assert.match(h, /#runs \.runpanel \{ flex: 1; min-height: 0;/);           // the graphs share the height
+  assert.match(h, /'strip view what' 'graphs view what'/);                  // the strip over the graphs: same time axis
 });

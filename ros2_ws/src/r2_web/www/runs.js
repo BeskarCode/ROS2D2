@@ -47,7 +47,7 @@ export function createRunsTab() {
   for (const i of [maxRuns, maxGb]) i.addEventListener('input', () => { saveLimits.disabled = false; });
   const limitsRow = el('div', { class: 'runlimits', hidden: true, title: 'Older runs are deleted by themselves; the ones marked Keep never' },
     'Keep the newest', maxRuns, 'runs, at most', maxGb, 'GB', saveLimits, used);
-  root.replaceChildren(limitsRow, el('div', { class: 'runcols' }, list, detail));
+  root.replaceChildren(el('div', { class: 'runcols' }, el('div', { class: 'runside' }, limitsRow, list), detail));
   let runs = [], openId = null, visible = false, radius = null;   // radius: nav's safety_radius, null when unread
   let floors = new Set();                                          // the sensors that look down at the floor
 
@@ -356,7 +356,7 @@ export function createRunsTab() {
     };
     stopOpen();
     stopOpen = stopPlay;
-    detail.replaceChildren(head, tools, view, strip, graphs, el('h3', {}, 'What happened'), timeline);
+    detail.replaceChildren(head, tools, view, strip, graphs, el('section', { class: 'runwhat' }, el('h3', {}, 'What happened'), timeline));
     return { onCursor, view };
   }
 

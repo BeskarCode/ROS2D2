@@ -438,7 +438,37 @@
     #sensors .viewer:not(.max) .views { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
     #sensors .viewer:not(.max) svg#smap, #sensors .viewer:not(.max) #view3d { height: 100%; max-height: none; aspect-ratio: auto; min-height: 0; }
     #file textarea { flex: 1; min-height: 0; }
-    #motion:not([hidden]), #runs:not([hidden]) { overflow: auto; }   /* taller than the room left: Map and route's New map was cut off */
+    #motion:not([hidden]) { overflow: auto; }   /* taller than the room left: Map and route's New map was cut off */
+    /* Runs: the whole run at a glance. The runs | the graphs, sharing the height | from above and the
+       decision | what happened. The strip stays over the graphs: they share the time axis. */
+    #runs .runcols { flex: 1; min-height: 0; grid-template: minmax(0, 1fr) / 270px minmax(0, 1fr); align-items: stretch; }
+    #runs .runside { display: flex; flex-direction: column; min-height: 0; }
+    #runs .runlist { flex: 1; min-height: 0; max-height: none; }
+    #runs .runlist > * { flex: none; }
+    #runs .rundetail { min-height: 0; overflow: auto; }
+    #runs .rundetail:has(> .rungraphs) { display: grid; gap: 6px 10px; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(200px, .7fr);
+      grid-template-rows: auto auto auto minmax(0, 1fr); grid-template-areas: 'head head head' 'tools view what' 'strip view what' 'graphs view what'; }
+    #runs .runhead { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+    #runs .runhead > * { margin: 0; }
+    #runs .runbtns { margin-left: auto; }
+    #runs .runtools { grid-area: tools; margin: 0; }
+    #runs .runstrip { grid-area: strip; margin: 0; }
+    #runs .rungraphs { grid-area: graphs; min-height: 0; }
+    #runs .runpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 8px; }
+    #runs .rungraph { flex: 1; height: auto; min-height: 30px; }
+    #runs .runview { grid-area: view; margin: 0; min-height: 0; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
+    #runs .runtop:not(.empty) { min-height: 0; display: flex; flex-direction: column; }
+    #runs .runtopsvg { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; }
+    #runs .rundecision { min-height: 0; overflow: auto; }
+    #runs .runwhat { grid-area: what; min-height: 0; display: flex; flex-direction: column; }
+    #runs .runwhat h3 { margin: 0 0 4px; }
+    #runs .runevents { flex: 1; min-height: 0; max-height: none; }
+  }
+  /* a laptop: what happened goes under the decision */
+  @media (min-width: 1000px) and (max-width: 1399px) and (min-height: 600px) {
+    #runs .rundetail:has(> .rungraphs) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 2.4fr) minmax(0, 1fr);
+      grid-template-areas: 'head head' 'tools view' 'strip view' 'graphs view' 'graphs what'; }
+    #runs .runcols { grid-template-columns: 220px minmax(0, 1fr); }
   }
   /* Setup → IMU */
   .imupills { margin: 0 0 10px; flex: none; }   /* .pills grows in the header; not here */
