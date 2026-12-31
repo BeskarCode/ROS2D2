@@ -207,7 +207,7 @@ apt-get install -y build-essential
 # Our fork of Slamtec's repo, pinned to a known commit so a reinstall builds the same driver
 SLLIDAR="${R2_HOME}/r2_ws/src/sllidar_ros2"
 SLLIDAR_REPO="https://github.com/BeskarCode/sllidar_ros2.git"
-SLLIDAR_COMMIT="d87d2a89cec16a539407c24639572702995c4a81"   # + Lyrical build fix + /lidar/info
+SLLIDAR_COMMIT="e61428a65853147cb989e438dd584060fa144adc"   # + Lyrical build fix + /lidar/info
 if [[ ! -d "$SLLIDAR/.git" ]]; then
   sudo -u "$R2_USER" git clone "$SLLIDAR_REPO" "$SLLIDAR"
 fi
