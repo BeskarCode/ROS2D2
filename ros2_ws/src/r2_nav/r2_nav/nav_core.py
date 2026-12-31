@@ -985,6 +985,31 @@ TURN_STEP = math.radians(5)
 TURN_RAMP = 0.65           # rad: with less than this free the turn is cut without a ramp (from 30 deg/s it is 22 deg)
 
 
+CREEP = 0.25               # m forward for every rad it turns on the spot: one foot holds more than the other
+                           # (2026-12-31: 45 turns, 21 cm each in the middle, 56 at most, nearly always forward)
+CREEP_KEEP = 0.03          # m: a turn that creeps comes no nearer than this to anything
+CREEP_LOOK = math.radians(90)
+FLIP_S = 0.4               # s without room on the side it turns to before it changes sides: one bad scan is not a wall
+
+
+def turn_creep(points, cfg):
+    """(left, right) as turn_free, but going forward CREEP m a rad as it turns, up to CREEP_LOOK (pi: free that far)."""
+    p = as_points(points)
+    p = p[np.hypot(p[:, 0], p[:, 1]) < body_sweep(cfg) + CREEP_KEEP + 2 * CREEP] if len(p) else p
+    if not len(p):
+        return math.pi, math.pi
+    a = np.arange(1, int(round(CREEP_LOOK / TURN_STEP)) + 1) * TURN_STEP
+    c, s = np.cos(a)[:, None], np.sin(a)[:, None]
+    start = body_distance(p[:, 0], p[:, 1], cfg)
+    out = []
+    for side in (1, -1):
+        dx, dy = p[:, 0] - CREEP * s, p[:, 1] - side * CREEP * (1 - c)
+        now = body_distance(c * dx + side * s * dy, -side * s * dx + c * dy, cfg)
+        bad = ((now < CREEP_KEEP) & (now < start - 1e-3)).any(axis=1)
+        out.append(float(np.argmax(bad)) * TURN_STEP if bad.any() else math.pi)
+    return out[0], out[1]
+
+
 def turn_free(points, cfg):
     """(left, right): how far R2 can turn on the spot each way (rad, pi at most) with its real shape before
     it comes nearer than TURN_KEEP to something. What is already nearer only counts if it gets nearer.
@@ -1141,6 +1166,8 @@ class Navigator:
         self.search_back = False       # this search already turned back once
         self.room = True               # it can turn on the spot, one way at least (this step's _sense)
         self.turn_free = (math.pi, math.pi)   # rad free to the left and to the right, on the spot
+        self.turn_creep = (math.pi, math.pi)  # ...going forward a little as it turns, as it really does
+        self.no_side = None            # since when the side it searches to has no room (FLIP_S)
         self.goal = None
         self.goal_source = "odom"      # "odom" (set_goal), "map" (set_path_goal, light tier) or "nav2"
         self.remaining = math.inf      # map goal: m of planned path still to go (the progress watchdog's distance)
@@ -1513,11 +1540,11 @@ class Navigator:
                 pts = np.vstack((pts, beside))
         self.pts = pts
         if self.cfg.get("body"):
-            self.turn_free = turn_free(pts, self.cfg)
+            self.turn_free, self.turn_creep = turn_free(pts, self.cfg), turn_creep(pts, self.cfg)
             self.room = max(self.turn_free) >= TURN_LEAST
         else:
             self.room = turn_room(pts, self.cfg["turn_room"])
-            self.turn_free = (math.pi, math.pi) if self.room else (0.0, 0.0)
+            self.turn_free = self.turn_creep = (math.pi, math.pi) if self.room else (0.0, 0.0)
         self.cause = stop_cause(self.sensors, ranges, stops, scan_xy, pts, self.cfg, self.brake, self.floor_seen)
         too_close = next((n for n in front if ranges.get(n) is not None and stops[n] > 0 and ranges[n] < stops[n]), None)
         floor_why = None
@@ -1545,7 +1572,17 @@ class Navigator:
 
     def _can_turn(self, side):
         """Room to turn on the spot to that side (+ left, - right)?"""
-        return self.turn_free[0 if side > 0 else 1] >= TURN_LEAST
+        k = 0 if side > 0 else 1
+        if self.turn_free[k] < TURN_LEAST:
+            return False
+        # it goes forward as it turns: not that way if that takes it to something, unless the other one is no better
+        return self.turn_creep[k] >= TURN_LEAST or max(self.turn_creep) < TURN_LEAST
+
+    def _way_out_to(self, side, pts):
+        """Is there a way out, that it sees and can turn to, on that side?"""
+        need = self.cfg["safety_radius"] + self.cfg["search_free"]
+        best, clear = best_way_out(pts, corridor(self.cfg), lambda b: b * side > 0 and self._sees(b) and self._within_turn(b))
+        return best is not None and clear >= need
 
     def _within_turn(self, b):
         """Can it turn on the spot as far as this bearing (the short way)?"""
@@ -1767,6 +1804,19 @@ class Navigator:
                 d.w = cfg["search_turn"] * wm * self.search_dir
                 d.state, d.heading, d.why = "searching", 0.0, "the feet push and R2 does not turn: turning the other way"
                 return d
+            elif (cfg.get("body") and not self._can_turn(self.search_dir)
+                    and now - (self.no_side if self.no_side is not None else now) < FLIP_S):
+                # no room that way, all of a sudden: still a moment and look again (2026-12-31: a single reading made it
+                # leave the way out it was turning to and go in between two things on the other side)
+                self.no_side = now if self.no_side is None else self.no_side
+                d.state, d.heading, d.why = "searching", 0.0, "no room to turn that way: looking again"
+                return d
+            elif (cfg.get("body") and not self._can_turn(self.search_dir) and cfg["allow_reverse"]
+                    and not self._way_out_to(-self.search_dir, pts) and self._steps_back(now, pose) >= 0.05):
+                # and no way out on the other side: out the way it came in
+                self.back, self.no_side = (x0, y0, self._steps_back(now, pose), self.search_dir, now), None
+                d.state, d.heading, d.why = "searching", 0.0, "no way out to either side: back over its own steps"
+                return d
             elif not self._can_turn(self.search_dir) and self._can_turn(-self.search_dir) and not self.search_back:
                 # something is in the way of the turn: the other way round, once
                 self.search_dir, self.search_back = -self.search_dir, True
@@ -1779,6 +1829,7 @@ class Navigator:
                 self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
                 d.hard_stop = False
             else:
+                self.no_side = None
                 side = "left" if self.search_dir > 0 else "right"
                 d.w = cfg["search_turn"] * wm * self.search_dir
                 d.state, d.heading = "searching", 0.0
@@ -2020,7 +2071,7 @@ class Navigator:
         if pose is not None and not all(math.isfinite(v) for v in pose):
             pose = None          # a NaN pose is no odometry: it stops (it threw from the obstacle memory before)
         self.cause, self.room, self.pts = None, True, np.empty((0, 2))
-        self.turn_free = (math.pi, math.pi)
+        self.turn_free = self.turn_creep = (math.pi, math.pi)
         d = self._step(now, pose, scan_xy, ranges, auto_on, speed, lost)
         d.floor = floor_bands(self.sensors)
         if d.v <= 0 and d.state not in NOT_AN_OBSTACLE:

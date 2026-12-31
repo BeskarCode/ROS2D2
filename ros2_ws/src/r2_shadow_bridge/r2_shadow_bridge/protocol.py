@@ -86,6 +86,19 @@ def twist_to_units(linear, angular, drive_per_mps, turn_per_radps, max_linear, m
     return _clamp(int(drive), 127), _clamp(int(turn), 127)
 
 
+CREEP_FROM = 0.04          # m/s: slower than this the lidar's odometry says nothing
+CREEP_GAIN = 60.0          # units per m/s
+
+
+def creep_hold(want, w_want, measured, max_units):
+    """Drive units (never forward) against R2 going forward while it only has to turn: one foot holds more than the
+    other and it turns round it, 0.13 m/s (2026-12-31: 80 cm in 10 s, in between two things). 0 when it does not
+    creep, so it never drives backwards by itself. max_units 0 = off."""
+    if want or not w_want or measured is None or measured <= CREEP_FROM:
+        return 0
+    return -int(round(min(max_units, CREEP_GAIN * (measured - CREEP_FROM))))
+
+
 class SpeedLoop:
     """The feet's drive from the speed the lidar measures (rf2o), as a thumb on the stick: R2 has no
     wheel encoders and the Sabertooth's units are power, not speed (2026-12-19: 20 units ran up to

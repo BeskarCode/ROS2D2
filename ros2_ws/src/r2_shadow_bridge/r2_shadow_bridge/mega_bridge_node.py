@@ -76,7 +76,7 @@ from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
-                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, BootGate, loop_json, SpeedLoop, SpeedWatch, turn_ask, parse_pad_report,
+                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, BootGate, loop_json, SpeedLoop, SpeedWatch, creep_hold, turn_ask, parse_pad_report,
                                        parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units, level_problem)
 
@@ -103,6 +103,7 @@ class MegaBridgeNode(Node):
         p("auto_restart", 0.7)      # after a short stop, start at this much of the power that moved R2 (0 = from 0)
         p("stop_sound", "S1:$11")    # played when the Pi stops a mode (blocked, runaway, impact): as it starts
         p("auto_max_turn_units", 40)  # the most turn an automatic mode may use (30 could not turn it in place)
+        p("auto_creep_units", 8)     # at most, backwards, against going forward while it turns on the spot (0 = off)
         p("auto_min_turn", 0.5)      # rad/s: the least turn in place (from standing R2 hardly moves slower)
         p("auto_min_turn_driving", 0.1)  # rad/s: while driving, smaller corrections are dropped
         p("turn_units_per_radps", 30.0)
@@ -653,6 +654,8 @@ class MegaBridgeNode(Node):
                     return self._loop_gave_up("R2 turns the other way to the one asked (IMU invert_yaw or Sabertooth sign?)")
                 elif self.turn_loop.stuck:
                     return self._loop_gave_up(f"pushing and R2 does not turn, {self.turn_loop.jams} tries")
+            if turn and not drive:
+                drive = creep_hold(want, w_want, measured, self.param("auto_creep_units"))
             foot = (drive, turn) if self._not_jammed(now) else (0, 0)
             if self.auto_on and now - self.loop_log_t >= 0.2:     # what the loops did, to read back after a run
                 self.loop_log_t = now

@@ -533,3 +533,12 @@ def test_one_scan_matched_off_in_a_curve_is_no_runaway_and_a_real_one_still_is()
         return hit
     assert run(0.36, 0.09) is None          # 2026-12-31: a 9 cm jump of the lidar's odometry stopped R2
     assert run(0.6, 0.0) is not None and run(0.6, 0.0) <= 8
+
+
+def test_creep_hold_only_brakes_the_creep_of_a_turn_on_the_spot():
+    from r2_shadow_bridge.protocol import creep_hold
+    assert creep_hold(0.0, 0.5, 0.13, 8) == -5
+    assert creep_hold(0.0, 0.5, 0.40, 8) == -8                      # no more than that
+    assert creep_hold(0.0, 0.5, -0.10, 8) == 0 == creep_hold(0.0, 0.5, 0.02, 8)     # never backwards by itself
+    assert creep_hold(0.2, 0.5, 0.40, 8) == 0 == creep_hold(0.0, 0.0, 0.40, 8)      # rolling, or not turning
+    assert creep_hold(0.0, 0.5, None, 8) == 0 == creep_hold(0.0, 0.5, 0.40, 0)

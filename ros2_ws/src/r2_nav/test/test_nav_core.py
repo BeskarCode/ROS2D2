@@ -7,6 +7,7 @@ import re
 
 import pytest
 
+from r2_nav import nav_core
 from r2_nav.nav_core import (NavConfigError, Navigator, RangeFilter, choose_heading, clearance,
                              brake_speed, corridor, parse_nav, state_json, stop_distances)
 from r2_sensors.config import load_sensors
@@ -1832,6 +1833,35 @@ def test_rolling_and_the_way_closes_it_goes_round_a_tight_curve_without_stopping
     closed = wall + [(0.05 * k, 0.6) for k in range(-10, 25)]                          # nowhere to go round
     nav.speed = 0.25
     assert nav._tighten(closed, 0.0) is None
+
+
+def _searching_left(scan):
+    nav = Navigator(cfg(**{**BODY, **NO_LADDER, "allow_reverse": True}), LIDAR_ONLY)
+    nav.start_forward(0.0)
+    nav.step(0.0, (0.0, 0.0, 0.0), scan, {}, True)
+    nav.searching, nav.search_dir, nav.last_th, nav.search_need = True, 1, 0.0, 1.1
+    return nav
+
+
+def test_one_bad_scan_does_not_turn_it_away_from_the_way_out():
+    ahead = [(0.9, 0.02 * k) for k in range(-40, 20)]
+    bad = ahead + [(0.50, 0.30), (0.48, 0.31)]                      # for one scan, something by its left side
+    nav = _searching_left(ahead)
+    assert nav.step(0.1, (0.0, 0.0, 0.0), ahead, {}, True).w > 0
+    nav.lidar_memory.see = lambda *a: []
+    d = nav.step(0.2, (0.0, 0.0, 0.0), bad, {}, True)
+    assert d.w == 0 and nav.search_dir == 1, (d.w, d.why)           # still a moment...
+    d = nav.step(0.3, (0.0, 0.0, 0.0), ahead, {}, True)
+    assert d.w > 0 and nav.search_dir == 1                          # ...and on to the way out
+    for k in range(8):                                              # it stays: then it is a wall
+        nav.step(0.4 + 0.1 * k, (0.0, 0.0, 0.0), bad, {}, True)
+    assert nav.search_dir == -1
+
+
+def test_a_turn_counts_that_it_goes_forward():
+    beside = [(0.64, -0.26)]                                        # in front, to its right
+    left, right = nav_core.turn_creep(beside, cfg(**BODY))
+    assert right < nav_core.turn_free(beside, cfg(**BODY))[1] and right < left
 
 
 # ---------- 2026-12-29: round in a curve, as it is driven by hand, instead of stopping to turn ----------
