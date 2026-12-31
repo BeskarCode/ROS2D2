@@ -409,3 +409,7 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .runtopbody { fill: var(--line2); stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .runtopheading { stroke: var(--yellow); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .runtopsafe { fill: none; stroke: var(--red); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+/* Setup -> Motion -> Map and route: where R2 is on a saved map */
+#mo-locate { border: 1px solid var(--blue); border-radius: 8px; padding: 10px 12px 4px; margin: 10px 0; }
+#mo-loc-text { font-size: 17px; font-weight: 600; color: var(--text); }
+#mo-loc-text.ok { color: var(--green); } #mo-loc-text.warn { color: var(--amber); } #mo-loc-text.bad { color: var(--red); }

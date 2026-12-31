@@ -129,7 +129,7 @@ export function createMotionTab({ unsaved, log = () => {} }) {
     const tools = document.createElement('div');
     tools.innerHTML = `
       <canvas id="mo-map" width="900" height="600" aria-label="R2 from above: click the floor to send it there"></canvas>
-      <div class="hint" id="mo-hint">Click the floor to send R2 there (on the map while R2 is localized, otherwise in the odometry frame).</div>
+      <div class="hint" id="mo-hint">Click the floor to send R2 there: on the map while R2 is localized, otherwise in the odometry frame (on a saved map, not until R2 is placed).</div>
       <div class="toolbar">
         <span class="seg" title="What a click on the floor does"><button id="mo-click-goal" class="on" title="A click sends R2 there"><i class="fa-solid fa-location-crosshairs"></i>Goal</button><button id="mo-click-route" title="A click adds a point to the patrol route (R2 localized on the map)"><i class="fa-solid fa-route"></i>Route point</button></span>
         <button id="mo-cancel" title="Forget the goal: R2 stops heading there"><i class="fa-solid fa-xmark"></i>Cancel goal</button>
