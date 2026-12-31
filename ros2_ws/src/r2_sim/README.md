@@ -15,3 +15,19 @@ ros2 launch r2_bringup dome_tracker.launch.py sim:=true
 | `fake_mega` | A pretend ShadowMD Mega on a pty: it answers the ROS2D2 protocol like the firmware (`ROS:AUTO`, `ROS:TRACK`, `ROS:BIND`...) and its controllers are pretend too (the console's mode buttons) |
 
 The navigation runs exactly as on the droid: only the world around it is pretend.
+
+## Why not Gazebo
+
+ROS2D2 is not made for one R2 only: it is meant to be reused in many. In this community every droid has its own
+weight, motors, materials and way of driving. A Gazebo model is only worth something with the real measurements,
+weights and friction of the droid, so ours would not be right for yours, and each builder would have to make a
+new one.
+
+What is the same in all of them is how the modes decide, the safety stops, the console and what is sent to the
+Mega. That is what this simulator tests, with the **real nodes** and on the Raspberry Pi itself, with nothing else
+to install: it is switched on from the console, and the obstacles are moved in the browser.
+
+It does not say how a droid really brakes or slips. Grip, how the motors answer under load or how much the wheels
+slip cannot be measured by hand, and they change with every floor. Without them any physics is only a rough guide.
+That is adjusted on each droid, on the floor and with its own recordings. We have not looked into Gazebo in depth:
+if you see where it would help, tell us.

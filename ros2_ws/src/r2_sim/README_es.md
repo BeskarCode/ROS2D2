@@ -15,3 +15,19 @@ ros2 launch r2_bringup dome_tracker.launch.py sim:=true
 | `fake_mega` | Un Mega ShadowMD de mentira en un pty: contesta al protocolo de ROS2D2 como el firmware (`ROS:AUTO`, `ROS:TRACK`, `ROS:BIND`...) y sus mandos también son de mentira (los botones de modo de la consola) |
 
 La navegación corre exactamente igual que en el droide: solo el mundo de alrededor es de mentira.
+
+## Por qué no Gazebo
+
+ROS2D2 no está hecho para un solo R2: está pensado para reutilizarse en muchos. En esta comunidad cada droide
+tiene su peso, sus motores, sus materiales y su forma de conducir. Un modelo de Gazebo solo sirve con las medidas,
+los pesos y los rozamientos reales del droide, así que el nuestro no valdría para el tuyo, y cada constructor
+tendría que hacer uno nuevo.
+
+Lo que es igual en todos es cómo deciden los modos, las paradas de seguridad, la consola y lo que se manda al Mega.
+Eso es lo que prueba este simulador, con los **nodos de verdad** y en la propia Raspberry Pi, sin instalar nada más:
+se enciende desde la consola y los obstáculos se mueven en el navegador.
+
+No dice cómo frena o patina un droide de verdad. El agarre, cómo responden los motores con carga o cuánto patinan las
+ruedas no se pueden medir a mano, y cambian con cada suelo. Sin eso, cualquier física es solo orientativa. Se ajusta
+en cada droide, en el suelo y con sus propias grabaciones. No hemos analizado Gazebo a fondo: si ves en qué
+ayudaría, cuéntanoslo.
