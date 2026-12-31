@@ -31,7 +31,8 @@ def test_lifecycle_is_ours_and_sim_time_is_off_by_default():
 
 
 def test_the_launch_configures_and_activates_the_lifecycle_node():   # a plain Node stays unconfigured (04 section 4.3)
-    src = (Path(__file__).parents[1] / "launch" / "slam.launch.py").read_text(encoding="utf-8")
+    root = Path(__file__).parents[1]
+    src = (root / "r2_nav" / "map_launch.py").read_text(encoding="utf-8") + (root / "launch" / "slam.launch.py").read_text(encoding="utf-8")
     assert "LifecycleNode(" in src and "TRANSITION_CONFIGURE" in src and "TRANSITION_ACTIVATE" in src
     assert 'name="slam_toolbox"' in src and 'DeclareLaunchArgument("use_sim_time"' in src
 

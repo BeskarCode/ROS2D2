@@ -74,6 +74,6 @@ LAUNCH = Path(__file__).parents[1] / "launch"
 
 # the navigator subscribes with the type the Nav2 chain publishes (B13)
 def test_the_navigator_and_nav2_read_the_type_from_one_place():
-    for f in ("nav.launch.py", "nav2.launch.py"):
-        assert "twist_stamped(" in (LAUNCH / f).read_text(encoding="utf-8"), f
+    for f in (LAUNCH / "nav.launch.py", LAUNCH.parent / "r2_nav" / "nav2_launch.py"):
+        assert "twist_stamped(" in f.read_text(encoding="utf-8"), f
     assert "nav2_twist_stamped" in (LAUNCH / "nav.launch.py").read_text(encoding="utf-8")
