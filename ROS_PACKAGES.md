@@ -48,6 +48,9 @@ All of them in [`ros2_ws/src`](ros2_ws/src), MIT license.
 | [`r2_sim`](ros2_ws/src/r2_sim) | A simulated room, R2 and Mega |
 | [`r2_web`](ros2_ws/src/r2_web) | The web console |
 
+The BNO085 node also exists as a small package on its own, without the parts that only make sense in R2:
+[`bno08x_rvc`](https://github.com/BeskarCode/bno08x_rvc).
+
 Outside ROS, but part of the same system: the [firmware](firmware) of the Pico and of the dome camera
 (ESP32), and the program of the Arduino Mega, either [ShadowMD Lite](https://github.com/BeskarCode/ShadowMDLite) (a fork of the original
 Shadow MD) or [our version of the classic Shadow MD](https://github.com/BeskarCode/SHADOW_MD_EEBEL).
