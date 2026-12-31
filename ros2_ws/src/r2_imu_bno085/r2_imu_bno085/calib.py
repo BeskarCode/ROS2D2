@@ -6,8 +6,11 @@ board on the divider is upside down (roll near 180). "Level here" stores the chi
 with R2 still on a flat floor, so the correction undoes the box's tilt and the flip alike. Then `front`
 turns round R2's vertical: which of the board's arrows points to R2's front.
 
-Rotations: the chip's attitude is Rz(yaw)·Ry(pitch)·Rx(roll) (the ROS order rvc.quaternion uses).
-The mount M = Rz(-θ)·L, L = Ry(level pitch)·Rx(level roll), θ = where L puts the front arrow, takes a vector in the chip's axes to R2's;
+Rotations: the chip's attitude is Rz(yaw)·Rx(pitch)·Ry(roll): in RVC mode the chip calls pitch the turn
+about its X axis and roll the one about Y, not the usual ROS names (the datasheet's example frame and our
+board agree with their own acceleration only this way; until 2026-12-31 we had them swapped). What
+comes out of here, R2's yaw, pitch and roll, is in the ROS order (rvc.quaternion).
+The mount M = Rz(-θ)·L, L = Rx(level pitch)·Ry(level roll), θ = where L puts the front arrow, takes a vector in the chip's axes to R2's;
 R2's attitude is the chip's times Mᵀ.
 """
 
@@ -63,7 +66,7 @@ class Mount:
     """How the board sits in R2: `level` ({roll_deg, pitch_deg} or None) and `front` ("+x" ...)."""
 
     def __init__(self, level, front):
-        lv = _mul(_ry(level["pitch_deg"]), _rx(level["roll_deg"])) if level else _rz(0.0)
+        lv = _mul(_rx(level["pitch_deg"]), _ry(level["roll_deg"])) if level else _rz(0.0)
         # the printed arrow, once levelled, lies flat: turn round R2's vertical until it points forward.
         # (Worked out from the arrow, not a fixed angle: on the upside-down board of the lying box +Y and -Y
         # swap sides, and a fixed table would put R2's front behind it.)
@@ -73,16 +76,16 @@ class Mount:
         self.mt = _t(m)
 
     def to_r2(self, yaw, pitch, roll):
-        """The chip's yaw, pitch, roll (degrees) as R2's: euler(Rz(yaw)·Ry(pitch)·Rx(roll)·Mᵀ).
+        """The chip's yaw, pitch, roll (degrees) as R2's: euler(Rz(yaw)·Rx(pitch)·Ry(roll)·Mᵀ).
         Written out (100 times a second): the chip's matrix in closed form, and only the five
         elements of the product that the angles need (was ~95 µs on a Pi 4 with three matrices
         built and multiplied; to_r2_slow is that, for the tests)."""
         cy, sy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
         cp, sp = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
         cr, sr = math.cos(math.radians(roll)), math.sin(math.radians(roll))
-        r0 = (cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr)
-        r1 = (sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr)
-        r2 = (-sp, cp * sr, cp * cr)
+        r0 = (cy * cr - sy * sp * sr, -sy * cp, cy * sr + sy * sp * cr)
+        r1 = (sy * cr + cy * sp * sr, cy * cp, sy * sr - cy * sp * cr)
+        r2 = (-cp * sr, sp, cp * cr)
         mt = self.mt
         col0 = (mt[0][0], mt[1][0], mt[2][0])
         a00 = r0[0] * col0[0] + r0[1] * col0[1] + r0[2] * col0[2]
@@ -94,7 +97,7 @@ class Mount:
                 math.degrees(math.atan2(a21, a22)))
 
     def to_r2_slow(self, yaw, pitch, roll):
-        chip = _mul(_rz(yaw), _mul(_ry(pitch), _rx(roll)))
+        chip = _mul(_rz(yaw), _mul(_rx(pitch), _ry(roll)))
         return _euler(_mul(chip, self.mt))
 
     def vec(self, v):

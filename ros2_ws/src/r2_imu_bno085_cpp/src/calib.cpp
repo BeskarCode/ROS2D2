@@ -185,7 +185,7 @@ std::string yaml_str(const std::string & s)
 
 Mount::Mount(std::optional<Level> level, const std::string & front)
 {
-  M3 lv = level ? mul(ry(level->pitch_deg), rx(level->roll_deg)) : rz(0.0);
+  M3 lv = level ? mul(rx(level->pitch_deg), ry(level->roll_deg)) : rz(0.0);
   // the printed arrow, once levelled, lies flat: turn round R2's vertical until it points forward
   auto a = mat_apply(lv, front_arrow(front));
   m_ = mul(rz(-(std::atan2(a[1], a[0]) / DEG)), lv);
@@ -201,9 +201,10 @@ std::array<double, 3> Mount::to_r2(double yaw, double pitch, double roll) const
   double cy = std::cos(yaw * DEG), sy = std::sin(yaw * DEG);
   double cp = std::cos(pitch * DEG), sp = std::sin(pitch * DEG);
   double cr = std::cos(roll * DEG), sr = std::sin(roll * DEG);
-  double r0[3] = {cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr};
-  double r1[3] = {sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr};
-  double r2[3] = {-sp, cp * sr, cp * cr};
+  // the chip's attitude, Rz(yaw)·Rx(pitch)·Ry(roll): in RVC its pitch is about X and its roll about Y
+  double r0[3] = {cy * cr - sy * sp * sr, -sy * cp, cy * sr + sy * sp * cr};
+  double r1[3] = {sy * cr + cy * sp * sr, cy * cp, sy * sr - cy * sp * cr};
+  double r2[3] = {-cp * sr, sp, cp * cr};
   const auto & mt = mt_;
   double c0[3] = {mt[0][0], mt[1][0], mt[2][0]};
   double a00 = r0[0] * c0[0] + r0[1] * c0[1] + r0[2] * c0[2];

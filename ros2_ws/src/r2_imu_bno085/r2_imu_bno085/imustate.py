@@ -10,7 +10,7 @@ import json
 import math
 from collections import deque
 
-from r2_imu_bno085.calib import linear_accel
+from r2_imu_bno085.calib import G, linear_accel
 from r2_imu_bno085.rvc import Sample
 
 WINDOW = 1.0      # seconds
@@ -100,11 +100,13 @@ def status(*, connected, port, fps, bad_frames, cfg, last_frame_age, bump, simul
 
 def sim_sample(t, index):
     """A pretend frame at time t: R2 turning slowly, tilting a little, being pushed about."""
-    roll, pitch = 6.0 * math.sin(t * 0.7), 12.0 * math.sin(t * 0.45)
+    pitch, roll = 6.0 * math.sin(t * 0.7), 12.0 * math.sin(t * 0.45)      # the chip's: about X and about Y
     yaw = (12.0 * t + 180.0) % 360.0 - 180.0
-    still = linear_accel(pitch, roll, (0.0, 0.0, 0.0))            # minus gravity as felt at that tilt
+    cp, sp = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
+    cr, sr = math.cos(math.radians(roll)), math.sin(math.radians(roll))
+    still = (-G * cp * sr, G * sp, G * cp * cr)                   # gravity as felt at that tilt
     push = (1.2 * math.sin(t * 1.3), 0.8 * math.sin(t * 0.9 + 1.0), 0.3 * math.sin(t * 2.1))
-    accel = tuple(-still[i] + push[i] for i in range(3))
+    accel = tuple(still[i] + push[i] for i in range(3))
     return Sample(index=index & 0xFF, yaw=yaw, pitch=pitch, roll=roll, accel=accel)
 
 

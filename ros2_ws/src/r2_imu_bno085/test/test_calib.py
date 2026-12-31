@@ -9,9 +9,10 @@ from r2_imu_bno085.calib import (DEFAULTS, Mount, check_setting, level_from, lin
                                  save_user)
 
 
-def test_no_level_front_x_is_identity():
+def test_no_level_front_x_only_renames_the_angles():     # the chip's roll is about Y: R2's pitch; and the other way
     m = Mount(None, "+x")
-    assert m.to_r2(30, 4, -6) == pytest.approx((30, 4, -6), abs=1e-6)
+    assert m.to_r2(30, 4, 0) == pytest.approx((30, 0, 4), abs=1e-6)
+    assert m.to_r2(30, 0, -6) == pytest.approx((30, -6, 0), abs=1e-6)
     assert m.vec((1, 2, 3)) == pytest.approx((1, 2, 3))
 
 
@@ -28,21 +29,37 @@ def test_level_cancels_the_upside_down_board():   # box lying: roll ~180
 
 
 def test_after_level_front_down_is_pitch_plus():
-    m = Mount({"roll_deg": 0.0, "pitch_deg": 10.0}, "+x")
-    assert m.to_r2(0, 15.0, 0)[1] == pytest.approx(5.0, abs=1e-6)
+    m = Mount({"roll_deg": 10.0, "pitch_deg": 0.0}, "+x")
+    assert m.to_r2(0, 0, 15.0)[1] == pytest.approx(5.0, abs=1e-6)
 
 
 def test_front_plus_y_swaps_axes():               # R2's front is the chip's +y
     m = Mount(None, "+y")
     assert m.vec((0, 1, 0)) == pytest.approx((1, 0, 0), abs=1e-9)
-    assert m.to_r2(0, 0, 5.0)[1] == pytest.approx(-5.0, abs=1e-6)   # chip roll is R2 pitch
+    assert m.to_r2(0, 5.0, 0)[1] == pytest.approx(-5.0, abs=1e-6)   # chip pitch is R2 pitch
 
 
 def test_vec_matches_level():                     # gravity at level ends up straight up
-    m = Mount({"roll_deg": 0.0, "pitch_deg": 10.0}, "+x")
+    m = Mount({"roll_deg": 10.0, "pitch_deg": 0.0}, "+x")
     g = 9.80665
     s, c = math.sin(math.radians(10)), math.cos(math.radians(10))
     assert m.vec((-g * s, 0, g * c)) == pytest.approx((0, 0, g), abs=1e-6)
+
+
+# Real frames at rest (yaw, pitch, roll, acceleration): the angles and the acceleration must tell the same tilt.
+REAL_STILL = [
+    (0.01, -1.10, 20.85, (-0.371 * 9.80665, -0.020 * 9.80665, 0.977 * 9.80665)),     # the datasheet's example
+    (0.20, 3.10, -179.50, (0.09, 0.56, -9.81)),                                        # our board, upside down
+]
+
+
+@pytest.mark.parametrize("yaw,pitch,roll,accel", REAL_STILL)
+@pytest.mark.parametrize("front", ["+x", "-x", "+y", "-y"])
+@pytest.mark.parametrize("level", [None, {"roll_deg": -170.0, "pitch_deg": 8.0}])
+def test_real_frames_at_rest_leave_no_acceleration(yaw, pitch, roll, accel, front, level):
+    m = Mount(level, front)
+    _, p, r = m.to_r2(yaw, pitch, roll)
+    assert linear_accel(p, r, m.vec(accel)) == pytest.approx((0, 0, 0), abs=0.5)       # swapped: 0.8 to 7
 
 
 def test_linear_accel_still_is_zero():

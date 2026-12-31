@@ -2,10 +2,11 @@
 """Counters, /imu/status and the simulated IMU (pure, no ROS)."""
 
 import json
+import math
 
 import pytest
 
-from r2_imu_bno085.calib import DEFAULTS
+from r2_imu_bno085.calib import DEFAULTS, Mount, linear_accel
 from r2_imu_bno085.imustate import Stats, sim_sample, status
 
 
@@ -54,6 +55,16 @@ def test_sim_sample_is_still_on_average():
     s = sim_sample(0.0, 0)
     assert (s.roll, s.pitch, s.yaw) == pytest.approx((0, 0, 0))
     assert s.accel[2] == pytest.approx(9.80665, abs=0.4) and s.index == 0
+
+
+def test_sim_sample_angles_and_gravity_agree():
+    m = Mount(None, "+x")
+    for i in range(200):
+        t = i * 0.37
+        s = sim_sample(t, i)
+        _, p, r = m.to_r2(s.yaw, s.pitch, s.roll)
+        push = (1.2 * math.sin(t * 1.3), 0.8 * math.sin(t * 0.9 + 1.0), 0.3 * math.sin(t * 2.1))
+        assert linear_accel(p, r, m.vec(s.accel)) == pytest.approx(push, abs=1e-6)
 
 
 def test_sim_sample_yaw_wraps():

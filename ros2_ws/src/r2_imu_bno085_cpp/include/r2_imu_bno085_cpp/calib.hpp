@@ -40,7 +40,8 @@ class Mount
 {
 public:
   Mount(std::optional<Level> level, const std::string & front);
-  /** The chip's yaw, pitch, roll (degrees) as R2's: euler(Rz(yaw)·Ry(pitch)·Rx(roll)·Mᵀ). */
+  /** The chip's yaw, pitch, roll (degrees) as R2's: euler(Rz(yaw)·Rx(pitch)·Ry(roll)·Mᵀ).
+      In RVC mode the chip calls pitch the turn about its X axis and roll the one about Y. */
   std::array<double, 3> to_r2(double yaw, double pitch, double roll) const;
   /** A vector in the chip's axes (acceleration, turn rate) in R2's. */
   std::array<double, 3> vec(std::array<double, 3> v) const;

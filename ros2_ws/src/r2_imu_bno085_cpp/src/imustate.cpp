@@ -164,9 +164,12 @@ std::string status_json(const StatusIn & s)
 
 Sample sim_sample(double t, int index)
 {
-  double roll = 6.0 * std::sin(t * 0.7), pitch = 12.0 * std::sin(t * 0.45);
+  double pitch = 6.0 * std::sin(t * 0.7), roll = 12.0 * std::sin(t * 0.45);   // the chip's: about X and about Y
   double yaw = py_mod(12.0 * t + 180.0, 360.0) - 180.0;
-  auto still = linear_accel(pitch, roll, {0.0, 0.0, 0.0});   // minus gravity as felt at that tilt
+  const double deg = M_PI / 180.0, g = 9.80665;
+  const double cp = std::cos(pitch * deg), sp = std::sin(pitch * deg);
+  const double cr = std::cos(roll * deg), sr = std::sin(roll * deg);
+  const double still[3] = {-g * cp * sr, g * sp, g * cp * cr};   // gravity as felt at that tilt
   double push[3] = {1.2 * std::sin(t * 1.3), 0.8 * std::sin(t * 0.9 + 1.0), 0.3 * std::sin(t * 2.1)};
   Sample s;
   s.index = index & 0xFF;
@@ -174,7 +177,7 @@ Sample sim_sample(double t, int index)
   s.pitch = pitch;
   s.roll = roll;
   for (int k = 0; k < 3; ++k) {
-    s.accel[k] = -still[k] + push[k];
+    s.accel[k] = still[k] + push[k];
   }
   return s;
 }
