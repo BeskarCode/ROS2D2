@@ -174,19 +174,19 @@ WIRING = {
     "es": {"battery": "Batería 24 V", "switch": "Interruptor", "conv": "Convertidor", "conv2": "24 → 5 V",
            "pi": "Raspberry Pi 4", "pico": "Placa de la Pico", "box": "Dentro de la caja",
            "usbc": "USB-C (5 V)", "usba": "USB-A", "micro": "micro-USB acodado: sale por la ranura y entra en un USB de la Pi",
-           "mega": "Arduino Mega (Shadow)", "lidar": "Lidar C1",
+           "mega": "Arduino Mega", "mega2": "(Shadow)", "lidar": "Lidar C1",
            "us": "5× HC-SR04 → US1–US5", "us_p": "5V · TR · EC · G",
            "vl": "4× VL53L0X → VL1–VL4", "vl_p": "3V3 · G · SCL · SDA · – · XS  (cable ≤ 1 m)",
            "slot": "ranura trasera", "back": "trasera",
-           "legend": [("#d62828", "+24 V"), ("#222222", "GND"), ("#e0b000", "+5 V"), ("#2a6fdb", "USB (datos)"), ("#8a8a8a", "cables de sensores")]},
+           "legend": [("#d62828", "+24 V"), ("#222222", "GND"), ("#e0b000", "+5 V"), ("#2a6fdb", "USB (datos)"), ("#8e44ad", "cables de la IMU"), ("#8a8a8a", "cables de sensores")]},
     "en": {"battery": "24 V battery", "switch": "Switch", "conv": "Converter", "conv2": "24 → 5 V",
            "pi": "Raspberry Pi 4", "pico": "Pico board", "box": "Inside the box",
            "usbc": "USB-C (5 V)", "usba": "USB-A", "micro": "angled micro-USB: out through the slot into a Pi USB port",
-           "mega": "Arduino Mega (Shadow)", "lidar": "Lidar C1",
+           "mega": "Arduino Mega", "mega2": "(Shadow)", "lidar": "Lidar C1",
            "us": "5× HC-SR04 → US1–US5", "us_p": "5V · TR · EC · G",
            "vl": "4× VL53L0X → VL1–VL4", "vl_p": "3V3 · G · SCL · SDA · – · XS  (cable ≤ 1 m)",
            "slot": "back slot", "back": "back",
-           "legend": [("#d62828", "+24 V"), ("#222222", "GND"), ("#e0b000", "+5 V"), ("#2a6fdb", "USB (data)"), ("#8a8a8a", "sensor cables")]},
+           "legend": [("#d62828", "+24 V"), ("#222222", "GND"), ("#e0b000", "+5 V"), ("#2a6fdb", "USB (data)"), ("#8e44ad", "IMU wires"), ("#8a8a8a", "sensor cables")]},
 }
 
 
@@ -249,58 +249,56 @@ def wiring_svg(lang):
 
     s = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 640" width="1000" height="640" '
          'font-family="Segoe UI, Arial, sans-serif">', '<rect width="1000" height="640" fill="#ffffff"/>',
-         '<rect x="215" y="30" width="590" height="470" rx="14" fill="#f4f6f8" stroke="#9aa3ad" stroke-width="2" stroke-dasharray="10 7"/>',
+         '<rect x="215" y="30" width="635" height="515" rx="14" fill="#f4f6f8" stroke="#9aa3ad" stroke-width="2" stroke-dasharray="10 7"/>',
          lab(230, 55, t["box"], 15, c="#5b6570", bold=True)]
     # power chain
     s.append(box(20, 80, 150, 70, "#3d3d3d", t["battery"]))
-    s.append(box(240, 85, 80, 60, "#f2c400", "XT60", tc="#222"))
-    s.append(box(360, 85, 110, 60, "#c0282d", t["switch"], "KCD1"))
-    s.append(box(510, 70, 160, 90, "#b9bec4", t["conv"], t["conv2"], tc="#222"))
-    s.append(wire([(170, 105), (240, 105)], R)); s.append(wire([(170, 128), (240, 128)], K))
-    s.append(wire([(320, 105), (360, 105)], R))
-    s.append(wire([(470, 105), (510, 105)], R)); s.append(lab(476, 98, "IN+", 11, c=R))
-    s.append(wire([(320, 128), (340, 128), (340, 165), (490, 165), (490, 135), (510, 135)], K)); s.append(lab(440, 182, "IN−", 11))
+    s.append(box(235, 85, 70, 60, "#f2c400", "XT60", tc="#222"))
+    s.append(box(332, 85, 105, 60, "#c0282d", t["switch"], "KCD1", fs=16))
+    s.append(box(478, 70, 137, 90, "#b9bec4", t["conv"], t["conv2"], tc="#222"))
+    s.append(wire([(170, 105), (235, 105)], R)); s.append(wire([(170, 128), (235, 128)], K))
+    s.append(wire([(305, 105), (332, 105)], R))
+    s.append(wire([(437, 105), (478, 105)], R)); s.append(lab(457, 94, "IN+", 11, "middle", c=R))
+    s.append(wire([(305, 128), (318, 128), (318, 170), (466, 170), (466, 138), (478, 138)], K)); s.append(lab(400, 187, "IN−", 11))
     # battery meter: after the switch, off with the box
     if "meter" in t:
-        s.append(wire([(484, 105), (484, 235), (410, 235)], R, 3)); s.append(wire([(340, 165), (340, 210)], K, 3))
-        s.append('<circle cx="484" cy="105" r="5" fill="#d62828"/><circle cx="340" cy="165" r="5" fill="#222222"/>')
-        s.append(box(240, 210, 170, 50, "#3d3d3d", t["meter"], fs=15))
-    s.append(lab(245, 78, t["back"], 12, c="#5b6570"))
-    # Pi
-    s.append(box(830, 60, 150, 200, "#1f7a3c", t["pi"]))
-    s.append(lab(905, 300, t["usba"] + " ×4", 13, "middle", c="#1f7a3c", bold=True))
-    # 5 V
-    s.append(wire([(670, 100), (760, 100), (760, 90), (830, 90)], Y))
-    s.append(wire([(670, 128), (775, 128), (775, 110), (830, 110)], K))
-    s.append(lab(700, 84, t["usbc"], 13, c="#8a6d00", bold=True))
-    s.append(wire([(690, 100), (690, 300), (520, 300), (520, 330)], Y))
-    s.append(wire([(705, 128), (705, 315), (545, 315), (545, 330)], K))
-    s.append(lab(512, 296, "OUT+ / OUT− → J1", 12, c="#8a6d00"))
+        s.append(wire([(452, 105), (452, 250), (405, 250)], R, 3)); s.append(wire([(318, 170), (318, 225)], K, 3))
+        s.append('<circle cx="452" cy="105" r="5" fill="#d62828"/><circle cx="318" cy="170" r="5" fill="#222222"/>')
+        s.append(box(235, 225, 170, 50, "#3d3d3d", t["meter"], fs=15))
+    s.append(lab(238, 78, t["back"], 12, c="#5b6570"))
+    # Pi: inside the box, its USB-A ports at the back (the frame's right side)
+    s.append(box(698, 70, 132, 180, "#1f7a3c", t["pi"]))
+    s.append(lab(822, 92, t["usba"] + " ×4", 12, "end", c="#fff"))
+    # 5 V: to the Pi's USB-C and, from the same output, to the Pico board's J1
+    s.append(wire([(615, 105), (698, 105)], Y)); s.append(wire([(615, 128), (698, 128)], K))
+    s.append(lab(656, 94, t["usbc"], 12, "middle", c="#8a6d00", bold=True))
+    s.append(wire([(505, 160), (505, 400)], Y)); s.append(wire([(530, 160), (530, 400)], K))
+    s.append(lab(542, 290, "OUT+ / OUT− → J1", 12, c="#8a6d00"))
     # IMU: four wires to the Pi's pins, in the order of the box's label (r2_imu_bno085's README)
-    s.append(wire([(670, 225), (830, 225)], P, 4))
-    s.append(box(510, 192, 160, 64, "#5b2a86", "IMU BNO085", "VIN · GND · SDA · P0", fs=15))
-    s.append(lab(712, 217, t["imu_p"], 11, c=P, bold=True))
+    s.append(wire([(764, 250), (764, 310)], P, 4))
+    s.append(box(678, 310, 160, 58, "#5b2a86", "IMU BNO085", "VIN · GND · SDA · P0", fs=15))
+    s.append(lab(754, 285, t.get("imu_p", ""), 11, "end", c=P, bold=True))
     # Pico board
-    s.append(box(420, 330, 330, 150, "#1f7a3c", t["pico"], "Pico 2 · OLED · DISPLAY"))
-    s.append(lab(510, 350, "J1 +5V / GND", 12, c="#fff"))
-    # USB data: Pico micro-USB out through the slot into a Pi USB-A
-    s.append(wire([(700, 330), (700, 290), (815, 290), (815, 520), (850, 520), (850, 262)], B, 4, 'stroke-dasharray="9 6"'))
-    s.append(lab(420, 522, t["micro"], 12, c=B))
-    s.append(wire([(895, 262), (895, 560)], B, 4)); s.append(box(800, 560, 190, 40, "#e9edf2", t["mega"], tc="#222", fs=15))
-    s.append(wire([(950, 262), (950, 420)], B, 4)); s.append(box(900, 420, 95, 38, "#e9edf2", t["lidar"], tc="#222", fs=15))
-    # sensors through the back slot
-    s.append(box(8, 360, 192, 46, "#e9edf2", t["us"], tc="#222", fs=14))
-    s.append(lab(104, 425, t["us_p"], 12, "middle"))
-    s.append(box(8, 470, 192, 46, "#e9edf2", t["vl"], tc="#222", fs=14))
-    s.append(lab(104, 535, t["vl_p"], 11, "middle"))
-    s.append(wire([(200, 383), (300, 383), (300, 395), (420, 395)], G, 6))
-    s.append(wire([(200, 493), (735, 493), (735, 480)], G, 6))
-    s.append(lab(232, 375, "US1–US5", 12, c="#555", bold=True)); s.append(lab(232, 486, "VL1–VL4", 12, c="#555", bold=True))
-    s.append(f'<rect x="206" y="372" width="18" height="135" fill="none" stroke="#5b6570" stroke-width="2"/>')
-    s.append(lab(206, 522, t["slot"], 12, c="#5b6570"))
+    s.append(box(400, 400, 290, 120, "#1f7a3c", t["pico"], "Pico 2 · OLED · DISPLAY"))
+    s.append(lab(517, 420, "J1 +5V / GND", 12, "middle", c="#fff"))
+    # USB data: Pico micro-USB out through the back notch and in again at a Pi USB-A
+    s.append(wire([(690, 460), (924, 460), (924, 225), (830, 225)], B, 4, 'stroke-dasharray="9 6"'))
+    s.append(lab(985, 570, t["micro"], 12, "end", c=B))
+    s.append(wire([(830, 110), (872, 110)], B, 4)); s.append(box(872, 90, 118, 40, "#e9edf2", t["lidar"], tc="#222", fs=15))
+    s.append(wire([(830, 175), (872, 175)], B, 4)); s.append(box(872, 150, 118, 50, "#e9edf2", t["mega"], t["mega2"], tc="#222", fs=15))
+    # sensors through the slot
+    s.append(box(8, 398, 190, 46, "#e9edf2", t["us"], tc="#222", fs=14))
+    s.append(lab(103, 462, t["us_p"], 12, "middle"))
+    s.append(box(8, 480, 190, 46, "#e9edf2", t["vl"], tc="#222", fs=14))
+    s.append(lab(103, 545, t["vl_p"], 11, "middle"))
+    s.append(wire([(198, 421), (400, 421)], G, 6))
+    s.append(wire([(198, 503), (400, 503)], G, 6))
+    s.append(lab(232, 412, "US1–US5", 12, c="#555", bold=True)); s.append(lab(232, 494, "VL1–VL4", 12, c="#555", bold=True))
+    s.append('<rect x="206" y="408" width="18" height="108" fill="none" stroke="#5b6570" stroke-width="2"/>')
+    s.append(lab(232, 526, t["slot"], 12, c="#5b6570"))
     # legend
     for i, (c, name) in enumerate(t["legend"]):
-        x = 20 + i * 190
+        x = 15 + i * 160
         s.append(f'<line x1="{x}" y1="625" x2="{x + 40}" y2="625" stroke="{c}" stroke-width="5"/>')
         s.append(lab(x + 48, 630, name, 13))
     s.append("</svg>")
