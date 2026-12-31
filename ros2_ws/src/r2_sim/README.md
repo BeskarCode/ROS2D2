@@ -44,8 +44,7 @@ It does not say how a droid really brakes or slips. Grip, how the motors answer 
 slip cannot be measured by hand, and they change with every floor. Without them any physics is only a rough guide.
 That is adjusted on each droid, on the floor and with its own recordings.
 
-For that we are working on something simpler: a **calibration mode**. You drive your droid with the controller through a
-few guided tests, and ROS2D2 measures how it answers and works out its settings, so there is no model to make. It
-will be here soon.
+For that there is something simpler: the [calibration mode](../../../MANUAL.md#drive-calibration). You drive your droid with the controller through a
+few guided tests, and ROS2D2 measures how it answers and works out its settings, so there is no model to make.
 
 If you feel like making a model of your droid, tell us and we will try it.
