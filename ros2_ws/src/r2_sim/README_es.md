@@ -45,7 +45,7 @@ ruedas no se pueden medir a mano, y cambian con cada suelo. Sin eso, cualquier f
 en cada droide, en el suelo y con sus propias grabaciones.
 
 Para eso estamos preparando algo más sencillo: un **modo de calibración**. Llevas tu droide con el mando por unas pruebas
-guiadas, y ROS2D2 mide cómo responde y calcula sus ajustes, así que no hay que hacer ningún modelo. Está hecho, pero
-todavía no lo hemos probado en el droide; llegará aquí cuando lo esté.
+guiadas, y ROS2D2 mide cómo responde y calcula sus ajustes, así que no hay que hacer ningún modelo. Estará aquí
+pronto.
 
 No hemos analizado Gazebo a fondo. Si te animas a hacer un modelo de tu droide, avísanos y lo probamos.

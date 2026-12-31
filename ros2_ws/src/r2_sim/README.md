@@ -45,7 +45,7 @@ slip cannot be measured by hand, and they change with every floor. Without them 
 That is adjusted on each droid, on the floor and with its own recordings.
 
 For that we are working on something simpler: a **calibration mode**. You drive your droid with the controller through a
-few guided tests, and ROS2D2 measures how it answers and works out its settings, so there is no model to make. It is
-built but not tried on the droid yet, and it will come here once it is.
+few guided tests, and ROS2D2 measures how it answers and works out its settings, so there is no model to make. It
+will be here soon.
 
 We have not looked into Gazebo in depth. If you feel like making a model of your droid, tell us and we will try it.
