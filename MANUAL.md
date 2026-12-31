@@ -831,16 +831,18 @@ long, how far, how big, and **why it ended** (you took the stick, switched off w
 Mega was disconnected, another mode started, or the navigation's own reason). *sim* marks a run in
 the simulator and *kept* one you keep. When a mode ends, Live says **Run saved — Setup → Runs**.
 
-![Setup → Runs: a Go forward run, the cursor pinned at a stop: R2 from above with the lidar, what the navigator decided and what each sensor measured](media/manual/runs.png)
+![Setup → Runs: a real Go forward run of 43 m in 3:20: the graphs, R2 and its whole path from above, what the navigator decided at the cursor and the list of what happened](media/manual/runs.png)
 
 Pick a run to open it. Everything follows **one cursor**: move the mouse over the graphs to look,
 click to pin a moment, **←** / **→** step one sample, and **Play** (1x or 2x) runs the run in real time.
 The **What happened** list goes along with it: it scrolls to what was happening at the cursor and marks it.
 
-- **From above** (left): R2's whole path faint, R2 at the cursor (yellow: where it faces; dashed red:
+![Looking for why R2 changed its mind: it is boxed in and turning left, with every order sent to the feet in the list](media/manual/runs-list.png)
+
+- **From above**: R2's whole path faint, R2 at the cursor (yellow: where it faces; dashed red:
   the safety circle) and the lidar points of the scan nearest that moment, drawn where R2 was when it was
   taken (the summary keeps one a second). Runs recorded before this view say so.
-- **The decision** (right): the time and the navigator's state, its reason in words, **who stopped R2** with a
+- **The decision**, under it: the time and the navigator's state, its reason in words, **who stopped R2** with a
   link to that sensor's settings, the speed and
   turn it chose against what R2 did, and a table of every distance sensor: **Raw** (what it read),
   **Filtered** (what the navigator believed) and **Stops at** (where that sensor stops R2; *never* for
@@ -857,7 +859,7 @@ The **What happened** list goes along with it: it scrolls to what was happening 
   sensor) and **Sensors (raw)**, one curve per sensor with the safety radius dashed; click a sensor's
   name to hide or show its curve. A gap in a line is a moment with no measure (for example the
   lidar's odometry missing), not a zero.
-- **What happened** below: the navigation's states and reasons, its stops, the loops' warnings, what
+- **What happened**, on the right (below on a narrow screen): the navigation's states and reasons, its stops, the loops' warnings, what
   went to the Mega and its AUTO and ERR lines, and the end. The events near the cursor light up; a
   click puts the cursor on one.
 

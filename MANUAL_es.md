@@ -870,18 +870,20 @@ anduvo, cuánto ocupa y **por qué terminó** (cogiste el mando, se apagó con e
 Mega, empezó otro modo, o el motivo de la propia navegación). *sim* marca una ejecución en el
 simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved — Setup → Runs**.
 
-![Setup → Runs: un Avanzar con el cursor fijo en una parada: R2 visto desde arriba con el lidar, lo que decidió el navegador y lo que medía cada sensor](media/manual/runs.png)
+![Setup → Runs: un Avanzar real de 43 m en 3:20: las gráficas, R2 y todo su camino desde arriba, lo que decidió el navegador en el cursor y la lista de lo que pasó](media/manual/runs.png)
 
 Elige una para abrirla. Todo sigue a **un solo cursor**: pasa el ratón por las gráficas para mirar,
 haz clic para fijar un momento, **←** / **→** avanzan una muestra y **Play** (1x o 2x) reproduce la
 ejecución a velocidad real.
 La lista **What happened** va con él: se desplaza hasta lo que pasaba en ese momento y lo marca.
 
-- **Desde arriba** (izquierda): el camino entero de R2 en tenue, R2 en el instante del cursor
+![Buscando por qué R2 cambió de idea: está encajonado y gira a la izquierda, con cada orden enviada a los pies en la lista](media/manual/runs-list.png)
+
+- **Desde arriba**: el camino entero de R2 en tenue, R2 en el instante del cursor
   (amarillo: hacia dónde mira; rojo discontinuo: el círculo de seguridad) y los puntos del lidar del
   barrido más cercano a ese momento, dibujados desde donde estaba R2 al tomarlo (el resumen guarda uno
   por segundo). Las ejecuciones grabadas antes de esta vista lo dicen.
-- **La decisión** (derecha): el tiempo y el estado del navegador, su motivo en palabras, **quién paró a R2**
+- **La decisión**, debajo: el tiempo y el estado del navegador, su motivo en palabras, **quién paró a R2**
   con un enlace a los ajustes de ese sensor, la velocidad
   y el giro que eligió frente a lo que hizo R2, y una tabla con cada sensor de distancia: **Raw** (lo
   que leyó), **Filtered** (lo que creyó el navegador) y **Stops at** (dónde para a R2 ese sensor;
@@ -898,7 +900,7 @@ La lista **What happened** va con él: se desplaza hasta lo que pasaba en ese mo
   distancia más cercano) y **Sensors (raw)**, una curva por sensor con el radio de seguridad
   discontinuo; un clic en el nombre de un sensor oculta o muestra su curva. Un hueco en una línea es un
   momento sin medida (por ejemplo, sin la odometría del lidar), no un cero.
-- **What happened**, debajo: los estados de la navegación y sus motivos, sus paradas, los avisos de los
+- **What happened**, a la derecha (debajo en una pantalla estrecha): los estados de la navegación y sus motivos, sus paradas, los avisos de los
   lazos, lo que se mandó al Mega y sus líneas AUTO y ERR, y el final. Se iluminan los eventos cercanos
   al cursor; un clic en uno pone el cursor en él.
 
