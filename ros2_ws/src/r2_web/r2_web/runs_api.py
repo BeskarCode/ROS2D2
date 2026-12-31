@@ -13,6 +13,7 @@
                               If that removes runs it only answers which ("would_remove"); sent again
                               with "remove": those ids, it saves and removes them
   GET  /api/runs/<id>         its summary.json
+  GET  /api/goals             every run ever made (mode, start, s, m), for the trophies
   GET  /api/runs/<id>/bag     its .mcap, to replay it on a PC (tools/replay_run.py); also as
                               /api/runs/<id>/<id>.mcap, and by parts (Range), as Lichtblick reads it
   POST /api/runs/<id>/keep    {"keep": true|false}: kept runs are never removed to make room
@@ -99,6 +100,16 @@ class RunsApi:
         return 200, {"runs": runs, "totals": self._totals(), "limits": {
             "max_runs": max_runs, "max_gb": max_gb, "runs": len(counted),
             "bytes": sum(r["bytes"] for r in counted), "kept": len(runs) - len(counted)}}
+
+    def goals(self):
+        """Every real run ever made, for the trophies; here: its recording is still on the Pi."""
+        try:
+            log = update_log(self.root)
+        except OSError:
+            log = read_log(self.root)
+        return 200, {"runs": [{"id": i, "mode": r.get("mode") or "?", "start": r["start"], "s": r.get("s", 0), "m": r.get("m", 0),
+                               "here": os.path.isfile(os.path.join(self.root, i, "summary.json"))}
+                              for i, r in log.items() if isinstance(r.get("start"), (int, float))]}
 
     def _totals(self):
         """Time and distance R2 has driven by itself, all and by mode, also in runs already removed."""

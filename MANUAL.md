@@ -63,6 +63,7 @@
   - [Time and distance by itself](#time-and-distance-by-itself)
   - [How many runs are kept](#how-many-runs-are-kept)
   - [Open a run in Lichtblick](#run-in-lichtblick)
+- **[Goals](#setup--goals)**: the trophies, the records and the days
 - **[Advanced](#setup--advanced)**
   - [The settings file](#the-settings-file)
   - [The simulator](#the-simulator)
@@ -505,10 +506,10 @@ is a convenience, not a lock: the speed limit is what keeps R2 slow.
 
 ## Setup
 
-Setup has seven tabs, most used first: **Sensors** (with the IMU), **Cameras and dome**, **Motion**,
-**Modes and controllers**, **System**, **Runs** and **Advanced** (the settings file and the simulator). Each has
+Setup has eight tabs, most used first: **Sensors** (with the IMU), **Cameras and dome**, **Motion**,
+**Modes and controllers**, **System**, **Runs**, **Goals** and **Advanced** (the settings file and the simulator). Each has
 its own address (`setup.html#sensors`, `#sensors/imu`, `#cameras`, `#cameras/dome`, `#motion`,
-`#modes`, `#system`, `#runs`, `#advanced/file`, `#advanced/sim`); the old ones (`#imu`, `#file`) still work. A
+`#modes`, `#system`, `#runs`, `#goals`, `#advanced/file`, `#advanced/sim`); the old ones (`#imu`, `#file`) still work. A
 tab with two parts has a switch at its top (*Sensors · IMU*, *Cameras · Dome*, *File · Simulator*).
 Motion uses the common card layout: a list on the left; one card per group with the basics shown, the
 rest under **Advanced (n)** and a **?** for its help; and the same action bar at the foot:
@@ -974,6 +975,16 @@ longest run. Runs deleted since still count; the simulator's do not. The distanc
 first; whichever is reached first counts. After each run the older ones go by themselves; kept runs do not
 count and are never removed. Beside it, what they take now. If a lower limit means deleting runs, **Save**
 first says how many and from when, and does nothing if you cancel. With less than 2 GB free on the card nothing is recorded.
+
+### Setup → Goals
+
+The trophies R2 has won driving by himself. Each one is for **one run**, from switching the mode on until it ends, with
+nobody touching the controller: by time (1, 3, 5, 10 and 15 minutes) and by distance (10, 25, 50, 100 and 250 m). A won
+one says when, and in which run; the next one says how much is missing.
+
+Below, the **Records** (all the modes and each one) and the **Days**, the newest first. Click a value to open its run in
+Runs, while its recording is still on the Pi. The trophies stay also when the old recordings go: the Pi keeps a line for
+each run in `~/r2_runs/log.json`. Runs in the simulator do not count. `setup.html#goals` opens it.
 
 ### Setup → Advanced
 

@@ -404,5 +404,6 @@ export function createRunsTab() {
   return {
     show() { if (!visible) { visible = true; load(); } },
     hide() { visible = false; stopOpen(); },
+    open,
   };
 }

@@ -63,6 +63,7 @@
   - [Tiempo y distancia que ha andado solo](#tiempo-y-distancia-que-ha-andado-solo)
   - [Cuántos recorridos se guardan](#cuantos-recorridos-se-guardan)
   - [Abrir un recorrido en Lichtblick](#recorrido-en-lichtblick)
+- **[Goals](#setup--goals)**: los trofeos, los récords y los días
 - **[Advanced](#setup--advanced)**: avanzado
   - [El fichero de ajustes](#el-fichero-de-ajustes)
   - [El simulador](#el-simulador)
@@ -521,10 +522,10 @@ Es una comodidad, no un candado: lo que mantiene a R2 despacio es el límite de 
 
 ## Setup
 
-Setup tiene siete pestañas, lo más usado primero: **Sensors** (con la IMU), **Cameras and dome**,
-**Motion**, **Modes and controllers**, **System**, **Runs** y **Advanced** (el fichero de ajustes y el
+Setup tiene ocho pestañas, lo más usado primero: **Sensors** (con la IMU), **Cameras and dome**,
+**Motion**, **Modes and controllers**, **System**, **Runs**, **Goals** y **Advanced** (el fichero de ajustes y el
 simulador). Cada una tiene su dirección (`setup.html#sensors`, `#sensors/imu`, `#cameras`,
-`#cameras/dome`, `#motion`, `#modes`, `#system`, `#runs`, `#advanced/file`, `#advanced/sim`); las antiguas
+`#cameras/dome`, `#motion`, `#modes`, `#system`, `#runs`, `#goals`, `#advanced/file`, `#advanced/sim`); las antiguas
 (`#imu`, `#file`) siguen valiendo. Una pestaña con dos partes tiene un interruptor arriba (*Sensors ·
 IMU*, *Cameras · Dome*, *File · Simulator*). Motion usa el esquema común de fichas: una lista a la
 izquierda; una ficha por grupo con lo básico a la vista, el resto en **Advanced (n)** y un **?** con su
@@ -1013,6 +1014,17 @@ odometría del lidar.
 ejecuciones y 5 GB; manda el límite que se alcance antes. Después de cada ejecución, las más viejas se van
 solas; las guardadas con Keep no cuentan y nunca se borran. Al lado, lo que ocupan ahora. Si un límite más
 bajo supone borrar ejecuciones, **Save** dice antes cuántas y de cuándo, y no hace nada si cancelas. Con menos de 2 GB libres en la tarjeta no se graba.
+
+### Setup → Goals
+
+Los trofeos que R2 ha ganado andando solo. Cada uno es por **una sola vuelta**, desde que se enciende el modo hasta que
+acaba, sin que nadie toque el mando: por tiempo (1, 3, 5, 10 y 15 minutos) y por distancia (10, 25, 50, 100 y 250 m). El
+ganado dice cuándo y en qué recorrido; el siguiente, cuánto falta.
+
+Debajo están los **Records** (de todos los modos y de cada uno) y los **Days**, los días, el más nuevo primero. Pulsa un
+valor para abrir ese recorrido en Runs, mientras su grabación siga en la Pi. Los trofeos se quedan aunque se borren las
+grabaciones viejas: la Pi guarda una línea por recorrido en `~/r2_runs/log.json`. El simulador no cuenta. Se abre con
+`setup.html#goals`.
 
 ### Setup → Advanced
 

@@ -344,6 +344,18 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .runlimits[hidden] { display: none; }
 .runlimits input { width: 72px; }
 .runlimits .muted { color: var(--muted); }
+.shelf { margin-bottom: 18px; }
+.trophies { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--gap); }
+.trophy { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 16px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
+.trophy > i { font-size: 40px; color: var(--line2); }
+.trophy b { font-size: 1.3em; }
+.trophy small { text-align: center; font-size: var(--fs-s); }
+.trophy progress { display: block; width: 100%; margin-bottom: 4px; accent-color: var(--amber); }
+.trophy.won { border-color: var(--amber); color: var(--text); }
+.trophy.won > i { color: var(--yellow); }
+.goalcols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; align-items: start; }
+@media (max-width: 1000px) { .goalcols { grid-template-columns: minmax(0, 1fr); } .goalcols section { overflow-x: auto; } }
+button.linkish { width: auto; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .runtotals { margin-bottom: 8px; }
 .runtotals summary { cursor: pointer; }
 .runtotals table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
