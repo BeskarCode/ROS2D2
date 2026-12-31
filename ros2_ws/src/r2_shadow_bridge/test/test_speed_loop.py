@@ -481,7 +481,7 @@ class Turning:
 def turn_loop(**over):
     return SpeedLoop(**dict(dict(max_units=40, moving=0.05, up_per_s=20.0, min_speed=0.0, push=30.0, lead_s=0.2,
                                  start=14.0, gentle_from=24.0, roll=0.8, brake_from=0.2, restart=0.7, restart_s=30.0,
-                                 jam_s=1.0, calm_s=0.15), **over))
+                                 jam_s=0.9, calm_s=0.15, climb=12.0), **over))
 
 
 def old_turn_loop():
@@ -534,6 +534,18 @@ def test_a_slipping_foot_rests_and_tries_again_slower_then_gives_up():
     assert sum(u >= 36 for u in us) * DT < 4.0          # little time at full power
     to_top = [next(j for j in range(a, len(us)) if us[j] >= 32) - a for a in (0, rests[0], rests[1])]
     assert to_top[0] < to_top[1] < to_top[2]            # each try slower
+
+
+def test_a_turn_that_slows_down_does_not_get_a_lunge():
+    # 2026-12-31: turning, a foot began to slip and the loop went from 8 to 40 units in 0.9 s
+    def climbs(climb):
+        loop, t, us = turn_loop(climb=climb), 0.0, []
+        for i in range(80):
+            t += DT
+            us.append(loop.step(t, 0.52, 0.0 if i < 12 else 0.5 if i < 40 else 0.12))
+        i = next(i for i in range(40, 80) if us[i] >= 24)
+        return max(us[i + k] - us[i] for k in range(9) if i + k < 80)      # what it adds in the next 0.4 s
+    assert climbs(12.0) <= 6 < climbs(0.0)
 
 
 def test_shaking_does_not_hide_the_slip():

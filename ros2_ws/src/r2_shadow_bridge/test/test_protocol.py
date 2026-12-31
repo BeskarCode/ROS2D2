@@ -370,6 +370,27 @@ def test_still_moving_after_a_stop_is_a_runaway():
     assert _drive(w, 0.0, 0.3, 0.0, 1.0)[0]
 
 
+def _spin(w, w_radps, r, creep=0.0, s=3.0, asked=0.0):
+    """R2 turning at w_radps round a point r m to its side (one foot slips), its middle creeping besides."""
+    import math as m
+    hit = False
+    for i in range(int(s / 0.1)):
+        a = w_radps * i * 0.1
+        w.pose(i * 0.1, r * m.sin(a) + creep * i * 0.1, r * (1 - m.cos(a)), a)
+        hit = w.runaway(i * 0.1, asked) or hit
+    return hit
+
+
+def test_turning_on_one_foot_is_not_a_runaway():
+    # 2026-12-31 12:29 and 12:32: asked to turn on the spot, its middle went at 0.16-0.17 and the mode went off
+    assert not _spin(SpeedWatch(), 0.52, 0.33)
+
+
+def test_really_running_away_while_it_turns_still_stops_it():
+    assert _spin(SpeedWatch(), 0.52, 0.0, creep=0.45)
+    assert _spin(SpeedWatch(), 0.02, 0.0, creep=0.2)            # and hardly turning, as before
+
+
 def test_no_odometry_no_alarm():
     assert not SpeedWatch().runaway(5.0, 0.0)
 

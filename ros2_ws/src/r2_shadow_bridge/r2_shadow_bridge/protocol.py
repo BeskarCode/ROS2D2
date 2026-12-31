@@ -108,6 +108,8 @@ class SpeedLoop:
     a slipping foot looks like turning now and then (2026-12-29: 8 s pushing at 40 units on a change of floor).
     calm_s: standing, it moves when the mean of the last calm_s says so.
     start: the units a first start begins at (well below what moves R2 on any floor seen).
+    climb > 0: rolling, over gentle_from it adds at most this many units a second (0 = twice up_per_s). A foot that
+    begins to slip turns R2 less, and the loop answered with 8 -> 40 units in 0.9 s: it slipped more (2026-12-31).
     asked and measured in m/s along R2's front (negative = backwards); returns the drive units."""
 
     ROLL = 0.6                     # of the break-away: what keeps it rolling, until it learns it
@@ -126,7 +128,7 @@ class SpeedLoop:
     def __init__(self, max_units=35, up_per_s=12.0, gain_up=40.0, gain_down=200.0, ease=0.85, stuck_s=3.0,
                  min_speed=0.12, moving=0.03, wrong_s=0.5, lead_s=0.5, hold=0.4, down_per_s=20.0,
                  restart=0.0, restart_s=3.0, push=0.0, start=0.0, gentle_from=GENTLE_FROM, roll=ROLL,
-                 brake_from=BRAKE_FROM, jam_s=0.0, rest_s=0.8, jam_tries=3, calm_s=0.0):
+                 brake_from=BRAKE_FROM, jam_s=0.0, rest_s=0.8, jam_tries=3, calm_s=0.0, climb=0.0):
         self.max_units, self.up_per_s, self.ease, self.min_speed = max_units, up_per_s, ease, min_speed
         self.MOVING, self.wrong_s = moving, wrong_s
         self.wrong_at, self.wrong_way = None, False
@@ -140,7 +142,7 @@ class SpeedLoop:
         self.push, self.roll = push, None
         self.start, self.gentle_from, self.roll_part, self.brake_from = start, gentle_from, roll, brake_from
         self.jam_s, self.rest_s, self.jam_tries = jam_s, rest_s, jam_tries
-        self.calm_s = calm_s
+        self.calm_s, self.climb = calm_s, climb
         self.recent, self.jams, self.jam_at, self.rest_until = [], 0, None, None
         self.calm = []                 # the last readings while standing (calm_s)
 
@@ -251,7 +253,8 @@ class SpeedLoop:
             self.roll = min(max(0.0, self.roll + self.ROLL_LEARN * (want - v) * dt), float(self.max_units))
             err = want - ahead
             err += (self.BRAKE - 1) * min(0.0, err + self.brake_from)
-            du = min(self.roll + self.push * err - self.u, 2 * self.up_per_s * dt)
+            up = self.climb if self.climb and self.u >= self.gentle_from else 2 * self.up_per_s
+            du = min(self.roll + self.push * err - self.u, up * dt)
         elif ahead < want:
             du = min(self.up_per_s * dt, self.gain_up * (want - ahead) * dt)
         else:
@@ -334,6 +337,16 @@ class SpeedWatch:
         return math.hypot(x1 - x0, y1 - y0) / (t1 - t0)
 
     BRAKE_S = 1.0
+    PIVOT_M = 0.30      # m: turning on one foot (the other slips) the middle of R2 goes round it: 0.15 m/s at 30 deg/s
+    PIVOT_MAX = 0.7     # rad/s of turn that count at most
+
+    def turning(self):
+        """m/s that R2's own turn may move its middle, by the turn the lidar measured (0 going straight)."""
+        if len(self.poses) < 2 or self.poses[-1][0] - self.poses[0][0] < self.window_s / 2:
+            return 0.0
+        a, b = self.poses[0], self.poses[-1]
+        w = abs(math.remainder(b[3] - a[3], 2 * math.pi)) / (b[0] - a[0])
+        return self.PIVOT_M * min(w, self.PIVOT_MAX)
 
     def runaway(self, t, asked):
         """asked: the speed the navigation asks now (m/s, 0 when stopped). What it asked over the last
@@ -344,7 +357,7 @@ class SpeedWatch:
         if v is None or (self.poses and t - self.poses[-1][0] > self.window_s):
             self.since = None
             return False
-        if v <= abs(asked) + self.margin:
+        if v <= math.hypot(asked, self.turning()) + self.margin:     # 2026-12-31: two turns on the spot taken for runaways
             self.since = None
             return False
         if self.since is None:

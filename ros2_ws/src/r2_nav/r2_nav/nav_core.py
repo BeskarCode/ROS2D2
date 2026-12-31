@@ -1154,6 +1154,7 @@ class Navigator:
         self.detour_until = -math.inf  # wandering: until then the way out of a search wins over the head's course
         self.brake = 0.0               # m it needs to stop at the speed it goes now
         self.speed = 0.0               # m/s the feet are doing now (step's speed)
+        self.w_asked = 0.0             # rad/s: the last turn it asked for (slipping, R2 itself hardly turns)
         self.w_out = 0.0               # rad/s R2 turns at now, from its last two headings
         self.turn_at = None            # (time, heading) of the last step
         self.odom_quality = None       # /odom/quality: None = unknown (no check), "commands_only" or "scan_matched"
@@ -1592,6 +1593,14 @@ class Navigator:
             return d
         if not self.turn_jams:
             self.jam_turned = False
+        elif not self.searching and not self.jam_turned and self.w_asked and self._can_turn(-self.w_asked):
+            # going round in a curve the feet slip: look for a way out turning the other way (2026-12-31: it kept
+            # trying the same way until it gave up)
+            side = -math.copysign(1, self.w_asked)
+            self.moved_at = self.prev_heading_odom = self.curve_th = None
+            self.searching, self.search_back, self.turned, self.last_th = True, False, 0.0, th
+            self.search_dir, self.jam_turned = side, True
+            self.search_need, self.search_min = R + cfg["search_free"], 0.0
         if self.searching:
             d.hard_stop = True                     # turning on the spot: no rolling on meanwhile
             if self.last_th is not None:
@@ -1614,8 +1623,8 @@ class Navigator:
                 d.state, d.why = "gave up", self.gave_up
                 d.events.append("give_up")
                 return d
-            elif self.turn_jams >= 2 and not self.jam_turned and self._can_turn(-self.search_dir):
-                # the feet slip or R2 is caught that way, also slowly: free it by turning the other way
+            elif self.turn_jams and not self.jam_turned and self._can_turn(-self.search_dir):
+                # the feet slip or R2 is caught that way: free it by turning the other way
                 self.search_dir, self.jam_turned, self.search_min = -self.search_dir, True, 0.0
                 d.w = cfg["search_turn"] * wm * self.search_dir
                 d.state, d.heading, d.why = "searching", 0.0, "the feet push and R2 does not turn: turning the other way"
@@ -1879,6 +1888,7 @@ class Navigator:
                 d.state, d.why = "stop", "STOP: something would touch the body"
             elif w != d.w:
                 d.w, d.no_turn = w or 0.0, True     # at once: what is left of the last turn's ramp would swing it too
+        self.w_asked = d.w or self.w_asked
         return d
 
     def _step(self, now, pose, scan_xy, ranges, auto_on, speed=0.0, lost=()):

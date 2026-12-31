@@ -134,9 +134,9 @@ class MegaBridgeNode(Node):
         # turn, then up and down: 2026-12-29 1.6 s to start, 42 deg/s, almost standing, and again)
         turn_push = self.param("auto_turn_push")
         self.turn_loop = SpeedLoop(max_units=self.param("auto_max_turn_units"), moving=0.05, up_per_s=20.0,
-                                   min_speed=0.0, jam_s=1.0, calm_s=0.15,
+                                   min_speed=0.0, jam_s=0.9, calm_s=0.15,
                                    **(dict(push=turn_push, lead_s=0.2, start=14.0, gentle_from=24.0, roll=0.8,
-                                           brake_from=0.2, restart=self.param("auto_restart"), restart_s=30.0)
+                                           brake_from=0.2, restart=self.param("auto_restart"), restart_s=30.0, climb=12.0)
                                       if turn_push else {}))
         self.jams_said = 0
         self.seen_ok = (-math.inf, 0.0)      # (time, m/s): the last speed the lidar's odometry gave

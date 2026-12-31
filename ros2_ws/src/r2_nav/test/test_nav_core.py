@@ -1721,13 +1721,24 @@ def test_the_feet_slip_turning_one_way_it_tries_the_other_way_once():
     d = run(nav, 5, scan=wall_ahead())[-1]
     first = math.copysign(1, d.w)
     assert d.state == "searching"
-    nav.turn_jams = 1                                           # the first time the feet rest and try again, slower
-    assert run(nav, 5, scan=wall_ahead(), t0=0.5)[-1].w * first > 0
-    nav.turn_jams = 2
+    nav.turn_jams = 1                                           # at the first jam: it kept on the same way (2026-12-31)
     out = run(nav, 10, scan=wall_ahead(), t0=1.0)
     assert "R2 does not turn" in out[0].why and all(d.w * first < 0 and d.v == 0 for d in out)   # and it stays that way
     nav.turn_jams = 0                                           # free: it goes on turning, no swinging back
     assert run(nav, 5, scan=wall_ahead(), t0=2.0)[-1].w * first < 0
+
+
+def test_slipping_in_a_curve_it_looks_for_a_way_out_the_other_way():
+    # 2026-12-31: going round to a freer way it pushed the same way 3 times and gave up
+    for asked in (0.5, -0.5):
+        nav = Navigator(cfg(**NO_LADDER), SENSORS)
+        nav.start_forward(0.0)
+        assert run(nav, 3)[-1].state == "forward"
+        nav.w_asked, nav.turn_jams = asked, 1
+        d = run(nav, 3, scan=wall_ahead(), t0=0.3)
+        assert d[-1].state == "searching" and all(x.w * asked < 0 and x.v == 0 for x in d), (d[-1].state, d[-1].why)
+        nav.turn_jams = 2                                       # and that way too: no swinging back and forth
+        assert run(nav, 3, scan=wall_ahead(), t0=0.6)[-1].w * asked < 0
 
 
 def test_the_other_way_only_with_room():
