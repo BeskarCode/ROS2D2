@@ -18,6 +18,13 @@ La navegación corre exactamente igual que en el droide: solo el mundo de alrede
 
 ## Por qué no Gazebo
 
+[Gazebo](https://gazebosim.org/) es un simulador muy bueno, y para muchos robots es el que hay que usar. Pero no encaja
+con lo que hacemos aquí.
+
+Compensa cuando diseñas el robot: eliges dónde va el lidar, los sensores, los motores y el peso, y lo pruebas antes de
+construirlo. ROS2D2 empieza por el otro lado. El droide es una réplica de R2-D2, ya construida, y se reutiliza lo que
+tiene su constructor: el cuerpo, los foot y el Mega con un fork de Shadow MD.
+
 ROS2D2 no está hecho para un solo R2: está pensado para reutilizarse en muchos. En esta comunidad cada droide
 tiene su peso, sus motores, sus materiales y su forma de conducir. Un modelo de Gazebo solo sirve con las medidas,
 los pesos y los rozamientos reales del droide, así que el nuestro no valdría para el tuyo, y cada constructor
