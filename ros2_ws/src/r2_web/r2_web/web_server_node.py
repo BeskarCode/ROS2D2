@@ -420,6 +420,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(*self.mode.get())
         if self.path.split("?")[0] == "/api/system/slam":
             return self._json(*self.slam.get())
+        if self.path.split("?")[0] == "/api/goals":
+            return self._json(*Handler.runs.goals())
         runs = runs_route(self.path)
         if runs is not None:
             rid, action = runs

@@ -218,3 +218,12 @@ def test_the_recording_by_its_own_name_and_by_parts():
     assert byte_range("bytes=90-500", 100) == (90, 99) and byte_range("bytes=-10", 100) == (90, 99)
     assert byte_range("bytes=-500", 100) == (0, 99)
     assert byte_range("bytes=100-", 100) is False and byte_range("bytes=-0", 100) is False
+
+
+def test_the_goals_keep_the_runs_whose_recording_is_gone(tmp_path):
+    import json
+    (tmp_path / "log.json").write_text(json.dumps({OLD: {"mode": "forward", "start": 1.0, "s": 90, "m": 12},
+                                                   NEW: {"mode": "forward", "start": None, "s": 5, "m": 1}}), encoding="utf-8")
+    code, out = RunsApi(str(tmp_path)).goals()
+    assert code == 200 and out["runs"] == [{"id": OLD, "mode": "forward", "start": 1.0, "s": 90, "m": 12, "here": False}]
+    assert RunsApi(str(tmp_path / "none")).goals() == (200, {"runs": []})

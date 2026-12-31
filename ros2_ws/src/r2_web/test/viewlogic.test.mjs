@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SETUP_TABS, legacyRedirect, setupRoute } from '../www/viewlogic.js';
 
-test('Setup has its seven tabs, in this order', () => {
-  assert.deepEqual(SETUP_TABS, ['sensors', 'cameras', 'motion', 'modes', 'system', 'runs', 'advanced']);
+test('Setup has its eight tabs, in this order', () => {
+  assert.deepEqual(SETUP_TABS, ['sensors', 'cameras', 'motion', 'modes', 'system', 'runs', 'goals', 'advanced']);
 });
 
 test('every old address leads to its new place (spec section 8)', () => {
