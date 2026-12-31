@@ -9,6 +9,7 @@ import { call, publish } from './rosbridge.js';
 import { formatCm, fromUi, toUi, uiScale } from './units.js';
 import { BASIC, FIELDS, GROUPS, changedKeys, getK, liveOrder, liveParam, setK, toNavYaml } from './navsettings.js';
 import { driveCard } from './drivecal.js';
+import { savedCard } from './savedcfg.js';
 import { splitBasic } from './configlogic.js';
 import { renderCard, renderList } from './configshell.js';
 import { createNavMap } from './navmap.js';
@@ -28,7 +29,7 @@ const HELP = {
   Explore: 'Explore maps the place on its own: how fast, how far, for how long. It needs the map on (Map and route, New map).',
   Sensors: 'How the distance sensors are filtered and how long R2 remembers something it saw.',
 };
-const MAP_ID = 'map', DRIVE_ID = 'drive';
+const MAP_ID = 'map', DRIVE_ID = 'drive', SAVED_ID = 'saved';
 
 export function createMotionTab({ unsaved, log = () => {} }) {
   const root = document.getElementById('motion');
@@ -310,17 +311,24 @@ export function createMotionTab({ unsaved, log = () => {} }) {
 
   // ---------- the list and the cards ----------
   const ITEMS = [...GROUPS.map(([t, ic]) => ({ id: t, icon: ic, text: t })), { id: MAP_ID, icon: 'fa-map', text: 'Map and route' },
-    { id: DRIVE_ID, icon: 'fa-gamepad', text: 'Drive calibration' }];
-  // the calibration wrote nav.yaml: read it again and give the navigator the new values, one at a time
+    { id: DRIVE_ID, icon: 'fa-gamepad', text: 'Drive calibration' },
+    { id: SAVED_ID, icon: 'fa-bookmark', text: 'Saved settings' }];
+  // the Pi wrote nav.yaml (calibration, saved settings): read it again and give the navigator the new values, one at
+  // a time, in the order that never breaks its checks between two of them
+  const LIVE = new Set(FIELDS.map((f) => liveParam({}, f.key).name));
   async function driveApplied(names) {
+    const was = structuredClone(P.nav);
     await loadFiles();
-    for (const k of names) if (getK(P.nav, k) !== undefined) await applyLive(k);
+    const order = liveOrder(was, P.nav);
+    const at = (k) => order.findIndex((x) => x === k || x.startsWith(`${k}.`));
+    for (const k of names.filter((n) => LIVE.has(n)).sort((a, b) => at(a) - at(b))) if (getK(P.nav, k) !== undefined) await applyLive(k);
   }
   function select(id) {
     selected = ITEMS.some((i) => i.id === id) ? id : ITEMS[0].id;
     renderList(list, ITEMS, selected, select);
     if (!cards.has(selected)) {
-      const c = selected === MAP_ID ? mapCard() : selected === DRIVE_ID ? driveCard({ applied: driveApplied, pending: () => unsaved.keys().includes('motion') }) : groupCard(GROUPS.find(([t]) => t === selected));
+      const c = selected === MAP_ID ? mapCard() : selected === DRIVE_ID ? driveCard({ applied: driveApplied, pending: () => unsaved.keys().includes('motion') })
+        : selected === SAVED_ID ? savedCard({ applied: driveApplied, pending: () => unsaved.keys().includes('motion') }) : groupCard(GROUPS.find(([t]) => t === selected));
       cards.set(selected, c);
       side.append(c.root);
       if (selected === MAP_ID) wireMap();
@@ -344,6 +352,7 @@ export function createMotionTab({ unsaved, log = () => {} }) {
       if (!built) loadFiles();
       if (section === 'map') selected = MAP_ID;
       if (section === 'drive') selected = DRIVE_ID;
+      if (section === 'saved') selected = SAVED_ID;
       if (built) select(selected);
     },
     hide() { if (shown) { shown = false; stop(); cards.get(DRIVE_ID)?.show(false); } },

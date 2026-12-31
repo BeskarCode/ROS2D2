@@ -39,7 +39,7 @@ class DriveError(Exception):
 def slug(name):
     s = re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-")[:40]
     if not s or s == "undo":
-        raise DriveError("a floor needs a name, with letters or numbers")
+        raise DriveError("it needs a name, with letters or numbers")
     return s
 
 

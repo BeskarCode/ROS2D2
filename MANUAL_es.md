@@ -48,6 +48,7 @@
   - [IMU](#setup--sensors--imu)
 - **[Motion](#setup--motion)**: velocidades, giros y distancias
   - [Calibrar la conducción](#calibrar-la-conduccion)
+  - [Ajustes guardados](#ajustes-guardados)
 - **[Modes and controllers](#setup--modes-and-controllers)**: modos y mandos
   - [Mando a distancia y móvil](#remoto-y-movil)
   - [Seguir un color](#seguir-un-color)
@@ -776,7 +777,7 @@ Un deslizador se aplica al momento (pruébalo en el simulador); **Save** guarda 
 
 <a id="calibrar-la-conduccion"></a>
 
-**Drive calibration** (la última de la lista) enseña a los modos automáticos cómo te gusta que se mueva R2 y cuánta
+**Drive calibration** enseña a los modos automáticos cómo te gusta que se mueva R2 y cuánta
 potencia necesitan tus motores en tu suelo. Conduces tú con el mando; aquí R2 no se mueve solo. Hazlo con sitio alrededor.
 
 1. **New floor**: ponle nombre (Jardín, Casa, Evento…). Cada suelo guarda sus propias pruebas.
@@ -791,6 +792,20 @@ potencia necesitan tus motores en tu suelo. Conduces tú con el mando; aquí R2 
 Nunca cambia las distancias que R2 guarda con la gente y las cosas, ni los límites del Mega. Necesita el lidar, la IMU y
 que el Mega escriba sus líneas de los motores (`SHADOW_VERBOSE`). Después de Apply, pruébalo en un sitio despejado y con
 el mando en la mano. Se abre con `setup.html#motion/drive`.
+
+<a id="ajustes-guardados"></a>
+
+**Saved settings** (la última de la lista) guarda con un nombre cómo se mueve R2, para volver a ello si los ajustes nuevos
+van peor: todo lo de Motion y lo que puso la calibración.
+
+- **Save as…** guarda los ajustes de ahora (*Jardín, buenos*). Guarda los que funcionan antes de probar otros.
+- **Load** enseña primero qué cambia, del valor de ahora al guardado, y después los usa en el momento. Los ajustes de ese
+  instante se quedan como *Before the last load*: siempre se puede volver.
+- *In use* marca los que son iguales a los de ahora; los demás dicen cuántos ajustes son distintos.
+
+Algunos ajustes (las medidas del cuerpo, los sonidos, los del mapa) solo se leen al arrancar ROS2D2: si cambia uno de esos,
+avisa. No se carga nada mientras conduce un modo automático. Se guardan en la Pi, en `~/.config/ros2d2/saved/`. Se abre
+con `setup.html#motion/saved`.
 
 ### Setup → Modes and controllers
 

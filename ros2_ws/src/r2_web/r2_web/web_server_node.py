@@ -25,6 +25,8 @@ serves files and a small HTTP API for what ROS topics cannot do:
   GET  /api/drive     the drive calibration: its tests, floors and what is being recorded; ?floor=<id> what
                       was kept there and the settings it would give
   POST /api/drive     {"do": "floor|delete|start|stop|keep|discard|apply|undo", ...} (drive_api.py)
+  GET  /api/saved     the settings saved under a name, and what each would change
+  POST /api/saved     {"do": "save|load|delete", ...} (drive_api.py)
   POST /api/nav       save nav.yaml in ~/.config/ros2d2/ (body: {"yaml": "..."}), only if valid
   GET  /api/modes     modes.yaml in use (combo of each mode, follow settings), any error in it,
                       and the combo names the page may offer
@@ -109,6 +111,7 @@ from r2_nav.modes import USER_MODES
 from r2_shadow_bridge.remote_cfg import USER_REMOTE
 from r2_web.remote_api import remote_payload, save_remote
 from r2_nav.drive_store import DriveCalibration
+from r2_nav.saved_settings import SavedSettings
 from r2_nav.nav_core import USER_CONFIG as NAV_USER_CONFIG
 from r2_web.modes_api import modes_payload, save_modes, set_start_mode
 from r2_web.nav_api import nav_payload, save_nav
@@ -132,7 +135,7 @@ from r2_web.ws_relay import PATH as RELAY_PATH, relay, upgrade_ok, upstream_requ
 from r2_web import lichtblick
 from r2_web.heartbeat import heartbeat_json
 from r2_web import wifi_api
-from r2_web.drive_api import drive_get, drive_post
+from r2_web.drive_api import drive_get, drive_post, saved_post
 from r2_web.wifi_link import LinkLog, read_link
 from r2_web.sensors_api import calibrate, check_free, save_sensors, sensors_payload, set_enabled
 from r2_web.system_api import addresses, system_payload
@@ -389,6 +392,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, Handler.nodes())
         if self.path.split("?")[0] == "/api/drive":
             return self._json(*drive_get(Handler.drive, self.path))
+        if self.path.split("?")[0] == "/api/saved":
+            return self._json(200, {"saved": Handler.saved.list()})
         if self.path.split("?")[0] == "/api/nav":
             return self._json(200, nav_payload(self.nav_default, NAV_USER_CONFIG))
         if self.path.split("?")[0] == "/api/modes":
@@ -489,6 +494,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(*Handler.restart.request())
         if route == "/api/drive":
             return self._json(*drive_post(Handler.drive, raw, Handler.autonomous))
+        if route == "/api/saved":
+            return self._json(*saved_post(Handler.saved, raw, Handler.autonomous))
         if route == "/api/nav":
             try:
                 text = json.loads(raw)["yaml"]
@@ -661,6 +668,7 @@ class WebServerNode(Node):
         Handler.autonomous = staticmethod(self._autonomous)
         Handler.read_range = staticmethod(self._read_range)
         Handler.drive = DriveCalibration(self._nav_now, lambda text: save_nav(text, NAV_USER_CONFIG), self._listen_drive)
+        Handler.saved = SavedSettings(lambda: self._nav_now()[0], lambda text: save_nav(text, NAV_USER_CONFIG))
         self.drive_subs = []
         switch = Switch()           # no change of map while ROS2D2 restarts into the other mode
         Handler.mode = ModeJob(autonomous=self._autonomous, switch=switch)

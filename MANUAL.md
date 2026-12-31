@@ -48,6 +48,7 @@
   - [IMU](#setup--sensors--imu)
 - **[Motion](#setup--motion)**: speeds, turns and distances
   - [Drive calibration](#drive-calibration)
+  - [Saved settings](#saved-settings)
 - **[Modes and controllers](#setup--modes-and-controllers)**
   - [Remote and phone](#remote-and-phone)
   - [Follow a colour](#follow-a-colour)
@@ -747,7 +748,7 @@ asks first). A group with changes not saved shows **●** in the list, and its c
 
 <a id="drive-calibration"></a>
 
-**Drive calibration** (the last one in the list) teaches the automatic modes how you like R2 to move, and how much power
+**Drive calibration** teaches the automatic modes how you like R2 to move, and how much power
 your motors need on your floor. You drive with the controller; R2 does not move by itself here. Drive with room all round.
 
 1. **New floor**: give it a name (Garden, Home, Event…). Each floor keeps its own tests.
@@ -762,6 +763,20 @@ your motors need on your floor. You drive with the controller; R2 does not move 
 It never changes the distances R2 keeps from people and things, nor the Mega's own limits. It needs the lidar, the IMU
 and the Mega printing its motor lines (`SHADOW_VERBOSE`). After Apply, try it in a clear place with the controller in hand.
 `setup.html#motion/drive` opens it.
+
+<a id="saved-settings"></a>
+
+**Saved settings** (the last one in the list) keeps how R2 moves under a name, to go back to it if the new settings are
+worse: everything in Motion and what the drive calibration set.
+
+- **Save as…** keeps the settings of now (*Garden, good*). Save the ones that work before trying others.
+- **Load** shows first what changes, from the value of now to the saved one, and then uses them at once. The settings of
+  that moment are kept as *Before the last load*, so there is always a way back.
+- *In use* marks the ones that are the same as now; the rest say how many settings are different.
+
+Some settings (the body's measures, the sounds, the map's) are only read when ROS2D2 starts: if one of them changes, it says
+so. Nothing is loaded while an automatic mode drives. They stay on the Pi, in `~/.config/ros2d2/saved/`.
+`setup.html#motion/saved` opens it.
 
 ### Setup → Modes and controllers
 

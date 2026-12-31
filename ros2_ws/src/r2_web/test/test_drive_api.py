@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 
 from r2_nav.drive_store import DriveCalibration
-from r2_web.drive_api import drive_get, drive_post
+from r2_nav.saved_settings import SavedSettings
+from r2_web.drive_api import drive_get, drive_post, saved_post
 
 
 def test_the_api(tmp_path):
@@ -20,6 +21,18 @@ def test_the_api(tmp_path):
     assert drive_post(c, b"[", lambda: False)[0] == 400 and drive_post(c, b"[]", lambda: False)[0] == 400
 
 
+def test_the_saved_settings(tmp_path):
+    text = ["max_speed: 0.3\n"]
+    s = SavedSettings(lambda: text[0], lambda t: (text.__setitem__(0, t), (200, {}))[1], str(tmp_path))
+    post = lambda auto=False, **b: saved_post(s, json.dumps(b), lambda: auto)
+    assert post(auto=True, do="save", name="Good") == (200, {"id": "good"})         # saving is always fine
+    assert post(do="save", name="Good")[0] == 400 and post(do="save", name="Good", replace=True)[0] == 200
+    text[0] = "max_speed: 0.2\n"
+    assert post(auto=True, do="load", id="good")[0] == 409
+    assert post(do="load", id="good") == (200, {"changes": [{"name": "max_speed", "now": 0.2, "saved": 0.3}]}) and "0.3" in text[0]
+    assert post(do="delete", id="good") == (200, {"ok": True}) and post(do="delete", id="good")[0] == 400
+
+
 def test_the_server_has_the_routes():
     src = Path(__file__).parents[1].joinpath("r2_web/web_server_node.py").read_text(encoding="utf-8")
-    assert "drive_get(" in src and "drive_post(" in src and '"/odom_rf2o"' in src
+    assert "drive_get(" in src and "drive_post(" in src and "saved_post(" in src and '"/odom_rf2o"' in src
