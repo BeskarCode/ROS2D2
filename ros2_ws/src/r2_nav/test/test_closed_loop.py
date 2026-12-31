@@ -42,7 +42,8 @@ def test_turns_are_smooth():
     # what reaches the feet never changes its turn rate faster than turn_accel_deg allows
     trace = drive(world_mod.World.default(), SENSORS, (2.2, 1.2), seconds=60, seed=2)
     limit = math.radians(20) * 0.1 + 1 / 30 + 1e-6            # one step of the ramp + one Sabertooth unit
-    jumps = [abs(b[9] - a[9]) for a, b in zip(trace, trace[1:])]
+    # ...except turning the other way on the spot, which starts from 0 at once (shaping.shape, 2026-12-31)
+    jumps = [abs(b[9] - (0.0 if a[9] * b[9] < 0 else a[9])) for a, b in zip(trace, trace[1:])]
     assert max(jumps) <= limit, max(jumps)
 
 

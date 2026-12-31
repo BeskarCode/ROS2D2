@@ -1774,6 +1774,50 @@ def test_pushing_ahead_without_moving_it_looks_for_another_way():
     assert d.v <= 0 and d.state != "forward", (d.state, d.why)
 
 
+# ---------- 2026-12-31: turning from standing jams (the omni wheels' rollers on the floor); rolling it does not ----------
+LIDAR_ONLY = {"lidar": dict(type="rplidar_c1", x=0.47, y=0.0, yaw_deg=0.0, fov_deg=200.0, enabled=True)}
+
+
+def _jammed(scan, came=0.0, **over):
+    """Go forward searching on the spot at x = came (it drove there from 0), and the turn to the left has just jammed."""
+    nav = Navigator(cfg(**{**BODY, **NO_LADDER, "allow_reverse": True, **over}), LIDAR_ONLY)
+    nav.start_forward(0.0)
+    t = 0.0
+    for k in range(int(came / 0.02) + 1):
+        nav.step(t, (0.02 * k, 0.0, 0.0), scan, {}, True, speed=0.2)
+        t += 0.1
+    nav.searching, nav.search_dir, nav.last_th, nav.curve_th = True, 1, 0.0, None
+    nav.jam_side, nav.turn_jams = 1, 1
+    return nav, t
+
+
+def test_a_jammed_turn_goes_out_rolling_round_a_curve():
+    nav, t = _jammed([(1.5, 0.05 * k) for k in range(-8, 9)])
+    d = nav.step(t, (0.0, 0.0, 0.0), [(1.5, 0.05 * k) for k in range(-8, 9)], {}, True)
+    assert d.state == "forward" and d.v > 0 and d.w == 0, (d.state, d.why)          # rolling first
+    d = nav.step(t + 0.4, (0.05, 0.0, 0.0), [(1.45, 0.05 * k) for k in range(-8, 9)], {}, True, speed=0.15)
+    assert d.v > 0 and d.w != 0, (d.state, d.why)                                      # ...and then the turn
+
+
+def test_with_no_curve_free_it_goes_back_over_its_own_steps_only():
+    wall = [(0.75, 0.05 * k) for k in range(-30, 31)]
+    nav, t = _jammed(wall, came=0.3)
+    nav.step(t, (0.3, 0.0, 0.0), wall, {}, True)                                       # it decides, standing
+    d = nav.step(t + 0.1, (0.3, 0.0, 0.0), wall, {}, True)
+    assert d.state == "backing up" and d.v < 0, (d.state, d.why)
+    d = nav.step(t + 1.0, (0.24, 0.0, 0.0), wall, {}, True)
+    assert d.v < 0 and d.w != 0                                                        # it turns as it rolls
+    d = nav.step(t + 1.5, (0.19, 0.0, 0.0), wall, {}, True)
+    assert d.v >= 0 and d.state == "searching"                                         # 10 cm, no more
+
+    nav, t = _jammed(wall)                                                             # it did not come from behind
+    assert all(nav.step(t + 0.1 * k, (0.0, 0.0, 0.0), wall, {}, True).v >= 0 for k in range(10))
+    nav, t = _jammed(wall, came=0.3)                                                   # too long ago: somebody may be there
+    assert all(nav.step(t + 30.0 + 0.1 * k, (0.3, 0.0, 0.0), wall, {}, True).v >= 0 for k in range(5))
+    nav, t = _jammed(wall, came=0.3, allow_reverse=False)
+    assert all(nav.step(t + 0.1 * k, (0.3, 0.0, 0.0), wall, {}, True).v >= 0 for k in range(5))
+
+
 # ---------- 2026-12-29: round in a curve, as it is driven by hand, instead of stopping to turn ----------
 BODY = dict(half_width=0.38, safety_radius=0.66, max_speed=0.3, max_turn_deg=30, slow_from=0.4,
             body=dict(front=0.58, front_half_width=0.25, feet_front=0.21, feet_back=0.18, margin=0.08))

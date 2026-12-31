@@ -502,6 +502,14 @@ CURVE_DONE = math.radians(12)     # this near the way it wanted: straight on alo
 CURVE_KEEP = 0.12          # m kept between R2's shape and things along the curve
 CURVE_SPEEDS = (1.0, 0.8, 0.6)    # of the most speed, tried in this order: slower is tighter
 CURVE_LEAST = 0.12         # m/s: asked less, the feet roll at this (the bridge's SpeedLoop)
+ROLL_TURNS = tuple(math.radians(a) for a in (40, 70, 100))   # how far round it looks for a way out rolling
+ROLL_FIRST = 0.04          # m straight on from standing before it turns: once rolling the feet turn it easily
+ROLL_ROOM = 0.10           # m beyond the circle free ahead to start rolling
+ROLL_AGAIN = 0.5           # m from where it last began to roll out: nearer, it turns on the spot as before
+RETRACE_M = 0.10           # m at most it goes back over its own steps to free a turn that jammed
+RETRACE_S = 20.0           # s: steps older than this do not count as free any more (somebody may be there)
+RETRACE_OFF = 0.03         # m off its own line, and
+RETRACE_TURN = math.radians(8)     # turned from it, at most
 PIVOT_FINISH = 0.6                         # of the way to the freer way, at least, before going on
 PIVOT_FINISH_MAX = math.radians(45)
 SEARCH_MIN_AFTER_PUSH = math.radians(45)   # after a push the lidar caught: turn at least this before going on
@@ -1080,6 +1088,7 @@ class Decision:
     open: list = field(default_factory=list)   # wandering: [(heading in odom, clearance m)] -90..90 deg (item 9)
     stopped_by: dict | None = None    # the sensor an obstacle stop comes from (stop_cause)
     floor: dict = field(default_factory=dict)  # {floor sensor: [low, high]} m: the readings it takes as floor
+    retrace: bool = False             # backing up over its own steps: with nothing looking behind it may
     no_turn: bool = False             # the node cuts the turn down to w at once, without a ramp (no room for more)
 
 
@@ -1163,6 +1172,11 @@ class Navigator:
         self.detour_until = -math.inf  # wandering: until then the way out of a search wins over the head's course
         self.brake = 0.0               # m it needs to stop at the speed it goes now
         self.speed = 0.0               # m/s the feet are doing now (step's speed)
+        self.roll_from = None          # (x, y) where it began to roll out of a turn on the spot, until it turns
+        self.roll_last = None          # ...the last one
+        self.trail = []                # [(time, x, y, th)]: where it has just been, for _steps_back
+        self.back = None               # (x, y, m, side, since): going back over its own steps, to turn that way
+        self.jam_rolled = 0            # the jams it already answered rolling out
         self.jam_side = 0              # the way the feet last pushed to turn, 1 left -1 right (/foot/loop), 0 unknown
         self.w_out = 0.0               # rad/s R2 turns at now, from its last two headings
         self.turn_at = None            # (time, heading) of the last step
@@ -1209,6 +1223,7 @@ class Navigator:
         self.last_th = None
         self.curve_th = None           # Go forward: the way (odom) it is going round to, without stopping
         self.curve_side = 0
+        self.back = self.roll_from = None
         self.moved_at = None           # Go forward: (time, x, y) of the last 0.15 m of progress
         self.ladder = RecoveryLadder(self.cfg["recover_wait_s"], self.cfg["reverse_max"], self.cfg["reverse_speed"])
         self.ladder_again = -math.inf  # until then a new block skips the ladder (it just ended)
@@ -1563,6 +1578,55 @@ class Navigator:
         self.curve_th = None
         return None
 
+    def _roll(self, pts, pose, avoid=0):
+        """With the body block: set off round a gentle curve to a freer way instead of turning on the spot, or
+        False when no curve is free. By hand 31 of 33 turns began rolling; on its own 60 of 65 turns begun
+        rolling went well and 19 of 33 begun standing did not move (2026-12-31). avoid: the side that jammed
+        (taken only if the other one is not free)."""
+        cfg = self.cfg
+        if not cfg.get("body") or not self._sees(0.0):
+            return False
+        need = cfg["safety_radius"] + cfg["search_free"]
+        if clearance(pts, 0.0, corridor(cfg)) < cfg["safety_radius"] + ROLL_ROOM + ROLL_FIRST:
+            return False
+        wm, vmax = self._limits()
+        v, best = min(vmax, max(CURVE_SPEEDS[-1] * vmax, CURVE_LEAST)), None
+        c0 = as_points(pts) - (ROLL_FIRST, 0.0) if len(pts) else pts         # from where it will begin to turn
+        for turn in ROLL_TURNS:
+            for side in (1, -1):
+                if not self._sees(side * turn):
+                    continue
+                end = curve_free(c0, v, 0.0, v, side * wm, side * turn, cfg)
+                if end is not None and end >= need:
+                    rank = (side != avoid, round(min(end, SEARCH_WANT_M), 1), -turn)
+                    if best is None or rank > best[0]:
+                        best = (rank, side, turn)
+        if best is None:
+            return False
+        self.curve_side, self.curve_th = best[1], wrap(pose[2] + best[1] * best[2])
+        self.roll_from = self.roll_last = (pose[0], pose[1])
+        self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
+        self.moved_at = self.prev_heading_odom = None
+        self.ladder.stop()
+        return True
+
+    def _steps_back(self, now, pose):
+        """Metres straight behind that R2 itself has just left (RETRACE_M at most): the only way back it takes with
+        nothing looking there."""
+        x, y, th = pose
+        c, s = math.cos(th), math.sin(th)
+        free = 0.0
+        for t, px, py, pth in reversed(self.trail):
+            along, off = c * (px - x) + s * (py - y), -s * (px - x) + c * (py - y)
+            if now - t > RETRACE_S or abs(off) > RETRACE_OFF or abs(wrap(pth - th)) > RETRACE_TURN:
+                break
+            free = max(free, -along)
+        return min(free, RETRACE_M)
+
+    def _rolled_here(self, pose):
+        """It already began to roll out about here: once is enough, then on the spot."""
+        return self.roll_last is not None and math.hypot(pose[0] - self.roll_last[0], pose[1] - self.roll_last[1]) < ROLL_AGAIN
+
     def _pivot(self, pts, th, heading, clear):
         """With the body block: the way it would take closes soon and another one is freer: True, and the
         search for a way out starts now, while there is still room to turn (2026-12-28: it drove straight at
@@ -1600,8 +1664,30 @@ class Navigator:
             self.moved_at = None                   # standing still on purpose is not being stuck
             d.state, d.why = "holding", "looking around"
             return d
+        x0, y0 = pose[0], pose[1]
+        if not self.trail or math.hypot(x0 - self.trail[-1][1], y0 - self.trail[-1][2]) >= 0.01:
+            self.trail = self.trail[-60:] + [(now, x0, y0, th)]
+        if self.back is not None:
+            bx, by, far, side, since = self.back
+            gone = math.hypot(x0 - bx, y0 - by)
+            if gone < far and now - since < 3.5:
+                d.v, d.retrace = -cfg["reverse_speed"], True
+                d.w = side * wm if gone >= far / 2 and self._can_turn(side) else 0.0
+                d.state, d.heading, d.why = "backing up", math.pi, "the turn jams: a few cm back over its own steps to free it"
+                return d
+            self.back = None                       # rolling: the turn goes on from here
+            self.moved_at = self.prev_heading_odom = self.curve_th = None
+            self.searching, self.search_back, self.turned, self.last_th = True, True, 0.0, th
+            self.search_dir, self.search_need, self.search_min = side, R + cfg["search_free"], 0.0
         if not self.turn_jams:
-            self.jam_turned = False
+            self.jam_turned, self.jam_rolled = False, 0
+        elif self.turn_jams > self.jam_rolled and too_close is None and self._roll(pts, pose, self.jam_side):
+            self.jam_rolled, self.jam_turned = self.turn_jams, True
+        elif self.turn_jams > self.jam_rolled and cfg["allow_reverse"] and self._steps_back(now, pose) >= 0.05:
+            # no curve is free: a few cm back over its own steps, and it turns as it rolls
+            side = -self.jam_side if self.jam_side and self._can_turn(-self.jam_side) else self.jam_side or self.search_dir
+            self.back = (x0, y0, self._steps_back(now, pose), side, now)
+            self.jam_rolled, self.jam_turned = self.turn_jams, True
         elif not self.searching and not self.jam_turned and self.jam_side and self._can_turn(-self.jam_side):
             # going round in a curve the feet slip: look for a way out turning the other way (2026-12-31: it kept
             # trying the same way until it gave up)
@@ -1691,12 +1777,24 @@ class Navigator:
             d.hard_stop, d.state, d.why = True, "waiting", "something appeared ahead: waiting"
             return d
         curve = self._curve(pts, th, heading, clear) if too_close is None and intruder is None and not stuck and not self.ladder.active else None
-        if curve is not None:
+        if curve is None:
+            self.roll_from = None
+        else:
             d.v, d.w = curve
+            if self.roll_from is not None:         # from standing: rolling first, then the turn
+                if math.hypot(x - self.roll_from[0], y - self.roll_from[1]) < ROLL_FIRST:
+                    d.w = 0.0
+                else:
+                    self.roll_from = None
             d.heading = wrap(self.curve_th - th)
             d.state, d.why = "forward", f"going round to a freer way ({math.degrees(d.heading):+.0f} deg)"
             return d
         if too_close is None and intruder is None and not stuck and not self.ladder.active and self._pivot(pts, th, heading, clear):
+            if not self._rolled_here(pose) and self._roll(pts, pose):
+                d.v, d.w = max(CURVE_SPEEDS[-1] * vmax, min(vmax, CURVE_LEAST)), 0.0
+                d.heading, d.state = wrap(self.curve_th - th), "forward"
+                d.why = f"going round to a freer way ({math.degrees(d.heading):+.0f} deg)"
+                return d
             d.hard_stop = True
             d.w = cfg["search_turn"] * wm * self.search_dir
             d.state, d.heading, d.why = "searching", 0.0, "the way ahead closes: turning on the spot to a free way"
@@ -1877,7 +1975,7 @@ class Navigator:
         d.floor = floor_bands(self.sensors)
         if d.v <= 0 and d.state not in NOT_AN_OBSTACLE:
             d.stopped_by = self.cause
-        for blind, why in ((d.v > 0 and not self._sees(0.0), NO_VIEW_AHEAD), (d.v < 0 and not self._sees(math.pi), NO_VIEW_BEHIND)):
+        for blind, why in ((d.v > 0 and not self._sees(0.0), NO_VIEW_AHEAD), (d.v < 0 and not d.retrace and not self._sees(math.pi), NO_VIEW_BEHIND)):
             if blind:
                 d.v, d.hard_stop, d.why = 0.0, True, why
         if d.v < TURN_ONLY_V and min(self.turn_free) < TURN_RAMP:
