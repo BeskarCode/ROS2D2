@@ -15,7 +15,7 @@ and what we wrote for R2. How it all fits together: [SOFTWARE.md](SOFTWARE.md).
 | [`foxglove_bridge`](https://github.com/foxglove/foxglove-sdk) | Joins the web console to ROS (the default) |
 | [`rosbridge_suite`](https://github.com/RobotWebTools/rosbridge_suite) (`rosbridge_server`, `rosapi`) | The alternative to `foxglove_bridge` (`web_bridge:=rosbridge`) |
 | [`web_video_server`](https://github.com/RobotWebTools/web_video_server) | The cameras' video in the browser |
-| [`vision_msgs`](https://github.com/ros-perception/vision_msgs) | The messages for detected faces |
+| [`vision_msgs`](https://github.com/ros-perception/vision_msgs) | The messages for detected faces and hands |
 | [`rosbag2`](https://github.com/ros2/rosbag2) (mcap) | Records each run, to look at it later |
 | [Nav2](https://github.com/ros-navigation/navigation2): planner, controller, behaviours, waypoints, collision monitor | **Optional, only on a Raspberry Pi 5 (8 GB).** The Pi 4 uses our own planner |
 
