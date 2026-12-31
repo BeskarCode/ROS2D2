@@ -1003,7 +1003,7 @@ anduvo, cuánto ocupa y **por qué terminó** (cogiste el mando, se apagó con e
 Mega, empezó otro modo, o el motivo de la propia navegación). *sim* marca una ejecución en el
 simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved — Setup → Runs**.
 
-![Setup → Runs: un Go forward real de 43 m en 3:20: los totales, las gráficas, el mapa que lleva visto con todo su camino, lo que decidió el navegador en el cursor y la lista de lo que pasó](media/manual/runs.png)
+![Setup → Runs: un Go forward real de 24 m en 2:17: las gráficas, el mapa que vio R2 con su camino, qué decidió el navegador en el cursor (encajonado: gira a la izquierda buscando salida) y la lista de lo que pasó](media/manual/runs.png)
 
 La lista de recorridos y **What happened** se pliegan al lado, como los paneles de Sensors (las flechas de su
 título), para dejar más sitio a las gráficas y al mapa; el navegador lo recuerda.

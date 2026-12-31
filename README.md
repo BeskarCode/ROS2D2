@@ -109,7 +109,12 @@ click; set the lidar (motor, scan mode, blind sectors) and read what it says abo
 
 </div>
 
-**Setup → Runs**: every automatic run is recorded. Download its bag and open it in
+**Setup → Runs**: every automatic run is recorded. The console itself shows it: the speed and turn asked against
+what R2 really did, the map he saw with his path, and why the navigator decided each thing.
+
+<p align="center"><a href="MANUAL.md#setup--runs"><img src="media/manual/runs.png" alt="Setup, Runs: a real Go forward of 24 m, with its graphs, the map with R2&#x27;s path and the list of what happened"></a></p>
+
+For a closer look, download its bag and open it in
 [Lichtblick](https://github.com/lichtblick-suite/lichtblick) (free, no account) to see the run on a
 timeline: R2 and the lidar in 3D, the speed and turn asked against what R2 really did, every distance
 sensor and why the navigator decided each thing. The layout, R2's 3D model and a guide to tune the

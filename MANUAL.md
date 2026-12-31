@@ -964,7 +964,7 @@ long, how far, how big, and **why it ended** (you took the stick, switched off w
 Mega was disconnected, another mode started, or the navigation's own reason). *sim* marks a run in
 the simulator and *kept* one you keep. When a mode ends, Live says **Run saved — Setup → Runs**.
 
-![Setup → Runs: a real Go forward of 43 m in 3:20: the totals, the graphs, the map he has seen with his whole path, what the navigator decided at the cursor and the list of what happened](media/manual/runs.png)
+![Setup → Runs: a real Go forward of 24 m in 2:17: the graphs, the map R2 saw with his path, what the navigator decided at the cursor (boxed in: it turns left to find a way out) and the list of what happened](media/manual/runs.png)
 
 The list of runs and **What happened** fold to the side, like the panels of Sensors (the arrows in their title), to give
 the graphs and the map more room; the browser remembers it.
