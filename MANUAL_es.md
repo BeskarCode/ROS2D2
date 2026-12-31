@@ -47,6 +47,7 @@
   - [La tarjeta del lidar](#la-tarjeta-del-lidar)
   - [IMU](#setup--sensors--imu)
 - **[Motion](#setup--motion)**: velocidades, giros y distancias
+  - [Calibrar la conducción](#calibrar-la-conduccion)
 - **[Modes and controllers](#setup--modes-and-controllers)**: modos y mandos
   - [Mando a distancia y móvil](#remoto-y-movil)
   - [Seguir un color](#seguir-un-color)
@@ -768,6 +769,24 @@ Un deslizador se aplica al momento (pruébalo en el simulador); **Save** guarda 
 `~/.config/ros2d2/nav.yaml`; **Defaults** devuelve el grupo de esa ficha a los valores del paquete
 (pregunta antes). Un grupo con cambios sin guardar lleva **●** en la lista, y su ficha dice cuántos
 (**● 2 unsaved changes**). `setup.html#motion` la abre.
+
+<a id="calibrar-la-conduccion"></a>
+
+**Drive calibration** (la última de la lista) enseña a los modos automáticos cómo te gusta que se mueva R2 y cuánta
+potencia necesitan tus motores en tu suelo. Conduces tú con el mando; aquí R2 no se mueve solo. Hazlo con sitio alrededor.
+
+1. **New floor**: ponle nombre (Jardín, Casa, Evento…). Cada suelo guarda sus propias pruebas.
+2. Elige una prueba, pulsa **Record**, haz lo que dice y pulsa **Done**. Son doce: quieto, arrancar despacio, tu paso
+   normal, giros en el sitio, curvas y marcha atrás.
+3. Ves lo que se ha medido. **Happy with this?** (¿te vale?): **Keep** la guarda y **Record again** la repite; si ya
+   había una, salen las dos juntas. Si una prueba no vale, dice por qué (corta, hacia el otro lado…). Cualquiera se
+   puede volver a grabar otro día.
+4. **Settings from** *el suelo* enseña los ajustes de ahora y los nuevos. **Apply** los usa en el momento y los guarda; **Undo** vuelve
+   a los de antes. Las pruebas que no hagas dejan sus ajustes como están.
+
+Nunca cambia las distancias que R2 guarda con la gente y las cosas, ni los límites del Mega. Necesita el lidar, la IMU y
+que el Mega escriba sus líneas de los motores (`SHADOW_VERBOSE`). Después de Apply, pruébalo en un sitio despejado y con
+el mando en la mano. Se abre con `setup.html#motion/drive`.
 
 ### Setup → Modes and controllers
 

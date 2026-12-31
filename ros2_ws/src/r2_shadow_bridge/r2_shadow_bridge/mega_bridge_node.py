@@ -65,6 +65,7 @@ import rclpy
 from ament_index_python.packages import get_package_share_directory
 import serial
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
@@ -72,6 +73,7 @@ from sensor_msgs.msg import Imu
 from std_msgs.msg import Bool, Empty, Float32, Int16, Int16MultiArray, String
 from std_srvs.srv import Trigger
 
+from r2_nav.drive_store import BRIDGE as DRIVE_VALUES, DRIVE_FILE, read_drive
 from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
@@ -96,17 +98,17 @@ class MegaBridgeNode(Node):
         p("max_dome_speed", 80)
         p("command_prefixes", ["MD:", "S1:", "S3:"])
         # Feet: no encoders, so these come from measuring the droid (foot_calibrate)
-        p("drive_units_per_mps", 50.0)
+        # and the web console's drive calibration (~/.config/ros2d2/drive.yaml wins over these: _load_drive)
+        for name, value in DRIVE_VALUES.items():
+            p(name, value)
         p("auto_max_units", 35)      # the most drive an automatic mode may use (the speed loop's ceiling)
         p("auto_push", 25.0)        # rolling: units per m/s still missing, over what keeps it rolling (0 = the old way)
         p("auto_turn_push", 30.0)   # the same for the turn: units per rad/s still missing (0 = the old way)
         p("auto_restart", 0.7)      # after a short stop, start at this much of the power that moved R2 (0 = from 0)
         p("stop_sound", "S1:$11")    # played when the Pi stops a mode (blocked, runaway, impact): as it starts
         p("auto_max_turn_units", 40)  # the most turn an automatic mode may use (30 could not turn it in place)
-        p("auto_creep_units", 8)     # at most, backwards, against going forward while it turns on the spot (0 = off)
         p("auto_min_turn", 0.5)      # rad/s: the least turn in place (from standing R2 hardly moves slower)
         p("auto_min_turn_driving", 0.1)  # rad/s: while driving, smaller corrections are dropped
-        p("turn_units_per_radps", 30.0)
         p("max_linear", 0.4)         # m/s; the Mega has its own, harder limit
         # where the speed loops read R2's real speed: the lidar's odometry and the IMU's turn rate on the
         # droid; the simulator has neither (R2 never moved in it, 2026-12-20): its /odom, turn rate and all
@@ -116,6 +118,8 @@ class MegaBridgeNode(Node):
         p("foot_cmd_timeout", 0.3)
         p("modes_config", "")        # modes.yaml; empty = ~/.config/ros2d2 or the installed one
 
+        self.drive_usual = {k: self.param(k) for k in DRIVE_VALUES}     # without a calibration
+        self.drive_seen = None
         self.ser = None
         self.lock = threading.Lock()
         self.dome_speed = 0
@@ -130,15 +134,18 @@ class MegaBridgeNode(Node):
         # the navigation's speed, measured by the lidar
         self.loop = SpeedLoop(max_units=self.param("auto_max_units"), restart=self.param("auto_restart"),
                               push=self.param("auto_push"), lead_s=0.35 if self.param("auto_push") else 0.5,
-                              jam_s=1.2)
+                              jam_s=1.2, start=self.param("auto_start"))
         # turn by the IMU's gyro; turn_ask sets the least turn. auto_turn_push 0 = the old way (up from 0 at each
         # turn, then up and down: 2026-12-29 1.6 s to start, 42 deg/s, almost standing, and again)
         turn_push = self.param("auto_turn_push")
         self.turn_loop = SpeedLoop(max_units=self.param("auto_max_turn_units"), moving=0.05, up_per_s=20.0,
                                    min_speed=0.0, jam_s=0.9, calm_s=0.15,
-                                   **(dict(push=turn_push, lead_s=0.2, start=14.0, gentle_from=24.0, roll=0.8,
+                                   **(dict(push=turn_push, lead_s=0.2, start=self.param("auto_turn_start"),
+                                           gentle_from=self.param("auto_turn_gentle"), roll=0.8,
                                            brake_from=0.2, restart=self.param("auto_restart"), restart_s=30.0, climb=12.0)
                                       if turn_push else {}))
+        self._load_drive()
+        self.create_timer(1.0, self._load_drive)
         self.jams_said = 0
         self.seen_ok = (-math.inf, 0.0)      # (time, m/s): the last speed the lidar's odometry gave
         self.asked_w = 0.0
@@ -207,6 +214,25 @@ class MegaBridgeNode(Node):
 
     def param(self, name):
         return self.get_parameter(name).value
+
+    def _load_drive(self):
+        """The drive calibration's values, when the file changes and no mode is driving: set as this node's
+        parameters, where the navigation reads them too (bridge_units). Not in the simulator: they are
+        the real droid's."""
+        if self.param("turn_rate_from_odom") or getattr(self, "auto_on", False):
+            return
+        try:
+            seen = os.stat(DRIVE_FILE).st_mtime_ns
+        except OSError:
+            seen = None
+        if seen == self.drive_seen:
+            return
+        self.drive_seen, own = seen, read_drive(DRIVE_FILE)
+        self.set_parameters([Parameter(k, value=float(own.get(k, v))) for k, v in self.drive_usual.items()])
+        self.loop.start = self.param("auto_start")
+        if self.param("auto_turn_push"):
+            self.turn_loop.start, self.turn_loop.gentle_from = self.param("auto_turn_start"), self.param("auto_turn_gentle")
+        self.get_logger().info(f"drive calibration: {own or 'none, the usual values'}")
 
     # --- serial port -------------------------------------------------------------------
 

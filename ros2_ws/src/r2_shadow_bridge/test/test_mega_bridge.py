@@ -169,3 +169,22 @@ def test_the_hello_goes_anyway_when_the_mega_prints_no_boot_line(tmp_path):
     finally:
         b.close()
         rclpy.shutdown()
+
+
+def test_the_drive_calibration_is_taken_when_it_changes_never_in_a_mode(bench, tmp_path, monkeypatch):
+    import r2_shadow_bridge.mega_bridge_node as m
+    f, n = tmp_path / "drive.yaml", bench.node
+    monkeypatch.setattr(m, "DRIVE_FILE", str(f))
+    n._load_drive()
+    assert (n.param("drive_units_per_mps"), n.loop.start, n.turn_loop.start, n.turn_loop.gentle_from) == (50.0, 0.0, 14.0, 24.0)
+    f.write_text("drive_units_per_mps: 88\nauto_start: 10\nauto_turn_start: 12\nauto_creep_units: 0\n")
+    n.auto_on = True
+    n._load_drive()
+    assert n.param("drive_units_per_mps") == 50.0
+    n.auto_on = False
+    n._load_drive()
+    assert (n.param("drive_units_per_mps"), n.loop.start, n.turn_loop.start, n.turn_loop.gentle_from) == (88.0, 10.0, 12.0, 24.0)
+    assert n.param("auto_creep_units") == 0.0
+    f.unlink()                                           # undone: the usual values again
+    n._load_drive()
+    assert (n.param("drive_units_per_mps"), n.loop.start, n.turn_loop.start, n.param("auto_creep_units")) == (50.0, 0.0, 14.0, 8.0)

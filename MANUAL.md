@@ -47,6 +47,7 @@
   - [The lidar's card](#the-lidar-s-card)
   - [IMU](#setup--sensors--imu)
 - **[Motion](#setup--motion)**: speeds, turns and distances
+  - [Drive calibration](#drive-calibration)
 - **[Modes and controllers](#setup--modes-and-controllers)**
   - [Remote and phone](#remote-and-phone)
   - [Follow a colour](#follow-a-colour)
@@ -739,6 +740,24 @@ A slider applies at once (try it in the simulator); **Save** keeps every group i
 `~/.config/ros2d2/nav.yaml`; **Defaults** brings that card's group back to the package's values (it
 asks first). A group with changes not saved shows **●** in the list, and its card says how many
 (**● 2 unsaved changes**). `setup.html#motion` opens it.
+
+<a id="drive-calibration"></a>
+
+**Drive calibration** (the last one in the list) teaches the automatic modes how you like R2 to move, and how much power
+your motors need on your floor. You drive with the controller; R2 does not move by itself here. Drive with room all round.
+
+1. **New floor**: give it a name (Garden, Home, Event…). Each floor keeps its own tests.
+2. Pick a test, press **Record**, do what it says and press **Done**. There are twelve: standing still, a slow start,
+   your normal pace, turns on the spot, curves, and going back.
+3. You see what was measured. **Happy with this?** **Keep** it or **Record again**; if there was one already, the two
+   show side by side. A test that is not good enough says why (too short, to the other side…). Any test can be recorded
+   again another day.
+4. **Settings from** *the floor* shows the settings of now and the new ones. **Apply** uses them at once and keeps them; **Undo**
+   brings back the ones before. Tests you skip leave their settings as they are.
+
+It never changes the distances R2 keeps from people and things, nor the Mega's own limits. It needs the lidar, the IMU
+and the Mega printing its motor lines (`SHADOW_VERBOSE`). After Apply, try it in a clear place with the controller in hand.
+`setup.html#motion/drive` opens it.
 
 ### Setup → Modes and controllers
 

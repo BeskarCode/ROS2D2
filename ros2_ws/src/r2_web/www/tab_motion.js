@@ -8,6 +8,7 @@ import { getJson, poll, postJson } from './api.js';
 import { call, publish } from './rosbridge.js';
 import { formatCm, fromUi, toUi, uiScale } from './units.js';
 import { BASIC, FIELDS, GROUPS, changedKeys, getK, liveOrder, liveParam, setK, toNavYaml } from './navsettings.js';
+import { driveCard } from './drivecal.js';
 import { splitBasic } from './configlogic.js';
 import { renderCard, renderList } from './configshell.js';
 import { createNavMap } from './navmap.js';
@@ -27,7 +28,7 @@ const HELP = {
   Explore: 'Explore maps the place on its own: how fast, how far, for how long. It needs the map on (Map and route, New map).',
   Sensors: 'How the distance sensors are filtered and how long R2 remembers something it saw.',
 };
-const MAP_ID = 'map';
+const MAP_ID = 'map', DRIVE_ID = 'drive';
 
 export function createMotionTab({ unsaved, log = () => {} }) {
   const root = document.getElementById('motion');
@@ -298,17 +299,23 @@ export function createMotionTab({ unsaved, log = () => {} }) {
   })();
 
   // ---------- the list and the cards ----------
-  const ITEMS = [...GROUPS.map(([t, ic]) => ({ id: t, icon: ic, text: t })), { id: MAP_ID, icon: 'fa-map', text: 'Map and route' }];
+  const ITEMS = [...GROUPS.map(([t, ic]) => ({ id: t, icon: ic, text: t })), { id: MAP_ID, icon: 'fa-map', text: 'Map and route' },
+    { id: DRIVE_ID, icon: 'fa-gamepad', text: 'Drive calibration' }];
+  // the calibration wrote nav.yaml: read it again and give the navigator the new values, one at a time
+  async function driveApplied(names) {
+    await loadFiles();
+    for (const k of names) if (getK(P.nav, k) !== undefined) await applyLive(k);
+  }
   function select(id) {
     selected = ITEMS.some((i) => i.id === id) ? id : ITEMS[0].id;
     renderList(list, ITEMS, selected, select);
     if (!cards.has(selected)) {
-      const c = selected === MAP_ID ? mapCard() : groupCard(GROUPS.find(([t]) => t === selected));
+      const c = selected === MAP_ID ? mapCard() : selected === DRIVE_ID ? driveCard({ applied: driveApplied, pending: () => unsaved.keys().includes('motion') }) : groupCard(GROUPS.find(([t]) => t === selected));
       cards.set(selected, c);
       side.append(c.root);
       if (selected === MAP_ID) wireMap();
     }
-    for (const [id, c] of cards) c.root.hidden = id !== selected;
+    for (const [id, c] of cards) { c.root.hidden = id !== selected; c.show?.(shown && id === selected); }
     marks();
     if (selected === MAP_ID) loadSlam();
   }
@@ -326,9 +333,10 @@ export function createMotionTab({ unsaved, log = () => {} }) {
       if (!shown) { shown = true; start(); }
       if (!built) loadFiles();
       if (section === 'map') selected = MAP_ID;
+      if (section === 'drive') selected = DRIVE_ID;
       if (built) select(selected);
     },
-    hide() { if (shown) { shown = false; stop(); } },
+    hide() { if (shown) { shown = false; stop(); cards.get(DRIVE_ID)?.show(false); } },
     save: saveNav,
   };
 }

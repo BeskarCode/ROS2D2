@@ -555,6 +555,13 @@
   /* Setup's one card layout (configshell.js): the list on the left, the card on the right */
   .cfg { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--gap); align-items: start; }
   @media (max-width: 800px) { .cfg { grid-template-columns: 1fr; } }
+  .drivecols { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: var(--gap); margin: 10px 0; align-items: start; }
+  @media (max-width: 800px) { .drivecols { grid-template-columns: 1fr; } }
+  .drivetests { display: grid; gap: 2px; }
+  .drivetests button { text-align: left; }
+  .drivenow { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .drivenow h3 { margin: 0; }
+  .drivenow .ask { font-size: 1.15em; }
   .cfglist { display: grid; gap: 2px; }
   .cfgitem { display: flex; gap: 8px; align-items: center; text-align: left; justify-content: flex-start; background: transparent; border-color: transparent; }
   .cfgitem.on { background: var(--panel); border-color: var(--line); color: var(--text); }
