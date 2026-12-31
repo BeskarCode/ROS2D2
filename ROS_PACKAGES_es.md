@@ -2,7 +2,7 @@
 
 *In English: [ROS_PACKAGES.md](ROS_PACKAGES.md)*
 
-ROS2D2 se apoya en el trabajo de otros. Esto es lo que viene de la comunidad de ROS, lo que hemos tenido
+ROS2D2 se apoya en el trabajo de otros. Esto es lo que viene de la [comunidad de ROS](https://github.com/ros2), lo que hemos tenido
 que cambiar y lo que hemos escrito para R2. Cómo encaja todo: [SOFTWARE.md](SOFTWARE.md).
 
 ## Los que usamos tal cual

@@ -2,7 +2,7 @@
 
 *En castellano: [ROS_PACKAGES_es.md](ROS_PACKAGES_es.md)*
 
-ROS2D2 stands on other people's work. This is what comes from the ROS community, what we had to change,
+ROS2D2 stands on other people's work. This is what comes from the [ROS community](https://github.com/ros2), what we had to change,
 and what we wrote for R2. How it all fits together: [SOFTWARE.md](SOFTWARE.md).
 
 ## Used as they are
