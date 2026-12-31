@@ -68,7 +68,9 @@ def test_yes_moves_slam_toolbox_and_he_is_placed_only_once_it_did():
     act = r.run()
     assert act[0] == "initialpose" and near(act[1], want)
     r.map_odom = (0.0, 0.0, 0.0)                              # still where it had him
-    assert r.run(2) is None and not r.k.placed
+    assert r.run(1.5) is None and not r.k.placed
+    r.map_odom = frame_from(compose(want, (0, 0, math.radians(15))), r.odom)     # there, but turned: asked again
+    assert r.run(2)[0] == "initialpose" and not r.k.placed
     r.map_odom = frame_from(want, r.odom)
     r.run()
     assert (r.k.state, r.k.placed) == ("placed", True)
@@ -77,8 +79,8 @@ def test_yes_moves_slam_toolbox_and_he_is_placed_only_once_it_did():
 def test_slam_toolbox_that_does_nothing_is_said():
     r = Rig().offered()
     r.k.on_command(r.t, {"op": "yes", "id": 1})
-    r.run()
-    assert r.run(10) is None
+    asked = sum(r.run() is not None for _ in range(120))
+    assert asked == 5                                         # at 0, 2, 4, 6 and 8 s
     assert r.k.state == "offer" and "did not put him there" in r.k.why and not r.k.placed
 
 

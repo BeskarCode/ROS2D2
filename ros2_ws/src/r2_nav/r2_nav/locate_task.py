@@ -19,8 +19,10 @@ TURN_ALL = math.radians(345)       # this is a whole turn
 TURN_MOST = math.radians(300)      # and from here it counts as one
 TURN_IDLE_S = 20.0        # s without turning: it looks with what it has
 NEAR_M, NEAR_RAD = 0.80, math.radians(30)      # round where a person put him
-TAKEN_M, TAKEN_RAD = 0.60, math.radians(25)    # slam_toolbox has him there
-TAKEN_S = 8.0             # s for slam_toolbox to do it
+TAKEN_M, TAKEN_RAD = 0.35, math.radians(10)    # slam_toolbox has him there (it fits him to the walls its own way)
+LOOSE_M, LOOSE_RAD = 0.60, math.radians(25)    # a mark that did not match the walls: it may move him more
+AGAIN_S = 2.0             # s until it is asked again (once in many it left him turned 15 degrees)
+TAKEN_S = 9.0             # s for slam_toolbox to do it
 
 
 def compose(a, b):
@@ -62,7 +64,7 @@ class LocateTask:
         self.lidar = (0.0, 0.0)
         self.scans, self.poses, self.turned, self.turn_t = [], [], 0.0, 0.0
         self.last_th = None
-        self.sent = None          # (time, map -> odom asked for)
+        self.sent = self.asked = None       # when slam_toolbox was first and last asked
 
     # ---------- what comes in ----------
     def on_odom(self, now, pose):
@@ -180,15 +182,20 @@ class LocateTask:
                 return None
             want = compose(self.offer["map_odom"], self.odom)
             if self.sent is None:
-                self.sent, self.why = now, ""
+                self.sent = self.asked = now
+                self.why = ""
                 return ("initialpose", want)
             if map_odom is not None:
                 d, a = apart(compose(map_odom, self.odom), want)
-                if d <= TAKEN_M and a <= TAKEN_RAD:
+                loose = self.offer["hand"] and not self.offer["fitted"]
+                if d <= (LOOSE_M if loose else TAKEN_M) and a <= (LOOSE_RAD if loose else TAKEN_RAD):
                     self.state, self.why, self.placed, self.offer = "placed", "", True, None
                     return None
             if now - self.sent > TAKEN_S:
                 self.state, self.why = "offer", "slam_toolbox did not put him there: try again"
+            elif now - self.asked > AGAIN_S:
+                self.asked = now
+                return ("initialpose", want)
         return None
 
     def report(self):
