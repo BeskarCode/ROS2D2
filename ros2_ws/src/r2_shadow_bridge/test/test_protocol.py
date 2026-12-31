@@ -520,3 +520,16 @@ def test_the_bridge_publishes_foot_loop_with_the_journal_line():   # wiring, rea
     block = src[src.index("if self.auto_on and now - self.loop_log_t >= 0.2"):]
     assert "self.pub_loop.publish(" in block[:1200]
     assert "_publish_loop_warning(" in src[src.index("def _loop_log"):src.index("def _stop_sound")]
+
+
+def test_one_scan_matched_off_in_a_curve_is_no_runaway_and_a_real_one_still_is():
+    def run(v, jump):
+        w, x, hit = SpeedWatch(), 0.0, None
+        for k in range(30):
+            x += v * 0.1 + (jump if k == 15 else 0.0)
+            w.pose(k * 0.1, x, 0.0, 0.0)
+            if w.runaway(k * 0.1, 0.3) and hit is None:
+                hit = k
+        return hit
+    assert run(0.36, 0.09) is None          # 2026-12-31: a 9 cm jump of the lidar's odometry stopped R2
+    assert run(0.6, 0.0) is not None and run(0.6, 0.0) <= 8

@@ -170,7 +170,7 @@ def replay(msgs, cfg, sensors, period=0.1, hw=None):
             snap = inputs.snapshot(now, lidar_name, pose if odom_ok else None)
             dec = nav.step(now, pose if odom_ok else None, snap.scan_xy, snap.ranges, auto,
                            speed=brake_speed(out[0], seen_v), lost=snap.lost)
-            out = (0.0, 0.0) if not auto else shape(out, dec.v, dec.w, dec.hard_stop, cfg, dt, dec.no_turn)
+            out = (0.0, 0.0) if not auto else shape(out, dec.v, dec.w, dec.hard_stop, cfg, dt, dec.no_turn, dec.turn_quick)
             if moving:
                 # ...after a switch from another mode: carry on from the speed it had, not from a standstill
                 out = (_num(rec.get("v")), _num(rec.get("w")))

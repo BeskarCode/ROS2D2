@@ -1818,6 +1818,22 @@ def test_with_no_curve_free_it_goes_back_over_its_own_steps_only():
     assert all(nav.step(t + 0.1 * k, (0.3, 0.0, 0.0), wall, {}, True).v >= 0 for k in range(5))
 
 
+def test_rolling_and_the_way_closes_it_goes_round_a_tight_curve_without_stopping():
+    # a wall 1.2 m ahead that goes on to the right: the wide curves do not fit any more, a slow one to the left does
+    wall = [(1.2, 0.05 * k) for k in range(-40, 9)] + [(0.05 * k, -0.9) for k in range(-10, 25)]
+    nav = Navigator(cfg(**{**BODY, **NO_LADDER}), LIDAR_ONLY)
+    nav.start_forward(0.0)
+    nav.step(0.0, (0.0, 0.0, 0.0), wall, {}, True, speed=0.25)
+    nav.speed = 0.25
+    assert nav._tighten(wall, 0.0) is not None
+    assert nav.curve_side == 1 and nav.tight and not nav.searching
+    nav.speed = 0.0                                                                    # standing: not this way
+    assert nav._tighten(wall, 0.0) is None
+    closed = wall + [(0.05 * k, 0.6) for k in range(-10, 25)]                          # nowhere to go round
+    nav.speed = 0.25
+    assert nav._tighten(closed, 0.0) is None
+
+
 # ---------- 2026-12-29: round in a curve, as it is driven by hand, instead of stopping to turn ----------
 BODY = dict(half_width=0.38, safety_radius=0.66, max_speed=0.3, max_turn_deg=30, slow_from=0.4,
             body=dict(front=0.58, front_half_width=0.25, feet_front=0.21, feet_back=0.18, margin=0.08))

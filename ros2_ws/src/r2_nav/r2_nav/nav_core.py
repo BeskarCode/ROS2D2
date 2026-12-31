@@ -502,6 +502,10 @@ CURVE_DONE = math.radians(12)     # this near the way it wanted: straight on alo
 CURVE_KEEP = 0.12          # m kept between R2's shape and things along the curve
 CURVE_SPEEDS = (1.0, 0.8, 0.6)    # of the most speed, tried in this order: slower is tighter
 CURVE_LEAST = 0.12         # m/s: asked less, the feet roll at this (the bridge's SpeedLoop)
+TIGHT_SPEEDS = (0.15, 0.12)          # m/s: one foot pushes and the other hardly moves (0.15 m/s at 30 deg/s)
+TIGHT_TURNS = tuple(math.radians(a) for a in (20, 40, 60, 80, 100, 120))
+TIGHT_RAMP = 2.0           # times turn_accel_deg: it goes into a tight curve sooner (shape's quick)...
+TIGHT_SURE = 1.5           # ...but only this much counts when it looks whether the curve is free
 ROLL_TURNS = tuple(math.radians(a) for a in (40, 70, 100))   # how far round it looks for a way out rolling
 ROLL_FIRST = 0.04          # m straight on from standing before it turns: once rolling the feet turn it easily
 ROLL_ROOM = 0.10           # m beyond the circle free ahead to start rolling
@@ -1088,6 +1092,7 @@ class Decision:
     open: list = field(default_factory=list)   # wandering: [(heading in odom, clearance m)] -90..90 deg (item 9)
     stopped_by: dict | None = None    # the sensor an obstacle stop comes from (stop_cause)
     floor: dict = field(default_factory=dict)  # {floor sensor: [low, high]} m: the readings it takes as floor
+    turn_quick: bool = False          # a tight curve: the node ramps the turn TIGHT_RAMP times faster
     retrace: bool = False             # backing up over its own steps: with nothing looking behind it may
     no_turn: bool = False             # the node cuts the turn down to w at once, without a ramp (no room for more)
 
@@ -1172,6 +1177,7 @@ class Navigator:
         self.detour_until = -math.inf  # wandering: until then the way out of a search wins over the head's course
         self.brake = 0.0               # m it needs to stop at the speed it goes now
         self.speed = 0.0               # m/s the feet are doing now (step's speed)
+        self.tight = False             # going round a tight curve: slow, on one foot
         self.roll_from = None          # (x, y) where it began to roll out of a turn on the spot, until it turns
         self.roll_last = None          # ...the last one
         self.trail = []                # [(time, x, y, th)]: where it has just been, for _steps_back
@@ -1224,6 +1230,7 @@ class Navigator:
         self.curve_th = None           # Go forward: the way (odom) it is going round to, without stopping
         self.curve_side = 0
         self.back = self.roll_from = None
+        self.tight = False
         self.moved_at = None           # Go forward: (time, x, y) of the last 0.15 m of progress
         self.ladder = RecoveryLadder(self.cfg["recover_wait_s"], self.cfg["reverse_max"], self.cfg["reverse_speed"])
         self.ladder_again = -math.inf  # until then a new block skips the ladder (it just ended)
@@ -1569,14 +1576,50 @@ class Navigator:
             if best is None or best_clear < min(clear, ahead) + CURVE_GAIN:
                 return None
             turn, self.curve_side = best, math.copysign(1, best)
-        for k in CURVE_SPEEDS:
+        for k in () if self.tight and self.curve_th is not None else CURVE_SPEEDS:
             v, w = max(k * vmax, min(vmax, CURVE_LEAST)), math.copysign(wm, turn)
             end = curve_free(pts, self.speed, self.w_out, v, w, turn, cfg)
             if end is not None and end >= cfg["safety_radius"] + cfg["search_free"]:
-                self.curve_th = wrap(th + turn)
+                self.curve_th, self.tight = wrap(th + turn), False
                 return v, w
-        self.curve_th = None
+        if self.curve_th is not None:              # it does not fit as wide as it was going: tighter, not stopping
+            got = self._tight_free(pts, turn)
+            if got is not None:
+                self.tight = True
+                return got[1], math.copysign(wm, turn)
+        self.curve_th, self.tight = None, False
         return None
+
+    def _tight_free(self, pts, turn):
+        """(free way at the end, v) of a tight curve of `turn` rad from the speed it has now, or None."""
+        cfg = dict(self.cfg, turn_accel_deg=TIGHT_SURE * self.cfg["turn_accel_deg"])
+        wm, vmax = self._limits()
+        for v in TIGHT_SPEEDS:
+            end = curve_free(pts, self.speed, self.w_out, min(v, vmax), math.copysign(wm, turn), turn, cfg)
+            if end is not None and end >= cfg["safety_radius"] + cfg["search_free"]:
+                return end, min(v, vmax)
+        return None
+
+    def _tighten(self, pts, th):
+        """Rolling and the way ahead closes: round a tight curve instead of stopping to turn on the spot. (v, w) or
+        None when none is free. 2026-12-31: 22 of the 36 stops of 8 runs were that one, 12 ended in a jam, and in 25
+        of 27 a curve did fit."""
+        if not self.cfg.get("body") or self.speed < 0.05:
+            return None
+        best = None
+        for turn in TIGHT_TURNS:
+            for side in (1, -1):
+                got = self._tight_free(pts, side * turn) if self._sees(side * turn) else None
+                if got is not None:
+                    rank = (round(min(got[0], SEARCH_WANT_M), 1), -turn, side * self.w_out)
+                    if best is None or rank > best[0]:
+                        best = (rank, side, turn, got[1])
+        if best is None:
+            return None
+        self.curve_side, self.curve_th, self.tight = best[1], wrap(th + best[1] * best[2]), True
+        self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
+        self.moved_at = self.prev_heading_odom = None
+        return best[3], best[1] * self._limits()[0]
 
     def _roll(self, pts, pose, avoid=0):
         """With the body block: set off round a gentle curve to a freer way instead of turning on the spot, or
@@ -1603,7 +1646,7 @@ class Navigator:
                         best = (rank, side, turn)
         if best is None:
             return False
-        self.curve_side, self.curve_th = best[1], wrap(pose[2] + best[1] * best[2])
+        self.curve_side, self.curve_th, self.tight = best[1], wrap(pose[2] + best[1] * best[2]), False
         self.roll_from = self.roll_last = (pose[0], pose[1])
         self.searching, self.turned, self.last_th, self.search_dir = False, 0.0, None, 0
         self.moved_at = self.prev_heading_odom = None
@@ -1786,10 +1829,17 @@ class Navigator:
                     d.w = 0.0
                 else:
                     self.roll_from = None
+            d.turn_quick = self.tight
             d.heading = wrap(self.curve_th - th)
             d.state, d.why = "forward", f"going round to a freer way ({math.degrees(d.heading):+.0f} deg)"
             return d
         if too_close is None and intruder is None and not stuck and not self.ladder.active and self._pivot(pts, th, heading, clear):
+            tight = self._tighten(pts, th)
+            if tight is not None:
+                (d.v, d.w), d.turn_quick = tight, True
+                d.heading, d.state = wrap(self.curve_th - th), "forward"
+                d.why = f"going round to a freer way ({math.degrees(d.heading):+.0f} deg)"
+                return d
             if not self._rolled_here(pose) and self._roll(pts, pose):
                 d.v, d.w = max(CURVE_SPEEDS[-1] * vmax, min(vmax, CURVE_LEAST)), 0.0
                 d.heading, d.state = wrap(self.curve_th - th), "forward"

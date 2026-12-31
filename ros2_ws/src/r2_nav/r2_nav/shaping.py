@@ -13,7 +13,7 @@ import math
 
 import numpy as np
 
-from r2_nav.nav_core import RangeFilter, ramp
+from r2_nav.nav_core import TIGHT_RAMP, RangeFilter, ramp
 
 STALE = 0.5          # s: a sensor older than this is not reporting
 
@@ -245,9 +245,10 @@ class SensorInputs:
         return Snapshot(scan_xy, ranges, raw, sorted(lost), ages)
 
 
-def shape(out, want_v, want_w, hard_stop, cfg, dt, no_turn=False):
+def shape(out, want_v, want_w, hard_stop, cfg, dt, no_turn=False, quick=False):
     """(v, w) for the feet from the last (v, w) and what the logic wants. no_turn: something is where a
-    foot would sweep, the turn is cut down to want_w at once (its ramp is 22 deg from 30 deg/s)."""
+    foot would sweep, the turn is cut down to want_w at once (its ramp is 22 deg from 30 deg/s). quick: a tight curve,
+    the turn comes in TIGHT_RAMP times faster."""
     v, w = out
     speeding_up = abs(want_v) > abs(v) and want_v * v >= 0
     v = ramp(v, want_v, (cfg["accel"] if speeding_up else cfg["decel"]) * dt)
@@ -255,7 +256,7 @@ def shape(out, want_v, want_w, hard_stop, cfg, dt, no_turn=False):
         # the other way on the spot: from 0. The bridge turns R2 at least at auto_min_turn whatever is asked, so the
         # ramp back through 0 went on pushing the old way for 1.5 s, at full power (2026-12-31)
         w = 0.0
-    w = ramp(w, want_w, math.radians(cfg["turn_accel_deg"]) * dt)
+    w = ramp(w, want_w, math.radians(cfg["turn_accel_deg"]) * (TIGHT_RAMP if quick else 1.0) * dt)
     if hard_stop and want_v <= 0:
         v = min(v, 0.0)                             # a stop is a stop: forward speed cut at once (turning keeps its ramp)
     if not cfg["allow_reverse"]:

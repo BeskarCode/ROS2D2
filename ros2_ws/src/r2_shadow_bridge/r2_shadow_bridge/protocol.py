@@ -336,6 +336,12 @@ class SpeedWatch:
         (t0, x0, y0, _), (t1, x1, y1, _) = self.poses[0], self.poses[-1]
         return math.hypot(x1 - x0, y1 - y0) / (t1 - t0)
 
+    def steady(self):
+        """The middle one of the speeds from pose to pose: one scan matched off (a 9 cm jump in a curve, 2026-12-31)
+        moves speed() for the whole window, and this one not. A runaway goes fast in every step."""
+        v = sorted(math.hypot(b[1] - a[1], b[2] - a[2]) / (b[0] - a[0]) for a, b in zip(self.poses, self.poses[1:]) if b[0] > a[0])
+        return v[len(v) // 2] if v else 0.0
+
     BRAKE_S = 1.0
     PIVOT_M = 0.30      # m: turning on one foot (the other slips) the middle of R2 goes round it: 0.15 m/s at 30 deg/s
     PIVOT_MAX = 0.7     # rad/s of turn that count at most
@@ -357,7 +363,7 @@ class SpeedWatch:
         if v is None or (self.poses and t - self.poses[-1][0] > self.window_s):
             self.since = None
             return False
-        if v <= math.hypot(asked, self.turning()) + self.margin:     # 2026-12-31: two turns on the spot taken for runaways
+        if min(v, self.steady()) <= math.hypot(asked, self.turning()) + self.margin:     # 2026-12-31: two turns on the spot taken for runaways
             self.since = None
             return False
         if self.since is None:

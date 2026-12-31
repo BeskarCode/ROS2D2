@@ -231,3 +231,8 @@ def test_only_the_navigator_and_follow_publish_the_feet():
     using = {p.relative_to(src).as_posix() for p in files if "/foot/cmd_vel" in p.read_text(encoding="utf-8")}
     assert using <= set(FEET_ALLOWED)
     assert not any("foot_calibrate" in p.read_text(encoding="utf-8") for p in src.glob("*/launch/*.py"))
+
+
+def test_a_tight_curve_ramps_the_turn_sooner():
+    slow, quick = (shape((0.2, 0.0), 0.15, 0.5, False, cfg(), 0.1, quick=q)[1] for q in (False, True))
+    assert quick == pytest.approx(2 * slow)
