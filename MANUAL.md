@@ -370,10 +370,13 @@ it is doing: *off*, *mapping*, or *localize in* and the map's name.
   A name that is not a saved map is refused (*no saved map …*).
 - **Map off**: no map; R2 navigates in odometry only, as before.
 
-*New map*, *Localize in* and *Map off* restart ROS2D2 (it asks first; it takes a while, and the page reconnects by
-itself). While it switches, the header says *switching to …* and these buttons wait; a switch that
-fails says why. A warning from the Pi (for example, no lidar odometry for mapping) shows as a notice.
-Nothing restarts while an automatic mode drives.
+Once the map is saved it asks *Use this map now* or *Keep mapping*. With the first, mapping ends and R2 looks for where
+he is on the map just saved; you confirm it, as below, and he navigates on it.
+
+*New map*, *Localize in* and *Map off* change the map with ROS2D2 running: nothing restarts and the page stays connected.
+It takes a few seconds; meanwhile the header says *switching to …* and these buttons wait. If a map is being built it asks
+first: what is not saved is lost. The choice stays after ROS2D2 restarts. A warning from the Pi (for example, no lidar odometry for mapping) shows as a notice.
+The map does not change while an automatic mode drives.
 
 <a id="where-r2-is-on-a-saved-map"></a>
 

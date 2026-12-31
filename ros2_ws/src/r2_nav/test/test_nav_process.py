@@ -24,4 +24,5 @@ def test_map_nav_is_a_process_of_its_own():
     with pytest.raises(SystemExit):
         pick(["navigator", "map_nav"])
     src = (Path(__file__).parents[1] / "launch" / "nav.launch.py").read_text(encoding="utf-8")
-    assert 'executable="map_nav"' in src and 'arguments=["navigator", "follow", "wander"]' in src
+    assert 'arguments=["navigator", "follow", "wander"]' in src
+    assert 'node("map_nav"' in (Path(__file__).parents[1] / "r2_nav" / "map_launch.py").read_text(encoding="utf-8")

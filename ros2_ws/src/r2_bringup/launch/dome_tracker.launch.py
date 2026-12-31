@@ -11,7 +11,7 @@ plus the sensors (their poses from sensors.yaml, and the lidar).
                     # pretend sensors and a fake Mega with the real bridge (test navigation safely)
     ros2 launch r2_bringup dome_tracker.launch.py slam:=mapping            # build a map (slam_toolbox)
     ros2 launch r2_bringup dome_tracker.launch.py slam:=localize map:=casa  # localize on the saved map
-                    # (both also start the map planner, map_nav; the console sets them: Setup -> System)
+                    # (both also start the map planner, map_nav; the console changes them with ROS2D2 running)
 
 The navigator always runs; it only moves the feet while the autonomous mode is on (PS + L2).
 
@@ -22,13 +22,15 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
+from r2_nav.map_launch import map_nodes, map_switch, slam_actions
+from r2_nav.nav2_launch import nav2_actions
 from r2_nav.nav_core import DEFAULTS, NavConfigError, config_path, load_nav
 from r2_nav.profile import nav_tier
 from r2_sensors.hardware import hardware_info
@@ -46,13 +48,15 @@ def _map_tier():
         return DEFAULTS["map"]["tier"]
 
 
-def _nav2(context, caps):
-    """Nav2 (Pi 5, sim) when slam is on and the nav2 tier applies: profile, nav.yaml map.tier, installed."""
-    if LaunchConfiguration("slam").perform(context) == "off":
-        return []
-    if nav_tier(caps, forced=_map_tier()) != "nav2":
-        return []
-    return [IncludeLaunchDescription(PythonLaunchDescriptionSource(share("r2_nav", "launch", "nav2.launch.py")))]
+def _map(caps):
+    """The map's nodes for a choice (map_launch.map_switch): slam_toolbox, map_nav, explore, locate and, on
+    the nav2 tier (Pi 5, sim: profile, nav.yaml map.tier, installed), Nav2, whose chain never ends at the feet."""
+    def actions(slam, name):
+        if slam == "off":
+            return []
+        return [*map_nodes(slam, name, share("r2_nav", "config", "nav.yaml")), *slam_actions(slam, name),
+                *(nav2_actions(caps) if nav_tier(caps, forced=_map_tier()) == "nav2" else [])]
+    return actions
 
 
 def generate_launch_description():
@@ -101,18 +105,9 @@ def generate_launch_description():
         IncludeLaunchDescription(PythonLaunchDescriptionSource(share("r2_nav", "launch", "nav.launch.py")),
                                  # the simulated room publishes /odom itself; the droid needs the dead reckoning
                                  launch_arguments={"dead_reckoning": PythonExpression(
-                                     ["'false' if '", LaunchConfiguration("sim"), "'.lower() == 'true' else 'true'"]),
-                                     # the map planner runs whenever slam does
-                                     "map_nav": PythonExpression(["'", LaunchConfiguration("slam"), "' != 'off'"]),
-                                     "slam": LaunchConfiguration("slam"),
-                                     "map": LaunchConfiguration("map")}.items()),
-        # slam_toolbox (map -> odom): nothing new with slam:=off
-        IncludeLaunchDescription(PythonLaunchDescriptionSource(share("r2_nav", "launch", "slam.launch.py")),
-                                 launch_arguments={"slam": LaunchConfiguration("slam"),
-                                                   "map": LaunchConfiguration("map")}.items(),
-                                 condition=IfCondition(PythonExpression(["'", LaunchConfiguration("slam"), "' != 'off'"]))),
-        # Nav2 (Pi 5 and sim, with slam on): its chain ends at /nav2/cmd_vel, never at the feet
-        OpaqueFunction(function=_nav2, args=[hw["capabilities"]]),
+                                     ["'false' if '", LaunchConfiguration("sim"), "'.lower() == 'true' else 'true'"])}.items()),
+        # the map: slam:= and map:= at start, then what the console chooses, with everything else running
+        *map_switch(_map(hw["capabilities"])),
         IncludeLaunchDescription(PythonLaunchDescriptionSource(share("r2_sim", "launch", "sim.launch.py")),
                                  condition=IfCondition(LaunchConfiguration("sim"))),
         Node(

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { goalRefusal, locateView, ROUTE_MAX, gridToImageData, mapActions, mapOdomTf, mapStateNow, mapToCanvas, mapToOdom, matchOdom, odomToMap, routeCommand,
+import { goalRefusal, locateView, ROUTE_MAX, gridToImageData, mapActions, mapOdomTf, mapStateNow, mapToCanvas, mapToOdom, matchOdom, odomToMap, routeCommand, saveEnd,
   statusLine, tierLine } from '../www/maplogic.js';
 import { createPiClock } from '../www/piclock.js';
 
@@ -26,6 +26,15 @@ test('cannot save or route while localizing is not ok', () => {
 });
 test('mapping can always save: loc only gates goals and the route', () => {
   assert.deepEqual(mapActions({ loc: 'lost' }, { slam: 'mapping' }), { canMap: false, canSave: true, canLocalize: true, canRoute: false });
+});
+test('saveEnd: a save is done when the count goes up, not when the old note is still there', () => {
+  const asked = { name: 'casa', n: 1 };
+  assert.equal(saveEnd({ saved: 1, why: 'map saved as casa' }, asked), '');
+  assert.equal(saveEnd({ saved: 2, why: 'map saved as casa' }, asked), 'saved');
+  assert.equal(saveEnd({ saved: 1, why: 'map not saved: slam is off' }, asked), 'failed');
+  assert.equal(saveEnd({ saved: 1, why: 'map saved as casa, not all of what goes with it: x' }, asked), 'failed');
+  assert.equal(saveEnd(null, asked), '');
+  assert.equal(saveEnd({ saved: 2 }, null), '');
 });
 test('mapActions: mapping and localized; slam off; nothing known yet', () => {
   assert.deepEqual(mapActions({ loc: 'ok' }, { slam: 'mapping' }), { canMap: false, canSave: true, canLocalize: true, canRoute: true });

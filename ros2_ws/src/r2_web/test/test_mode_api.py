@@ -80,111 +80,76 @@ def test_hardware_and_mode_api_agree_on_sim():
         assert hardware.sim_mode_of(t) == (mode_of(t) == "sim"), t
 
 
-# --- the map switch (slam:= and map:= in R2D2_ARGS) ---
-from r2_web.mode_api import NO_RF2O, OLD_SUDOERS, SWITCHING, SlamJob, Switch, slam_of  # noqa: E402
+# --- the map, changed with ROS2D2 running (r2_nav.map_choice) ---
+import pytest  # noqa: E402
+
+from r2_nav import map_choice  # noqa: E402
+from r2_web.mode_api import NO_RF2O, SWITCHING, SlamJob, Switch  # noqa: E402
 
 
-class SlamBench:
-    def __init__(self, text='R2D2_ARGS="sim:=true"\n', driving=False, check=(0, ""), slam_check=(0, ""),
-                 has_rf2o=True, maps=("casa",), apply=(0, ""), switch=None):
-        self.calls, self.later_calls = [], []
-        self.check, self.slam_check, self.apply = check, slam_check, apply
-        self.job = SlamJob(run=self.run, read=lambda: text, autonomous=lambda: driving, later=self.later,
-                           has_rf2o=has_rf2o, maps=lambda: list(maps), switch=switch)
+@pytest.fixture
+def slam(tmp_path):
+    path = str(tmp_path / "ros2d2" / "map.json")
 
-    def run(self, args):
-        self.calls.append(args)
-        if args == ("check",):
-            return self.check
-        return self.slam_check if args == ("slam-check",) else self.apply
-
-    def later(self, delay, fn):
-        self.later_calls.append((delay, fn))
+    def make(now=("off", ""), driving=False, has_rf2o=True, maps=("casa", "garaje"), switch=None):
+        map_choice.at_start(*now, path)
+        return SlamJob(autonomous=lambda: driving, has_rf2o=has_rf2o, maps=lambda: list(maps), switch=switch, path=path)
+    return make
 
 
-def test_slam_of_reads_the_args():
-    assert slam_of('R2D2_ARGS="sim:=true slam:=localize map:=casa"') == {"slam": "localize", "map": "casa"}
-    assert slam_of('R2D2_ARGS="slam:=mapping"') == {"slam": "mapping", "map": ""}
-    assert slam_of('R2D2_ARGS="slam:=mapping map:=casa"') == {"slam": "mapping", "map": ""}
-    assert slam_of('R2D2_ARGS="slam:=bogus"') == {"slam": "off", "map": ""}
-    assert slam_of("") == {"slam": "off", "map": ""}
+def test_get_slam_says_the_mode_and_the_saved_maps(slam):
+    assert slam(("localize", "casa")).get() == (200, {"slam": "localize", "map": "casa", "maps": ["casa", "garaje"]})
+    job = slam()
+    job.path += ".none"                                  # no file: no map
+    assert job.get()[1]["slam"] == "off"
 
 
-def test_get_slam_says_the_mode_and_the_saved_maps():
-    b = SlamBench('R2D2_ARGS="slam:=localize map:=casa"\n', maps=("casa", "garaje"))
-    assert b.job.get() == (200, {"slam": "localize", "map": "casa", "maps": ["casa", "garaje"]})
+def test_the_map_changes_at_once_and_a_restart_keeps_it(slam):
+    job = slam(("localize", "casa"))
+    assert job.request("mapping", "") == (200, {"ok": True, "slam": "mapping", "map": ""})
+    assert job.request("localize", "garaje") == (200, {"ok": True, "slam": "localize", "map": "garaje"})
+    assert job.get()[1]["map"] == "garaje"
+    assert map_choice.at_start("localize", "casa", job.path) == {"slam": "localize", "map": "garaje"}   # same arguments
+    assert map_choice.at_start("off", "", job.path) == {"slam": "off", "map": ""}                       # new ones win
+    assert job.get()[1]["slam"] == "off"
 
 
-def test_set_slam_refuses_while_driving():
-    b = SlamBench(driving=True)
-    assert b.job.request("mapping", "") == (409, {"error": DRIVING})
-    assert b.calls == [] and b.later_calls == []
+def test_no_change_of_map_while_driving(slam):
+    job = slam(driving=True)
+    assert job.request("mapping", "") == (409, {"error": DRIVING})
+    assert job.get()[1]["slam"] == "off"
 
 
-def test_set_slam_refuses_a_bad_mode_or_name():
-    for slam in ("on", None, "", ["mapping"]):
-        assert SlamBench().job.request(slam, "")[0] == 400
+def test_a_bad_mode_or_name_is_refused(slam):
+    for mode in ("on", None, "", ["mapping"]):
+        assert slam().request(mode, "")[0] == 400
     for name in ("../etc", "", "Casa", "-x", "a b", "x" * 33, None, 3):
-        b = SlamBench()
-        assert b.job.request("localize", name)[0] == 400, name
-        assert b.calls == []
+        assert slam().request("localize", name)[0] == 400, name
+    assert slam().request("localize", "patio") == (404, {"error": "no saved map patio"})
 
 
-def test_localize_runs_the_helper_with_the_name_after_answering():
-    b = SlamBench()
-    assert b.job.request("localize", "casa") == (200, {"ok": True, "slam": "localize", "map": "casa"})
-    assert b.later_calls[0][0] == DELAY_S
-    b.later_calls[0][1]()
-    assert b.calls == [("check",), ("slam-check",), ("slam-localize", "casa")]
+def test_already_so_nothing_changes(slam):
+    assert slam(("localize", "casa"), driving=True).request("localize", "casa")[1]["unchanged"] is True
 
 
-def test_mapping_and_off_run_their_verb():
-    b = SlamBench()
-    assert b.job.request("mapping", "")[0] == 200
-    b.later_calls[0][1]()
-    assert b.calls[-1] == ("slam-mapping",)
-    b = SlamBench('R2D2_ARGS="slam:=mapping"\n')
-    assert b.job.request("off", "")[0] == 200
-    b.later_calls[0][1]()
-    assert b.calls[-1] == ("slam-off",)
+def test_mapping_without_rf2o_warns(slam):
+    assert slam(has_rf2o=False).request("mapping", "")[1]["warning"] == NO_RF2O
+    assert "warning" not in slam().request("mapping", "")[1]
 
 
-def test_already_so_nothing_restarts():
-    b = SlamBench('R2D2_ARGS="slam:=localize map:=casa"\n')
-    assert b.job.request("localize", "casa") == (200, {"ok": True, "slam": "localize", "map": "casa", "unchanged": True})
-    assert b.calls == [] and b.later_calls == []
-    assert SlamBench().job.request("off", "")[1].get("unchanged") is True
+def test_a_choice_that_cannot_be_written_says_so(slam, monkeypatch):
+    def full(*_a):
+        raise OSError(28, "No space left on device")
+    job = slam()
+    monkeypatch.setattr(map_choice.os, "replace", full)
+    assert job.request("mapping", "") == (500, {"error": "the map was not changed: No space left on device"})
 
 
-def test_set_slam_not_installed():
-    b = SlamBench(check=(1, "sudo: a password is required"))
-    assert b.job.request("mapping", "") == (409, {"error": NOT_INSTALLED})
-    assert b.later_calls == []
-
-
-def test_an_old_sudoers_rule_says_install_again():
-    b = SlamBench(slam_check=(1, "sudo: a password is required"))
-    assert b.job.request("mapping", "") == (409, {"error": OLD_SUDOERS})
-    assert b.later_calls == []
-
-
-def test_mapping_without_rf2o_warns():
-    code, out = SlamBench(has_rf2o=False).job.request("mapping", "")
-    assert code == 200 and out["warning"] == NO_RF2O
-    assert "warning" not in SlamBench().job.request("mapping", "")[1]
-
-
-def test_a_failed_switch_frees_the_next_one_and_says_why():
-    b = SlamBench(apply=(1, "r2-mode: cannot write /etc/default/r2d2"))
-    assert b.job.request("mapping", "")[0] == 200
-    assert b.job.request("off", "") == (409, {"error": SWITCHING})     # while it runs
-    b.later_calls[0][1]()
-    assert b.job.get()[1]["error"] == "r2-mode: cannot write /etc/default/r2d2"
-    b.apply = (0, "")
-    assert b.job.request("mapping", "")[0] == 200                     # not stuck at 409
-    assert "error" not in b.job.get()[1]
-    b.later_calls[1][1]()
-    assert b.job.request("off", "") == (409, {"error": SWITCHING})     # succeeded: ROS2D2 restarts
+def test_the_map_waits_for_a_mode_switch(slam):
+    switch, mode = Switch(), Bench()
+    mode.job = ModeJob(run=mode.run, read=lambda: mode.text, later=mode.later, switch=switch)
+    assert mode.job.request("sim")[0] == 200
+    assert slam(switch=switch).request("mapping", "") == (409, {"error": SWITCHING})
 
 
 def test_a_failed_mode_switch_frees_the_next_one():
@@ -195,43 +160,3 @@ def test_a_failed_mode_switch_frees_the_next_one():
     b.later_calls[0][1]()
     assert b.job.get()[1]["error"] == "r2-mode exited with 1"
     assert b.job.request("sim")[0] == 200
-
-
-def test_mode_and_map_switch_one_at_a_time():
-    switch = Switch()
-    mode = Bench()
-    mode.job = ModeJob(run=mode.run, read=lambda: mode.text, later=mode.later, switch=switch)
-    slam = SlamBench(switch=switch)
-    assert mode.job.request("sim")[0] == 200
-    assert slam.job.request("mapping", "") == (409, {"error": SWITCHING})
-    assert slam.later_calls == []
-    switch2 = Switch()
-    slam2, mode2 = SlamBench(switch=switch2), Bench()
-    mode2.job = ModeJob(run=mode2.run, read=lambda: mode2.text, later=mode2.later, switch=switch2)
-    assert slam2.job.request("mapping", "")[0] == 200
-    assert mode2.job.request("sim") == (409, {"error": SWITCHING})
-
-
-def test_localize_on_a_map_that_is_not_saved_is_refused():          # S11 M5
-    b = SlamBench(maps=("casa",))
-    assert b.job.request("localize", "garaje") == (404, {"error": "no saved map garaje"})
-    assert b.calls == [] and b.later_calls == []
-
-
-def test_each_switch_reports_only_its_own_failure():                 # S11 M6
-    switch = Switch()
-    mode = Bench()
-    mode.job = ModeJob(run=lambda arg: (1, "r2-mode: sim failed") if arg == "sim" else (0, ""),
-                       read=lambda: mode.text, later=mode.later, switch=switch)
-    slam = SlamBench(switch=switch)
-    assert mode.job.request("sim")[0] == 200
-    mode.later_calls[0][1]()
-    assert mode.job.get()[1]["error"] == "r2-mode: sim failed"
-    assert "error" not in slam.job.get()[1]                           # not a map switch failure
-    switch2 = Switch()
-    slam2, mode2 = SlamBench(switch=switch2, apply=(1, "r2-mode: map failed")), Bench()
-    mode2.job = ModeJob(run=mode2.run, read=lambda: mode2.text, later=mode2.later, switch=switch2)
-    assert slam2.job.request("mapping", "")[0] == 200
-    slam2.later_calls[0][1]()
-    assert slam2.job.get()[1]["error"] == "r2-mode: map failed"
-    assert "error" not in mode2.job.get()[1]

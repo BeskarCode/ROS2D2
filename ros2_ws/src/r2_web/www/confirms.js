@@ -16,9 +16,13 @@ export const CONFIRM = {
     lines: ['The objects added or moved go back to how the room started, and the trail is cleared.'],
   },
   slam: {
-    title: 'Restart ROS2D2 to change the map?', icon: 'fa-map', ok: 'Restart',
-    lines: ['ROS2D2 restarts to switch mapping or localization; the page reconnects by itself.'],
+    title: 'Stop mapping?', icon: 'fa-map', ok: 'Stop mapping',
+    lines: ['What you have not saved of this map is lost.'],
   },
+  useMap: (name) => ({
+    title: `Map saved as ${name}`, icon: 'fa-map', ok: 'Use this map now', cancel: 'Keep mapping',
+    lines: ['Use it now: mapping ends, R2 looks for where he is on it and you say whether he is right.'],
+  }),
   trimRuns: (n, oldest, newest) => ({
     title: `Delete ${n} old run${n === 1 ? '' : 's'}?`, icon: 'fa-trash', ok: `Save and delete ${n}`,
     lines: [n === 1 ? `With these limits the run of ${oldest} does not fit.` : `With these limits ${n} runs do not fit, from ${oldest} to ${newest}.`,

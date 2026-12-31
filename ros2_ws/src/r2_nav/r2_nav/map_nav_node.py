@@ -26,7 +26,8 @@ plan never holds up the navigator's tick. It gives goals, never velocities; the 
   out  /nav/plan          nav_msgs/Path              the plan (map), for RViz / foxglove
   out  /nav/route         std_msgs/String            a route from /map_nav/cmd, latched, as the console sends one
 
-Parameters: config (nav.yaml, its map block), slam (off/mapping/localize) and map (its name), as launched.
+Parameters: config (nav.yaml, its map block), slam (off/mapping/localize) and map (its name), as launched;
+since (s, wall clock): when this map was chosen, an older route is not its own.
 
     ros2 run r2_nav map_nav
 """
@@ -70,6 +71,8 @@ NOTE_S = 10.0         # s a command's result stays in why
 MAPS_EVERY = 5.0      # s between looks at the maps folder
 NAV2_START_S = 30.0   # s a refused goal is sent again (Nav2's servers still activating), then it counts as given up
 RESEND_S = 1.0        # s between those tries
+OLD_ROUTES_S = 4.0    # s from the start of this node, after a change of map, in which a route is an old one
+JUST_CHANGED_S = 30.0 # s since the map was chosen: this start is that change, not a respawn
 STATUS = {4: "SUCCEEDED", 5: "CANCELED", 6: "ABORTED"}   # action_msgs/GoalStatus: how a Nav2 action ended
 
 
@@ -146,6 +149,8 @@ class MapNavNode(Node):
         path = config_path(self.declare_parameter("config", default).value)
         self.slam = self.declare_parameter("slam", "off").value
         self.map_name = self.declare_parameter("map", "").value
+        self.since = self.declare_parameter("since", 0.0).value
+        self.saved = 0                # maps saved since this node started: the console sees its own save end
         try:
             nav = load_nav(path)
         except (OSError, NavConfigError) as e:
@@ -229,6 +234,9 @@ class MapNavNode(Node):
         self.create_subscription(String, "/map_nav/cmd", self._on_cmd, 10)
         if self.slam == "localize":
             self.create_subscription(Bool, "/locate/placed", self._on_placed, map_qos)
+        # just after a change of map a latched topic hands over the old map's route again (not after a crash of this node)
+        now = self._now()
+        self.old_routes_until = now + OLD_ROUTES_S if now - self.since < JUST_CHANGED_S else -math.inf
         self.create_timer(TICK_S, self._tick)
         self.create_timer(MATCH_S, self._match)
         self.create_timer(1.0, self._reload_sensors)
@@ -444,6 +452,9 @@ class MapNavNode(Node):
             self._note(note)
 
     def _on_route(self, m):
+        if self._now() < self.old_routes_until:
+            self._note("route not used: the map has just changed, send it again")
+            return                                     # latched from before this map: points of the old one
         if m.data == self.route_text:                  # the latched copy of the same route
             return
         self.route_text = m.data
@@ -547,6 +558,7 @@ class MapNavNode(Node):
                 self._note(f"map saved as {name}, not all of what goes with it: {e.strerror}")
                 return
             self.maps_t = -math.inf
+            self.saved += 1
             self._note(f"map saved as {name}")
         elif now > deadline:
             self.saving = None
@@ -609,7 +621,7 @@ class MapNavNode(Node):
             "map_odom": None if self.map_odom is None else [round(v, 4) for v in self.map_odom],
             "remaining": r(out.remaining), "path": [[r(x), r(y)] for x, y in out.path],
             "route": [[x, y] for x, y in self.route], "route_i": out.route_i,
-            "maps": self.maps, "map": self.map_name, "slam": self.slam, "tier": self.mn.backend,
+            "maps": self.maps, "saved": self.saved, "map": self.map_name, "slam": self.slam, "tier": self.mn.backend,
             "refusal": self.refusal,
             "held": bool(out.state == "idle" and self.mn.mode == "patrol" and self.mn.held),  # Patrol waits: no wander
             "stamp": r(time.time()),   # Pi clock: the console shows only current data

@@ -18,7 +18,7 @@ export const P = {
   pose: { x: 0, y: 0, th: 0 }, prevPose: null, poseAt: 0, seenV: null,
   scan: [], state: {}, wander: null, wanderAt: 0, come: null, comeAt: 0, follow: null, followAt: 0, trail: [], stateTimes: [],
   // the map: map_nav's state, the map image, map -> odom, R2's last odom poses, the route (map)
-  mapNav: null, map: null, mapTf: null, odomSeen: [], route: [], routeAt: 0,
+  mapNav: null, mapNavAt: 0, mapKey: '', map: null, mapTf: null, odomSeen: [], route: [], routeAt: 0,
 };
 
 const listeners = [];
@@ -110,13 +110,17 @@ export function start() {
     const c = document.createElement('canvas');
     c.width = img.width; c.height = img.height;
     c.getContext('2d').putImageData(new ImageData(img.rgba, img.width, img.height), 0, 0);
-    P.map = { canvas: c, info: m.info };
+    P.map = { canvas: c, info: m.info, at: performance.now() };
     tell('map');
   }, 5000);
   // map_nav: localized or not, R2 on the map, the route and the plan's state
   bus.subscribe('/map_nav/state', 'std_msgs/msg/String', (m) => {
     const st = json(m);
     if (!st) return;
+    const key = `${st.slam} ${st.map}`;               // another map: the drawing of the old one goes
+    if (P.mapKey && P.mapKey !== key && P.map && P.map.at <= P.mapNavAt + 500) P.map = null;
+    P.mapKey = key;
+    P.mapNavAt = performance.now();
     P.mapNav = st;
     // map -> odom from R2 in both frames: the /odom closest in time to the one map_nav used
     const odom = Array.isArray(st.pose_map) ? matchOdom(P.odomSeen, st.stamp) : null;
@@ -194,6 +198,7 @@ export function interpolatedPose() {
   return { x: P.prevPose.x + (P.pose.x - P.prevPose.x) * k, y: P.prevPose.y + (P.pose.y - P.prevPose.y) * k, th: P.prevPose.th + dth * k };
 }
 
+const MAP_GONE_MS = 5000;        // map_nav silent this long: no map runs, its drawing goes
 /** What navmap.js and navview3d.js draw. view: { showRays, showTrail, showMap, selected }. */
 export function frameState(view = {}) {
   const mapOn = view.showMap !== false;
@@ -202,7 +207,7 @@ export function frameState(view = {}) {
     readings: stateCurrent() ? P.state.filtered || {} : {},
     stoppedBy: stoppedByNow()?.sensor ?? null, stops: P.state.stops || {}, radius: P.nav.safety_radius, goal: P.state.goal, heading: P.state.heading, wander: wanderNow(),
     state: P.state.state, v: P.state.v, selected: view.selected ?? null, trail: P.trail,
-    map: mapOn ? P.map : null, mapTf: mapOn ? mapTfShown() : null, route: mapOn ? P.route : [], routeI: mapOn && mapNavNow() ? mapNavNow().route_i : null,
+    map: mapOn && performance.now() - P.mapNavAt < MAP_GONE_MS ? P.map : null, mapTf: mapOn ? mapTfShown() : null, route: mapOn ? P.route : [], routeI: mapOn && mapNavNow() ? mapNavNow().route_i : null,
     showRays: view.showRays !== false, showTrail: view.showTrail !== false,
   };
 }

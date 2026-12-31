@@ -17,7 +17,7 @@ import { confirmDialog, promptDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { onHardware } from './hardware.js';
-import { ROUTE_MAX, goalRefusal, locateView, mapActions, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
+import { ROUTE_MAX, goalRefusal, locateView, mapActions, saveEnd, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
 
 const HELP = {
   'Safety circle': 'R2 keeps everything ahead outside the safety circle and slows down as things come near it. A sensor\'s own stop distance can only stop it earlier, never later.',
@@ -138,7 +138,7 @@ export function createMotionTab({ unsaved, log = () => {} }) {
         <span class="hint flush" id="mo-routeinfo"></span>
       </div>
       <div class="toolbar">
-        <button id="mo-map-on" title="Start a new map: slam_toolbox maps while R2 drives round (ROS2D2 restarts)"><i class="fa-solid fa-map"></i>New map</button>
+        <button id="mo-map-on" title="Start a new map: slam_toolbox maps while R2 drives round"><i class="fa-solid fa-map"></i>New map</button>
         <button id="mo-map-save" title="Keep this map, its route and where it started under a name"><i class="fa-solid fa-floppy-disk"></i>Save map as…</button>
         <label class="chk" title="Localize R2 on a saved map (ROS2D2 restarts)"><i class="fa-solid fa-location-dot"></i><select id="mo-map-loc" aria-label="Localize in a saved map"></select></label>
         <button id="mo-map-off" title="No map: R2 navigates in odometry only (ROS2D2 restarts)"><i class="fa-solid fa-power-off"></i>Map off</button>
@@ -176,6 +176,7 @@ export function createMotionTab({ unsaved, log = () => {} }) {
         value: (slamNow(mapNavNow()) || {}).map || '', lines: ['Lower-case letters, digits, _ and -, up to 32. The route and where the map started are saved with it.'] });
       if (!name) return;
       publish('/map_nav/cmd', 'std_msgs/msg/String', { data: JSON.stringify({ op: 'save', name }) });
+      MP.saving = { name, n: mapNavNow()?.saved ?? 0, at: performance.now() };
       toast(`Saving the map as ${name}`, 'ok');
     };
     for (const [id, op] of [['find', 'find'], ['turn', 'turn'], ['no', 'no']]) $m(`mo-loc-${id}`).onclick = () => { setPlace(false); locate({ op }); };
@@ -231,9 +232,17 @@ export function createMotionTab({ unsaved, log = () => {} }) {
     const n = P.route.length, box = $m('mo-routeinfo');
     if (box) box.textContent = n ? `patrol route: ${n} point${n > 1 ? 's' : ''}` : 'no patrol route';
   }
-  // what runs now: map_nav's own slam and map while it talks (api/system/slam says what R2D2_ARGS asks for)
+  // what runs now: map_nav's own slam and map while it talks (api/system/slam says what was chosen)
   function slamNow(st) { return st && typeof st.slam === 'string' ? { ...(MP.slam || {}), slam: st.slam, map: st.map || '' } : MP.slam; }
-  const SWITCH_MAX_MS = 120000;
+  const SWITCH_MAX_MS = 60000, SAVE_MAX_MS = 15000;
+  // a save just asked for: once it is done, whether to go on with that map
+  async function watchSave(st) {
+    const s = MP.saving, end = saveEnd(st, s);
+    if (!s || (!end && performance.now() - s.at < SAVE_MAX_MS)) return;
+    MP.saving = null;
+    if (end !== 'saved') { toast(end ? st.why : 'The map: no answer from the Pi', 'bad', 8000); return; }
+    if (await confirmDialog(CONFIRM.useMap(s.name))) switchSlam('localize', s.name, true);
+  }
   function switchDone(st) {
     const p = MP.slamPending;
     if (!p) return true;
@@ -279,20 +288,21 @@ export function createMotionTab({ unsaved, log = () => {} }) {
     if (r.data) MP.slamError = err;
     showMap();
   }
-  // mapping, localizing and off restart ROS2D2 (r2-mode): asked first; the page reconnects by itself
-  async function switchSlam(slam, map = '') {
-    if (!(await confirmDialog(CONFIRM.slam))) return;
+  // only the map's nodes change, ROS2D2 goes on. A map being built is lost unless saved: asked first
+  async function switchSlam(slam, map = '', saved = false) {
+    const building = (slamNow(mapNavNow()) || {}).slam === 'mapping';
+    if (building && !saved && !(await confirmDialog(CONFIRM.slam))) return;
     const r = await postJson('api/system/slam', { slam, map });
     if (!r.ok) { toast(r.error, 'bad'); return; }
     if (r.data.warning) toast(r.data.warning, 'warn', 8000);
-    else toast(r.data.unchanged ? 'Already so: nothing to restart' : 'ROS2D2 restarts…', 'ok');
+    else toast(r.data.unchanged ? 'Already so' : 'Changing the map…', 'ok');
     if (!r.data.unchanged) { MP.slamPending = { slam, map, at: performance.now() }; MP.slamError = ''; }
     loadSlam();
   }
   poll(loadSlam, 5000);
   setInterval(() => { if (shown && selected === MAP_ID) showMap(); }, 1000);
   onHardware((hw) => { MP.hw = hw; showMap(); });
-  onNav((kind) => { if (kind === 'mapnav') { showRoute(); showMap(); } });
+  onNav((kind) => { if (kind === 'mapnav') { showRoute(); showMap(); watchSave(mapNavNow()); } });
   (function frame() {
     if (shown && selected === MAP_ID && mapView && !document.hidden) mapView.draw(frameState({ showMap: true }));
     requestAnimationFrame(frame);

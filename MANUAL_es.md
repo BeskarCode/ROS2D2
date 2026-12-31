@@ -379,10 +379,13 @@ qué está haciendo: *off*, *mapping*, o *localize in* y el nombre del mapa.
   Un nombre que no es un mapa guardado se rechaza (*no saved map …*).
 - **Map off**: sin mapa; R2 navega solo con la odometría, como antes.
 
-*New map*, *Localize in* y *Map off* reinician ROS2D2 (pregunta antes; tarda un rato y la página se reconecta
-sola). Mientras cambia, la cabecera dice *switching to …* y estos botones esperan; si el cambio
-falla, dice por qué. Un aviso de la Pi (por ejemplo, que falta la odometría del lidar para mapear) sale como aviso.
-No se reinicia nada mientras conduce un modo automático.
+Al terminar de guardar pregunta *Use this map now* o *Keep mapping*. Con la primera deja de mapear y R2 busca dónde está
+en el mapa recién guardado; tú lo confirmas, como se explica abajo, y ya navega sobre él.
+
+*New map*, *Localize in* y *Map off* cambian el mapa con ROS2D2 en marcha: no se reinicia nada y la página sigue
+conectada. Tarda unos segundos; mientras, la cabecera dice *switching to …* y estos botones esperan. Si se está haciendo un
+mapa pregunta antes: lo que no esté guardado se pierde. Lo elegido se mantiene si ROS2D2 se reinicia. Un aviso de la Pi (por ejemplo, que falta la odometría del lidar para mapear) sale como aviso.
+El mapa no se cambia mientras conduce un modo automático.
 
 <a id="donde-esta-r2-en-un-mapa-guardado"></a>
 

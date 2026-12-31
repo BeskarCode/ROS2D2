@@ -91,6 +91,13 @@ export function mapActions(state, slam) {
   return { canMap: known && mode !== 'mapping', canSave: mode === 'mapping', canLocalize: known, canRoute: on && ok };
 }
 
+/** Did the save asked for end? asked: { name, n: state.saved when it was asked }. 'saved', 'failed' or '' (not yet). */
+export function saveEnd(state, asked) {
+  if (!state || !asked) return '';
+  if (Number.isFinite(state.saved) && state.saved > asked.n) return 'saved';
+  return /^map not saved|^map saved as .*, not all/.test(state.why || '') ? 'failed' : '';
+}
+
 /** Where R2 is on a saved map, for the panel: what it says, how (ok, warn, bad) and which buttons it shows.
  *  loc: /locate/state (null: none current). Under 60 % the Pi offers no place: a person marks it. */
 export function locateView(loc) {

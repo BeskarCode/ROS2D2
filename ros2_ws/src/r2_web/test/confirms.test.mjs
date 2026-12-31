@@ -4,15 +4,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONFIRM } from '../www/confirms.js';
 
-test('the six confirmations', () => {
-  assert.deepEqual(Object.keys(CONFIRM), ['restart', 'navDefaults', 'resetRoom', 'slam', 'trimRuns', 'deleteRun']);
+test('the seven confirmations', () => {
+  assert.deepEqual(Object.keys(CONFIRM), ['restart', 'navDefaults', 'resetRoom', 'slam', 'useMap', 'trimRuns', 'deleteRun']);
   assert.equal(CONFIRM.trimRuns(3, 'a', 'b').ok, 'Save and delete 3'); assert.match(CONFIRM.trimRuns(1, 'a', 'a').warn, /cannot be undone/);
   assert.equal(CONFIRM.deleteRun.ok, 'Delete'); assert.match(CONFIRM.deleteRun.warn, /cannot be undone/);
   assert.equal(CONFIRM.restart.title, 'Save and restart ROS2D2?'); assert.equal(CONFIRM.restart.ok, 'Save and restart');
   assert.match(CONFIRM.restart.warn, /automatic mode/);
   assert.equal(CONFIRM.navDefaults.ok, 'Use the defaults'); assert.equal(CONFIRM.resetRoom.ok, 'Reset');
-  assert.deepEqual(CONFIRM.slam, { title: 'Restart ROS2D2 to change the map?', icon: 'fa-map', ok: 'Restart',
-    lines: ['ROS2D2 restarts to switch mapping or localization; the page reconnects by itself.'] });
+  assert.equal(CONFIRM.slam.ok, 'Stop mapping'); assert.match(CONFIRM.slam.lines[0], /not saved/);
+  assert.equal(CONFIRM.useMap('casa').ok, 'Use this map now'); assert.equal(CONFIRM.useMap('casa').cancel, 'Keep mapping');
 });
 test('the pages ask before acting', () => {
   const src = (f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8');

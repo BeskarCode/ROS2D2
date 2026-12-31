@@ -60,8 +60,8 @@ serves files and a small HTTP API for what ROS topics cannot do:
                       and switch it (root script r2-mode, setup/install_power.sh: sets sim:=true in
                       R2D2_ARGS and restarts ROS2D2); refused while an automatic mode drives
   GET/POST /api/system/slam   {"slam": "off"|"mapping"|"localize", "map": name}: the map now (and the saved
-                      maps), and turn it on or off (r2-mode sets slam:= and map:= in R2D2_ARGS and restarts
-                      ROS2D2); refused while an automatic mode drives
+                      maps), and turn it on or off (the running launch changes the map's nodes, no restart);
+                      refused while an automatic mode drives
   GET  /api/runs      the automatic runs run_recorder saved (~/r2_runs/), newest first; /api/runs/<id>
                       its summary; /api/runs/<id>/bag its .mcap (download); POST /api/runs/<id>/keep
                       {"keep": bool} and /api/runs/<id>/delete; POST /api/runs/limits how many
@@ -662,7 +662,7 @@ class WebServerNode(Node):
         Handler.read_range = staticmethod(self._read_range)
         Handler.drive = DriveCalibration(self._nav_now, lambda text: save_nav(text, NAV_USER_CONFIG), self._listen_drive)
         self.drive_subs = []
-        switch = Switch()           # one restart at a time: the mode and the map both rewrite R2D2_ARGS
+        switch = Switch()           # no change of map while ROS2D2 restarts into the other mode
         Handler.mode = ModeJob(autonomous=self._autonomous, switch=switch)
         Handler.slam = SlamJob(autonomous=self._autonomous, switch=switch)
         Handler.restart = RestartJob(autonomous=self._autonomous)
