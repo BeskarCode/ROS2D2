@@ -48,4 +48,4 @@ Para eso estamos preparando algo más sencillo: un **modo de calibración**. Lle
 guiadas, y ROS2D2 mide cómo responde y calcula sus ajustes, así que no hay que hacer ningún modelo. Estará aquí
 pronto.
 
-No hemos analizado Gazebo a fondo. Si te animas a hacer un modelo de tu droide, avísanos y lo probamos.
+Si te animas a hacer un modelo de tu droide, avísanos y lo probamos.
