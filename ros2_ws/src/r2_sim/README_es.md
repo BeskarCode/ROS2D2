@@ -25,10 +25,16 @@ Compensa cuando diseñas el robot: eliges dónde va el lidar, los sensores, los 
 construirlo. ROS2D2 empieza por el otro lado. El droide es una réplica de R2-D2, ya construida, y se reutiliza lo que
 tiene su constructor: el cuerpo, los foot y el Mega con un fork de Shadow MD.
 
-ROS2D2 no está hecho para un solo R2: está pensado para reutilizarse en muchos. En esta comunidad cada droide
-tiene su peso, sus motores, sus materiales y su forma de conducir. Un modelo de Gazebo solo sirve con las medidas,
-los pesos y los rozamientos reales del droide, así que el nuestro no valdría para el tuyo, y cada constructor
-tendría que hacer uno nuevo.
+ROS2D2 no está hecho para un solo R2: está pensado para reutilizarse en muchos, y no hay dos iguales:
+
+- **Peso**: depende de los materiales (aluminio, madera, plástico impreso o una mezcla) y de lo que lleve dentro, y
+  también cómo se reparte.
+- **Motores**: cada constructor usa los suyos, con su reducción, sus ruedas y sus controladoras.
+- **Forma de conducir**: los límites de velocidad y las rampas se ajustan en cada droide, al gusto de su constructor.
+
+Y hacer un buen modelo es mucho trabajo: medir y pesar las piezas, cómo se reparte el peso, los motores, el rozamiento
+de las ruedas, y después ajustarlo todo hasta que se mueva como el de verdad. El nuestro no valdría para el tuyo, así que
+cada constructor tendría que repetir ese trabajo, para un droide que ya tiene delante para probar.
 
 Lo que es igual en todos es cómo deciden los modos, las paradas de seguridad, la consola y lo que se manda al Mega.
 Eso es lo que prueba este simulador, con los **nodos de verdad** y en la propia Raspberry Pi, sin instalar nada más:
