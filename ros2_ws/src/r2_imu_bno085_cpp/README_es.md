@@ -24,6 +24,23 @@ Por qué gasta menos: el nodo de Python se despertaba cada 10 ms a mirar el puer
 hilo espera en `poll()` y el puerto lo despierta una vez por trama (19 bytes). La lectura de
 tramas, las cuentas y los ajustes son C++ sin ROS (`imu_core`), y el nodo solo publica.
 
+## Por qué UART-RVC y no el protocolo completo (SH-2)
+
+Se decidió en noviembre de 2026, antes de que llegara la placa. Lo que R2 necesita de la IMU es saber hacia dónde mira.
+
+- **El I2C de la Raspberry Pi**, la conexión habitual del protocolo completo: el BNO085 a veces frena la línea de reloj
+  (*clock stretching*), y en la Raspberry Pi eso es una fuente conocida de problemas.
+- **Sin tocar la Pico**: colgar la IMU de ella obligaba a cambiar el firmware, el protocolo y el bridge. La Pi 4 tenía
+  libre otra UART.
+- **Un solo cable de datos y nada que configurar**: el chip hace la fusión y manda la orientación ya calculada.
+- **Sin magnetómetro**, que no queríamos: los motores, la batería y el metal del droide lo desvían.
+
+A cambio perdemos las lecturas del giroscopio, más de 100 tramas por segundo y poder configurar el chip. El rumbo deriva
+poco a poco; donde se usa el lidar, él lo corrige.
+
+El protocolo completo también funciona por UART, con más cables y bastante más código. Lo volveríamos a mirar si R2
+necesitara el giroscopio real, por ejemplo para fusionarlo con la odometría en un EKF.
+
 ## Los mismos resultados que el nodo de Python
 
 El paquete de Python hace de árbitro. `test/make_fixtures.py` pasa su código (lectura de tramas,

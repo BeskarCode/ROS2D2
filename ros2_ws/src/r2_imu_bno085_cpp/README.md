@@ -24,6 +24,23 @@ Why it is cheaper: the Python node woke up every 10 ms to look at the serial por
 waits in `poll()` and the port wakes it once per frame (19 bytes). The parsing, the maths and the
 settings are plain C++ with no ROS (`imu_core`), and the node only publishes.
 
+## Why UART-RVC and not the full protocol (SH-2)
+
+Decided in November 2026, before the board arrived. What R2 needs from the IMU is which way it points.
+
+- **The Raspberry Pi's I2C**, the usual way to wire the full protocol: the BNO085 sometimes holds the clock line
+  (clock stretching), and that is a known source of trouble on the Raspberry Pi.
+- **Nothing to change on the Pico**: hanging the IMU from it meant new firmware, protocol and bridge. The Pi 4 had
+  another UART free.
+- **One data wire and nothing to configure**: the chip does the fusion and sends the finished orientation.
+- **No magnetometer**, which we did not want: the motors, the battery and the droid's metal pull it off.
+
+What we give up: the gyroscope's own readings, more than 100 frames a second, and configuring the chip. The heading
+drifts slowly; the lidar corrects that where it is used.
+
+The full protocol also works over UART, with more wires and quite a lot more code. We would look at it again if R2
+needed the real gyroscope, for instance to fuse it with the odometry in an EKF.
+
 ## The same results as the Python node
 
 The Python package is the referee. `test/make_fixtures.py` runs its code (frame parser, mounting

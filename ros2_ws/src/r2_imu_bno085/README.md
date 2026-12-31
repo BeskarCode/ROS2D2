@@ -18,6 +18,23 @@ The droid runs the same node written in C++, [`r2_imu_bno085_cpp`](../r2_imu_bno
 the Pi 4 instead of 10 %); `imu_impl:=python` runs this one. This Python code stays the reference:
 the C++ one is checked against it.
 
+## Why UART-RVC and not the full protocol (SH-2)
+
+Decided in November 2026, before the board arrived. What R2 needs from the IMU is which way it points.
+
+- **The Raspberry Pi's I2C**, the usual way to wire the full protocol: the BNO085 sometimes holds the clock line
+  (clock stretching), and that is a known source of trouble on the Raspberry Pi.
+- **Nothing to change on the Pico**: hanging the IMU from it meant new firmware, protocol and bridge. The Pi 4 had
+  another UART free.
+- **One data wire and nothing to configure**: the chip does the fusion and sends the finished orientation.
+- **No magnetometer**, which we did not want: the motors, the battery and the droid's metal pull it off.
+
+What we give up: the gyroscope's own readings, more than 100 frames a second, and configuring the chip. The heading
+drifts slowly; the lidar corrects that where it is used.
+
+The full protocol also works over UART, with more wires and quite a lot more code. We would look at it again if R2
+needed the real gyroscope, for instance to fuse it with the odometry in an EKF.
+
 ## Wiring
 
 | BNO085 (Adafruit 4754) | Raspberry Pi 4 |

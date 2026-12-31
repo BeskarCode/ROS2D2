@@ -18,6 +18,23 @@ El droide corre el mismo nodo escrito en C++, [`r2_imu_bno085_cpp`](../r2_imu_bn
 en la Pi 4 en vez de 10 %); `imu_impl:=python` arranca este. Este código de Python sigue siendo la
 referencia: el de C++ se comprueba contra él.
 
+## Por qué UART-RVC y no el protocolo completo (SH-2)
+
+Se decidió en noviembre de 2026, antes de que llegara la placa. Lo que R2 necesita de la IMU es saber hacia dónde mira.
+
+- **El I2C de la Raspberry Pi**, la conexión habitual del protocolo completo: el BNO085 a veces frena la línea de reloj
+  (*clock stretching*), y en la Raspberry Pi eso es una fuente conocida de problemas.
+- **Sin tocar la Pico**: colgar la IMU de ella obligaba a cambiar el firmware, el protocolo y el bridge. La Pi 4 tenía
+  libre otra UART.
+- **Un solo cable de datos y nada que configurar**: el chip hace la fusión y manda la orientación ya calculada.
+- **Sin magnetómetro**, que no queríamos: los motores, la batería y el metal del droide lo desvían.
+
+A cambio perdemos las lecturas del giroscopio, más de 100 tramas por segundo y poder configurar el chip. El rumbo deriva
+poco a poco; donde se usa el lidar, él lo corrige.
+
+El protocolo completo también funciona por UART, con más cables y bastante más código. Lo volveríamos a mirar si R2
+necesitara el giroscopio real, por ejemplo para fusionarlo con la odometría en un EKF.
+
 ## Conexión
 
 | BNO085 (Adafruit 4754) | Raspberry Pi 4 |
