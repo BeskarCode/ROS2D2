@@ -337,12 +337,19 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .r2remote .r2r-help.tight { margin: 4px 0 0; }
 
 /* Setup -> Runs (runs.js): the recorded runs on the left, the one open on the right */
-.runcols { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 12px; align-items: start; }
-@media (max-width: 800px) { .runcols { grid-template-columns: minmax(0, 1fr); } }
+.runcols { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 800px) { .runcols { grid-template-columns: minmax(0, 1fr); } .runside.side:not(.folded) { width: auto; } }
+.runwhat.side.right:not(.folded) { width: auto; }
 .runlimits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
 .runlimits[hidden] { display: none; }
 .runlimits input { width: 72px; }
 .runlimits .muted { color: var(--muted); }
+.runtotals { margin-bottom: 8px; }
+.runtotals summary { cursor: pointer; }
+.runtotals table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.runtotals th, .runtotals td { text-align: right; padding: 1px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.runtotals th { color: var(--muted); font-weight: 400; }
+.runtotals th:first-child, .runtotals td:first-child { text-align: left; text-transform: capitalize; }
 .runlist { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 205px); overflow: auto; }
 .runrow { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; text-align: left; background: var(--panel); }
 .runrow.sel { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
@@ -401,12 +408,16 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .runtoggle { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
 .runtoggle[aria-pressed="false"] { opacity: 0.4; text-decoration: line-through; }
 .runradius { stroke: var(--red); stroke-width: 1; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
-.runtop { margin: 0; background: var(--canvas); border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+.runtop { position: relative; margin: 0; background: var(--canvas); border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
 .runtop.empty { display: flex; align-items: center; justify-content: center; min-height: 120px; background: var(--panel); }
 .runtop figcaption { font-size: var(--fs-s); margin-top: 2px; }
 .runtopsvg { display: block; width: 100%; aspect-ratio: 1; max-height: 340px; }
+.runtopsvg { cursor: grab; touch-action: none; }
+.runtopsvg:active { cursor: grabbing; }
+.runtopwhole { position: absolute; right: 8px; bottom: 8px; z-index: var(--z-raised); opacity: .85; }
 .runtopgrid { stroke: var(--line); stroke-width: 1; fill: none; vector-effect: non-scaling-stroke; }
-.runtoppath { stroke: var(--muted); stroke-width: 1.5; fill: none; opacity: 0.6; vector-effect: non-scaling-stroke; }
+.runtoppath { stroke: var(--green); stroke-width: 1.5; fill: none; opacity: 0.6; vector-effect: non-scaling-stroke; }
+.runtopmap { stroke: var(--muted); stroke-width: 0.04; stroke-linecap: round; fill: none; opacity: 0.55; }
 .runtoplidar { stroke: var(--s-lidar); stroke-width: 0.05; stroke-linecap: round; fill: none; }
 .runtopbody { fill: var(--line2); stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .runtopheading { stroke: var(--yellow); stroke-width: 2; vector-effect: non-scaling-stroke; }

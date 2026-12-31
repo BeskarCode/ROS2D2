@@ -198,8 +198,8 @@ def test_a_snapshot_with_null_or_odd_values_keeps_none():
     json.dumps(out, allow_nan=False)
 
 
-def test_summary_version_is_3():
-    assert summarize([], {})["header"]["summary_version"] == 3
+def test_summary_version_is_4():
+    assert summarize([], {})["header"]["summary_version"] == 4
 
 
 def test_pose_series_from_odom():
@@ -288,3 +288,12 @@ def test_the_scans_stay_evenly_spaced_when_a_long_run_is_thinned(monkeypatch):
         s.put(float(t), {"angle_min": 0.0, "angle_increment": 0.1, "ranges": [1.0]})
     gaps = {b - a for a, b in zip(s.t, s.t[1:])}
     assert len(gaps) == 1, s.t
+
+
+def test_the_distance_ahead_counts_how_the_lidar_is_turned_on_r2():
+    ranges = [5.0] * 360
+    ranges[90] = 1.0                                     # the lidar's own -90 deg
+    msgs = [s("/r2/mode", 0.0, "forward"), scan(0.0, ranges), s("/r2/mode", 0.4, "")]
+    assert summarize(list(msgs), {})["series"]["front_m"][0] == 5.0
+    out = summarize(list(msgs), {"lidar": {"x": 0.47, "y": 0.0, "yaw": math.radians(93)}})
+    assert out["series"]["front_m"][0] == 1.0 and out["header"]["lidar"]["x"] == 0.47

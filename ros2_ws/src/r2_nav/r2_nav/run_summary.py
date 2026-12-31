@@ -100,11 +100,12 @@ def _yaw(q):
     return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
 
 
-def _front(scan):
-    """The nearest lidar point within +-FRONT_DEG of straight ahead (angle 0), or None."""
+def _front(scan, lidar_yaw=0.0):
+    """The nearest lidar point within +-FRONT_DEG of R2's front, or None. lidar_yaw: how the lidar is turned on R2."""
     rs, a0, inc = scan.get("ranges") or [], scan.get("angle_min"), scan.get("angle_increment")
     if a0 is None or not inc:
         return None
+    a0 += lidar_yaw
     lim = math.radians(FRONT_DEG)
     best = None
     for i, r in enumerate(rs):
@@ -165,11 +166,12 @@ class _ScanSampler:
 
 def summarize(msgs, meta):
     """msgs: iterable of (topic, t, dict) in the bag's order. meta: what the recorder knows
-    (mode, version, host, sim, recorder_error, end_reason...), copied over the header."""
+    (mode, version, host, sim, recorder_error, end_reason, lidar: {x, y, yaw} on R2...), copied over the header."""
     tracks = {k: _Track() for k in ("v_want", "v_seen", "w_want", "w_gyro", "drive", "turn",
                                     "front_m", "odom_quality", "nav_state",
                                     "x", "y", "yaw", "why")}
     ranges, events, scans = {}, [], _ScanSampler()
+    lidar_yaw = _num((meta.get("lidar") or {}).get("yaw")) or 0.0
     first, rel_prev = None, 0.0
     mode, reason, last_why, nav_prev, loop_prev = "", None, "", None, ""
     dist, max_v, last_xy = 0.0, 0.0, None
@@ -229,7 +231,7 @@ def summarize(msgs, meta):
         elif topic == "/odom/quality":
             tracks["odom_quality"].put(t, _json(d).get("quality"))
         elif topic == "/scan":
-            tracks["front_m"].put(t, _r(_front(d)))
+            tracks["front_m"].put(t, _r(_front(d, lidar_yaw)))
             scans.put(t, d)
         elif topic.startswith("/range/"):
             ranges.setdefault(topic[len("/range/"):], _Track()).put(t, _r(d.get("range")))
@@ -251,7 +253,7 @@ def summarize(msgs, meta):
 
     header = {"mode": mode, "start": first, "end": None if first is None else round(first + duration, 3),
               "duration_s": duration, "end_reason": end_reason, "last_why": last_why,
-              "distance_m": round(dist, 3), "max_speed_mps": round(max_v, 3), "summary_version": 3}
+              "distance_m": round(dist, 3), "max_speed_mps": round(max_v, 3), "summary_version": 4}
     header.update(meta)
     header["end_reason"] = end_reason
     series = {"t": grid}

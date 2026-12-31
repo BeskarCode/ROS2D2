@@ -3,13 +3,15 @@
 // opens its summary: why it ended, four graphs on one time axis (speed, turn, motor units, distances)
 // with one line under the mouse across all four, and the timeline of what happened. Download bag
 // gives the .mcap to replay on a PC (tools/replay_run.py); Keep saves it from the automatic clean-up.
+import { openRun } from './lichtblick.js';
+import { foldable } from './sidefold.js';
 import { $, el } from './dom.js';
 import { getJson, postJson } from './api.js';
 import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { formatCm, formatCmPerS } from './units.js';
-import { SERIES_COLOURS, arrowStep, decisionAt, decisionSegments, duration, endText, eventAt, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
+import { frontFrom, lidarMount, totalRows, SERIES_COLOURS, arrowStep, decisionAt, decisionSegments, duration, endText, eventAt, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
   runRow, scale, sensorRows, FLOOR_FAR_X } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
 import { isFloor } from './sensormath.js';
@@ -47,8 +49,13 @@ export function createRunsTab() {
   for (const i of [maxRuns, maxGb]) i.addEventListener('input', () => { saveLimits.disabled = false; });
   const limitsRow = el('div', { class: 'runlimits', hidden: true, title: 'Older runs are deleted by themselves; the ones marked Keep never' },
     'Keep the newest', maxRuns, 'runs, at most', maxGb, 'GB', saveLimits, used);
-  root.replaceChildren(el('div', { class: 'runcols' }, el('div', { class: 'runside' }, limitsRow, list), detail));
+  const totals = el('details', { class: 'runtotals', hidden: true });
+  const side = el('aside', { class: 'side runside', dataset: { fold: 'runs-list', label: 'Runs' } },
+    el('div', { class: 'sidehead' }, el('span', {}, 'Runs')), totals, limitsRow, list);
+  root.replaceChildren(el('div', { class: 'runcols' }, side, detail));
+  foldable(side);
   let runs = [], openId = null, visible = false, radius = null;   // radius: nav's safety_radius, null when unread
+  let sensors = {};
   let floors = new Set();                                          // the sensors that look down at the floor
 
   // The open run's Play and arrow keys end with it: another run, a deleted one or another tab.
@@ -68,11 +75,25 @@ export function createRunsTab() {
     }
     runs = res.data.runs || [];
     drawLimits(res.data.limits);
+    drawTotals(res.data.totals);
     const nav = await getJson('api/nav');
     radius = Number.isFinite(nav.data?.nav?.safety_radius) ? nav.data.nav.safety_radius : null;
     const sens = await getJson('api/sensors');
+    sensors = sens.data?.sensors || {};
     floors = new Set(Object.entries(sens.data?.sensors || {}).filter(([, s]) => isFloor(s)).map(([n]) => n));
     drawList();
+  }
+
+  // What R2 has driven by itself since it is counted, also in runs that are no longer here.
+  function drawTotals(t) {
+    const rows = totalRows(t);
+    totals.hidden = !rows.length;
+    if (!rows.length) return;
+    totals.replaceChildren(
+      el('summary', { title: 'Everything R2 has driven by itself, also in runs already deleted. The simulator does not count.' },
+        el('b', {}, 'By itself: '), `${rows[0].time} · ${rows[0].far}`),
+      el('table', {}, el('thead', {}, el('tr', {}, ...['Mode', 'Runs', 'Time', 'Distance', 'Longest'].map((h) => el('th', {}, h)))),
+        el('tbody', {}, ...rows.map((r) => el('tr', {}, ...[r.name, r.runs, r.time, r.far, r.longest].map((x) => el('td', {}, x)))))));
   }
 
   function drawLimits(l) {
@@ -158,14 +179,19 @@ export function createRunsTab() {
     const bag = el('a', { class: 'btn', href: `api/runs/${run.id}/bag`, download: `${run.id}.mcap`,
       title: 'The whole recording (.mcap): replay it on a PC with tools/replay_run.py, or open it in Lichtblick (free, no account)' },
     el('i', { class: 'fa-solid fa-download' }), 'Download bag');
-    return el('div', { class: 'runbtns' }, run.bag === false ? null : bag, keep, del);   // empty bag: nothing to download
+    const app = el('button', { type: 'button', onclick: () => openRun(run.id),
+      title: 'Opens this run in the Lichtblick app of this computer (free, no account), read from the Pi' },
+    el('i', { class: 'fa-solid fa-cube' }), 'Open in Lichtblick');
+    return el('div', { class: 'runbtns' }, ...(run.bag === false ? [] : [app, bag]), keep, del);   // empty bag: nothing to download
   }
 
   function drawDetail(run, sum) {
     const h = sum.header || {}, se = sum.series || {}, events = sum.events || [];
     const ts = se.t || [];
     const ranges = se.ranges || {};
+    const mount = lidarMount(h, sensors);
     const data = { ...se, _near: nearestRange(ranges, ts.length) };
+    if (!h.lidar && sum.scan) data.front_m = frontFrom(ts, sum.scan, mount);     // it took the lidar as looking ahead
     const head = el('div', { class: 'runhead' },
       el('h3', {}, `${runRow(run).when} · ${h.mode || run.mode}`),
       el('p', {}, el('b', {}, 'Ended: '), endText(h.end_reason, h.last_why)),
@@ -336,6 +362,7 @@ export function createRunsTab() {
       const from = cur != null && cur < ts.length - 1 ? ts[cur] : ts[0];
       const clock = playClock(from, ts[ts.length - 1], Number(speed.value));
       clock.start(performance.now());
+      top.playing(true);
       play.replaceChildren(el('i', { class: 'fa-solid fa-pause' }), 'Pause');
       const step = (now) => {
         if (!playing) return;
@@ -348,14 +375,14 @@ export function createRunsTab() {
       playing = requestAnimationFrame(step);
     }
     function stopPlay() {
-      if (playing) cancelAnimationFrame(playing);
+      if (playing) { cancelAnimationFrame(playing); top.playing(false); }
       playing = null;
       play.replaceChildren(el('i', { class: 'fa-solid fa-play' }), 'Play');
     }
     speed.addEventListener('change', () => { if (playing) { stopPlay(); startPlay(); } });    // from where it is
     const tools = el('div', { class: 'runtools' }, play, speed,
       el('span', { class: 'muted' }, 'Click to pin a moment · ← → step one sample'));
-    const top = makeTopView(se, sum.scan, radius);
+    const top = makeTopView(se, sum.scan, radius, mount);
     onCursor(top.show);
     const view = el('div', { class: 'runview' }, top.el, decision);
     detail.tabIndex = 0;
@@ -367,7 +394,10 @@ export function createRunsTab() {
     };
     stopOpen();
     stopOpen = stopPlay;
-    detail.replaceChildren(head, tools, view, strip, graphs, el('section', { class: 'runwhat' }, el('h3', {}, 'What happened'), timeline));
+    const what = el('aside', { class: 'side right runwhat', dataset: { fold: 'runs-what', label: 'What happened' } },
+      el('div', { class: 'sidehead' }, el('span', {}, 'What happened')), timeline);
+    detail.replaceChildren(head, tools, view, strip, graphs, what);
+    foldable(what);
     return { onCursor, view };
   }
 
