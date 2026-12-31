@@ -54,7 +54,8 @@ has its own connector (VL1-VL4, US1-US5), the ECHO dividers are on it, and it ad
 one status LED per connector, each on its own GPIO (VL1-VL4 = GP28, GP27, GP22, GP9;
 US1-US5 = GP0, GP1, GP6, GP7, GP8), and an OLED display with a button (GP26). The firmware
 handles them on the RP2350's second core; without the board, nothing changes. Those GPIOs are
-therefore reserved too, which leaves GP2-5, GP10-15 and GP18-21 for sensors. See its README.
+therefore reserved too, which leaves GP2-5, GP10-15 and GP18-21 for sensors. See [its README](../../hardware/r2_pico_carrier/README.md); the files to order it are in
+[ROS2D2-pico-carrier](https://github.com/BeskarCode/ROS2D2-pico-carrier).
 
 The display: off until the button is pressed; then the logo; the next press every sensor at
 once, one bar each (taller the nearer the obstacle); then each press one connector, VL1 to US5,

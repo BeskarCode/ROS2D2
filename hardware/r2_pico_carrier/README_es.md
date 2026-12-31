@@ -95,8 +95,9 @@ B de U1 no puede compartir bus con ellos.
 > **Probada y funcionando** (noviembre de 2026): las placas que nos montó JLCPCB leen los VL53L0X y
 > los HC-SR04, y funcionan los LEDs, la pantalla y su pulsador.
 
-Los ficheros para fabricarla (Gerber, BOM, colocación y el diseño de la placa) no se publican en este
-repositorio. El esquema ([`renders/schematic.pdf`](renders/schematic.pdf)) y los renders están aquí
+Los ficheros para fabricarla (Gerber, BOM, colocación y el diseño de la placa), con los pasos para
+encargarla en JLCPCB o PCBWay, están en su propio repo: **[ROS2D2-pico-carrier](https://github.com/BeskarCode/ROS2D2-pico-carrier)**.
+El esquema ([`renders/schematic.pdf`](renders/schematic.pdf)) y los renders están aquí
 para que veas cómo va conectada. Sin la placa, los sensores se pueden cablear a mano a la Pico:
 [`firmware/r2_pico_sensors/wiring.svg`](../../firmware/r2_pico_sensors/wiring.svg).
 

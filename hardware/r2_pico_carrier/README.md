@@ -92,7 +92,8 @@ accelerators (PCA9515/9517, LTC4311…) on QWIIC/EXP: U1's B side cannot share a
 > **Tested and working** (November 2026): the boards JLCPCB assembled for us read the VL53L0X and
 > the HC-SR04, and the LEDs, the display and its button work.
 
-The files to make it (Gerber, BOM, placement and the board design) are not published in this repo.
+The files to make it (Gerber, BOM, placement and the board design), with the steps to order it from
+JLCPCB or PCBWay, are in their own repo: **[ROS2D2-pico-carrier](https://github.com/BeskarCode/ROS2D2-pico-carrier)**.
 The schematic ([`renders/schematic.pdf`](renders/schematic.pdf)) and the renders are here so you can
 see how it is wired. Without the board, the sensors can be wired to the Pico by hand:
 [`firmware/r2_pico_sensors/wiring.svg`](../../firmware/r2_pico_sensors/wiring.svg).

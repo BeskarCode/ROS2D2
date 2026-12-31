@@ -119,6 +119,9 @@ What ROS2D2 adds to a ShadowMD droid, how it connects and the bill of materials:
 
 <p align="center"><a href="HARDWARE.md"><img src="media/hardware.png" alt="How the ROS2D2 hardware connects"></a></p>
 
+The Pico sensor board ([`hardware/r2_pico_carrier`](hardware/r2_pico_carrier)) can be ordered already assembled: Gerbers,
+BOM, placement and the KiCad design are in [ROS2D2-pico-carrier](https://github.com/BeskarCode/ROS2D2-pico-carrier).
+
 ### The box
 
 The Raspberry Pi, the Pico sensor board and the 24 → 5 V converter go in a 3D-printed rack box
