@@ -1,7 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runRow, endText, scale, polyline, indexAt, sampleFrom, limitsText, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt,
+import { runRow, endText, scale, polyline, indexAt, sampleFrom, limitsText, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt, eventAt,
   sensorRows, scanAt, poseAt, arrowStep, toWorld, playClock, fitBox } from '../www/runlogic.js';
 
 const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
@@ -73,6 +73,11 @@ test('indexAt finds the nearest sample', () => {
   assert.equal(indexAt(ts, -5), 0);
   assert.equal(indexAt(ts, 99), 3);
   assert.equal(indexAt([], 1), -1);
+});
+
+test('eventAt is the last event at or before the cursor, of any kind', () => {
+  const ev = [{ t: 1, kind: 'nav' }, { t: 2, kind: 'warn' }, { t: 9, kind: 'end' }];
+  assert.deepEqual([0.5, 1, 1.9, 2, 8, 20].map((t) => eventAt(ev, t)), [-1, 0, 0, 1, 1, 2]);
 });
 
 test('eventsNear returns the events within a second', () => {
