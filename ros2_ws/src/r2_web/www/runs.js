@@ -193,7 +193,7 @@ export function createRunsTab() {
     // The decision strip: one segment per navigator state, stops in red; a click goes to its start.
     const segs = decisionSegments(ts, se.nav_state);
     const strip = el('div', { class: 'runstrip', role: 'list', 'aria-label': 'What the navigator decided, in order' },
-      ...segs.map((s) => el('button', { class: `runseg${s.stop ? ' stop' : ''}`, role: 'listitem',
+      ...segs.map((s) => el('button', { class: `runseg${s.stop ? ' stop' : s.state === 'searching' ? ' search' : ''}`, role: 'listitem',
         style: { flexGrow: String(s.i1 - s.i0 + 1) }, title: `${s.state}${se.why?.[s.i0] ? `: ${se.why[s.i0]}` : ''}`,
         onclick: () => pin(s.i0) }, s.state)));
 
