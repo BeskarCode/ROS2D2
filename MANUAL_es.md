@@ -955,7 +955,7 @@ anduvo, cuánto ocupa y **por qué terminó** (cogiste el mando, se apagó con e
 Mega, empezó otro modo, o el motivo de la propia navegación). *sim* marca una ejecución en el
 simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved — Setup → Runs**.
 
-![Setup → Runs: un Avanzar real de 43 m en 3:20: las gráficas, R2 y todo su camino desde arriba, lo que decidió el navegador en el cursor y la lista de lo que pasó](media/manual/runs.png)
+![Setup → Runs: un Go forward real de 43 m en 3:20: los totales, las gráficas, el mapa que lleva visto con todo su camino, lo que decidió el navegador en el cursor y la lista de lo que pasó](media/manual/runs.png)
 
 La lista de recorridos y **What happened** se pliegan al lado, como los paneles de Sensors (las flechas de su
 título), para dejar más sitio a las gráficas y al mapa; el navegador lo recuerda.
@@ -966,6 +966,8 @@ ejecución a velocidad real.
 La lista **What happened** va con él: se desplaza hasta lo que pasaba en ese momento y lo marca.
 
 ![Buscando por qué R2 cambió de idea: está encajonado y gira a la izquierda, con cada orden enviada a los pies en la lista](media/manual/runs-list.png)
+
+![Runs con los dos paneles plegados y el mapa ampliado: más sitio para las gráficas y el mapa](media/manual/runs-zoom.png)
 
 - <a id="el-recorrido-desde-arriba"></a>**Desde arriba**: el mapa que R2 lleva visto hasta el cursor (gris), su camino entero (verde), R2 en el instante del cursor
   (amarillo: hacia dónde mira; rojo discontinuo: el círculo de seguridad) y los puntos del lidar del
@@ -1016,6 +1018,8 @@ solas; las guardadas con Keep no cuentan y nunca se borran. Al lado, lo que ocup
 bajo supone borrar ejecuciones, **Save** dice antes cuántas y de cuándo, y no hace nada si cancelas. Con menos de 2 GB libres en la tarjeta no se graba.
 
 ### Setup → Goals
+
+![Setup → Goals: los trofeos ganados, lo que falta para los siguientes, los récords y los días](media/manual/goals.png)
 
 Los trofeos que R2 ha ganado andando solo. Cada uno es por **una sola vuelta**, desde que se enciende el modo hasta que
 acaba, sin que nadie toque el mando: por tiempo (1, 3, 5, 10 y 15 minutos) y por distancia (10, 25, 50, 100 y 250 m). El

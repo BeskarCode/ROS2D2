@@ -919,7 +919,7 @@ long, how far, how big, and **why it ended** (you took the stick, switched off w
 Mega was disconnected, another mode started, or the navigation's own reason). *sim* marks a run in
 the simulator and *kept* one you keep. When a mode ends, Live says **Run saved — Setup → Runs**.
 
-![Setup → Runs: a real Go forward run of 43 m in 3:20: the graphs, R2 and its whole path from above, what the navigator decided at the cursor and the list of what happened](media/manual/runs.png)
+![Setup → Runs: a real Go forward of 43 m in 3:20: the totals, the graphs, the map he has seen with his whole path, what the navigator decided at the cursor and the list of what happened](media/manual/runs.png)
 
 The list of runs and **What happened** fold to the side, like the panels of Sensors (the arrows in their title), to give
 the graphs and the map more room; the browser remembers it.
@@ -929,6 +929,8 @@ click to pin a moment, **←** / **→** step one sample, and **Play** (1x or 2x
 The **What happened** list goes along with it: it scrolls to what was happening at the cursor and marks it.
 
 ![Looking for why R2 changed its mind: it is boxed in and turning left, with every order sent to the feet in the list](media/manual/runs-list.png)
+
+![Runs with both panels folded and the map zoomed in: more room for the graphs and the map](media/manual/runs-zoom.png)
 
 - <a id="the-run-from-above"></a>**From above**: the map R2 has been seeing up to the cursor (grey), its whole path (green), R2 at the cursor (yellow: where it faces; dashed red:
   the safety circle) and the lidar points of the scan nearest that moment, drawn where R2 was when it was
@@ -977,6 +979,8 @@ count and are never removed. Beside it, what they take now. If a lower limit mea
 first says how many and from when, and does nothing if you cancel. With less than 2 GB free on the card nothing is recorded.
 
 ### Setup → Goals
+
+![Setup → Goals: the trophies won, how much is missing for the next ones, the records and the days](media/manual/goals.png)
 
 The trophies R2 has won driving by himself. Each one is for **one run**, from switching the mode on until it ends, with
 nobody touching the controller: by time (1, 3, 5, 10 and 15 minutes) and by distance (10, 25, 50, 100 and 250 m). A won
