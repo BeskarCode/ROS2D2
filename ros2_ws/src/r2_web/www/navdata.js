@@ -127,6 +127,15 @@ export function start() {
     }
     tell('mapnav');
   }, 200);
+  // the locate node, on a saved map: where it thinks R2 is, until a person says yes
+  bus.subscribe('/locate/state', 'std_msgs/msg/String', (m) => {
+    const l = json(m);
+    if (!l) return;
+    P.locate = l;
+    const t = l.tf, was = P.locateTf;                // the same object while it is the same place (drawkeys.js)
+    P.locateTf = !Array.isArray(t) ? null : was && was.x === t[0] && was.y === t[1] && was.th === t[2] ? was : { x: t[0], y: t[1], th: t[2] };
+    tell('mapnav');
+  }, 200);
   bus.subscribe('/nav/state', 'std_msgs/msg/String', (m) => {
     const st = json(m);
     if (!st) return;
@@ -165,6 +174,9 @@ export const stoppedByNow = () => (stateCurrent() && P.state.stopped_by)
 // current by its own Pi stamp: a late map_nav state is no state (not localized, transform not used)
 export const mapNavNow = () => mapStateNow(P.mapNav);
 export const mapTfNow = () => (mapNavNow() ? P.mapTf : null);
+export const locateNow = () => mapStateNow(P.locate);
+/** map -> odom as drawn: the place on offer while there is one, so the walls are seen round R2 there. */
+export const mapTfShown = () => (locateNow() && P.locateTf ? P.locateTf : mapTfNow());
 const lidarNear = () => (scanCurrent() ? P.near : null);
 /** The nearest thing the lidar or any distance sensor sees, from R2's centre (or null). */
 export const nearNow = () => {
@@ -190,7 +202,7 @@ export function frameState(view = {}) {
     readings: stateCurrent() ? P.state.filtered || {} : {},
     stoppedBy: stoppedByNow()?.sensor ?? null, stops: P.state.stops || {}, radius: P.nav.safety_radius, goal: P.state.goal, heading: P.state.heading, wander: wanderNow(),
     state: P.state.state, v: P.state.v, selected: view.selected ?? null, trail: P.trail,
-    map: mapOn ? P.map : null, mapTf: mapOn ? mapTfNow() : null, route: mapOn ? P.route : [], routeI: mapOn && mapNavNow() ? mapNavNow().route_i : null,
+    map: mapOn ? P.map : null, mapTf: mapOn ? mapTfShown() : null, route: mapOn ? P.route : [], routeI: mapOn && mapNavNow() ? mapNavNow().route_i : null,
     showRays: view.showRays !== false, showTrail: view.showTrail !== false,
   };
 }

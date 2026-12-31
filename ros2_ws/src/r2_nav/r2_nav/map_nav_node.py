@@ -16,6 +16,7 @@ plan never holds up the navigator's tick. It gives goals, never velocities; the 
   in   /nav/route         std_msgs/String            JSON [[x, y], ...] (map, latched): Patrol's route
   in   /r2/mode, /r2/auto_mode                       which mode, autonomous on
   in   /nav/state         std_msgs/String            the navigator: "arrived" / "gave up" on the plan's goal
+  in   /locate/placed     std_msgs/Bool              latched: a person confirmed where R2 is (saved maps only)
   in   /map_nav/cmd       std_msgs/String            JSON {"op": "save", "name": ...} | {"op": "route", "points": [...]}
   out  /nav/path_goal     std_msgs/String            JSON {x, y, remaining, final} in odom, 5 Hz while following (light)
   act  navigate_to_pose   nav2_msgs/NavigateToPose   nav2 tier: Go to a point (bt_navigator)
@@ -53,7 +54,7 @@ from r2_nav.nav_core import DEFAULTS, NavConfigError, config_path, is_lidar, loa
 from r2_nav.navigator_node import read_pose
 from r2_nav.profile import mode_refusal, nav_settings, nav_tier
 from r2_nav.route_core import (SERIALIZE_OK, MapStart, SERIALIZE_SERVICE, list_maps, load_route, map_base, map_name_ok,
-                               keep_route, parse_route, save_route)
+                               keep_route, parse_route, save_grid, save_route)
 from r2_nav.shaping import lidar_pose, scan_points
 from r2_nav.slam_plan import _DEFAULT_MAX_LASER_RANGE
 from r2_nav.spin import run
@@ -167,6 +168,7 @@ class MapNavNode(Node):
         self.send_error_logged = False   # one error line per goal, not one per retry
         self.match_range = match_range(self.caps)
         self.watch = LocalizationWatch()
+        self.placed = self.slam != "localize"   # on a saved map, not until a person says where he is (locate node)
         self.start = MapStart(self.slam)   # where the map started, saved with it: localizing starts R2 there
         self.refusal = mode_refusal("patrol", self.caps, with_route=True)
 
@@ -225,6 +227,8 @@ class MapNavNode(Node):
         self.create_subscription(Bool, "/r2/auto_mode", self._on_auto, latched)
         self.create_subscription(String, "/nav/state", self._on_nav_state, 10)
         self.create_subscription(String, "/map_nav/cmd", self._on_cmd, 10)
+        if self.slam == "localize":
+            self.create_subscription(Bool, "/locate/placed", self._on_placed, map_qos)
         self.create_timer(TICK_S, self._tick)
         self.create_timer(MATCH_S, self._match)
         self.create_timer(1.0, self._reload_sensors)
@@ -468,6 +472,9 @@ class MapNavNode(Node):
         self.auto = m.data
         self.mn.on_mode(nav_mode(self.mode), self.auto)
 
+    def _on_placed(self, m):
+        self.placed = m.data
+
     def _on_nav_state(self, m):
         try:
             s = json.loads(m.data)
@@ -534,8 +541,10 @@ class MapNavNode(Node):
             try:
                 self.start.save(name)                 # first: a failed route write leaves no old start
                 save_route(name, self.route)
+                if self.slam == "mapping":
+                    save_grid(name, self.grid)
             except OSError as e:
-                self._note(f"map saved as {name}, its route or start not: {e.strerror}")
+                self._note(f"map saved as {name}, not all of what goes with it: {e.strerror}")
                 return
             self.maps_t = -math.inf
             self._note(f"map saved as {name}")
@@ -569,8 +578,10 @@ class MapNavNode(Node):
             self._check_save(now)
         pose = self._pose_map(now)
         self.start.see(pose)
-        loc = self.watch.state(now)
-        out = self.mn.step(now, pose, loc, loc_why="" if loc == "ok" else self.watch.why)
+        loc, loc_why = self.watch.state(now), self.watch.why
+        if not self.placed:              # the scan matching the map is not enough: two rooms can look the same
+            loc, loc_why = "unknown", "say where R2 is: Setup, Motion, Map and route"
+        out = self.mn.step(now, pose, loc, loc_why="" if loc == "ok" else loc_why)
         if out.request is not None:
             self._nav2_request(out.request, pose)
         elif self.unsent is not None:
@@ -592,7 +603,7 @@ class MapNavNode(Node):
             why = self.note[1]
         r = lambda v: None if v is None else round(v, 3)   # noqa: E731
         self.pub_state.publish(String(data=json.dumps({
-            "state": out.state, "why": why, "goal_why": out.why, "loc": loc, "match": r(self.match),
+            "state": out.state, "why": why, "goal_why": out.why, "loc": loc, "placed": self.placed, "match": r(self.match),
             "pose_map": None if pose is None else [r(v) for v in pose],
             "slam_on": self.watch.tf_fresh(self._now()),
             "map_odom": None if self.map_odom is None else [round(v, 4) for v in self.map_odom],

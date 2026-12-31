@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ROUTE_MAX, gridToImageData, mapActions, mapOdomTf, mapStateNow, mapToCanvas, mapToOdom, matchOdom, odomToMap, routeCommand,
+import { goalRefusal, locateView, ROUTE_MAX, gridToImageData, mapActions, mapOdomTf, mapStateNow, mapToCanvas, mapToOdom, matchOdom, odomToMap, routeCommand,
   statusLine, tierLine } from '../www/maplogic.js';
 import { createPiClock } from '../www/piclock.js';
 
@@ -105,4 +105,28 @@ test('matchOdom: the /odom sample closest to the stamp, none further than 0.5 s'
   assert.equal(matchOdom([{ t: null, x: 0 }], 10), null);  // undated
   assert.equal(matchOdom([], 10), null);
   assert.equal(matchOdom(s, undefined), null);
+});
+
+test('locateView: under 60 % it offers nothing, and yes is only for an offer', () => {
+  const not = locateView({ state: 'not found', percent: 41, why: 'cannot find where R2 is: another place on the map looks the same' });
+  assert.match(not.text, /^Cannot find where R2 is: .* \(41 %, not enough\)\. Press Place R2/);
+  assert.deepEqual([not.tone, not.offer, not.buttons.yes, not.buttons.place, not.buttons.turn, not.buttons.find], ['bad', false, false, true, true, true]);
+  const found = locateView({ state: 'offer', percent: 87, hand: false });
+  assert.match(found.text, /^87 %: /);
+  assert.ok(found.buttons.yes && found.buttons.no && found.buttons.place);
+  assert.match(locateView({ state: 'offer', hand: true, fitted: false }).text, /does not match the walls/);
+  assert.match(locateView({ state: 'turning', turned: 120 }).text, /120° of 360°/);
+  for (const state of ['waiting', 'searching', 'turning', 'confirming', 'placed', 'not found']) assert.equal(locateView({ state }).buttons.yes, false, state);
+  assert.equal(locateView(null).buttons.yes, false);
+});
+
+test('goalRefusal: on a saved map no goal until R2 is placed and localized', () => {
+  const on = { slam: 'localize' }, ok = { loc: 'ok', placed: true };
+  assert.equal(goalRefusal(ok, on, { state: 'placed' }), '');
+  assert.notEqual(goalRefusal(ok, on, { state: 'offer' }), '');
+  assert.notEqual(goalRefusal({ loc: 'ok', placed: false }, on, null), '');
+  assert.notEqual(goalRefusal({ loc: 'lost', placed: true }, on, null), '');
+  assert.notEqual(goalRefusal(null, on, null), '');
+  assert.equal(goalRefusal(null, { slam: 'off' }, null), '');
+  assert.equal(goalRefusal({ loc: 'unknown' }, { slam: 'mapping' }, null), '');
 });

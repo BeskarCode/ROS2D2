@@ -38,7 +38,9 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
   let view = followView(null);
   // follow: centred on R2 as it moves (Live's "2D follows R2"). pan: the mouse moves and zooms the map;
   // onHand: told when dragging lets go of follow
-  const opts = { follow: false, pan: false, onHand: null };
+  // onPlace: set while Place R2 waits for a drag: (x, y, th) in odom, th null when it was only a click
+  const opts = { follow: false, pan: false, onHand: null, onPlace: null };
+  let put = null;                        // Place R2: [x0, y0, x, y] (odom) while dragging where he is and where he looks
   let hand = null, zoom = 1;             // the view left by hand (null: the default one), and follow's zoom
   let last = null;                       // the frame on screen
   let stale = true, drawnW = 0, drawnH = 0; // stale: draw the next frame even if it is the same
@@ -131,6 +133,16 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
       g.setLineDash([6, 5]); g.strokeStyle = 'rgba(210,153,34,.8)'; g.fillStyle = 'rgba(210,153,34,.06)'; g.lineWidth = 2;
       g.beginPath(); g.arc(c.cx, c.cy, c.r, 0, 7); g.fill(); g.stroke(); g.setLineDash([]);
     }
+    if (put) {
+      const [ax, ay] = P(put[0], put[1]), a = Math.atan2(put[3] - put[1], put[2] - put[0]), L = 46;
+      const bx = ax + L * Math.cos(a), by = ay - L * Math.sin(a);
+      g.strokeStyle = '#ff4fa3'; g.fillStyle = '#ff4fa3'; g.lineWidth = 3;
+      g.beginPath(); g.arc(ax, ay, Math.max(R2.bodyR * S(), 6), 0, 7); g.stroke();
+      if (moved) {
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+        g.beginPath(); g.arc(bx, by, 6, 0, 7); g.fill();
+      }
+    }
     if (st.goal) {
       const [gx, gy] = P(...st.goal);
       g.strokeStyle = STATE_COLOURS.ok; g.lineWidth = 2; g.beginPath(); g.arc(gx, gy, 12, 0, 7); g.stroke();
@@ -211,6 +223,7 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const [x, y] = evW(e);
+    if (opts.onPlace) { if (e.button === 0) { put = [x, y, x, y, e.clientX, e.clientY]; moved = false; stale = true; cv.setPointerCapture(e.pointerId); } return; }
     if (opts.pan) { if (e.button === 0) { pan = [x, y, e.clientX, e.clientY]; moved = false; cv.setPointerCapture(e.pointerId); } return; }
     const o = hit(x, y);
     moved = false;
@@ -219,6 +232,12 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     if (o) { drag = o; cv.setPointerCapture(e.pointerId); }
   });
   cv.addEventListener('pointermove', (e) => {
+    if (put) {
+      [put[2], put[3]] = evW(e);
+      moved = Math.hypot(e.clientX - put[4], e.clientY - put[5]) > 8;
+      stale = true;
+      return;
+    }
     if (pan) {
       if (!moved && Math.hypot(e.clientX - pan[2], e.clientY - pan[3]) < 4) return;       // a click that shakes
       moved = true;
@@ -242,8 +261,14 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     else hand = view = zoomAt(view, ...evW(e), k);
     stale = true;
   }, { passive: false });
-  cv.addEventListener('pointercancel', () => { pan = null; });
+  cv.addEventListener('pointercancel', () => { pan = null; put = null; stale = true; });
   cv.addEventListener('pointerup', (e) => {
+    if (put) {
+      const [x0, y0, x, y] = put;
+      put = null; stale = true;
+      if (opts.onPlace) opts.onPlace(x0, y0, moved ? Math.atan2(y - y0, x - x0) : null);
+      return;
+    }
     if (pan) { pan = null; return; }
     if (drag && moved) onMove(drag.id, drag.x, drag.y, true);
     else if (!drag && e.button === 0) onGoal(...evW(e));

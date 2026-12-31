@@ -13,7 +13,7 @@ from ament_index_python.packages import PackageNotFoundError, get_package_share_
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration, NotSubstitution
+from launch.substitutions import LaunchConfiguration, NotSubstitution, PythonExpression
 from launch_ros.actions import Node
 from r2_nav.nav2_plan import twist_stamped
 
@@ -66,6 +66,12 @@ def generate_launch_description():
              respawn=True, respawn_delay=2.0, condition=IfCondition(LaunchConfiguration("map_nav")),
              parameters=[{"config": LaunchConfiguration("nav_config"),
                           "slam": LaunchConfiguration("slam"), "map": LaunchConfiguration("map")}]),
+        # where R2 is on a saved map: it looks, a person confirms. In a process of its own (a search takes seconds)
+        Node(package="r2_nav", executable="locate", name="locate", output="screen",
+             respawn=True, respawn_delay=2.0,
+             condition=IfCondition(PythonExpression(["'", LaunchConfiguration("map_nav"), "' == 'true' and '",
+                                                     LaunchConfiguration("slam"), "' == 'localize'"])),
+             parameters=[{"map": LaunchConfiguration("map")}]),
         # Explore's head, with the map planner: it looks at the map and gives the next goal
         Node(package="r2_nav", executable="explore", name="explore", output="screen",
              respawn=True, respawn_delay=2.0, condition=IfCondition(LaunchConfiguration("map_nav")),

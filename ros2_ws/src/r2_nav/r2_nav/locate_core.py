@@ -208,9 +208,8 @@ class Locator:
             alive &= (np.hypot(q[:, 0] - b[0], q[:, 1] - b[1]) > 0.30) | (turn > math.radians(15))
         return out
 
-    def search(self, points, lidar=(0.0, 0.0), near=None, turned=False):
-        """lidar: where it is in base_link (one, or one per point from join_scans). near: (x, y, th or None,
-        metres, radians), to look only around where a person put R2. turned: the points of almost a whole turn."""
+    def _usable(self, points, lidar):
+        """The points worth using and where the lidar was for each."""
         p = np.asarray(points, float).reshape(-1, 2)
         o = np.broadcast_to(np.asarray(lidar, float), p.shape)
         k = np.isfinite(p).all(1) & (np.hypot(p[:, 0] - o[:, 0], p[:, 1] - o[:, 1]) <= RANGE_M)
@@ -218,15 +217,34 @@ class Locator:
         if len(p):          # one point per 8 cm square: a near wall weighs no more than a far one
             _, i = np.unique(np.floor(p / 0.08).astype(np.int64), axis=0, return_index=True)
             p, o = p[i], o[i]
+        return p, o
+
+    def fit(self, points, lidar, near):
+        """The Place that matches best near where a person put R2, however well it does; None with too few points."""
+        p, o = self._usable(points, lidar)
+        if len(p) < MIN_POINTS:
+            return None
+        xy, ths = self._near(near)
+        few = p[np.random.default_rng(0).permutation(len(p))[:120]]
+        return max((self._judge(p, o, self.refine(p, c)) for c in self._apart(self._coarse(few, xy, ths), xy, ths, 6)),
+                   key=lambda z: z.score)
+
+    def _near(self, near):
+        x, y, th, metres, rad = near
+        xy = np.vstack((self.free[np.hypot(self.free[:, 0] - x, self.free[:, 1] - y) <= metres], [[x, y]]))
+        ths = np.arange(72) * math.radians(5) if th is None else th + np.arange(-rad, rad + 1e-6, math.radians(5))
+        return xy, ths
+
+    def search(self, points, lidar=(0.0, 0.0), near=None, turned=False):
+        """lidar: where it is in base_link (one, or one per point from join_scans). near: (x, y, th or None,
+        metres, radians), to look only around where a person put R2. turned: the points of almost a whole turn."""
+        p, o = self._usable(points, lidar)
         n = len(p)
         if n < MIN_POINTS:
             return Result(False, 0, f"{NOT_FOUND}: the lidar sees too little", points=n)
         xy, ths = self.free, np.arange(72) * math.radians(5)
         if near is not None:
-            x, y, th, metres, rad = near
-            xy = np.vstack((xy[np.hypot(xy[:, 0] - x, xy[:, 1] - y) <= metres], [[x, y]]))
-            if th is not None:
-                ths = th + np.arange(-rad, rad + 1e-6, math.radians(5))
+            xy, ths = self._near(near)
         if not len(xy):
             return Result(False, 0, f"{NOT_FOUND}: the map has no free floor", points=n)
         few = p[np.random.default_rng(0).permutation(n)[:120]]             # 120 points do for the coarse pass

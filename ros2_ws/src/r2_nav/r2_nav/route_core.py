@@ -11,6 +11,9 @@ import math
 import os
 import tempfile
 
+import numpy as np
+
+from r2_nav.grid_map import GridMap
 from r2_nav.slam_plan import MAPS_DIR, map_base, map_name_ok  # noqa: F401  (re-exported, one rule)
 from r2_nav.slam_plan import remove_start, write_start
 
@@ -110,6 +113,41 @@ def list_maps(maps_dir=MAPS_DIR):
     return sorted(f[:-len(".posegraph")] for f in files
                   if f.endswith(".posegraph") and f[:-len(".posegraph")] + ".data" in files
                   and map_name_ok(f[:-len(".posegraph")]))
+
+
+def _grid_path(name, maps_dir):
+    return map_base(name, maps_dir) + ".grid.npz"
+
+
+def save_grid(name, grid, maps_dir=MAPS_DIR):
+    """The map as it was when saved, for the locate node: while localizing, slam_toolbox's /map also carries
+    what the lidar sees now, drawn wherever it believes R2 is. grid None: no file (an old one is another map's)."""
+    path = _grid_path(name, maps_dir)
+    if grid is None:
+        if os.path.exists(path):
+            os.remove(path)
+        return
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".grid-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            np.savez_compressed(f, cells=grid.cells, info=np.array([grid.resolution, grid.origin_x, grid.origin_y]))
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
+def load_grid(name, maps_dir=MAPS_DIR):
+    """The GridMap saved with map <name>, or None."""
+    if not map_name_ok(name):
+        return None
+    try:
+        with np.load(_grid_path(name, maps_dir), allow_pickle=False) as z:
+            cells, (res, ox, oy) = z["cells"], z["info"]
+            return GridMap.from_fields(cells.shape[1], cells.shape[0], res, ox, oy, cells)
+    except Exception:                      # noqa: BLE001 - none, or a broken file: slam_toolbox's /map is used
+        return None
 
 
 def _route_path(name, maps_dir):

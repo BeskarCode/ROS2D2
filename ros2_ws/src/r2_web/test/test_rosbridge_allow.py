@@ -88,7 +88,8 @@ def test_published_names_are_in_publish():
 
 
 def test_the_map_extension_has_the_console_names():
-    assert EXTENSIONS["map"] == {"subscribe": ("/map", "/map_nav/state"), "publish": ("/map_nav/cmd", "/nav/route"), "services": ()}
+    assert EXTENSIONS["map"] == {"subscribe": ("/map", "/map_nav/state", "/locate/state"),
+                                 "publish": ("/map_nav/cmd", "/nav/route", "/locate/cmd"), "services": ()}
     assert "/nav/goal" in PUBLISH and EXTENSIONS["nav2"] == {"publish": (), "subscribe": (), "services": ()}
 
 

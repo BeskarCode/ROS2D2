@@ -94,3 +94,18 @@ test('Live has the button beside the map, and wires it', () => {
   assert.match(read('live.js'), /map\.opts\.pan = true/);
   assert.match(read('live.js'), /\$\('centre2d'\)\.onclick = \(\) => map\.centre\(\)/);
 });
+
+test('Place R2: press where he is and drag to where he looks; it is not a goal', () => {
+  const { cv, ev } = fake(), [c, cb] = calls(), map = createNavMap(cv, cb), put = [];
+  map.opts.onPlace = (...a) => put.push(a);
+  map.draw(state({ x: 0, y: 0, th: 0 }));
+  ev('pointerdown', 450, 300); ev('pointermove', 450, 200); ev('pointerup', 450, 200);
+  assert.equal(put.length, 1);
+  near(put[0][0], 0, 'x'); near(put[0][1], 0, 'y'); near(put[0][2], Math.PI / 2, 'up on the screen is +y');
+  ev('pointerdown', 450, 300); ev('pointerup', 451, 300);
+  assert.equal(put[1][2], null);
+  assert.equal(c.goal, 0);
+  map.opts.onPlace = null;
+  ev('pointerdown', 450, 300); ev('pointerup', 450, 300);
+  assert.equal(c.goal, 1);
+});

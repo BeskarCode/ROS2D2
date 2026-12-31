@@ -32,6 +32,7 @@ setup(
             "nav = r2_nav.nav_node:main",
             "map_nav = r2_nav.map_nav_node:main",
             "explore = r2_nav.explore_node:main",
+            "locate = r2_nav.locate_node:main",
         ],
     },
 )

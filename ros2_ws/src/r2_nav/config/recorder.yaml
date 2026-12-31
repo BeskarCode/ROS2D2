@@ -22,6 +22,7 @@ topics:
   - /gestures/state
   - /explore/state
   - /map_nav/state
+  - /locate/state
   - /nav/path_goal
   - /nav/plan
   # what the navigator reads from the other nodes (tools/replay_run.py needs them)

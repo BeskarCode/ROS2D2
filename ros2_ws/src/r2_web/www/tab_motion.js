@@ -11,12 +11,12 @@ import { BASIC, FIELDS, GROUPS, changedKeys, getK, liveOrder, liveParam, setK, t
 import { splitBasic } from './configlogic.js';
 import { renderCard, renderList } from './configshell.js';
 import { createNavMap } from './navmap.js';
-import { P, frameState, loadFiles, mapNavNow, mapTfNow, onNav, start, stop } from './navdata.js';
+import { P, frameState, loadFiles, locateNow, mapNavNow, mapTfNow, mapTfShown, onNav, start, stop } from './navdata.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { onHardware } from './hardware.js';
-import { ROUTE_MAX, mapActions, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
+import { ROUTE_MAX, goalRefusal, locateView, mapActions, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
 
 const HELP = {
   'Safety circle': 'R2 keeps everything ahead outside the safety circle and slows down as things come near it. A sensor\'s own stop distance can only stop it earlier, never later.',
@@ -143,11 +143,21 @@ export function createMotionTab({ unsaved, log = () => {} }) {
         <button id="mo-map-off" title="No map: R2 navigates in odometry only (ROS2D2 restarts)"><i class="fa-solid fa-power-off"></i>Map off</button>
         <span class="hint flush" id="mo-mapslam">–</span>
       </div>
+      <div id="mo-locate" hidden>
+        <div class="hint" id="mo-loc-text" role="status"></div>
+        <div class="toolbar">
+          <button id="mo-loc-yes" class="primary" title="R2 is where the map shows him now: from here on he knows where he is"><i class="fa-solid fa-check"></i>Yes, he is here</button>
+          <button id="mo-loc-no" title="He is not there"><i class="fa-solid fa-xmark"></i>No</button>
+          <button id="mo-loc-find" title="Look for R2 on the whole map, standing still. It does not move him"><i class="fa-solid fa-magnifying-glass-location"></i>Find R2</button>
+          <button id="mo-loc-turn" title="You turn him right round with the controller while the lidar looks: it sees more walls"><i class="fa-solid fa-rotate"></i>Turn by hand</button>
+          <button id="mo-loc-place" title="Mark on the map where he is: press there and drag to where he looks"><i class="fa-solid fa-hand-pointer"></i>Place R2</button>
+        </div>
+      </div>
       <div class="hint" id="mo-mapstatus">map: no data</div>
       <div class="hint" id="mo-maptier"></div>
       <div class="hint warn" id="mo-maprefusal" hidden></div>`;
     const c = renderCard({ title: 'Map and route', icon: 'fa-map', summary: 'slam_toolbox\'s map, a goal by a click on the floor, and the patrol route on the map.',
-      help: 'New map: R2 maps while you drive it round. Save it under a name; later, Localize in it and R2 knows where it is: a click sends it there on the map, and Route point builds the patrol route Patrol follows. New map, Localize and Map off restart ROS2D2.',
+      help: 'New map: R2 maps while you drive it round. Save it under a name; later, Localize in it, say yes when R2 finds where he is (or place him by hand), and a click sends it there on the map, and Route point builds the patrol route Patrol follows. New map, Localize and Map off restart ROS2D2.',
       basic: [tools] });
     return c;
   }
@@ -167,10 +177,28 @@ export function createMotionTab({ unsaved, log = () => {} }) {
       publish('/map_nav/cmd', 'std_msgs/msg/String', { data: JSON.stringify({ op: 'save', name }) });
       toast(`Saving the map as ${name}`, 'ok');
     };
+    for (const [id, op] of [['find', 'find'], ['turn', 'turn'], ['no', 'no']]) $m(`mo-loc-${id}`).onclick = () => { setPlace(false); locate({ op }); };
+    $m('mo-loc-yes').onclick = () => { const l = locateNow(); setPlace(false); if (l && l.state === 'offer') locate({ op: 'yes', id: l.id }); };
+    $m('mo-loc-place').onclick = () => setPlace(!mapView.opts.onPlace);
     showRoute();
+  }
+  const locate = (cmd) => publish('/locate/cmd', 'std_msgs/msg/String', { data: JSON.stringify(cmd) });
+  // Place R2: the next drag on the map says where he is and where he looks (odom on the canvas, map to the Pi)
+  function setPlace(on) {
+    mapView.opts.onPlace = !on ? null : (x, y, th) => {
+      const tf = mapTfShown();
+      if (th === null) return toast('Press where R2 is and drag to where he looks', 'warn');
+      if (!tf) return toast('No map yet', 'warn');
+      setPlace(false);
+      locate({ op: 'place', pose: [...odomToMap(tf, x, y), tf.th + th] });
+    };
+    $m('mo-loc-place').classList.toggle('on', on);
+    showMap();
   }
   // a click is in odom (the canvas); while R2 is localized the goal goes on the map (map_nav plans it)
   function sendGoal(x, y) {
+    const no = goalRefusal(mapNavNow(), slamNow(mapNavNow()), locateNow());
+    if (no) return toast(no, 'warn');
     const st = mapNavNow(), tf = mapTfNow(), frame = st && st.loc === 'ok' && tf ? 'map' : 'odom';
     const [gx, gy] = frame === 'map' ? odomToMap(tf, x, y) : [x, y];
     publish('/nav/goal', 'geometry_msgs/msg/PoseStamped',
@@ -180,6 +208,8 @@ export function createMotionTab({ unsaved, log = () => {} }) {
   function onFloor(x, y) {
     if (!MP.clickRoute) return sendGoal(x, y);
     const tf = mapTfNow();
+    const no = goalRefusal(mapNavNow(), slamNow(mapNavNow()), locateNow());
+    if (no) return toast(no, 'warn');
     if (!mapActions(mapNavNow(), slamNow(mapNavNow())).canRoute || !tf) return toast('Route points need R2 localized on the map', 'warn');
     if (P.route.length >= ROUTE_MAX) return toast(`A route holds at most ${ROUTE_MAX} points`, 'warn');
     P.route = [...P.route, odomToMap(tf, x, y)];
@@ -221,6 +251,15 @@ export function createMotionTab({ unsaved, log = () => {} }) {
     $m('mo-click-route').disabled = !a.canRoute && !MP.clickRoute;
     $m('mo-mapstatus').textContent = st ? statusLine(st) : slam === 'off' ? 'map off: R2 navigates in odometry only' : statusLine(null);
     $m('mo-maptier').textContent = tierLine(st, MP.hw);
+    const box = $m('mo-locate');
+    box.hidden = slam !== 'localize';
+    if (box.hidden && mapView.opts.onPlace) mapView.opts.onPlace = null;
+    if (!box.hidden) {
+      const v = locateView(locateNow()), putting = !!mapView.opts.onPlace;
+      $m('mo-loc-text').textContent = putting ? 'Press on the map where R2 is and drag to where he looks' : v.text;
+      $m('mo-loc-text').className = `hint ${putting ? 'warn' : v.tone}`;
+      for (const [k, on] of Object.entries(v.buttons)) $m(`mo-loc-${k}`).hidden = !on;
+    }
     const refusal = st && st.refusal;
     $m('mo-maprefusal').hidden = !refusal;
     $m('mo-maprefusal').textContent = refusal || '';

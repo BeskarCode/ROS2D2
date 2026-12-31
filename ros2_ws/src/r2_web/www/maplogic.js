@@ -91,6 +91,40 @@ export function mapActions(state, slam) {
   return { canMap: known && mode !== 'mapping', canSave: mode === 'mapping', canLocalize: known, canRoute: on && ok };
 }
 
+/** Where R2 is on a saved map, for the panel: what it says, how (ok, warn, bad) and which buttons it shows.
+ *  loc: /locate/state (null: none current). Under 60 % the Pi offers no place: a person marks it. */
+export function locateView(loc) {
+  const b = (...on) => ({ find: on.includes('find'), turn: on.includes('turn'), place: on.includes('place'), yes: on.includes('yes'), no: on.includes('no') });
+  if (!loc) return { text: 'where R2 is: no data', tone: 'warn', offer: false, buttons: b() };
+  const say = (text, tone, ...on) => ({ text, tone, offer: loc.state === 'offer', buttons: b(...on) });
+  switch (loc.state) {
+    case 'waiting': return say(`Looking for R2 on the map: waiting for ${loc.why || 'the Pi'}`, '', 'turn', 'place');
+    case 'searching': return say('Looking for R2 on the map…', '', 'place');
+    case 'turning': return say(`Turn R2 right round on the spot with the controller, slowly: ${loc.turned || 0}° of 360°`, 'warn', 'find', 'no');
+    case 'offer': {
+      const again = loc.why ? ` (${loc.why})` : '';
+      if (!loc.hand) return say(`${loc.percent} %: R2 is where the map shows him now. Is it right?${again}`, 'ok', 'yes', 'no', 'turn', 'place');
+      if (loc.fitted) return say(`Where you put him, fitted to the walls. Is it right?${again}`, 'ok', 'yes', 'no', 'place');
+      return say(`What the lidar sees does not match the walls where you put him. Is he really there?${again}`, 'warn', 'yes', 'no', 'turn', 'place');
+    }
+    case 'confirming': return say(loc.why || 'Putting R2 there…', '');
+    case 'placed': return say('R2 is placed on the map', 'ok', 'find', 'turn', 'place');
+    default: {
+      const why = loc.why || 'cannot find where R2 is', pc = Number.isFinite(loc.percent) ? ` (${loc.percent} %, not enough)` : '';
+      return say(`${why[0].toUpperCase()}${why.slice(1)}${pc}. Press Place R2 and mark on the map where he is, or turn him right round`, 'bad', 'find', 'turn', 'place');
+    }
+  }
+}
+
+/** Why a click on the floor sends no goal now ('' when it may). On a saved map a goal needs R2 placed and
+ *  localized: in odometry it would go somewhere else. state: /map_nav/state, slam: what runs, loc: /locate/state. */
+export function goalRefusal(state, slam, loc) {
+  if (!slam || slam.slam !== 'localize') return '';
+  if (loc && loc.state === 'offer') return 'First say whether R2 is where the map shows him';
+  if (!state || !state.placed) return 'First say where R2 is on the map';
+  return state.loc === 'ok' ? '' : 'R2 is not localized on the map now';
+}
+
 /** map_nav's state in one line: "following · point 2 of 4 · 120 cm to go", "no path: goal inside a wall". */
 export function statusLine(state) {
   if (!state || !state.state) return 'map: no data';
