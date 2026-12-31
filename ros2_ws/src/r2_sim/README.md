@@ -48,4 +48,4 @@ For that we are working on something simpler: a **calibration mode**. You drive 
 few guided tests, and ROS2D2 measures how it answers and works out its settings, so there is no model to make. It
 will be here soon.
 
-We have not looked into Gazebo in depth. If you feel like making a model of your droid, tell us and we will try it.
+If you feel like making a model of your droid, tell us and we will try it.
