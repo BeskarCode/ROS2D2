@@ -869,7 +869,7 @@ La lista **What happened** va con él: se desplaza hasta lo que pasaba en ese mo
   el que paró a R2. En **rojo**: un sensor que lee dentro del círculo de seguridad (los de suelo
   nunca). Las ejecuciones antiguas no tienen ni lectura filtrada ni distancia de parada.
 - **La franja** encima de las gráficas: cada decisión del navegador como un tramo, las paradas en
-  rojo; al pasar el ratón da su motivo, y un clic pone el cursor en su inicio: lo que leían los sensores
+  rojo y la búsqueda de una salida en ámbar; al pasar el ratón da su motivo, y un clic pone el cursor en su inicio: lo que leían los sensores
   justo antes de decidir.
 - **Las gráficas** comparten el eje de tiempo: **Speed** (lo que pidió la navegación, azul, y lo que
   midió el lidar, naranja), **Turn** (lo pedido y lo que midió la IMU), **Motor units** (avance y giro

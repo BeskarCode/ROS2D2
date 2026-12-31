@@ -830,7 +830,7 @@ The **What happened** list goes along with it: it scrolls to what was happening 
   below the first, something low; above the second, no floor). **Bold**: the one that stopped R2.
   **Red**: a sensor reading inside the safety circle (floor sensors never). Older runs have no
   filtered value nor stop distance.
-- **The strip** above the graphs: each decision of the navigator as a segment, stops in red; hover
+- **The strip** above the graphs: each decision of the navigator as a segment, stops in red and searching for a way out in amber; hover
   gives its reason, a click puts the cursor at its start: what the sensors read just before it
   decided.
 - **The graphs** share one time axis: **Speed** (what the navigation asked, blue, and what the lidar

@@ -26,7 +26,7 @@ html { scroll-padding-top: var(--header-bottom, 0px); }
   --pcb-ok-bg: #12261a; --pcb-off: #484f58;
   --pcb-blue: #12408f; --pcb-blue-line: #0b2a63; --pcb-ink: #dbe7ff; --pcb-val: #cfe0ff; --pcb-oled: #0f3d8a;
   --pcb-hdr: #1a1a1a; --pcb-grey: #444; --pcb-dark: #333; --pcb-gold: #d4b13a; --pcb-glass: #111;
-  --led-off: #3a1414; --led-on: #ff3b30; --led-unknown: #ff8a80; --led-pico-off: #0e2a12; --led-pico-on: #3fff6a;
+  --seg-search: #33260a; --led-off: #3a1414; --led-on: #ff3b30; --led-unknown: #ff8a80; --led-pico-off: #0e2a12; --led-pico-on: #3fff6a;
   --pcb-pico: #2e7d32; --pcb-pico-line: #1b5e20; --pcb-rail: #1f2a1f; --pcb-term: #2e9e57; --pcb-screw: #eee;
   --pcb-usbc: #9aa4ad; --pcb-qwiic: #f0f0f0; --pcb-qwiic-line: #ddd; --pcb-button: #555;
   --fs: 14px;        /* normal text */
@@ -397,6 +397,7 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .runseg { flex: 1 1 0; min-width: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 2px 4px; font-size: var(--fs-s);
   background: var(--line); border: 1px solid var(--line2); border-radius: 4px; color: var(--text); text-transform: capitalize; }
 .runseg.stop { background: var(--led-off); border-color: var(--red); color: var(--red); }
+.runseg.search { background: var(--seg-search); border-color: var(--amber); color: var(--amber); }
 .runtoggle { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
 .runtoggle[aria-pressed="false"] { opacity: 0.4; text-decoration: line-through; }
 .runradius { stroke: var(--red); stroke-width: 1; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
