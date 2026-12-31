@@ -18,6 +18,13 @@ The navigation runs exactly as on the droid: only the world around it is pretend
 
 ## Why not Gazebo
 
+[Gazebo](https://gazebosim.org/) is a very good simulator, and for many robots it is the one to use. It does not fit
+what we do here.
+
+It pays off when you design the robot: you choose where the lidar goes, the sensors, the motors and the weight, and try
+them before building. ROS2D2 starts from the other end. The droid is a replica of R2-D2, already built, and what its
+builder has is reused: the body, the feet, and the Mega with a fork of Shadow MD.
+
 ROS2D2 is not made for one R2 only: it is meant to be reused in many. In this community every droid has its own
 weight, motors, materials and way of driving. A Gazebo model is only worth something with the real measurements,
 weights and friction of the droid, so ours would not be right for yours, and each builder would have to make a
