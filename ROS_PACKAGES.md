@@ -23,9 +23,9 @@ and what we wrote for R2. How it all fits together: [SOFTWARE.md](SOFTWARE.md).
 
 | Package | What we changed | Where |
 |---|---|---|
-| [`sllidar_ros2`](https://github.com/Slamtec/sllidar_ros2) (Slamtec), the RPLIDAR C1 driver | It builds on Lyrical; it publishes `/lidar/info` (model, firmware, health, scan modes); starting the motor again keeps the chosen scan mode, and stopping it really stops a C1 | [Our fork](https://github.com/BeskarCode/sllidar_ros2) |
+| [`sllidar_ros2`](https://github.com/Slamtec/sllidar_ros2) (Slamtec), the RPLIDAR C1 driver | It builds on Lyrical; it publishes `/lidar/info` (model, firmware, health, scan modes); starting the motor again keeps the chosen scan mode, and stopping it really stops a C1 | [Our fork](https://github.com/BeskarCode/sllidar_ros2) ([the changes](https://github.com/BeskarCode/sllidar_ros2/compare/27305eb4a39ebf0a549befb6099b0094035b1843...e61428a65853147cb989e438dd584060fa144adc)) |
 | [`rf2o_laser_odometry`](https://github.com/MAPIRlab/rf2o_laser_odometry) (MAPIRlab), odometry from the lidar | Only so that it builds on newer ROS (CMake and `tf2` headers); the maths is untouched | [`setup_r2_brain.sh`](setup/setup_r2_brain.sh) applies it when installing |
-| [`laser_filters`](https://github.com/ros-perception/laser_filters) | A new filter for the lidar's false points by reflection. **R2 does not use it**: it has its own check in `r2_nav`. We share it in case it helps someone | [Our fork](https://github.com/BeskarCode/laser_filters), branch `reflection-filter` |
+| [`laser_filters`](https://github.com/ros-perception/laser_filters) | A new filter for the lidar's false points by reflection. **R2 does not use this package**: its filters did not work for us, because along with the reflections they removed far walls or thin real things ([our measurements](https://github.com/BeskarCode/laser_filters/blob/rolling/README.md#results)). R2 has its own check in `r2_nav`, and from the same idea we made this filter for everyone else | [Our fork](https://github.com/BeskarCode/laser_filters), branch `reflection-filter` |
 
 ## Written by us
 

@@ -23,9 +23,9 @@ que cambiar y lo que hemos escrito para R2. Cómo encaja todo: [SOFTWARE.md](SOF
 
 | Paquete | Qué hemos cambiado | Dónde |
 |---|---|---|
-| [`sllidar_ros2`](https://github.com/Slamtec/sllidar_ros2) (Slamtec), el driver del RPLIDAR C1 | Compila en Lyrical; publica `/lidar/info` (modelo, firmware, estado, modos de barrido); al volver a arrancar el motor conserva el modo elegido, y al pararlo un C1 se para de verdad | [Nuestro fork](https://github.com/BeskarCode/sllidar_ros2) |
+| [`sllidar_ros2`](https://github.com/Slamtec/sllidar_ros2) (Slamtec), el driver del RPLIDAR C1 | Compila en Lyrical; publica `/lidar/info` (modelo, firmware, estado, modos de barrido); al volver a arrancar el motor conserva el modo elegido, y al pararlo un C1 se para de verdad | [Nuestro fork](https://github.com/BeskarCode/sllidar_ros2) ([los cambios](https://github.com/BeskarCode/sllidar_ros2/compare/27305eb4a39ebf0a549befb6099b0094035b1843...e61428a65853147cb989e438dd584060fa144adc)) |
 | [`rf2o_laser_odometry`](https://github.com/MAPIRlab/rf2o_laser_odometry) (MAPIRlab), odometría con el lidar | Solo lo necesario para que compile en ROS más nuevos (CMake y cabeceras de `tf2`); los cálculos no se tocan | Lo aplica [`setup_r2_brain.sh`](setup/setup_r2_brain.sh) al instalar |
-| [`laser_filters`](https://github.com/ros-perception/laser_filters) | Un filtro nuevo para los puntos falsos del lidar por reflejos. **R2 no lo usa**: tiene su propia comprobación en `r2_nav`. Lo compartimos por si a alguien le sirve | [Nuestro fork](https://github.com/BeskarCode/laser_filters), rama `reflection-filter` |
+| [`laser_filters`](https://github.com/ros-perception/laser_filters) | Un filtro nuevo para los puntos falsos del lidar por reflejos. **R2 no usa este paquete**: los filtros que trae no nos valían, porque quitaban los reflejos pero también paredes lejanas o cosas finas de verdad ([los datos que sacamos](https://github.com/BeskarCode/laser_filters/blob/rolling/README.md#results)). R2 lleva su propia comprobación en `r2_nav`, y con la misma idea hicimos este filtro para los demás | [Nuestro fork](https://github.com/BeskarCode/laser_filters), rama `reflection-filter` |
 
 ## Los que hemos escrito nosotros
 
