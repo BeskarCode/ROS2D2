@@ -49,12 +49,15 @@ motors, sounds and lights. **The controller always wins.**
   tilting sensor mounts.
 - **Try it without a droid**: a simulator with rooms, and a Docker test bench on a PC.
 
-> **Status: work in progress, and already inside the droid.** Since December 2026 ROS2D2 runs in the
-> author's R2-D2: the Pi 4 in its box with the lidar, the Pico sensor board and the BNO085 IMU,
-> talking to ShadowMD Lite on the Mega through one USB cable. The console, the sensors and the IMU
-> work on the real droid, and the automatic modes have started driving it (a heavy droid, on its own feet)
-> while they are tuned. Not yet a recipe to follow on your own droid, but questions and ideas are
-> very welcome: open an issue or reply in the [build thread](https://astromech.net/forums/showthread.php?47099).
+> **You can start trying it on your own droid.** ROS2D2 has been running inside the author's R2-D2
+> since December 2026, next to ShadowMD Lite and joined to the Mega by one USB cable. The web console,
+> the lidar and the IMU are ready to use, and *Go forward* already drives the real droid. The other
+> automatic modes have only run in the simulator so far: they come next.
+>
+> We improve it every day, so expect changes, and try it in a clear place with the controller in your hand.
+> Come along on the journey: the more droids that join, the more things will come out of it. Tell us how
+> it goes, or ask anything, in the [build thread](https://astromech.net/forums/showthread.php?47099) or in
+> an issue.
 
 <p align="center"><img src="media/usb-link.png" alt="ROS2D2 joins your droid through a single USB cable"></p>
 
@@ -69,7 +72,8 @@ proof of concept split into ROS 2 nodes:
 ```
 
 How the whole thing fits together today, every node and the topics between them down to the
-Mega's serial port: [SOFTWARE.md](SOFTWARE.md).
+Mega's serial port: [SOFTWARE.md](SOFTWARE.md). Which ROS packages we use as they are, which we
+modified and which are ours: [ROS_PACKAGES.md](ROS_PACKAGES.md) ([en castellano](ROS_PACKAGES_es.md)).
 
 <p align="center"><a href="SOFTWARE.md"><img src="media/software.png" alt="How the ROS2D2 software fits together"></a></p>
 
