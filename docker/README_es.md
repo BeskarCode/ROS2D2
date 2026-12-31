@@ -20,7 +20,6 @@ docker run --rm -v <carpeta de ROS2D2>:/r2 -v <carpeta de vídeos>:/media ros2d2
 | `auto_bench.sh` | El modo autónomo y el seguimiento de caras del puente del Mega, contra el Mega falso |
 | `nav_bench.sh` + `nav_e2e.py` | El simulador de navegación de punta a punta: encender un modo, llegar a un objetivo, rendirse ante uno imposible |
 | `odom_bench.sh` + `odom_check.py` | La odometría por estima y la del lidar contra la posición real del simulador |
-| `imu_bench.sh` | El nodo de la IMU con un MPU6050 de mentira (`fakes/smbus2.py`) girando a 10 °/s |
 | `fake_mega.py` | Se queda para los bancos; el Mega falso vive ahora en `r2_sim` |
 
 Al principio de cada script pone cómo se ejecuta.

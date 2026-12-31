@@ -4,8 +4,7 @@
 
 Nodo de la IMU **Adafruit BNO085** (ref. 4754) del ROS2D2, en modo **UART-RVC**: el propio chip
 junta el giroscopio y el acelerómetro y manda la orientación ya calculada 100 veces por segundo
-por un solo cable. Publica lo mismo que [`r2_imu`](../r2_imu) (el del MPU6050), así que a quien use
-`/imu/data` le da igual qué IMU lleve R2.
+por un solo cable. Publica un `/imu/data` estándar (`sensor_msgs/Imu`).
 
 ![Setup, IMU: el BNO085 en directo en la consola web (esfera, los tres diales de R2, aceleración, velocidad de giro y las comprobaciones)](../../../media/console-imu-setup.gif)
 

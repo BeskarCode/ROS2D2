@@ -84,7 +84,6 @@ camera is supported. The old sketch stays in the repo for reference, with no mor
 
 | Part | What for |
 |---|---|
-| MPU6050 (GY-521) | The first IMU, replaced by the BNO085; its package `r2_imu` stays, not in the main launch |
 | VL53L5CX | 8×8-zone time-of-flight for low obstacles, if the VL53L0X fall short |
 | Microphone array | Tell where a sound comes from |
 

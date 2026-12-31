@@ -20,7 +20,6 @@ in_use, port, box, front and invert_yaw change live (set_parameters) and are sav
 the node keeps reading and reporting but publishes no /imu/data nor /imu/tilt. The other parameters
 are read once, at start.
 
-The same /imu/data as r2_imu (MPU6050 + Madgwick), so whatever uses it does not care which IMU R2 has.
 Heading starts at 0 where R2 points when the node starts (zero_yaw): RVC's yaw counts from power-on.
 simulate:=true: no board, a pretend IMU, to try the console.
 

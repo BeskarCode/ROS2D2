@@ -36,7 +36,7 @@ motors, sounds and lights. **The controller always wins.**
   and then the places he left longest ago; tried in the simulator, not on the
   droid yet), and go to a point (for the simulator: to try the sensors' layout before building it).
 - **Sees around itself**: an RPLIDAR C1, VL53L0X and HC-SR04 distance sensors read by a
-  Raspberry Pi Pico, and an IMU (Adafruit BNO085, or an MPU6050).
+  Raspberry Pi Pico, and an IMU (Adafruit BNO085).
 - **Web console** in any browser: the floor around R2 with the lidar's points, R2 in 3D, cameras,
   sensor setup, Pico firmware updates.
 - **Safe by design**: touch the stick and control is back with you at once; the Mega stops the
@@ -170,7 +170,6 @@ the sensors are not mounted like this yet.
 | [`r2_vision`](ros2_ws/src/r2_vision) | `face_detector` | OpenCV YuNet face detector, closest face first |
 | [`r2_dome_tracker`](ros2_ws/src/r2_dome_tracker) | `dome_tracker` | Dome speed from the face position (control law tuned on the droid) |
 | [`r2_shadow_bridge`](ros2_ws/src/r2_shadow_bridge) | `mega_bridge`, `foot_calibrate` | The only node that talks to the Mega over USB serial; the feet move only in autonomous mode (PS + L2 on the foot controller), the dome with face tracking on (PS + L2 on the dome controller) or an automatic mode on |
-| [`r2_imu`](ros2_ws/src/r2_imu) | `imu_node` | MPU6050 gyro and accelerometer over I2C, plus a Madgwick filter |
 | [`r2_imu_bno085`](ros2_ws/src/r2_imu_bno085) | `bno085_node` | Adafruit BNO085 in UART-RVC mode on a Pi UART: orientation fused by the chip, no compass |
 | [`r2_imu_bno085_cpp`](ros2_ws/src/r2_imu_bno085_cpp) | `bno085_node` | The same BNO085 node in C++, the default (2 % CPU on the Pi 4 instead of 10 %; `imu_impl:=python` for the other) |
 | [`r2_sensors`](ros2_ws/src/r2_sensors) | `sensors` (`sensor_tf`, `scan_crop` and `lidar_motor` in one process; each also runs alone), `fake_lidar` | Where the lidar and the distance sensors (VL53L0X, HC-SR04 on a Pico) sit, from `sensors.yaml` (edited in the web console: Setup → Sensors), on `/tf_static`; the lidar's `/scan` cut to what the droid does not hide; a pretend lidar with `lidar:=sim` |

@@ -17,7 +17,6 @@ and what we wrote for R2. How it all fits together: [SOFTWARE.md](SOFTWARE.md).
 | [`web_video_server`](https://github.com/RobotWebTools/web_video_server) | The cameras' video in the browser |
 | [`vision_msgs`](https://github.com/ros-perception/vision_msgs) | The messages for detected faces |
 | [`rosbag2`](https://github.com/ros2/rosbag2) (mcap) | Records each run, to look at it later |
-| [`imu_filter_madgwick`](https://github.com/CCNYRoboticsLab/imu_tools) | Only with the earlier MPU6050 IMU; the BNO085 does not need it |
 | [Nav2](https://github.com/ros-navigation/navigation2): planner, controller, behaviours, waypoints, collision monitor | **Optional, only on a Raspberry Pi 5 (8 GB).** The Pi 4 uses our own planner |
 
 ## Modified by us
@@ -41,7 +40,6 @@ All of them in [`ros2_ws/src`](ros2_ws/src), MIT license.
 | [`r2_shadow_bridge`](ros2_ws/src/r2_shadow_bridge) | The only node that talks to the Arduino Mega (Shadow MD) over USB |
 | [`r2_imu_bno085_cpp`](ros2_ws/src/r2_imu_bno085_cpp) | BNO085 IMU in UART-RVC mode, in C++: the one that runs by default |
 | [`r2_imu_bno085`](ros2_ws/src/r2_imu_bno085) | The same node in Python: the reference for the C++ one |
-| [`r2_imu`](ros2_ws/src/r2_imu) | The earlier MPU6050 IMU, over I2C (not in the main launch) |
 | [`r2_sensors`](ros2_ws/src/r2_sensors) | Where each sensor sits, and the lidar scan without what R2 itself hides (`scan_crop`) |
 | [`r2_pico_bridge`](ros2_ws/src/r2_pico_bridge) | Talks to the Pico that reads the distance sensors |
 | [`r2_nav`](ros2_ws/src/r2_nav) | The automatic modes, obstacle avoidance, odometry, route planner (A*) and run recorder |

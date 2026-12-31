@@ -19,7 +19,6 @@ docker run --rm -v <ROS2D2 folder>:/r2 -v <video folder>:/media ros2d2-dev bash 
 | `auto_bench.sh` | The Mega bridge's autonomous mode and face tracking, against the fake Mega |
 | `nav_bench.sh` + `nav_e2e.py` | The navigation simulator end to end: switch a mode on, reach a goal, give up on an unreachable one |
 | `odom_bench.sh` + `odom_check.py` | The dead reckoning and the lidar's odometry against the simulator's true pose |
-| `imu_bench.sh` | The IMU node with a fake MPU6050 (`fakes/smbus2.py`) turning at 10 °/s |
 | `fake_mega.py` | Kept for the benches; the fake Mega now lives in `r2_sim` |
 
 The top of each script says how to run it.

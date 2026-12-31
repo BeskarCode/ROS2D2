@@ -3,7 +3,7 @@
 plus the IMU's heading. The simulator publishes its own /odom: this node runs only on the droid.
 
   in   /mega/tx    std_msgs/String     every line the Mega bridge wrote (ROS:FOOT:<drive>,<turn>)
-  in   /imu/data   sensor_msgs/Imu     Madgwick orientation (r2_imu imu.launch.py), optional
+  in   /imu/data   sensor_msgs/Imu     the IMU's heading (r2_imu_bno085_cpp), optional
   in   /odom_rf2o  nav_msgs/Odometry   laser odometry from /scan (rf2o_laser_odometry), optional:
                                        the movement from the lidar, so the feet's slips do not add up
   out  /odom       nav_msgs/Odometry   20 Hz, frame odom -> base_link

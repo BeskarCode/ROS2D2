@@ -4,7 +4,7 @@
 Where R2 is, worked out from what really went to the Mega: each ROS:FOOT:<drive>,<turn> line on
 /mega/tx (the bridge's own copy of what it wrote), turned into m/s and rad/s with the bridge's
 calibration (foot_calibrate), held for FOOT_LASTS like the Mega's own watchdog. The heading comes
-from the IMU (/imu/data, Madgwick, no magnetometer) when it is fresh: much better than the
+from the IMU (/imu/data, no magnetometer) when it is fresh: much better than the
 commanded turn on a floor where the feet slip.
 
 With a laser odometry (rf2o_laser_odometry on /scan -> /odom_rf2o) the movement comes from what the

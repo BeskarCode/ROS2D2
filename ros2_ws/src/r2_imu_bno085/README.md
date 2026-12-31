@@ -4,8 +4,7 @@
 
 ROS2D2 node for the **Adafruit BNO085** IMU (product 4754) in **UART-RVC** mode: the chip itself
 fuses the gyroscope and the accelerometer and sends the finished orientation 100 times a second
-over a single wire. It publishes the same as [`r2_imu`](../r2_imu) (the MPU6050 one), so whatever
-uses `/imu/data` does not care which IMU R2 has.
+over a single wire. It publishes a standard `/imu/data` (`sensor_msgs/Imu`).
 
 ![Setup, IMU: the BNO085 live in the web console (sphere, R2's three dials, acceleration, turn rate and the checks)](../../../media/console-imu-setup.gif)
 
