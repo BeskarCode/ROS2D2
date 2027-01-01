@@ -307,6 +307,35 @@ def test_shell_fan_prints_like_the_shell():
     assert lo == pytest.approx(lo0, abs=0.01) and hi == pytest.approx(hi0, abs=0.01)
 
 
+# --- the fan's opening closed with a grille that pushes in from outside (fan_grille) ---------------------------
+def test_grille_goes_in_and_grips():
+    assert is_empty("check_grille_vs_shell")         # ring and pins clear of the shell...
+    assert not is_empty("check_grille_grips")        # ...and the crush ribs bite
+
+
+def test_grille_covers_the_circle_the_holes_and_the_wire_slot():
+    assert is_empty("check_grille_covers")
+    assert is_empty("check_grille_vs_vents")         # and none of the shell's own slots
+
+
+@pytest.mark.parametrize("g", GHOSTS)
+def test_grille_clear_of_everything_inside(g):
+    assert is_empty("check_grille_vs_ghost", {"ga": g})
+
+
+@pytest.mark.parametrize("dz", [0, 20, 60, 130])
+def test_grille_rides_on_with_the_shell(dz):
+    assert is_empty("check_grille_slide", {"dz": dz})
+
+
+def test_grille_prints_flat_and_stays_thin():
+    lo, hi = stl_bbox(run_scad("fan_grille"))
+    assert lo[2] == pytest.approx(0, abs=0.01)
+    lo, hi = stl_bbox(run_scad("fan_grille_placed"))
+    assert hi[0] == pytest.approx(64 + 1.6, abs=0.01)            # it sticks out 1.6 mm
+    assert lo[0] >= 64 - 2.5 - 1                                 # and at most 1 mm in
+
+
 # --- v4: no elbows: a straight USB-C and a straight FPC micro-HDMI under the Pi ----------------------------
 def test_straight_plugs_fit_under_the_pi():
     assert is_empty("check_plugs_vs_box")          # the plugs and the start of their cables: nothing of base or face

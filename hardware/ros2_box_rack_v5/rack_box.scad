@@ -22,6 +22,7 @@ include <imu_mounts.scad>
 include <cradle.scad>
 include <tray_raised.scad>
 include <tray_flat.scad>
+include <fan_grille.scad>
 
 part = "wall";
 ga = "pico";  gb = "pi";  led = "VL1";
@@ -189,6 +190,15 @@ else if (part == "check_fan_inside_vs_ghost") intersection() { translate([0, 0, 
 else if (part == "check_fan_vs_shell") intersection() { tapa(fan = true); union() { ghost_fan(); ghost_fan(outside = true); } }   // it sits on the wall, never in it
 else if (part == "check_fan_holes_open") intersection() { tapa(fan = true); let(c = fan_c()) for (sx = [-1, 1], sy = [-1, 1]) translate([W - wall - 1, c[0] + sx * fan_pitch / 2, c[1] + sy * fan_pitch / 2]) rotate([0, 90, 0]) cylinder(d = fan_hole_d - 0.2, h = wall + 2, $fn = 24); }
 else if (part == "check_fan_hole_rims") difference() { let(c = fan_c()) for (sx = [-1, 1], sy = [-1, 1]) translate([W - wall, c[0] + sx * fan_pitch / 2, c[1] + sy * fan_pitch / 2]) rotate([0, 90, 0]) cylinder(d = fan_hole_d + 2, h = wall, $fn = 24); tapa(fan = true); let(c = fan_c()) for (sx = [-1, 1], sy = [-1, 1]) translate([W - wall - 1, c[0] + sx * fan_pitch / 2, c[1] + sy * fan_pitch / 2]) rotate([0, 90, 0]) cylinder(d = fan_hole_d, h = wall + 2, $fn = 24); }
+// --- the fan's opening closed with a push-in grille (fan_grille) ---
+else if (part == "fan_grille") fan_grille();
+else if (part == "fan_grille_placed") fan_grille_placed();
+else if (part == "check_grille_vs_shell") intersection() { tapa(fan = true); fan_grille_placed(grip = false); }      // without the crush ribs: nothing touches
+else if (part == "check_grille_grips") intersection() { tapa(fan = true); fan_grille_placed(); }                     // with them: it does
+else if (part == "check_grille_covers") difference() { intersection() { fan_cut(); translate([W - 0.5, 0, 0]) cube([0.4, D, H]); } translate([-1, 0, 0]) hull() fan_grille_placed(grip = false); }      // its plate moved 1 mm in, over a slice of the cut
+else if (part == "check_grille_vs_vents") intersection() { translate([1, 0, 0]) tapa_vents(fan = true); fan_grille_placed(); }
+else if (part == "check_grille_vs_ghost") intersection() { translate([0, 0, dz]) fan_grille_placed(); ghost(ga); }
+else if (part == "check_grille_slide") intersection() { translate([0, 0, dz]) fan_grille_placed(); union() { base(); pared(); } }
 // --- v4: straight plugs under the Pi ---
 else if (part == "check_plugs_vs_box") intersection() { ghost_straight_plugs(); union() { base(); pared(); } }
 else if (part == "check_conv_vs_switch") intersection() { ghost_conv(); ghost_switch(); }
