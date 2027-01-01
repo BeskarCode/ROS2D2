@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { briefOf, checkRows, liveRows, nextTest, settingRows, valueRows } from '../www/drivecal.js';
+import { briefOf, checkRows, floorText, liveRows, nextTest, settingRows, valueRows } from '../www/drivecal.js';
 import { floorArt, hasArt } from '../www/driveart.js';
 
 test('a test shows what was measured, with the kept one beside it', () => {
@@ -43,4 +43,9 @@ test('every test of the Pi has its moving drawing', () => {
   const ids = [...py.matchAll(/^ {4}Test\("([a-z_]+)"/gm)].map((m) => m[1]);
   assert.equal(ids.length, 12);
   for (const id of ids) { assert.ok(hasArt(id), id); assert.ok(!/NaN|undefined/.test(floorArt(id)), id); }
+});
+test('the list says which floor is in use', () => {
+  const f = { id: 'garden', name: 'Garden', tests: 3 };
+  assert.equal(floorText(f, 12, ['garden']), 'Garden (3 of 12) · in use');
+  assert.equal(floorText(f, 12, undefined), 'Garden (3 of 12)');
 });

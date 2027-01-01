@@ -206,6 +206,14 @@ class DriveCalibration:
         new, now = settings(self._results(self._load(floor))), self._now()
         return [{"name": k, "now": now.get(k), "new": new[k]} for k in (*NAV, *BRIDGE) if k in new]
 
+    def _in_use(self, floor):
+        """Are the settings of now the ones this floor's tests give?"""
+        try:
+            rows = self.table(floor)
+        except (DriveError, KeyError, TypeError):
+            return False
+        return bool(rows) and all(r["now"] is not None and abs(r["now"] - r["new"]) < 1e-6 for r in rows)
+
     def _put(self, nav, bridge):
         if nav:
             code, body = self.save_nav(set_values(self.nav()[0], nav))
@@ -262,6 +270,7 @@ class DriveCalibration:
             out = {"tests": [{"id": t.id, "title": t.title, "ask": t.ask} for t in TESTS], "floors": self.floors(),
                    "recording": self._recording(),
                    "waiting": w and {"floor": w["floor"], "test": w["test"], "checks": w["checks"], **w["result"]}, "undo": u and u.get("floor")}
+            out["in_use"] = [f["id"] for f in out["floors"] if f["tests"] and self._in_use(f["id"])]
             if floor:
                 d = self._load(floor)
                 ok = self._results(d)

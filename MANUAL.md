@@ -764,7 +764,7 @@ your motors need on your floor. You drive with the controller; R2 does not move 
    show side by side. A test that is not good enough says why (too short, to the other side…). Any test can be recorded
    again another day.
 4. **Settings from** *the floor* shows the settings of now and the new ones. **Apply** uses them at once and keeps them; **Undo**
-   brings back the ones before. Tests you skip leave their settings as they are.
+   brings back the ones before. Beside the floor it says *In use* when its settings are the ones of now. Tests you skip leave their settings as they are.
 
 It never changes the distances R2 keeps from people and things, nor the Mega's own limits. It needs the lidar, the IMU
 and the Mega printing its motor lines (`SHADOW_VERBOSE`). After Apply, try it in a clear place with the controller in hand.

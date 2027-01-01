@@ -47,6 +47,8 @@ export function settingRows(table) {
     return { label, now, next, same: now === next };
   });
 }
+/** A floor in the list: its name, the tests kept, and whether its settings are the ones in use. */
+export const floorText = (f, all, used) => `${f.name} (${f.tests} of ${all})${(used || []).includes(f.id) ? ' · in use' : ''}`;
 /** The first test with nothing kept, or null when all are. */
 export const nextTest = (tests, kept) => tests.find((t) => !kept?.[t.id])?.id ?? null;
 
@@ -108,8 +110,9 @@ export function driveCard({ applied, pending = () => false }) {
 
   function floors() {
     const pick = el('select', { 'aria-label': 'Floor', disabled: !!st.recording, onchange: (e) => { floor = e.target.value; test = null; load(); } },
-      st.floors.map((f) => el('option', { value: f.id, selected: f.id === floor }, `${f.name} (${f.tests} of ${st.tests.length})`)));
-    return el('div', { class: 'toolbar' }, el('b', {}, 'Floor'), pick, button('fa-plus', 'New floor', addFloor),
+      st.floors.map((f) => el('option', { value: f.id, selected: f.id === floor }, floorText(f, st.tests.length, st.in_use))));
+    const used = (st.in_use || []).includes(floor);
+    return el('div', { class: 'toolbar' }, el('b', {}, 'Floor'), pick, el('span', { class: `badge ${used ? 'ok' : ''}`, role: 'status' }, used ? 'In use' : 'Not in use'), button('fa-plus', 'New floor', addFloor),
       button('fa-trash', 'Delete', async () => {
         if (await confirmDialog({ title: `Delete ${st.floor.name}?`, lines: ['Its tests are deleted. The settings in use stay as they are.'], ok: 'Delete', icon: 'fa-trash' })) act({ do: 'delete', floor }, () => { floor = null; });
       }, { disabled: !!st.recording }));

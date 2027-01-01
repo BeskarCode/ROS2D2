@@ -135,3 +135,18 @@ def test_an_apply_that_is_refused_leaves_nothing_to_undo(rig):
     with pytest.raises(DriveError, match="no"):
         rig.c.apply(g)
     assert rig.c.state(g)["undo"] is None and rig.text == NAV_TEXT
+
+
+def test_it_says_which_floor_is_in_use(rig):
+    g, h = rig.c.add_floor("Garden"), rig.c.add_floor("Home")
+    rig.straight(g, 25, 0.25)
+    rig.c.keep()
+    rig.straight(h, 30, 0.35)
+    rig.c.keep()
+    assert rig.c.state()["in_use"] == []
+    rig.c.apply(g)
+    assert rig.c.state()["in_use"] == [g]
+    rig.c.apply(h)
+    assert rig.c.state()["in_use"] == [h]
+    rig.c.undo()
+    assert rig.c.state()["in_use"] == [g]
