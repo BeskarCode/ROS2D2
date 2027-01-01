@@ -17,11 +17,13 @@ import { confirmDialog } from './dialog.js';
 import { headerBottom } from './panel.js';
 import { subscribe } from './rosbridge.js';
 import { onStop } from './stopall.js';
+import { onUpright } from './rotate.js';
 
 const NAMES = { F: 'Foot Nav', D: 'Dome Nav' };
 
 let win = null, btn = null;
 const link = createPadLink({ onTick: markHolds });
+onUpright(() => { link.releaseAll(); link.kick(); });   // a phone turned upright: the cover hides the sticks
 onStop(() => { link.releaseAll(); link.kick(); });   // the header STOP lets this window's Navs go
 const pad = link.pad;
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('r2-remote') : null;
@@ -116,6 +118,7 @@ function wirePad(padEl) {
     };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
+    onUpright(() => { pressed = false; el.classList.remove('r2r-down'); });
   });
 
   // the stick: drag it; a click without moving is L3
@@ -150,6 +153,7 @@ function wirePad(padEl) {
   };
   knob.addEventListener('pointerup', stickEnd);
   knob.addEventListener('pointercancel', stickEnd);
+  onUpright(() => { drag = false; knob.style.transform = ''; });
 }
 
 // --- Shortcuts -------------------------------------------------------------------------------

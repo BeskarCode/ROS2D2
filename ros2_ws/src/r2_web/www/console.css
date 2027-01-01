@@ -11,7 +11,7 @@ html { scroll-padding-top: var(--header-bottom, 0px); }
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;    /* spacing */
   --r-s: 4px; --r: 6px; --r-l: 10px;                         /* corner radius */
   --tap: 44px;                                               /* smallest touch target */
-  --z-overlay: 50; --z-remote: 8000; --z-modal: 8500; --z-header: 8800; --z-offline: 9000; --z-toast: 10000;   /* layers */
+  --z-overlay: 50; --z-remote: 8000; --z-modal: 8500; --z-rotate: 8700; --z-header: 8800; --z-offline: 9000; --z-toast: 10000;   /* layers */
   /* the header (and its STOP) is above every window: panel.js opens them, and the Remote, under it */
   --z-raised: 2; --z-tip: 3;     /* inside their own box: a panel over a canvas, a tooltip over a board */
   --toast-bg: #1f2630; --toast-line: #3d4652; --log-time: #5c6573;
@@ -473,3 +473,30 @@ button.linkish { width: auto; padding: 0; border: 0; background: none; color: in
 .runload { max-width: 420px; margin: 12vh auto 0; text-align: center; }
 .runload i { margin-right: 8px; color: var(--blue); }
 .runload progress { width: 100%; height: 10px; accent-color: var(--blue); }
+
+/* ---- a phone held upright: turn it (rotate.js). Under the header, so STOP stays in reach ---- */
+.r2rotate { position: fixed; inset: 0; z-index: var(--z-rotate); display: grid; place-items: center; padding: 24px; background: var(--bg); text-align: center; }
+.r2rotate[hidden] { display: none; }
+html.upright, html.upright body { overflow: hidden; }
+.r2rotate h3 { margin: 22px 0 6px; font-size: 22px; }
+.r2rotate p { margin: 4px 0; }
+.r2rotate .turn { display: grid; place-items: center; height: 150px; font-size: 110px; color: var(--blue); }
+.r2rotate .turn i { margin: 0; animation: r2turn 2.6s ease-in-out infinite; }
+@keyframes r2turn { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .r2rotate .turn i { animation: none; transform: rotate(-90deg); } }
+
+/* ---- a phone on its side (a short screen): the header on one low line ---- */
+@media (max-height: 500px) {
+  header[data-page] { padding: 3px 10px; gap: 3px 8px; }
+  header .brand { height: 26px; } header .logo { height: 20px; margin-left: 0; }
+  nav.modes { margin-left: 0; gap: 0; flex-wrap: nowrap; }
+  nav.modes a { min-height: 36px; box-sizing: border-box; }
+  header .pills { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; }
+  header .loadbars { display: none; }
+  .sticons { gap: 0; }
+  header .levelbar { flex-wrap: nowrap; gap: 8px; padding: 3px 8px; font-size: 12px; line-height: 1.25; }
+  header .levelbar .btn { flex: none; padding: 4px 8px; }
+  .runside.side:not(.folded) { width: 330px; min-width: 0; }
+  .tabs { margin-bottom: 8px; padding-left: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .tabs button, .tabs button.on { flex: none; margin: 0 -4px 0 0; padding: 5px 10px; font-size: 12px; min-height: 36px; }
+}

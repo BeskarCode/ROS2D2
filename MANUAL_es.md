@@ -516,15 +516,19 @@ dice *Another device is driving R2*), y sus sticks llegan solo hasta el límite 
 
 | Drive | Actions | Modes |
 |---|---|---|
-| <img src="media/manual/phone-drive.png" alt="Vista del móvil, Drive" width="240"> | <img src="media/manual/phone-actions.png" alt="Vista del móvil, Actions" width="240"> | <img src="media/manual/phone-modes.png" alt="Vista del móvil, Modes" width="240"> |
+| <img src="media/manual/phone-drive.png" alt="Vista del móvil, Drive: cada stick en su borde" width="300"> | <img src="media/manual/phone-actions.png" alt="Vista del móvil, Actions" width="300"> | <img src="media/manual/phone-modes.png" alt="Vista del móvil, Modes" width="300"> |
 
-<img src="media/manual/phone-landscape.png" alt="Vista del móvil en horizontal: cada stick en su borde" width="560">
+<img src="media/manual/phone-turn.png" alt="El móvil en vertical: gíralo" width="170">
 
 Una vista de la consola para el móvil, al estilo de la app R2 Touch de MarcDuino: conducir a R2, lanzar
 sus acciones y encender sus modos. Conéctate a la WiFi de R2 (`R2D2`) y abre
 **`http://10.42.0.1:8080/phone.html`** (o el enlace de Setup → Modes). En el iPhone, en Safari,
 **Compartir → Añadir a pantalla de inicio** la deja como una app, a pantalla completa y con su icono;
 en Android funciona igual.
+
+El móvil se usa **en horizontal**, aquí y en toda la consola. En vertical te pide que lo gires, con STOP
+arriba igual; si lo giras mientras conduces, los sticks se sueltan y R2 para. ¿Lo giras y no pasa nada?
+Quita el bloqueo de rotación del móvil.
 
 La cabecera muestra cuatro pastillas, como en el escritorio: **REAL DROID** o **SIMULATION** (se lo
 pregunta a la Pi cada 10 segundos), el perfil del hardware (**Pi 4**, **Pi 5 8 GB** o **Simulation**), **ROS** y **Mega**. Puedes hacer zoom con dos dedos en la página;
@@ -535,8 +539,8 @@ estorbe al conducir.
   su Nav (L1, L2, PS, ✕, ○), pulsados mientras tienes el dedo encima. **Los sticks solo llegan hasta
   un punto**: el 20 % del recorrido del mando por defecto (Setup → Modes → Remote and phone), y la Pi
   los mantiene ahí mande lo que mande la página, así que desde el móvil R2 nunca va tan rápido como con
-  el PS3 Nav. Un stick que vuelve al centro para ese motor. En horizontal cada stick queda en su borde
-  de la pantalla, bajo el pulgar.
+  el PS3 Nav. Un stick que vuelve al centro para ese motor. Cada stick queda en su borde de la
+  pantalla, bajo el pulgar.
 - **Actions**: todas las acciones de MarcDuino del mapa de ShadowMD Lite, con buscador; un toque la
   lanza. **Mantén una pulsada** para hacerla favorita y darle un nombre corto: las favoritas van arriba
   y se guardan en R2, para cualquier móvil. Una combinación dada a un modo no sale aquí: enciende el

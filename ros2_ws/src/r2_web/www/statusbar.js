@@ -13,6 +13,7 @@ import { HARDWARE_URL, parseHardware, setHardware } from './hardware.js';
 import { headerParts, scanAgeOf } from './statuspills.js';
 import { headerView, calibWarning, itemStates, levelWarning } from './headerlogic.js';
 import { trackHeader } from './panel.js';
+import './rotate.js';
 
 const st = { run: null, hw: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false,
   imu: null, imuAt: null, tilt: null, tiltAt: null, gesture: '' };

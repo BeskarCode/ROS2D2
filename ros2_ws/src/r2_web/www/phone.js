@@ -20,6 +20,7 @@ import { advertise, call, connect, publish, subscribe } from './rosbridge.js';
 import { STOP_CANCEL, onStop, stopAll, stopMessage } from './stopall.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { toast } from './savekey.js';
+import { onUpright } from './rotate.js';
 
 const link = createPadLink();
 let remote = { stick_limit_pct: 20, guest: false, favorites: [] };
@@ -66,6 +67,7 @@ for (const p of ['F', 'D']) {
     };
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
+    onUpright(() => { id = null; });
     box.append(b);
   }
 
@@ -98,6 +100,7 @@ for (const p of ['F', 'D']) {
   };
   stick.addEventListener('pointerup', end);
   stick.addEventListener('pointercancel', end);
+  onUpright(() => { id = null; });       // the finger still down no longer moves it
 }
 
 // ---------- Actions: favourites first, then every MarcDuino action ----------
@@ -204,13 +207,15 @@ function renderModes() {
 }
 
 // ---------- STOP: everything let go, the goal cancelled, the mode and face tracking off ----------
-onStop(() => {
+function letGo() {
   for (const p of ['F', 'D']) held[p].clear();
   document.querySelectorAll('.ph-b.down').forEach((b) => b.classList.remove('down'));
   document.querySelectorAll('.ph-knob').forEach((k) => { k.style.transform = ''; });
   link.releaseAll();
   link.kick();                                       // still on: the Navs at rest
-});
+}
+onStop(letGo);
+onUpright(letGo);                                    // the sticks are under the cover now
 $('ph-stop').addEventListener('click', async () => {
   const r = await stopAll({ call, publish });
   const m = stopMessage(r);

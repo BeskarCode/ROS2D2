@@ -31,6 +31,15 @@
   .card h2 .lb { display: inline-flex; gap: 4px; margin-left: auto; }
   .card h2 .lb[hidden] { display: none; }
   @media (max-width: 800px) { #lbopen span { display: none; } #lbopen i { margin: 0; } }
+  /* a phone on its side: the map on the left, the rest beside it, each with its own scroll */
+  @media (max-height: 500px) and (min-width: 600px) and (max-width: 1100px) {
+    body { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    main.live { flex: 1; min-height: 0; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); padding: 6px; gap: 6px; }
+    .lcol, .rcol { overflow-y: auto; }
+    #lbopen span, #lbopen + button { display: none; } #lbopen i { margin: 0; }
+    .lcol > *, .rcol > * { flex: none; }
+    #c-sees { height: 100%; display: flex; flex-direction: column; }
+  }
   #maponly i { margin: 0; }
   /* only the map: the header, with its STOP, stays */
   body.maponly { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
