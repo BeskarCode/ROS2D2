@@ -17,7 +17,7 @@ import { createReadings } from './navreadings.js';
 import { comeLabel, exploreLabel, headLabel } from './wanderview.js';
 import { lateNotice, piClock } from './piclock.js';
 import { formatCm } from './units.js';
-import { Alerts, GESTURE_ICON, Tally, motionLine, runNow, stoppedText, whyLine } from './livelogic.js';
+import { Alerts, GESTURE_ICON, Tally, motionLine, runNow, stoppedText, tunedNow, whyLine } from './livelogic.js';
 import { createMegaLog } from './megalog.js';
 import { INFO_THROTTLE_MS, fpsText, tileOffline, tileTopic } from './camtile.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
@@ -131,6 +131,16 @@ onNav((kind) => {
   if (kind === 'odom') $('pose').textContent = poseText();
   if (kind === 'state') { alerts.fromNavState(P.prevState, P.state, Date.now()); if (alerts.list()[0] !== top) showAlerts(); }
 });
+// what R2 moves with: the calibration in use and the saved settings, each a link to where it is changed
+async function showTuned() {
+  const [drive, saved] = await Promise.all([getJson('api/drive'), getJson('api/saved')]);
+  const t = tunedNow(drive.ok ? drive.data : null, saved.ok ? saved.data : null);
+  $('tuned').hidden = !t;
+  if (!t) return;
+  $('tunedfloor').textContent = t.floor;
+  $('tunedsaved').textContent = t.saved;
+}
+poll(showTuned, 30000);        // another screen may apply one meanwhile
 setInterval(doing, 250);       // also when messages stop coming: what is shown turns "not current"
 
 // ---------- cameras (api/cameras: the configured ones), faces, gestures ----------

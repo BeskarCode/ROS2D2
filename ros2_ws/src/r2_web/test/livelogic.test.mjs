@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Alerts, motionLine, runNow, whyLine } from '../www/livelogic.js';
+import { Alerts, motionLine, runNow, tunedNow, whyLine } from '../www/livelogic.js';
 
 test('whyLine: the reason, and the heading against where R2 faces, left or right', () => {
   const r = whyLine({ state: 'avoiding', why: 'chair ahead', heading: Math.PI / 6 }, 0, 1.2);
@@ -134,4 +134,12 @@ test('runNow: the mode on with its time and distance, and the last one when it e
   assert.equal(runNow({ on: false, mode: '', s: 0, m: 0 }), null);
   assert.deepEqual(runNow({ on: true, mode: 'forward', s: 241, m: 53.9 }), { on: true, mode: 'forward', time: '4:01', far: '54 m' });
   assert.equal(runNow({ on: false, mode: 'forward', s: 8, m: 0.54 }).far, '54 cm');
+});
+
+test('tunedNow: the calibration in use and the saved settings of now, by name', () => {
+  const floors = [{ id: 'garden', name: 'Garden' }, { id: 'home', name: 'Home' }];
+  assert.equal(tunedNow(null, null), null);
+  assert.deepEqual(tunedNow({ floors, in_use: [] }, null), { floor: 'Calibration: none in use', saved: '' });
+  const saved = { saved: [{ name: 'Old', changes: [{ name: 'accel' }] }, { name: 'Broken', error: 'x' }, { name: 'Good', changes: [] }] };
+  assert.deepEqual(tunedNow({ floors, in_use: ['home'] }, saved), { floor: 'Calibration: Home', saved: 'Settings: Good' });
 });

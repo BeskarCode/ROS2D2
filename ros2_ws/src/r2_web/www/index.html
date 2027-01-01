@@ -62,6 +62,10 @@
   .runnow[hidden] { display: none; }
   .runnow.on { color: var(--text); border-left: 4px solid var(--green); font-size: 20px; }
   .runnow.on #runmode { color: var(--green); }
+  .tuned { display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 6px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .tuned[hidden] { display: none; }
+  .tuned a { color: var(--muted); }
+  .tuned a:hover { color: var(--text); }
   .runnow i { margin-right: 6px; color: var(--muted); }
   .navstate .big { font-size: 18px; font-weight: 700; color: var(--muted); }
   .navstate .big.ok { color: var(--green); } .navstate .big.warn { color: var(--amber); } .navstate .big.bad { color: var(--red); }
@@ -157,6 +161,8 @@
       <div class="runnow" id="runnow" hidden><b id="runmode"></b>
         <span title="Time with the mode on"><i class="fa-solid fa-stopwatch"></i><b id="runtime"></b></span>
         <span title="Distance with the mode on"><i class="fa-solid fa-road"></i><b id="runfar"></b></span></div>
+      <div class="tuned" id="tuned" hidden><a id="tunedfloor" href="setup.html#motion/drive" title="Setup → Motion → Drive calibration"></a>
+        <a id="tunedsaved" href="setup.html#motion/saved" title="Setup → Motion → Saved settings"></a></div>
       <div class="navstate">
         <div class="big" id="why">no data</div>
         <div class="sub" id="stoppedby"></div>

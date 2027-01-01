@@ -37,6 +37,15 @@ export function runNow(run) {
   return { on: !!run.on, mode: run.mode, time: duration(run.s), far: run.m < 10 ? formatCm(run.m) : formatFar(run.m) };
 }
 
+/** What R2 moves with: { floor, saved }, the calibration in use (/api/drive) and the saved settings that are
+ *  the ones of now (/api/saved), null without them; null before the Pi answers about the calibration. */
+export function tunedNow(drive, saved) {
+  if (!drive || !drive.floors) return null;
+  const used = drive.floors.filter((f) => (drive.in_use || []).includes(f.id)).map((f) => f.name);
+  const same = ((saved && saved.saved) || []).find((s) => !s.error && s.changes && !s.changes.length);
+  return { floor: `Calibration: ${used.join(', ') || 'none in use'}`, saved: same ? `Settings: ${same.name}` : '' };
+}
+
 /** The speed asked for and the one measured (/odom twist; null: not known), m/s, and the turn, rad/s, as
  *  the console shows them (cm/s and °/s). */
 export function motionLine(asked, seen, w) {

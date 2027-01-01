@@ -153,7 +153,8 @@ stacked on a narrow screen with *What R2 sees* first:
   to 45 cm)* (*memory*: something it saw a moment ago and no sensor sees now). Then the heading against where R2 faces and how much room is free, the speed asked for and the
   one really measured by the odometry, and the turn; in Patrol and Free roam what the head is doing,
   in Come here and Explore what it is doing. The mode on shows at the top with the time it has been on and the distance
-  R2 has gone; when it ends, the last one stays. *Advanced*, folded: every sensor's
+  R2 has gone; when it ends, the last one stays. Under it, what R2 moves with: the drive **calibration** in use (or *none in use*) and the
+  saved settings that are the ones of now; each is a link to Setup → Motion, where it is changed. *Advanced*, folded: every sensor's
   reading (the Telemetry of [Navigation](#navigation)), the age of the odometry, the tries and the
   lidar's points.
 - <a id="cameras"></a>**Cameras**: each camera's picture, numbered left to right: the plain picture, or the one with the

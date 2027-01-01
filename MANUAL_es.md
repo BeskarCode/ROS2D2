@@ -159,7 +159,8 @@ en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
   45 cm)* (*memory*: algo que vio hace un momento y ahora no ve ningún sensor). Después, el rumbo respecto a hacia dónde mira R2 y cuánto sitio libre hay, la velocidad pedida y la
   que mide de verdad la odometría, y el giro; en Patrol y Free roam, lo que hace la cabeza; en Come
   here y Explore, lo que está haciendo. El modo encendido sale arriba, con el tiempo que lleva y la distancia
-  que ha hecho R2; al acabar se queda el último. *Advanced*, plegado: la lectura de
+  que ha hecho R2; al acabar se queda el último. Debajo, con qué se mueve R2: la **calibración** en uso (o *none in use*) y los ajustes
+  guardados que son los de ahora; cada uno lleva a Setup → Motion, donde se cambia. *Advanced*, plegado: la lectura de
   cada sensor (la Telemetry de [Navigation](#navigation)), la edad de la odometría, los intentos y los
   puntos del lidar.
 - <a id="las-camaras"></a>**Cameras**: la imagen de cada cámara, numeradas de izquierda a derecha: la imagen tal cual, o la de
