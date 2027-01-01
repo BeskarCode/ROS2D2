@@ -91,35 +91,44 @@ export function createRunsTab() {
     el('div', { class: 'runpick' }, totals, limitsRow, finder), el('div', { class: 'runresults' }, orderRow, foundRow, list));
   root.replaceChildren(el('div', { class: 'runcols' }, side, detail));
 
-  // The divider between the graphs and the map: drag it, arrows with the keyboard, a double click puts it
-  // back. Kept in this browser; --graphs is read by the page's grid (setup.html), which has its own default.
-  const SPLIT_KEY = 'r2web.runs.split';
-  const splitter = el('div', { class: 'runsplit', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': 'Width of the graphs',
-    'aria-valuemin': '25', 'aria-valuemax': '80', title: 'Drag to make the graphs or the map wider · double click: as it was' });
-  const room = () => [detail.querySelector('.rungraphs').getBoundingClientRect().left, detail.querySelector('.runview').getBoundingClientRect().right];
-  const shareNow = () => splitAt(splitter.getBoundingClientRect().left, ...room());
-  function setSplit(share, keep = true) {
-    if (share == null) { detail.style.removeProperty('--graphs'); splitter.removeAttribute('aria-valuenow'); }
-    else { detail.style.setProperty('--graphs', `${share / (100 - share)}fr`); splitter.setAttribute('aria-valuenow', String(Math.round(share))); }
-    if (!keep) return;
-    try { if (share == null) localStorage.removeItem(SPLIT_KEY); else localStorage.setItem(SPLIT_KEY, String(share)); } catch { /* private mode */ }
+  // The dividers, graphs | map and map / decision: drag them, arrows with the keyboard, a double click puts
+  // them back. Kept in this browser; the variable is read by the page's grid (setup.html), which has its own default.
+  // room: () => [start, end] in px of what the two sides share.
+  function divider({ key, name, down, label, title, room }) {
+    const at = (ev) => (down ? ev.clientY : ev.clientX);
+    const bar = el('div', { class: `runsplit${down ? ' down' : ''}`, role: 'separator', tabindex: '0', 'aria-orientation': down ? 'horizontal' : 'vertical', 'aria-label': label,
+      'aria-valuemin': '25', 'aria-valuemax': '80', title });
+    function set(share, keep = true) {
+      if (share == null) { detail.style.removeProperty(name); bar.removeAttribute('aria-valuenow'); }
+      else { detail.style.setProperty(name, `${share / (100 - share)}fr`); bar.setAttribute('aria-valuenow', String(Math.round(share))); }
+      if (!keep) return;
+      try { if (share == null) localStorage.removeItem(key); else localStorage.setItem(key, String(share)); } catch { /* private mode */ }
+    }
+    try { const s = Number(localStorage.getItem(key)); if (s >= 25 && s <= 80) set(s, false); } catch { /* private mode */ }
+    bar.addEventListener('pointerdown', (ev) => {
+      if (ev.button) return;
+      ev.preventDefault();                       // no text selected on the way
+      bar.setPointerCapture(ev.pointerId);
+      bar.focus({ preventScroll: true });
+    });
+    bar.addEventListener('pointermove', (ev) => { if (bar.hasPointerCapture(ev.pointerId)) set(splitAt(at(ev), ...room())); });
+    bar.addEventListener('dblclick', () => set(null));
+    bar.addEventListener('keydown', (ev) => {
+      const by = down ? { ArrowUp: -1, ArrowDown: 1 }[ev.key] : arrowStep(ev);
+      if (!by) return;
+      ev.preventDefault();
+      ev.stopPropagation();                      // the run's own arrows step its cursor
+      const box = bar.getBoundingClientRect();
+      const now = splitAt(down ? box.top + box.height / 2 : box.left + box.width / 2, ...room());
+      set(Math.min(80, Math.max(25, now + 2 * by)));
+    });
+    return bar;
   }
-  try { const s = Number(localStorage.getItem(SPLIT_KEY)); if (s >= 25 && s <= 80) setSplit(s, false); } catch { /* private mode */ }
-  splitter.addEventListener('pointerdown', (ev) => {
-    if (ev.button) return;
-    ev.preventDefault();                       // no text selected on the way
-    splitter.setPointerCapture(ev.pointerId);
-    splitter.focus({ preventScroll: true });
-  });
-  splitter.addEventListener('pointermove', (ev) => { if (splitter.hasPointerCapture(ev.pointerId)) setSplit(splitAt(ev.clientX, ...room())); });
-  splitter.addEventListener('dblclick', () => setSplit(null));
-  splitter.addEventListener('keydown', (ev) => {
-    const by = arrowStep(ev);
-    if (!by) return;
-    ev.preventDefault();
-    ev.stopPropagation();                      // the run's own arrows step its cursor
-    setSplit(Math.min(80, Math.max(25, shareNow() + 2 * Math.sign(by))));
-  });
+  const box = (sel) => detail.querySelector(sel).getBoundingClientRect();
+  const splitter = divider({ key: 'r2web.runs.split', name: '--graphs', down: false, label: 'Width of the graphs',
+    title: 'Drag to make the graphs or the map wider · double click: as it was', room: () => [box('.rungraphs').left, box('.runview').right] });
+  const mapSplitter = divider({ key: 'r2web.runs.mapsplit', name: '--map', down: true, label: 'Height of the map',
+    title: 'Drag to make the map or the decision taller · double click: as it was', room: () => [box('.runview').top, box('.runview').bottom] });
   foldable(side);
   let runs = [], openId = null, visible = false, radius = null;   // radius: nav's safety_radius, null when unread
   let sensors = {};
@@ -149,6 +158,14 @@ export function createRunsTab() {
     sensors = sens.data?.sensors || {};
     floors = new Set(Object.entries(sens.data?.sensors || {}).filter(([, s]) => isFloor(s)).map(([n]) => n));
     drawFound();
+  }
+
+  async function show() {
+    await load();
+    const last = sortRuns(runs.filter((r) => r.ready))[0];
+    if (!visible || !last) return;
+    if (byItself || !openId) { if (openId !== last.id || !detail.querySelector('.rungraphs')) await open(last.id, true); }
+    else if (!detail.querySelector('.rungraphs')) await open(openId);       // asked for (Goals) before the runs were read
   }
 
   // What R2 has driven by itself since it is counted, also in runs that are no longer here.
@@ -247,7 +264,10 @@ export function createRunsTab() {
     }));
   }
 
-  async function open(id) {
+  // byItself: the newest run, opened with the tab and not picked; a newer one takes its place the next time.
+  let byItself = true;
+  async function open(id, alone = false) {
+    byItself = alone;
     openId = id;
     drawList();
     const run = runs.find((r) => r.id === id);
@@ -489,7 +509,7 @@ export function createRunsTab() {
       el('span', { class: 'muted' }, 'Click to pin a moment · ← → step one sample'));
     const top = makeTopView(se, sum.scan, radius, mount);
     onCursor(top.show);
-    const view = el('div', { class: 'runview' }, top.el, decision);
+    const view = el('div', { class: 'runview' }, top.el, mapSplitter, decision);
     detail.tabIndex = 0;
     detail.onkeydown = (ev) => {
       const by = arrowStep(ev);
@@ -507,7 +527,7 @@ export function createRunsTab() {
   }
 
   return {
-    show() { if (!visible) { visible = true; load(); } },
+    show() { if (!visible) { visible = true; show(); } },
     hide() { visible = false; stopOpen(); },
     open,
   };

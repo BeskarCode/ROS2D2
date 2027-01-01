@@ -994,10 +994,10 @@ the simulator and *kept* one you keep. When a mode ends, Live says **Run saved �
 The list of runs and **What happened** fold to the side, like the panels of Sensors (the arrows in their title), to give
 the graphs and the map more room; the browser remembers it.
 
-The bar between the graphs and the map: drag it to make one or the other wider; a double click puts it back. The
-browser remembers this too.
+Two bars share out the room: one between the graphs and the map, the other between the map and the decision under it.
+Drag them; a double click puts them back. The browser remembers this too.
 
-Pick a run to open it. Everything follows **one cursor**: move the mouse over the graphs to look,
+The newest run opens by itself; pick another one to open it. Everything follows **one cursor**: move the mouse over the graphs to look,
 click to pin a moment, **←** / **→** step one sample, and **Play** (1x or 2x) runs the run in real time.
 The **What happened** list goes along with it: it scrolls to what was happening at the cursor and marks it.
 

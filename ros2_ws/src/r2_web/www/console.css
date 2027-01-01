@@ -364,7 +364,10 @@ button.linkish { width: auto; padding: 0; border: 0; background: none; color: in
 .runtotals th:first-child, .runtotals td:first-child { text-align: left; text-transform: capitalize; }
 .runsplit { display: none; cursor: col-resize; touch-action: none; outline: none; }   /* only where the graphs and the map are side by side (setup.html) */
 .runsplit::before { content: ''; width: 4px; height: 48px; border-radius: 2px; background: var(--line2); }
+.runsplit.down { cursor: row-resize; }
+.runsplit.down::before { width: 48px; height: 4px; }
 .runsplit:hover::before, .runsplit:focus-visible::before, .runsplit:active::before { height: 100%; background: var(--blue); }
+.runsplit.down:hover::before, .runsplit.down:focus-visible::before, .runsplit.down:active::before { width: 100%; height: 4px; }
 .runpick, .runresults { display: flex; flex-direction: column; gap: 8px; }
 .runfinder[hidden], .runfilter[hidden], .runfound[hidden] { display: none; }
 .runfinder summary { cursor: pointer; }

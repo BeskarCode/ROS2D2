@@ -463,7 +463,10 @@
     #runs .runpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 8px; }
     #runs .rungraph { flex: 1; height: auto; min-height: 30px; }
     #runs .runsplit { grid-area: view; display: flex; align-items: center; justify-content: center; justify-self: start; width: 12px; margin-left: -12px; }   /* in the gap */
-    #runs .runview { grid-area: view; margin: 0; min-height: 0; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
+    #runs .runview { grid-area: view; margin: 0; min-height: 0; gap: 12px; grid-template: minmax(0, var(--map, 1fr)) minmax(0, 1fr) / minmax(0, 1fr); }
+    #runs .runsplit.down { grid-area: 2 / 1; align-self: start; justify-self: stretch; width: auto; height: 12px; margin: -12px 0 0; }
+    #runs .runview > .runtop { grid-area: 1 / 1; }
+    #runs .runview > .rundecision { grid-area: 2 / 1; }
     #runs .runtop:not(.empty) { min-height: 0; display: flex; flex-direction: column; }
     #runs .runtopsvg { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; }
     #runs .rundecision { min-height: 0; overflow: auto; }
