@@ -276,3 +276,14 @@ def test_new_limits_count_without_restarting(tmp_path):
         raise OSError("half written")
     rig.rec.reload = broken
     assert rig.rec.trim() == []                                # the ones it started with
+
+
+def test_a_simulator_run_cut_short_stays_the_simulators_when_the_droid_starts(tmp_path):
+    """ROS2D2 went from the simulator to the real droid before the run had its summary: it must not count
+    in R2's totals."""
+    rig = Rig(tmp_path)
+    rig.rec.sim = True
+    rig.rec.on_mode("forward", "")
+    after = Rig(tmp_path)                       # started again, now with the real droid
+    after.rec.recover()
+    assert after.summaries[0][1]["sim"] is True

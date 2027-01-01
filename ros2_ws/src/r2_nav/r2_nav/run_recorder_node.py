@@ -137,9 +137,12 @@ class Recorder:
         self.tracker = RunTracker()
         self.cur = None                       # {"dir", "proc", "meta"} of the run being recorded
         os.makedirs(self.root, exist_ok=True)
+        self.left = {}                         # {run id: "sim" or "real"} of the runs cut short
         for rid in os.listdir(self.root):      # a recorder that died mid-run left its marker
             mark = os.path.join(self.root, rid, "recording")
             if valid_run_id(rid) and os.path.exists(mark):
+                with open(mark) as f:
+                    self.left[rid] = f.read()
                 os.remove(mark)
 
     def recover(self):
@@ -155,7 +158,8 @@ class Recorder:
                 self._repair_if_cut(os.path.join(path, "bag"))
                 continue
             meta = {"mode": rid.split("_", 1)[1], "version": version(), "host": socket.gethostname(),
-                    "sim": bool(self.sim), "end_reason": "power off", "lidar": self.lidar(),
+                    "sim": {"sim": True, "real": False}.get(self.left.get(rid), bool(self.sim)),
+                    "end_reason": "power off", "lidar": self.lidar(),
                     "recorder_error": "the run was cut short (power off or the recorder stopped): "
                                       "summarized at the next start"}
             self.summarize_later(path, meta)
@@ -203,7 +207,8 @@ class Recorder:
             meta["recorder_error"] = (f"only {free / GB:.1f} GB free on the card: nothing recorded "
                                       f"(needs {self.cfg.get('min_free_gb', 2)} GB)")
             return
-        open(os.path.join(run_dir, "recording"), "w").close()
+        with open(os.path.join(run_dir, "recording"), "w") as f:    # cut short, it is summarized at another start,
+            f.write("sim" if self.sim else "real")                  # perhaps with ROS2D2 in the other mode
         try:
             self.cur["proc"] = self.launch(self.command(os.path.join(run_dir, "bag")))
         except Exception as e:                 # OSError (the process) or RuntimeError (rosbag2_py)
