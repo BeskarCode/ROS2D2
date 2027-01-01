@@ -1,0 +1,18 @@
+{
+  "kind": "ROS2D2 motion settings",
+  "name": "NandoMadrid R2-D2",
+  "at": 1798796189.3881297,
+  "nav": "# R2 navigation, saved from the web console (Navigation page). Hand edits are fine too.\nsafety_radius: 0.66\nsafety_cone_deg: 90\nhalf_width: 0.38\nslow_from: 0.4\nmax_speed: 0.3\nmax_turn_deg: 30\naccel: 0.25\ndecel: 0.25\nbrake_decel: 0.25\nturn_accel_deg: 20\nmax_drive_power: 40\nmax_turn_power: 30\ngoal_tolerance: 0.25\nsensors_may_stop_earlier: true\nfilter: true\nmemory_s: 30.0\non_blocked: turn\nallow_reverse: true\ngive_up_after: 3\nwait_max_s: 4.0\nreverse_max: 0.3\nreverse_speed: 0.15\nstuck_after_s: 12\nfree_s: 0.8\nsearch_turn: 1.0\nsearch_free: 0.3\nsearch_wide_deg: 60\nsearch_near: 0.1\nforward_stuck_s: 8\nrecover_wait_s: 1.5\nheading_switch_cost: 0.15\nsudden_wait_s: 1.0\nturn_room: 0.63\nbody: {front: 0.58, front_half_width: 0.25, feet_front: 0.21, feet_back: 0.18, margin: 0.08}\nreaction_s: null\nmap:\n  tier: \"auto\"\n  plan_radius: 0.45\n  lookahead: 0.8\n  replan_s: null\n  off_path_m: 0.5\n  downsample: null\n  fallback_s: 15\nwander:\n  max_speed: 0.15\n  radius: 2\n  turn_every_s: [8, 20]\n  turn_deg: [30, 120]\n  pause_chance: 0.3\n  pause_s: [3, 8]\n  greet_size: 0.08\n  greet_s: 10\n  greet_cooldown_s: 20\n  blocked_s: 3\n  heading_home_deg: 30\n  hello: \"S1:$12\"\n  idle_sounds: []\nsounds:\n  auto_on: \"S1:$11\"\n  obstacle: \"S1:$21\"\n  blocked: \"S1:$31\"\n  give_up: \"S1:$11\"\n  arrived: \"S1:$W\"\n",
+  "drive": {
+    "drive_units_per_mps": 50.0,
+    "turn_units_per_radps": 30.0,
+    "auto_start": 0.0,
+    "auto_turn_start": 14.0,
+    "auto_turn_gentle": 24.0,
+    "auto_creep_units": 8.0
+  },
+  "calibrated": {
+    "name": "NandoMadrid R2-D2",
+    "at": 1798796189.3881297
+  }
+}
