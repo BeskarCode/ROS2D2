@@ -32,7 +32,8 @@ La caja del sistema ROS 2 del R2 (Raspberry Pi 4 o Pi 5, placa de la Pico, conve
 - **Dos sitios para la IMU BNO085 en la base**, bajo la Pi: en el suelo (caja de pie) y en el tabique (caja
   tumbada). Ya no va sobre la Pi, así vale también con el disipador de la Pi 5.
 
-Todos los tornillos van a **insertos térmicos**, también los de las placas (M2,5 en la Pi, M3 en el resto).
+Los tornillos van a **insertos térmicos** (M2,5 en la Pi, M3 en el resto), menos los del XT60, que llevan tuerca, y los 4 de
+la IMU, que van directos al plástico.
 
 ![Montada](assembly/img/assembled.png)
 

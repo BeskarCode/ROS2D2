@@ -222,7 +222,7 @@ g.STEPS.append(
             "o por fuera (sobresale 7 mm; su cable entra por la ranura que sale del círculo hacia arriba). Rojo al pin 4 "
             "(5 V) de la Pi y negro al pin 6 (GND). Con la caja tumbada sobre ese lateral queda tapado: úsalo con la caja "
             "de pie. **Si no pones el ventilador**, cierra el hueco con `fan_grille.stl`: entra a presión desde fuera, sin "
-            "tornillos, con el lado que más sobresale hacia arriba. La IMU BNO085 va en la base, bajo la mitad de atrás de la Pi, con 4 M2.5 × 6 en el sitio que "
+            "tornillos, con el lado que más sobresale hacia arriba. La IMU BNO085 va en la base, bajo la mitad de atrás de la Pi, con 4 M2.5 × 6, directos al plástico, en el sitio que "
             "quede plano: **en el suelo** con la caja de pie, **en el tabique** con la caja tumbada; su cable va a "
             "la Pi. Hazlo antes del paso 3: con la Pi puesta no se llega bien. Boca abajo o unos grados torcida da "
             "igual: se pone a cero desde la consola. **Comprobarla:** con R2 quieto en suelo plano, en la consola "
@@ -237,7 +237,7 @@ g.STEPS.append(
             "sticks out 7 mm; its wire goes in through the slot running up from the circle). Red to the Pi's pin 4 "
             "(5 V), black to pin 6 (GND). With the box lying on that side it is covered: use it with the box standing. "
             "**If you don't fit the fan**, close the opening with `fan_grille.stl`: it pushes in from outside, without "
-            "screws, its longer side up. The BNO085 IMU goes in the base, under the Pi's back half, with 4 M2.5 × 6 where it "
+            "screws, its longer side up. The BNO085 IMU goes in the base, under the Pi's back half, with 4 M2.5 × 6, straight into the plastic, where it "
             "lies flat: **on the floor** with the box standing, **on the divider** with the box lying; its wire goes "
             "to the Pi. Do it before step 3: with the Pi in place it is hard to reach. Upside down or a few degrees "
             "off does not matter: it is zeroed from the console. **Check it:** with R2 still on a flat floor, press "
@@ -266,14 +266,14 @@ g.TXT["es"].update(title="Caja ROS2 rack · Instrucciones de montaje", intro=
     "(0,97 L), sin ningún conector acodado: bajo la Pi hay sitio para un USB-C y un micro-HDMI rectos. La Pi va abajo y el convertidor arriba, para que su calor no suba hacia la Pi. Vale para la Pi 4 y la "
     "Pi 5: solo cambia el marco de la trasera. La OLED, el logo y las bahías de los sensores están en la pared "
     "principal; el XT60 y el interruptor (este en el lado de la Pico), en la frontal fija; los USB de la Pi y un HDMI de panel, detrás. Se fija al "
-    "R2 de pie o tumbada con orejas desmontables. Todo va atornillado a insertos. Antes de imprimir mide lo que indica "
+    "R2 de pie o tumbada con orejas desmontables. Los tornillos van a insertos, menos los del XT60 (tuerca) y los de la IMU (directos al plástico). Antes de imprimir mide lo que indica "
     "el README.")
 g.TXT["en"].update(title="ROS2 rack box · Assembly instructions", intro=
     "Rack box, v5: the Pico board, the Pi and the converter stand on edge, side by side. 64 × 95 × 160 mm "
     "(0.97 L), with no angled plug at all: under the Pi there is room for a straight USB-C and micro-HDMI. The Pi sits low and the converter high, so its heat does not rise into the Pi. It takes a Pi 4 or a "
     "Pi 5: only the back frame changes. OLED, logo and the sensors' bays are on the main face; XT60 and switch (this "
     "one on the Pico side) on the fixed front; the Pi's USB and an HDMI panel jack at the back. It mounts on the R2 standing or lying down, with "
-    "removable ears. Every screw goes into an insert. Before printing, measure what the README lists.")
+    "removable ears. The screws go into inserts, except the XT60's (a nut) and the IMU's (straight into the plastic). Before printing, measure what the README lists.")
 g.BOX_DIMS = (64, 95, 160)
 g.WIRING = copy.deepcopy(g.WIRING)
 g.WIRING["es"].update(meter="Medidor de batería", imu_p="pines 1·9·29·17", slot="bahías de la cara", back="frontal", pi="Pi 4 / Pi 5",

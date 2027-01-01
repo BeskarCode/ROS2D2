@@ -9,6 +9,9 @@ The software that runs on it: [SOFTWARE.md](SOFTWARE.md).
 
 ## Bill of materials
 
+**To build it, use the parts list in sections: [BOM.md](BOM.md)** ([en castellano](BOM_es.md)), with the screws, inserts,
+connectors and cables of each part.
+
 **This is an inventory of what we are using, not a shopping list:** ROS2D2 already runs inside the
 droid and is still being tuned there. Only what we add to a ShadowMD droid. Status as of 20 December 2026; prices only where we have
 paid or checked them.

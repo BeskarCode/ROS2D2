@@ -32,7 +32,8 @@ and switch): the boards stand **on edge, side by side, like the blades of a rack
 - **Two places for the BNO085 IMU in the base**, under the Pi: on the floor (box standing) and on the divider
   (box lying). It no longer sits on the Pi, so it suits the Pi 5 with its cooler too.
 
-Every screw goes into a **heat-set insert**, the boards' too (M2.5 for the Pi, M3 for the rest).
+The screws go into **heat-set inserts** (M2.5 for the Pi, M3 for the rest), except the XT60's, which take a nut, and the
+IMU's 4, which go straight into the plastic.
 
 ![Assembled](assembly/img/assembled.png)
 

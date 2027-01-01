@@ -130,7 +130,8 @@ navigation with it: [tools/lichtblick](https://github.com/BeskarCode/ROS2D2/tree
 
 ## Hardware
 
-What ROS2D2 adds to a ShadowMD droid, how it connects and the bill of materials: [HARDWARE.md](HARDWARE.md).
+What ROS2D2 adds to your droid and how it connects: [HARDWARE.md](HARDWARE.md). Everything to buy, in sections, down to
+the screws: **[BOM.md](BOM.md)** ([en castellano](BOM_es.md)).
 
 <p align="center"><a href="HARDWARE.md"><img src="media/hardware.png" alt="How the ROS2D2 hardware connects"></a></p>
 
