@@ -368,7 +368,7 @@ it is doing: *off*, *mapping*, or *localize in* and the map's name.
 - <a id="new-map-and-saving-it"></a>**New map**: start a new map. Drive R2 round the room (with the controller or a mode) and the map
   grows under the floor view: free floor light, walls dark, what it has not seen yet left empty.
   It is drawn again every 5 s.
-- **Save map as…**: keep the map under a name (lower-case letters, digits, `_` and `-`, up to 32). The
+- **Save map as…**: keep the map under a name (the box puts it in lower case, with no accents and `-` for a space, as you type). The
   patrol route and where the map started are saved with it. Only while mapping.
 - **Localize in ▾**: pick a saved map; R2 looks for where he is on it, and you say whether he is right (below).
   A name that is not a saved map is refused (*no saved map …*).

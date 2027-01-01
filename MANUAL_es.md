@@ -377,7 +377,7 @@ qué está haciendo: *off*, *mapping*, o *localize in* y el nombre del mapa.
 - <a id="mapa-nuevo-y-guardarlo"></a>**New map**: empieza un mapa nuevo. Lleva a R2 por la habitación (con el mando o con un modo) y el mapa
   va creciendo bajo la vista del suelo: el suelo libre en claro, las paredes en oscuro y lo que aún no
   ha visto, vacío. Se vuelve a dibujar cada 5 s.
-- **Save map as…**: guarda el mapa con un nombre (minúsculas, cifras, `_` y `-`, hasta 32). Con él se
+- **Save map as…**: guarda el mapa con un nombre (la caja lo pasa sola a minúsculas, sin acentos y con `-` en los espacios). Con él se
   guardan la ruta de patrulla y el sitio donde empezó el mapa. Solo mientras mapea.
 - **Localize in ▾**: elige un mapa guardado; R2 busca dónde está en él y tú dices si ha acertado (más abajo).
   Un nombre que no es un mapa guardado se rechaza (*no saved map …*).

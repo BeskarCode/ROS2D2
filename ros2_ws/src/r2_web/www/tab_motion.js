@@ -18,7 +18,7 @@ import { confirmDialog, promptDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { onHardware } from './hardware.js';
-import { ROUTE_MAX, goalRefusal, locateView, mapActions, saveEnd, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
+import { ROUTE_MAX, goalRefusal, locateView, mapActions, mapName, saveEnd, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
 
 const HELP = {
   'Safety circle': 'R2 keeps everything ahead outside the safety circle and slows down as things come near it. A sensor\'s own stop distance can only stop it earlier, never later.',
@@ -174,7 +174,8 @@ export function createMotionTab({ unsaved, log = () => {} }) {
     $m('mo-map-loc').onchange = () => { const name = $m('mo-map-loc').value; $m('mo-map-loc').value = ''; if (name) switchSlam('localize', name); };
     $m('mo-map-save').onclick = async () => {
       const name = await promptDialog({ title: 'Save the map as', icon: 'fa-floppy-disk', ok: 'Save', max: 32,
-        value: (slamNow(mapNavNow()) || {}).map || '', lines: ['Lower-case letters, digits, _ and -, up to 32. The route and where the map started are saved with it.'] });
+        value: (slamNow(mapNavNow()) || {}).map || '', fix: mapName,
+        lines: ['The route and where the map started are saved with it.'] });
       if (!name) return;
       publish('/map_nav/cmd', 'std_msgs/msg/String', { data: JSON.stringify({ op: 'save', name }) });
       MP.saving = { name, n: mapNavNow()?.saved ?? 0, at: performance.now() };

@@ -78,7 +78,8 @@ export function confirmDialog({ title, lines = [], warn = '', ok = 'OK', cancel 
 
 // The same window with a text box: the text typed (trimmed), or null for Cancel / Esc / empty.
 //   const name = await promptDialog({ title: 'Name this favourite', value: 'Vol +', max: 20 })
-export function promptDialog({ title, lines = [], value = '', max = 40, ok = 'OK', cancel = 'Cancel', icon: ic = 'fa-pen' }) {
+//   fix: text -> the text allowed, put right in the box as it is typed (a name with rules never ends in an error)
+export function promptDialog({ title, lines = [], value = '', max = 40, ok = 'OK', cancel = 'Cancel', icon: ic = 'fa-pen', fix = null }) {
   return new Promise((resolve) => {
     const d = el('dialog', 'r2dlg');
     const h = el('h3');
@@ -89,6 +90,19 @@ export function promptDialog({ title, lines = [], value = '', max = 40, ok = 'OK
     input.type = 'text';
     input.maxLength = max;
     input.value = value;
+    if (fix) {
+      input.autocapitalize = 'none';
+      const clean = (e) => {
+        if (e.isComposing) return;                 // a phone's keyboard half way through a word
+        const was = input.value, now = fix(was);
+        if (now === was) return;
+        const at = fix(was.slice(0, input.selectionStart)).length;
+        input.value = now;
+        input.setSelectionRange(at, at);
+      };
+      input.addEventListener('input', clean);
+      input.addEventListener('compositionend', clean);
+    }
     body.append(input);
     const acts = el('div', 'acts');
     const no = el('button', '', cancel);
@@ -98,7 +112,7 @@ export function promptDialog({ title, lines = [], value = '', max = 40, ok = 'OK
     d.append(h, body, acts);
     const done = openAnswer(d, resolve, null);       // Esc = no
     no.addEventListener('click', () => done(null));
-    yes.addEventListener('click', () => done(input.value.trim() || null));
+    yes.addEventListener('click', () => done((fix ? fix(input.value) : input.value).trim() || null));
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); yes.click(); } });
     input.focus();
     input.select();

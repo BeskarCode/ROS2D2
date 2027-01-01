@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { goalRefusal, locateView, ROUTE_MAX, gridToImageData, mapActions, mapOdomTf, mapStateNow, mapToCanvas, mapToOdom, matchOdom, odomToMap, routeCommand, saveEnd,
+import { goalRefusal, locateView, ROUTE_MAX, gridToImageData, mapActions, mapName, mapOdomTf, mapStateNow, mapToCanvas, mapToOdom, matchOdom, odomToMap, routeCommand, saveEnd,
   statusLine, tierLine } from '../www/maplogic.js';
 import { createPiClock } from '../www/piclock.js';
 
@@ -138,4 +138,14 @@ test('goalRefusal: on a saved map no goal until R2 is placed and localized', () 
   assert.notEqual(goalRefusal(null, on, null), '');
   assert.equal(goalRefusal(null, { slam: 'off' }, null), '');
   assert.equal(goalRefusal({ loc: 'unknown' }, { slam: 'mapping' }, null), '');
+});
+
+test('mapName: whatever is typed becomes a name the Pi takes', () => {
+  assert.equal(mapName('Salón de Muñoz 2!'), 'salon-de-munoz-2');
+  assert.equal(mapName('-_ Casa/../x'), 'casax');
+  assert.equal(mapName('ÑÑ'), 'nn');
+  assert.equal(mapName('mapa_3-b'), 'mapa_3-b');
+  const py = readFileSync(new URL('../../r2_nav/r2_nav/slam_plan.py', import.meta.url), 'utf8');
+  const rule = new RegExp(`^${py.match(/_NAME = re\.compile\(r"([^"]+)"\)/)[1]}$`);
+  for (const t of ['Salón', ' - Z', 'É', 'x'.repeat(50), 'a b  c', '9 _']) assert.match(mapName(t), rule, t);
 });

@@ -91,6 +91,12 @@ export function mapActions(state, slam) {
   return { canMap: known && mode !== 'mapping', canSave: mode === 'mapping', canLocalize: known, canRoute: on && ok };
 }
 
+/** What is typed as a map's name -> one the Pi takes (slam_plan._NAME): lower case, no accents, - for a space. */
+export function mapName(text) {
+  return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '-')
+    .replace(/[^a-z0-9_-]/g, '').replace(/^[_-]+/, '').slice(0, 32);
+}
+
 /** Did the save asked for end? asked: { name, n: state.saved when it was asked }. 'saved', 'failed' or '' (not yet). */
 export function saveEnd(state, asked) {
   if (!state || !asked) return '';
