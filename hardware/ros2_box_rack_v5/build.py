@@ -17,7 +17,7 @@ base.SCAD = HERE / "rack_box.scad"
 
 LOGO_PARTS = ["logo_navy", "logo_blue", "logo_grey"]
 LOGO_LED_PARTS = ["logo_navy_led", "logo_blue_led", "logo_grey_led"]
-PRINT_PARTS = ["wall", *LOGO_PARTS, "wall_monocolor", "push_rod", "base", "shell", "shell_fan", "frame_pi4", "frame_pi5",
+PRINT_PARTS = ["wall", *LOGO_PARTS, "wall_monocolor", "push_rod", "base", "shell", "shell_fan", "fan_grille", "frame_pi4", "frame_pi5",
                "wall_led", *LOGO_LED_PARTS, "wall_led_monocolor", "led_lenses"]
 # the LED face, cone version: a 45 deg cone under each lens recess (prints face down without supports)
 CONE_PARTS = ["wall_led_cone", "wall_led_cone_monocolor", "led_lenses_cone"]

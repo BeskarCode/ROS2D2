@@ -33,7 +33,7 @@ PART = "55,0,25"         # the rest in print orientation
 VIEWS = {"wall_multicolor": WALL, "wall_monocolor": WALL, "wall_led_multicolor": WALL,
          "wall_led_monocolor": WALL, "wall_led_no_ams": WALL, "inlays": WALL,
          "wall_led_lenses_multicolor": WALL, "wall_led_cone_multicolor": WALL, "wall_led_cone_monocolor": WALL,
-         "led_lenses": "35,0,25", "led_lenses_cone": "35,0,25", "base": PART, "shell": "235,0,25", "push_rod": PART,
+         "led_lenses": "35,0,25", "led_lenses_cone": "35,0,25", "base": PART, "shell": "235,0,25", "shell_fan": "235,0,25", "fan_grille": PART, "push_rod": PART,
          "frame_pi4": PART, "frame_pi5": PART, "hdmi_holder": PART, "hdmi_cover": PART,
          "cradle": PART, "tray_flat": PART, "tray_raised": PART, "meter_test": PART,
          "ear": "55,0,35", "ear_blank": PART, "blanks_all": PART}
@@ -61,6 +61,8 @@ T = {
 
 CHECKLIST = [
     ("**Siempre:** `base.stl`, `shell.stl` y `push_rod.stl`.", "**Always:** `base.stl`, `shell.stl` and `push_rod.stl`."),
+    ("**Tapa con hueco para ventilador (opcional, en lugar de `shell.stl`):** `shell_fan.stl`. Si no pones el ventilador, ciérrala con `fan_grille.stl`.",
+     "**Shell with a fan opening (optional, instead of `shell.stl`):** `shell_fan.stl`. If you don't fit the fan, close it with `fan_grille.stl`."),
     ("**Antes de la pared:** `meter_test.stl`, para probar tu medidor de batería en su ventana.",
      "**Before the wall:** `meter_test.stl`, to try your battery meter in its window."),
     ("**Una pared principal** de las ocho opciones (tabla de abajo).",
@@ -86,6 +88,10 @@ CHECKLIST = [
 # what changed since v4, for people who already printed it
 CHANGES_TITLE = ("Cambios de la v5 (si ya imprimiste la v4)", "Changes in v5 (if you already printed the v4)")
 CHANGES = [
+    ("**Nueva, `fan_grille.stl`:** rejilla que cierra el hueco de `shell_fan.stl` sin volver a imprimir la tapa. Vale también "
+     "para la `shell_fan.stl` de la v4.",
+     "**New, `fan_grille.stl`:** a grille that closes the opening of `shell_fan.stl` without printing the shell again. It also "
+     "fits the v4's `shell_fan.stl`."),
     ("**Pared principal (todas, A a H):** ventana para un medidor de batería bajo la OLED (marco de hasta 61 × 33 mm). "
      "Imprime la tuya de nuevo. Si no vas a poner medidor, quédate con la v4.",
      "**Main wall (all, A to H):** a window for a battery meter under the OLED (bezel up to 61 × 33 mm). "
@@ -251,7 +257,24 @@ SECTIONS = [
       ("shell", ["shell.stl"], ("Tapa", "Shell"),
        ("Techo y lateral en una pieza que baja desde arriba; la frontal se queda con la base.",
         "Roof and side in one piece that slides down from above; the front stays with the base."),
-       ("Siempre.", "Always."), ("Techo sobre la cama.", "Roof on the bed.")),
+       ("Siempre, salvo que imprimas `shell_fan.stl`.", "Always, unless you print `shell_fan.stl`."),
+       ("Techo sobre la cama.", "Roof on the bed.")),
+      ("shell_fan", ["shell_fan.stl"], ("Tapa con hueco para ventilador", "Shell with a fan opening"),
+       ("La misma tapa, con un hueco para un ventilador de 30 × 30 × 7 mm en el lateral, justo encima del procesador de la Pi.",
+        "The same shell, with an opening for a 30 × 30 × 7 mm fan on the side, right over the Pi's processor."),
+       ("En lugar de `shell.stl`, si vas a poner el ventilador o quieres dejarlo previsto.",
+        "Instead of `shell.stl`, if you are fitting the fan or want to leave room for it."),
+       ("Techo sobre la cama.", "Roof on the bed.")),
+      ("fan_grille", ["fan_grille.stl"], ("Rejilla para el hueco del ventilador", "Grille for the fan opening"),
+       ("Cierra el círculo, los 4 agujeros y la ranura del cable, y deja pasar el aire por sus rendijas. Entra a presión desde "
+        "fuera, sin tornillos, con el lado que más sobresale hacia arriba. Sobresale 1,6 mm.",
+        "Closes the circle, the 4 holes and the wire slot, and lets the air through its slots. It pushes in from outside, "
+        "without screws, its longer side up. It sticks out 1.6 mm."),
+       ("Si imprimiste `shell_fan.stl` y no pones el ventilador.", "If you printed `shell_fan.stl` and don't fit the fan."),
+       ("Cara lisa sobre la cama, sin soportes. Si entra muy dura, lija los 8 nervios del aro; si queda floja, sube `fg_grip` "
+        "en `fan_grille.scad`.",
+        "Smooth face on the bed, no supports. If it goes in too hard, sand the ring's 8 small ribs; if it is loose, raise "
+        "`fg_grip` in `fan_grille.scad`.")),
       ("push_rod", ["push_rod.stl"], ("Varilla del pulsador DISPLAY", "DISPLAY push rod"),
        ("Atraviesa la pared y pulsa el botón DISPLAY de la placa de la Pico.",
         "Goes through the wall and presses the Pico board's DISPLAY button."),

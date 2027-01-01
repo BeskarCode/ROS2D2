@@ -11,6 +11,7 @@ Which files to print and when to pick one or another. Only for the rack box (`ha
 ## What to print
 
 - **Always:** `base.stl`, `shell.stl` and `push_rod.stl`.
+- **Shell with a fan opening (optional, instead of `shell.stl`):** `shell_fan.stl`. If you don't fit the fan, close it with `fan_grille.stl`.
 - **Before the wall:** `meter_test.stl`, to try your battery meter in its window.
 - **One main wall** out of the eight options (table below).
 - **Lenses**, only if the wall you pick has LEDs: `leds/led_lenses.stl` for C, D and E; `leds/led_lenses_cone.stl` for F and G (the cone ones). H already has them.
@@ -38,6 +39,7 @@ PETG, 0.2 mm layers, 0.4 nozzle, no supports, unless said otherwise. The heat-se
 
 ## Changes in v5 (if you already printed the v4)
 
+- **New, `fan_grille.stl`:** a grille that closes the opening of `shell_fan.stl` without printing the shell again. It also fits the v4's `shell_fan.stl`.
 - **Main wall (all, A to H):** a window for a battery meter under the OLED (bezel up to 61 × 33 mm). Print yours again. If you are not fitting a meter, stay with the v4.
 - **Base:** only one hole in the floor changes. The v4 one works: drill a 3.4 mm hole, countersunk from below, 7.5 mm from the main wall's outer side and 81.7 mm from the front (the switch side).
 - **Cradle (`cradle.stl` and `cradle_test.stl`):** open in front of the meter. The v4 one covers it. The drill template is the same.
@@ -215,9 +217,33 @@ The same with any wall.
 
 **What it is:** Roof and side in one piece that slides down from above; the front stays with the base.
 
-**When:** Always.
+**When:** Always, unless you print `shell_fan.stl`.
 
 **How to print:** Roof on the bed.
+
+### Shell with a fan opening
+
+<img src="img/shell_fan.png" alt="Shell with a fan opening" width="480">
+
+**Files:** `stl/shell_fan.stl`
+
+**What it is:** The same shell, with an opening for a 30 × 30 × 7 mm fan on the side, right over the Pi's processor.
+
+**When:** Instead of `shell.stl`, if you are fitting the fan or want to leave room for it.
+
+**How to print:** Roof on the bed.
+
+### Grille for the fan opening
+
+<img src="img/fan_grille.png" alt="Grille for the fan opening" width="480">
+
+**Files:** `stl/fan_grille.stl`
+
+**What it is:** Closes the circle, the 4 holes and the wire slot, and lets the air through its slots. It pushes in from outside, without screws, its longer side up. It sticks out 1.6 mm.
+
+**When:** If you printed `shell_fan.stl` and don't fit the fan.
+
+**How to print:** Smooth face on the bed, no supports. If it goes in too hard, sand the ring's 8 small ribs; if it is loose, raise `fg_grip` in `fan_grille.scad`.
 
 ### DISPLAY push rod
 

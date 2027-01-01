@@ -51,6 +51,7 @@ Rack box, v5: the Pico board, the Pi and the converter stand on edge, side by si
 | `stl/tray_raised.stl` | Optional: the same idea, 40 mm up and 25 mm off the wall (template: `tray_raised_drill_template.stl`) |
 | `stl/push_rod.stl` | DISPLAY push rod |
 | `stl/shell_fan.stl` | Optional, instead of `shell.stl`: the shell with an opening for a 30 mm fan over the Pi (step 9) |
+| `stl/fan_grille.stl` | Optional, only with `shell_fan.stl` and no fan: push-in grille that closes its opening (step 9) |
 
 | Qty | Part | Step |
 |---|---|---|
@@ -168,8 +169,10 @@ Bring the micro-USB out of the notch in the back, down the outside, and plug its
 
 ![](assembly/img/shell_fan.png)
 
+![](assembly/img/fan_grille.png)
+
 ![](assembly/img/oled_imu.png)
 
 **You need:** 4× M3 × 12, 4× M3 nut, 4× M2.5 × 6
 
-With `shell_fan.stl` instead of `shell.stl`, the 30 mm fan goes on the side right over the Pi's processor, inside (blowing onto the Pi, screw from outside and the nut on the fan's side) or outside (it sticks out 7 mm; its wire goes in through the slot running up from the circle). Red to the Pi's pin 4 (5 V), black to pin 6 (GND). With the box lying on that side it is covered: use it with the box standing. The BNO085 IMU goes in the base, under the Pi's back half, with 4 M2.5 × 6 where it lies flat: **on the floor** with the box standing, **on the divider** with the box lying; its wire goes to the Pi. Do it before step 3: with the Pi in place it is hard to reach. Upside down or a few degrees off does not matter: it is zeroed from the console. **Check it:** with R2 still on a flat floor, press **Level here** in the console's **Setup → IMU** (if R2 sways it saves nothing and asks you to **Level again**). Then press DISPLAY past US5: the display's **IMU** page (Pico firmware 0.4.0) should say *levelled* and read about 0° (left in the picture). If it says NOT CONNECTED (right), the Pi gets nothing from the IMU: check the wire and the port in Setup → IMU.
+With `shell_fan.stl` instead of `shell.stl`, the 30 mm fan goes on the side right over the Pi's processor, inside (blowing onto the Pi, screw from outside and the nut on the fan's side) or outside (it sticks out 7 mm; its wire goes in through the slot running up from the circle). Red to the Pi's pin 4 (5 V), black to pin 6 (GND). With the box lying on that side it is covered: use it with the box standing. **If you don't fit the fan**, close the opening with `fan_grille.stl`: it pushes in from outside, without screws, its longer side up. The BNO085 IMU goes in the base, under the Pi's back half, with 4 M2.5 × 6 where it lies flat: **on the floor** with the box standing, **on the divider** with the box lying; its wire goes to the Pi. Do it before step 3: with the Pi in place it is hard to reach. Upside down or a few degrees off does not matter: it is zeroed from the console. **Check it:** with R2 still on a flat floor, press **Level here** in the console's **Setup → IMU** (if R2 sways it saves nothing and asks you to **Level again**). Then press DISPLAY past US5: the display's **IMU** page (Pico firmware 0.4.0) should say *levelled* and read about 0° (left in the picture). If it says NOT CONNECTED (right), the Pi gets nothing from the IMU: check the wire and the port in Setup → IMU.

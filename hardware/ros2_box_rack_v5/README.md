@@ -80,6 +80,7 @@ Every screw goes into a **heat-set insert**, the boards' too (M2.5 for the Pi, M
 | `stl/base.stl` | floor, front (XT60, switch, vent), back, divider and the ear pockets | floor on the bed |
 | `stl/shell.stl` | roof and side | roof on the bed |
 | `stl/shell_fan.stl` | the same with a 30 × 30 mm fan over the Pi (see below) | roof on the bed |
+| `stl/fan_grille.stl` | closes the fan opening of `shell_fan.stl` if you don't fit the fan (see below) | smooth face on the bed |
 | `stl/push_rod.stl` | DISPLAY push rod | standing |
 | `stl/frame_pi4.stl` | back frame for the Pi 4 | outer face on the bed |
 | `stl/frame_pi5.stl` | back frame for the Pi 5 | outer face on the bed |
@@ -120,6 +121,10 @@ right over the Pi's processor. Print **one** of the two shells: `shell.stl` or t
   that side.
 - Power it from the Pi's 5 V pins: red to pin 4 (5 V), black to pin 6 (GND).
 - With the box **lying** on this side the fan is covered: use it with the box standing.
+- **No fan after all?** `stl/fan_grille.stl` closes the opening without printing the shell again: a grille that pushes in
+  from outside, without screws, its longer side up (it covers the wire slot).
+
+![Grille for the fan opening](assembly/img/fan_grille.png)
 
 ## LED face (optional)
 

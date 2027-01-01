@@ -37,6 +37,7 @@ g.VIEWS = {
     "step8": ('scene="step";step=8', 55, 140),
     "step9": ('scene="step";step=9', 55, 60),          # the IMU's two places in the base
     "shell_fan": ('scene="shell_fan"', 60, 230),
+    "fan_grille": ('scene="fan_grille"', 65, 35),        # the grille about to go in, from outside
     "cradle": ('scene="cradle"', 58, 140),               # the box in its cradle, from the back
 }
 g.PRINTED = [
@@ -78,6 +79,8 @@ g.PRINTED = [
     ("push_rod.stl", "Varilla del pulsador DISPLAY", "DISPLAY push rod"),
     ("shell_fan.stl", "Opcional, en lugar de `shell.stl`: la tapa con hueco para un ventilador de 30 mm sobre la Pi (paso 9)",
      "Optional, instead of `shell.stl`: the shell with an opening for a 30 mm fan over the Pi (step 9)"),
+    ("fan_grille.stl", "Opcional, solo con `shell_fan.stl` y sin ventilador: rejilla a presión que cierra su hueco (paso 9)",
+     "Optional, only with `shell_fan.stl` and no fan: push-in grille that closes its opening (step 9)"),
 ]
 g.STEPS = [
     {"n": 1, "extra_views": ["step1_pi"],
@@ -211,14 +214,15 @@ g.STEPS = [
             "either way round, and close the strap over the roof."}},
 ]
 g.STEPS.append(
-    {"n": 9, "extra_views": ["shell_fan", "oled_imu"],
+    {"n": 9, "extra_views": ["shell_fan", "fan_grille", "oled_imu"],
      "es": {"title": "Opcional: ventilador e IMU",
             "hw": ["4× M3 × 12", "4× tuerca M3", "4× M2.5 × 6"],
             "text": "Con `shell_fan.stl` en lugar de `shell.stl`, el ventilador de 30 mm va en el lateral justo encima del "
             "procesador de la Pi, por dentro (soplando hacia la Pi, tornillo desde fuera y tuerca del lado del ventilador) "
             "o por fuera (sobresale 7 mm; su cable entra por la ranura que sale del círculo hacia arriba). Rojo al pin 4 "
             "(5 V) de la Pi y negro al pin 6 (GND). Con la caja tumbada sobre ese lateral queda tapado: úsalo con la caja "
-            "de pie. La IMU BNO085 va en la base, bajo la mitad de atrás de la Pi, con 4 M2.5 × 6 en el sitio que "
+            "de pie. **Si no pones el ventilador**, cierra el hueco con `fan_grille.stl`: entra a presión desde fuera, sin "
+            "tornillos, con el lado que más sobresale hacia arriba. La IMU BNO085 va en la base, bajo la mitad de atrás de la Pi, con 4 M2.5 × 6 en el sitio que "
             "quede plano: **en el suelo** con la caja de pie, **en el tabique** con la caja tumbada; su cable va a "
             "la Pi. Hazlo antes del paso 3: con la Pi puesta no se llega bien. Boca abajo o unos grados torcida da "
             "igual: se pone a cero desde la consola. **Comprobarla:** con R2 quieto en suelo plano, en la consola "
@@ -232,7 +236,8 @@ g.STEPS.append(
             "processor, inside (blowing onto the Pi, screw from outside and the nut on the fan's side) or outside (it "
             "sticks out 7 mm; its wire goes in through the slot running up from the circle). Red to the Pi's pin 4 "
             "(5 V), black to pin 6 (GND). With the box lying on that side it is covered: use it with the box standing. "
-            "The BNO085 IMU goes in the base, under the Pi's back half, with 4 M2.5 × 6 where it "
+            "**If you don't fit the fan**, close the opening with `fan_grille.stl`: it pushes in from outside, without "
+            "screws, its longer side up. The BNO085 IMU goes in the base, under the Pi's back half, with 4 M2.5 × 6 where it "
             "lies flat: **on the floor** with the box standing, **on the divider** with the box lying; its wire goes "
             "to the Pi. Do it before step 3: with the Pi in place it is hard to reach. Upside down or a few degrees "
             "off does not matter: it is zeroed from the console. **Check it:** with R2 still on a flat floor, press "

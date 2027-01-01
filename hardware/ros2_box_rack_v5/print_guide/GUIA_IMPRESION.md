@@ -11,6 +11,7 @@ Qué ficheros imprimir y cuándo elegir uno u otro. Solo para la caja rack (`har
 ## Qué imprimir
 
 - **Siempre:** `base.stl`, `shell.stl` y `push_rod.stl`.
+- **Tapa con hueco para ventilador (opcional, en lugar de `shell.stl`):** `shell_fan.stl`. Si no pones el ventilador, ciérrala con `fan_grille.stl`.
 - **Antes de la pared:** `meter_test.stl`, para probar tu medidor de batería en su ventana.
 - **Una pared principal** de las ocho opciones (tabla de abajo).
 - **Lentillas**, solo si la pared que eliges es con LEDs: `leds/led_lenses.stl` para C, D y E; `leds/led_lenses_cone.stl` para F y G (las de cono). La H ya las trae.
@@ -38,6 +39,7 @@ PETG, capa de 0,2 mm, boquilla de 0,4, sin soportes, salvo donde se indica otra 
 
 ## Cambios de la v5 (si ya imprimiste la v4)
 
+- **Nueva, `fan_grille.stl`:** rejilla que cierra el hueco de `shell_fan.stl` sin volver a imprimir la tapa. Vale también para la `shell_fan.stl` de la v4.
 - **Pared principal (todas, A a H):** ventana para un medidor de batería bajo la OLED (marco de hasta 61 × 33 mm). Imprime la tuya de nuevo. Si no vas a poner medidor, quédate con la v4.
 - **Base:** solo cambia un agujero del suelo. La de la v4 vale: taladra uno de 3,4 mm, avellanado por debajo, a 7,5 mm del lado exterior de la pared principal y a 81,7 mm del frontal (el lado del interruptor).
 - **Base para el R2 (`cradle.stl` y `cradle_test.stl`):** abierta delante del medidor. La de la v4 lo tapa. La plantilla de taladrar es la misma.
@@ -215,9 +217,33 @@ Las mismas con cualquier pared.
 
 **Qué es:** Techo y lateral en una pieza que baja desde arriba; la frontal se queda con la base.
 
-**Cuándo:** Siempre.
+**Cuándo:** Siempre, salvo que imprimas `shell_fan.stl`.
 
 **Cómo imprimir:** Techo sobre la cama.
+
+### Tapa con hueco para ventilador
+
+<img src="img/shell_fan.png" alt="Tapa con hueco para ventilador" width="480">
+
+**Ficheros:** `stl/shell_fan.stl`
+
+**Qué es:** La misma tapa, con un hueco para un ventilador de 30 × 30 × 7 mm en el lateral, justo encima del procesador de la Pi.
+
+**Cuándo:** En lugar de `shell.stl`, si vas a poner el ventilador o quieres dejarlo previsto.
+
+**Cómo imprimir:** Techo sobre la cama.
+
+### Rejilla para el hueco del ventilador
+
+<img src="img/fan_grille.png" alt="Rejilla para el hueco del ventilador" width="480">
+
+**Ficheros:** `stl/fan_grille.stl`
+
+**Qué es:** Cierra el círculo, los 4 agujeros y la ranura del cable, y deja pasar el aire por sus rendijas. Entra a presión desde fuera, sin tornillos, con el lado que más sobresale hacia arriba. Sobresale 1,6 mm.
+
+**Cuándo:** Si imprimiste `shell_fan.stl` y no pones el ventilador.
+
+**Cómo imprimir:** Cara lisa sobre la cama, sin soportes. Si entra muy dura, lija los 8 nervios del aro; si queda floja, sube `fg_grip` en `fan_grille.scad`.
 
 ### Varilla del pulsador DISPLAY
 

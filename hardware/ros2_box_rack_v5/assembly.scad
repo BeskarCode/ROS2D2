@@ -11,6 +11,7 @@ include <fasteners.scad>
 include <models.scad>
 include <light_pipes.scad>
 include <cradle.scad>
+include <fan_grille.scad>
 
 scene = "assembled";
 step = 1;
@@ -220,3 +221,4 @@ else if (scene == "meter_wiring") {   // the main face left out: the Pico's side
     base_assembly(); model_pico_board(); model_meter(); meter_wires();
 }
 else if (scene == "shell_fan") { color(GREY) tapa(fan = true); ghost_fan(); }
+else if (scene == "fan_grille") { color(GREY) tapa(fan = true); color([0.20, 0.45, 0.85]) translate([22, 0, 0]) fan_grille_placed(); }   // about to go in, from outside

@@ -81,6 +81,7 @@ Todos los tornillos van a **insertos térmicos**, también los de las placas (M2
 | `stl/base.stl` | suelo, frontal (XT60, interruptor, rejilla), trasera, tabique y rebajes de las orejas | suelo sobre la cama |
 | `stl/shell.stl` | techo y lateral | techo sobre la cama |
 | `stl/shell_fan.stl` | la misma con un ventilador de 30 × 30 mm sobre la Pi (ver abajo) | techo sobre la cama |
+| `stl/fan_grille.stl` | cierra el hueco de `shell_fan.stl` si no pones el ventilador (ver abajo) | cara lisa sobre la cama |
 | `stl/push_rod.stl` | varilla del pulsador DISPLAY | de pie |
 | `stl/frame_pi4.stl` | marco trasero para la Pi 4 | cara exterior sobre la cama |
 | `stl/frame_pi5.stl` | marco trasero para la Pi 5 | cara exterior sobre la cama |
@@ -121,6 +122,10 @@ el lateral, justo encima del procesador de la Pi. Imprime **una** de las dos tap
   ventilador para que su cable quede en ese lado.
 - Se alimenta de los pines de 5 V de la Pi: rojo al pin 4 (5 V) y negro al pin 6 (GND).
 - Con la caja **tumbada** sobre este lateral el ventilador queda tapado: úsala con la caja de pie.
+- **¿Al final sin ventilador?** `stl/fan_grille.stl` cierra el hueco sin volver a imprimir la tapa: una rejilla que entra a
+  presión desde fuera, sin tornillos, con el lado que más sobresale hacia arriba (tapa la ranura del cable).
+
+![Rejilla para el hueco del ventilador](assembly/img/fan_grille.png)
 
 ## Pared con LEDs (opcional)
 
