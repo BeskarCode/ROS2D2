@@ -1,8 +1,11 @@
 # ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 """Settings saved under a name and brought back."""
+import json
+from pathlib import Path
+
 import pytest
 
-from r2_nav.drive_store import DriveError, read_drive
+from r2_nav.drive_store import DriveError, as_calibrated, read_calibrated, read_drive, write_calibrated
 from r2_nav.nav_core import NavConfigError, parse_nav
 from r2_nav.saved_settings import BEFORE, SavedSettings
 
@@ -73,3 +76,39 @@ def test_one_that_does_not_fit_touches_nothing(rig):
     with pytest.raises(DriveError, match="old_thing"):
         rig.s.load(id_)
     assert rig.text == good and len(rig.s.list()) == 1
+
+
+def test_export_and_import(rig, tmp_path):
+    root = str(tmp_path)
+    write_calibrated(root, {"name": "Garden", "at": 5})
+    rig.drive.write_text("auto_turn_start: 20.0\n")
+    out = rig.s.export(rig.s.save("Mine"))
+    rig.s.delete("mine")
+    rig.text = "max_speed: 0.2\n"
+    assert rig.s.import_(out) == "mine" and read_calibrated(root)["name"] == "Garden"      # only kept
+    with pytest.raises(DriveError, match="already"):
+        rig.s.import_(out)
+    rig.s.load("mine")                                                                     # another droid's
+    assert rig.text == out["nav"] and read_drive(str(rig.drive)) == {"auto_turn_start": 20.0} and read_calibrated(root) is None
+    rows = {r["id"]: r for r in rig.s.list()}
+    assert not rows["mine"]["calibrated"] and rows["before-the-last-load"]["calibrated"]
+    assert rows["mine"]["values"] == rig.s.now() and rows["before-the-last-load"]["values"]["max_speed"] == 0.2
+    rig.s.load("before-the-last-load")
+    assert read_calibrated(root)["name"] == "Garden"
+    rig.s.import_(out, this_droid=True, replace=True)
+    rig.s.load("mine")
+    assert read_calibrated(root) == {"name": "Garden", "at": 5}
+    write_calibrated(root, None)
+    rig.s.import_(out, this_droid=True, replace=True)                                      # in use already
+    assert read_calibrated(root)["name"] == "Garden"
+    for bad in (None, {}, {**out, "drive": {"auto_start": 500}}, {**out, "nav": "nothing: 1\n"}, {**out, "nav": 3}, {**out, "name": "../.."}):
+        with pytest.raises(DriveError):
+            rig.s.import_(bad, replace=True)
+
+
+def test_our_own_settings_in_the_repository_fit_this_version(rig):
+    files = list((Path(__file__).parents[4] / "setup" / "droids").glob("*.json"))
+    assert files
+    for f in files:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        assert rig.s.import_(d, this_droid=True) and as_calibrated(d["calibrated"])

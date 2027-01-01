@@ -188,3 +188,18 @@ def test_the_drive_calibration_is_taken_when_it_changes_never_in_a_mode(bench, t
     f.unlink()                                           # undone: the usual values again
     n._load_drive()
     assert (n.param("drive_units_per_mps"), n.loop.start, n.turn_loop.start, n.param("auto_creep_units")) == (50.0, 0.0, 14.0, 8.0)
+
+
+def test_no_automatic_mode_until_it_is_calibrated(bench, monkeypatch):
+    import r2_shadow_bridge.mega_bridge_node as m
+    assert bench.spin_until(lambda: bench.node.ser is not None)
+    said, sent = [], lambda: b"".join(bench.rx)
+    monkeypatch.setattr(bench.node, "_publish_loop_warning", said.append)
+    monkeypatch.setattr(m, "read_calibrated", lambda: None)
+    bench.node._set_auto(True, "forward")
+    assert bench.spin_until(lambda: b"ROS:AUTO:0" in sent()) and "not calibrated" in said[-1]
+    bench.node._set_auto(False, "pi")
+    monkeypatch.setattr(m, "read_calibrated", lambda: {"name": "Home", "at": 0})
+    said.clear()
+    bench.node._set_auto(True, "forward")
+    assert not said and bench.node._start_problem() == ""

@@ -566,10 +566,27 @@
   /* Setup's one card layout (configshell.js): the list on the left, the card on the right */
   .cfg { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--gap); align-items: start; }
   @media (max-width: 800px) { .cfg { grid-template-columns: 1fr; } }
-  .drivecols { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: var(--gap); margin: 10px 0; align-items: start; }
+  /* all of it on one screen: the tests, the one picked and the settings side by side */
+  .drivecols { display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr) minmax(320px, 430px); gap: 12px; margin: 4px 0 0; align-items: start; }
+  @media (max-width: 1400px) { .drivecols { grid-template-columns: minmax(200px, 270px) minmax(0, 1fr); } .drivenext { grid-column: 1 / -1; } }
+  .savedtwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .savedtwo { grid-template-columns: minmax(0, 1fr); } }
+  .savedtwo h3 { margin: 6px 0 4px; }
+  .savedtwo table.drivevals { width: 100%; }
+  .savedscroll { max-height: max(220px, calc(100vh - 560px)); overflow: auto; }
+  .savedview .differs td { color: var(--amber); font-weight: 600; }
+  .drivenext h3 { margin: 0 0 4px; }
+  .drivenext table.drivevals { width: 100%; }
+  .drivenext table.drivevals th, .drivenext table.drivevals td { padding: 2px 6px; }
+  .drivenext table.drivevals td { white-space: nowrap; line-height: 1.3; }
+  .drivenext input { padding: 0 6px; width: 4.5em; }
+  .drivenext p.hint { margin: 0 0 2px; }
+  .drivenext { display: flex; flex-wrap: wrap; gap: 0 4px; }
+  .drivenext > div { flex: 1 1 100%; }
+  .drivecal .toolbar { padding-top: 4px; padding-bottom: 4px; margin-top: 2px; border: 0; }
   @media (max-width: 800px) { .drivecols { grid-template-columns: minmax(0, 1fr); } .drivenow { order: -1; } }
   .drivetests { display: grid; gap: 2px; }
-  .drivetests button { text-align: left; }
+  .drivetests button { text-align: left; padding: 3px 8px; line-height: 1.25; }
   .drivenow { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
   .drivenow h3 { margin: 0; }
   .drivenow .ask { font-size: 1.15em; }
@@ -578,6 +595,7 @@
   .drivetests button { display: flex; gap: 6px; align-items: baseline; }
   .drivesee { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; margin: 8px 0; }
   @media (max-width: 1100px) { .drivesee { grid-template-columns: 1fr; } }
+  @media (max-height: 900px) and (min-width: 801px) { .drivetests button small { display: none; } .drivetests button.on small { display: block; } .driveart svg { max-height: 200px; } }
   .drivetests small { display: block; color: var(--muted); font-variant-numeric: tabular-nums; }
   .drivetests .on, .drivetests .on small { color: var(--white); opacity: 1; }
   .drivetests .fa-circle-check, .drivekept i, .drivechecks .ok i { color: var(--green); }

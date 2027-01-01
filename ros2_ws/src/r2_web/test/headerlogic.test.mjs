@@ -2,7 +2,7 @@
 // node --test ros2_ws/src/r2_web/test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { iconClass, itemStates, levelWarning, loadBars, modePills } from '../www/headerlogic.js';
+import { calibWarning, iconClass, itemStates, levelWarning, loadBars, modePills } from '../www/headerlogic.js';
 import { statusPills } from '../www/statuspills.js';
 
 const now = 100000;
@@ -137,6 +137,11 @@ test('headerView: what statusbar.js draws comes from here, titles and all', () =
   assert.equal(bars['pico-mem'].fill, 0);
   assert.equal(bars['pico-temp'].title, 'Pico temperature: 31 °C');
   assert.ok(bars['pico-temp'].fill > 0 && bars['pico-temp'].fill < 1);
+});
+
+test('calibWarning: only a real droid known to have no calibration', () => {
+  assert.match(calibWarning({ run: 'real', calibrated: null }).text, /not calibrated/);
+  for (const s of [{ run: 'real' }, { run: 'sim', calibrated: null }, { run: null, calibrated: null }, { run: 'real', calibrated: { name: 'Home' } }]) assert.equal(calibWarning(s), null);
 });
 
 test('levelWarning: an IMU that reads a lot of tilt, or was never levelled, asks to level it', () => {

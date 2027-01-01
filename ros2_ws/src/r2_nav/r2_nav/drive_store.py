@@ -6,6 +6,8 @@ to use or taken back. No ROS here.
                                         (kept so that a better sum can be done again without driving)
   ~/.config/ros2d2/drive/undo.json      what the settings were before the last Apply
   ~/.config/ros2d2/drive.yaml           the Mega bridge's values (NAV below go to nav.yaml instead)
+  ~/.config/ros2d2/calibrated.json      {"name", "at"}: the calibration this droid moves with. Without it the
+                                        Mega bridge starts no automatic mode
 
 A recording waits for the driver's yes: stop() measures it, keep() saves it over the older one, discard()
 leaves the older one as it was."""
@@ -23,6 +25,7 @@ from r2_nav.drive_calib import BY_ID, LIMITS, TESTS, Track, TrackBuilder, checks
 
 ROOT = os.path.expanduser("~/.config/ros2d2")
 DRIVE_FILE = os.path.join(ROOT, "drive.yaml")
+CALIBRATED = "calibrated.json"
 # which file each value goes to. The other measured ones are only shown.
 NAV = ("max_speed", "accel", "decel", "max_turn_deg", "turn_accel_deg")
 BRIDGE = {"drive_units_per_mps": 50.0, "turn_units_per_radps": 30.0,    # with the bridge's own values: measured on
@@ -69,15 +72,46 @@ def set_values(text, values):
     return "\n".join(lines) + "\n"
 
 
+def read_calibrated(root=ROOT):
+    """{"name", "at"} of the calibration in use, or None: this droid was never calibrated (or the file is broken)."""
+    try:
+        with open(os.path.join(root, CALIBRATED), encoding="utf-8") as f:
+            return as_calibrated(json.load(f))
+    except (OSError, ValueError):
+        return None
+
+
+def as_calibrated(d):
+    ok = isinstance(d, dict) and isinstance(d.get("name"), str) and d["name"].strip()
+    at = d.get("at") if ok else None
+    return {"name": " ".join(d["name"].split())[:40], "at": at if isinstance(at, (int, float)) else 0} if ok else None
+
+
+def write_calibrated(root, c):
+    path = os.path.join(root, CALIBRATED)
+    if c:
+        write(path, json.dumps(c))
+    elif os.path.exists(path):
+        os.remove(path)
+
+
+def fits(k, v):
+    """Inside LIMITS, or the bridge's own value (a start from 0 is the usual one)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and (LIMITS[k][0] <= v <= LIMITS[k][1] or v == BRIDGE.get(k))
+
+
+def good_drive(d):
+    """Only the known names, with values that fit."""
+    return {k: v for k, v in d.items() if k in BRIDGE and fits(k, v)} if isinstance(d, dict) else {}
+
+
 def read_drive(path):
     """drive.yaml -> {name: value}, only known names inside LIMITS; {} without it or broken."""
     try:
         with open(path, encoding="utf-8") as f:
-            d = yaml.safe_load(f)
+            return good_drive(yaml.safe_load(f))
     except (OSError, yaml.YAMLError):
         return {}
-    ok = lambda k, v: k in BRIDGE and isinstance(v, (int, float)) and not isinstance(v, bool) and LIMITS[k][0] <= v <= LIMITS[k][1]
-    return {k: v for k, v in d.items() if ok(k, v)} if isinstance(d, dict) else {}
 
 
 class DriveCalibration:
@@ -86,7 +120,7 @@ class DriveCalibration:
 
     def __init__(self, nav, save_nav, listen=lambda on: None, root=ROOT, clock=time.monotonic):
         self.nav, self.save_nav, self.listen, self.clock = nav, save_nav, listen, clock
-        self.dir, self.drive_file = os.path.join(root, "drive"), os.path.join(root, "drive.yaml")
+        self.root, self.dir, self.drive_file = root, os.path.join(root, "drive"), os.path.join(root, "drive.yaml")
         self.lock = threading.RLock()
         self.rec = None            # {"floor", "test", "at", "builder"} while recording
         self.waiting = None        # {"floor", "test", "track", "result"}: for the driver to keep or not
@@ -230,15 +264,43 @@ class DriveCalibration:
             if not new:
                 raise DriveError("no test kept yet on this floor")
             written = yaml.safe_load(self.nav()[0]) or {}
-            had = read_drive(self.drive_file)
+            had, was = read_drive(self.drive_file), read_calibrated(self.root)
             undo = {"nav": {k: written.get(k) for k in NAV if k in new}, "bridge": {k: had.get(k) for k in BRIDGE if k in new},
-                    "floor": self._load(floor)["name"]}
+                    "floor": self._load(floor)["name"], "calibrated": was}
             write(os.path.join(self.dir, "undo.json"), json.dumps(undo))
             try:
                 self._put({k: new[k] for k in NAV if k in new}, {k: new[k] for k in BRIDGE if k in new})
             except DriveError:                     # nothing was applied: nothing to undo
                 os.remove(os.path.join(self.dir, "undo.json"))
                 raise
+            # calibrated once every setting was measured on it; a droid that was, still is with a few of another floor
+            missing = sum(k not in new for k in (*NAV, *BRIDGE))
+            if was or not missing:
+                write_calibrated(self.root, {"name": undo["floor"], "at": time.time()})
+            return {"calibrated": read_calibrated(self.root), "missing": missing}
+
+    def edit(self, values):
+        """Some settings changed by hand, on a droid calibrated already; undo() takes them back."""
+        with self.lock:
+            was = read_calibrated(self.root)
+            if not was:
+                raise DriveError("calibrate R2 first: then its settings can be edited")
+            if self.rec:
+                raise DriveError("a test is being recorded: stop it first")
+            if not isinstance(values, dict) or not values:
+                raise DriveError("nothing to change")
+            for k, v in values.items():
+                if k not in NAV and k not in BRIDGE:
+                    raise DriveError(f"no setting called {k}")
+                if not fits(k, v):
+                    raise DriveError(f"{k} goes from {LIMITS[k][0]} to {LIMITS[k][1]}")
+            written, had = yaml.safe_load(self.nav()[0]) or {}, read_drive(self.drive_file)
+            undo = {"nav": {k: written.get(k) for k in NAV if k in values}, "bridge": {k: had.get(k) for k in BRIDGE if k in values},
+                    "floor": "edited by hand", "calibrated": was}
+            self._put({k: values[k] for k in NAV if k in values}, {k: values[k] for k in BRIDGE if k in values})
+            write(os.path.join(self.dir, "undo.json"), json.dumps(undo))
+            name = was["name"].removesuffix(" (edited)")[:31] + " (edited)"
+            write_calibrated(self.root, {"name": name, "at": time.time()})
 
     def _undo(self):
         try:
@@ -253,6 +315,8 @@ class DriveCalibration:
             if not u:
                 raise DriveError("nothing to undo")
             self._put(u["nav"], u["bridge"])
+            if "calibrated" in u:
+                write_calibrated(self.root, as_calibrated(u["calibrated"]))
             os.remove(os.path.join(self.dir, "undo.json"))
 
     # ---- for the console
@@ -269,7 +333,10 @@ class DriveCalibration:
             w, u = self.waiting, self._undo()
             out = {"tests": [{"id": t.id, "title": t.title, "ask": t.ask} for t in TESTS], "floors": self.floors(),
                    "recording": self._recording(),
-                   "waiting": w and {"floor": w["floor"], "test": w["test"], "checks": w["checks"], **w["result"]}, "undo": u and u.get("floor")}
+                   "waiting": w and {"floor": w["floor"], "test": w["test"], "checks": w["checks"], **w["result"]}, "undo": u and u.get("floor"),
+                   "calibrated": read_calibrated(self.root)}
+            now = self._now()
+            out["settings"] = [{"name": k, "now": now.get(k), "limits": LIMITS[k], "usual": BRIDGE.get(k)} for k in (*NAV, *BRIDGE)]
             out["in_use"] = [f["id"] for f in out["floors"] if f["tests"] and self._in_use(f["id"])]
             if floor:
                 d = self._load(floor)

@@ -41,9 +41,8 @@ export function runNow(run) {
  *  the ones of now (/api/saved), null without them; null before the Pi answers about the calibration. */
 export function tunedNow(drive, saved) {
   if (!drive || !drive.floors) return null;
-  const used = drive.floors.filter((f) => (drive.in_use || []).includes(f.id)).map((f) => f.name);
   const same = ((saved && saved.saved) || []).find((s) => !s.error && s.changes && !s.changes.length);
-  return { floor: `Calibration: ${used.join(', ') || 'none in use'}`, saved: same ? `Settings: ${same.name}` : '' };
+  return { floor: `Calibration: ${drive.calibrated?.name || 'none yet'}`, saved: same ? `Settings: ${same.name}` : '' };
 }
 
 /** The speed asked for and the one measured (/odom twist; null: not known), m/s, and the turn, rad/s, as

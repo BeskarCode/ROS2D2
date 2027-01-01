@@ -332,7 +332,7 @@ export function createMotionTab({ unsaved, log = () => {} }) {
     renderList(list, ITEMS, selected, select);
     if (!cards.has(selected)) {
       const c = selected === MAP_ID ? mapCard() : selected === DRIVE_ID ? driveCard({ applied: driveApplied, pending: () => unsaved.keys().includes('motion') })
-        : selected === SAVED_ID ? savedCard({ applied: driveApplied, pending: () => unsaved.keys().includes('motion') }) : groupCard(GROUPS.find(([t]) => t === selected));
+        : selected === SAVED_ID ? savedCard({ applied: driveApplied, pending: () => unsaved.keys().includes('motion'), toDrive: () => select(DRIVE_ID) }) : groupCard(GROUPS.find(([t]) => t === selected));
       cards.set(selected, c);
       side.append(c.root);
       if (selected === MAP_ID) wireMap();

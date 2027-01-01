@@ -43,6 +43,13 @@ export function levelWarning(s, now) {
   return { text: `${what}. R2 starts no automatic mode until it is levelled, standing still on a flat floor.`, href: HREF.imu };
 }
 
+/** The strip while R2 was never calibrated: the bridge starts no automatic mode (calibrated: api/calibrated;
+ *  undefined: not known). Nothing in the simulation. */
+export function calibWarning(s) {
+  if (s.calibrated !== null || s.run !== 'real') return null;
+  return { text: 'R2 is not calibrated yet. It starts no automatic mode until it is.', href: 'setup.html#motion/drive', button: 'Calibrate R2', icon: 'fa-gamepad' };
+}
+
 function imuItem(imu, at, now, level) {
   const title = 'The IMU (BNO085): /imu/status';
   if (at == null) return item('imu', 'fa-compass', 'unknown', `${title} (not heard yet)`);

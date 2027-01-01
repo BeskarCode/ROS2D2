@@ -139,7 +139,7 @@ test('runNow: the mode on with its time and distance, and the last one when it e
 test('tunedNow: the calibration in use and the saved settings of now, by name', () => {
   const floors = [{ id: 'garden', name: 'Garden' }, { id: 'home', name: 'Home' }];
   assert.equal(tunedNow(null, null), null);
-  assert.deepEqual(tunedNow({ floors, in_use: [] }, null), { floor: 'Calibration: none in use', saved: '' });
+  assert.deepEqual(tunedNow({ floors, calibrated: null }, null), { floor: 'Calibration: none yet', saved: '' });
   const saved = { saved: [{ name: 'Old', changes: [{ name: 'accel' }] }, { name: 'Broken', error: 'x' }, { name: 'Good', changes: [] }] };
-  assert.deepEqual(tunedNow({ floors, in_use: ['home'] }, saved), { floor: 'Calibration: Home', saved: 'Settings: Good' });
+  assert.deepEqual(tunedNow({ floors, calibrated: { name: 'Home' } }, saved), { floor: 'Calibration: Home', saved: 'Settings: Good' });
 });

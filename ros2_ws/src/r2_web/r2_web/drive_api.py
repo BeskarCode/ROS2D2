@@ -7,11 +7,17 @@
        {"do": "start", "floor": id, "test": id}, then {"do": "stop"} -> what was measured
        {"do": "keep"} or {"do": "discard"}
        {"do": "apply", "floor": id}, {"do": "undo"}
+       {"do": "edit", "values": {"accel": 0.3}}   by hand, only once calibrated and inside the limits
 
 /api/saved: the settings saved under a name (r2_nav.saved_settings).
 
-  GET                                      {"saved": [{id, name, at, changes}]}, newest first
-  POST {"do": "save", "name": "Garden", "replace": false}, {"do": "load", "id": id}, {"do": "delete", "id": id}"""
+  GET                                      {"saved": [{id, name, at, changes, values, calibrated}], "now": {name: value}},
+                                           newest first
+  POST {"do": "save", "name": "Garden", "replace": false}, {"do": "load", "id": id}, {"do": "delete", "id": id}
+       {"do": "export", "id": id} -> {"file": {...}}
+       {"do": "import", "file": {...}, "this_droid": false, "replace": false}
+
+/api/calibrated: GET {"calibrated": {"name", "at"} or null}: null, no automatic mode starts"""
 import json
 import urllib.parse
 
@@ -45,13 +51,15 @@ def _post(raw, autonomous, still, todo):
 
 
 def drive_post(drive, raw, autonomous):
-    return _post(raw, autonomous, ("start", "apply", "undo"), lambda b, s: {
+    return _post(raw, autonomous, ("start", "apply", "undo", "edit"), lambda b, s: {
             "floor": lambda: {"floor": drive.add_floor(s("name"))}, "delete": lambda: drive.delete_floor(s("floor")),
             "start": lambda: drive.start(s("floor"), s("test")), "stop": drive.stop, "keep": drive.keep,
-            "discard": drive.discard, "apply": lambda: drive.apply(s("floor")), "undo": drive.undo})
+            "discard": drive.discard, "apply": lambda: drive.apply(s("floor")), "undo": drive.undo,
+            "edit": lambda: drive.edit(b.get("values"))})
 
 
 def saved_post(saved, raw, autonomous):
     return _post(raw, autonomous, ("load",), lambda b, s: {
         "save": lambda: {"id": saved.save(s("name"), b.get("replace") is True)}, "delete": lambda: saved.delete(s("id")),
-        "load": lambda: {"changes": saved.load(s("id"))}})
+        "load": lambda: {"changes": saved.load(s("id"))}, "export": lambda: {"file": saved.export(s("id"))},
+        "import": lambda: {"id": saved.import_(b.get("file"), b.get("this_droid") is True, b.get("replace") is True)}})

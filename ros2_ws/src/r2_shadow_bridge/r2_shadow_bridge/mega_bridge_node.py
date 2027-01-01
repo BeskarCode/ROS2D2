@@ -73,7 +73,7 @@ from sensor_msgs.msg import Imu
 from std_msgs.msg import Bool, Empty, Float32, Int16, Int16MultiArray, String
 from std_srvs.srv import Trigger
 
-from r2_nav.drive_store import BRIDGE as DRIVE_VALUES, DRIVE_FILE, read_drive
+from r2_nav.drive_store import BRIDGE as DRIVE_VALUES, DRIVE_FILE, read_calibrated, read_drive
 from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
@@ -559,6 +559,15 @@ class MegaBridgeNode(Node):
         (status, at), (tilt, tilt_at) = self.imu_status, self.imu_tilt
         return level_problem(status, None if at is None else now - at, tilt, None if tilt_at is None else now - tilt_at)
 
+    def _start_problem(self):
+        """Why no automatic mode may start, and where to put it right; "" when it may. Not in the simulator."""
+        level = self._level_problem()
+        if level:
+            return f"{level}: level it in Setup → IMU"
+        if not self.param("turn_rate_from_odom") and not read_calibrated():
+            return "R2 is not calibrated: do it in Setup → Motion → Drive calibration"
+        return ""
+
     def _on_imu(self, msg):
         self.gyro, self.gyro_t = msg.angular_velocity.z, time.monotonic()
 
@@ -595,11 +604,11 @@ class MegaBridgeNode(Node):
         self.pub_auto.publish(Bool(data=on))
         if changed_on or mode != old_mode:
             self.get_logger().info(f"autonomous mode ON ({mode})" if on else f"autonomous mode OFF ({reason})")
-        problem = self._level_problem() if on and changed_on else ""
+        problem = self._start_problem() if on and changed_on else ""
         if problem:                      # R2 does not start: off again at once, and it says why
             self._stop_auto()
-            self.get_logger().error(f"{problem}: autonomous mode off. Level it in Setup → IMU")
-            self._publish_loop_warning(f"{problem}: level it in Setup → IMU")
+            self.get_logger().error(f"autonomous mode off: {problem}")
+            self._publish_loop_warning(problem)
             return
         if sound:
             self._mode_sound(*sound)

@@ -11,7 +11,7 @@ import { createStopButton } from './stopbutton.js';
 import { toast } from './savekey.js';
 import { HARDWARE_URL, parseHardware, setHardware } from './hardware.js';
 import { headerParts, scanAgeOf } from './statuspills.js';
-import { headerView, itemStates, levelWarning } from './headerlogic.js';
+import { headerView, calibWarning, itemStates, levelWarning } from './headerlogic.js';
 import { trackHeader } from './panel.js';
 
 const st = { run: null, hw: null, ros: null, mega: null, pico: null, picoAt: null, scanAt: null, cams: {}, auto: false, mode: '', track: false, pads: null, simdome: false,
@@ -94,7 +94,7 @@ function bars(label, list, href) {
 
 let levelText = '';
 function renderLevel(now) {
-  const w = levelWarning(st, now);
+  const w = levelWarning(st, now) || calibWarning(st);
   if ((w ? w.text : '') === levelText) return;     // only when it changes: the button is not rebuilt under the finger
   levelText = w ? w.text : '';
   levelBar.hidden = !w;
@@ -104,7 +104,7 @@ function renderLevel(now) {
   const go = document.createElement('a');
   go.className = 'btn';
   go.href = w.href;
-  go.append(icon('fa-ruler-horizontal'), document.createTextNode('Level the IMU'));
+  go.append(icon(w.icon || 'fa-ruler-horizontal'), document.createTextNode(w.button || 'Level the IMU'));
   levelBar.replaceChildren(icon('fa-triangle-exclamation'), text, go);
 }
 
@@ -194,6 +194,7 @@ function start() {
   poll(() => askHw(), 10000);
   poll(() => getJson('api/wifi/link').then(({ data }) => { st.wifi = data || null; render(); }), 5000);
   poll(() => getJson('api/system/mode').then(({ data: m }) => { if (m) { st.run = m.mode || null; render(); } }), 10000);
+  poll(() => getJson('api/calibrated').then(({ ok, data }) => { if (ok) { st.calibrated = data.calibrated; render(); } }), 10000);
   // nothing heard after a while is "nothing there", not "not known yet"
   setTimeout(() => { for (const k of ['picoAt', 'scanAt', 'imuAt']) if (st[k] == null) st[k] = 0; render(); }, 8000);
 }

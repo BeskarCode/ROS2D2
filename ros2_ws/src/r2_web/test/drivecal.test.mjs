@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { briefOf, checkRows, floorText, liveRows, nextTest, settingRows, valueRows } from '../www/drivecal.js';
+import { briefOf, checkRows, editRows, editedValues, floorFor, nameOf, floorText, liveRows, nextTest, settingRows, valueRows } from '../www/drivecal.js';
 import { floorArt, hasArt } from '../www/driveart.js';
 
 test('a test shows what was measured, with the kept one beside it', () => {
@@ -48,4 +48,19 @@ test('the list says which floor is in use', () => {
   const f = { id: 'garden', name: 'Garden', tests: 3 };
   assert.equal(floorText(f, 12, ['garden']), 'Garden (3 of 12) · in use');
   assert.equal(floorText(f, 12, undefined), 'Garden (3 of 12)');
+});
+
+test('by hand: the units of the page, the limits, and only what changed', () => {
+  const rows = editRows([{ name: 'accel', now: 0.25, limits: [0.1, 0.5], usual: null }, { name: 'auto_start', now: 13, limits: [4, 20], usual: 0 }]);
+  assert.deepEqual([rows[0].value, rows[0].min, rows[0].max, rows[0].unit], [25, 10, 50, 'cm/s²']);
+  assert.deepEqual(editedValues(rows, {}), { values: {}, bad: [] });
+  assert.deepEqual(editedValues(rows, { accel: '30,5', auto_start: '13' }), { values: { accel: 0.305 }, bad: [] });
+  assert.deepEqual(editedValues(rows, { accel: 25, auto_start: '0' }), { values: { auto_start: 0 }, bad: [] });
+  assert.deepEqual(editedValues(rows, { accel: '90', auto_start: 'x' }).bad.length, 2);
+});
+
+test('from Saved settings: the floor with their name, and the name to save under', () => {
+  assert.equal(floorFor([{ id: 'home', name: 'Home' }], ' home '), 'home');
+  assert.equal(floorFor([{ id: 'home', name: 'Home' }], 'Garden'), null);
+  assert.deepEqual([nameOf({ name: 'Home (edited)' }), nameOf(null)], ['Home', '']);
 });

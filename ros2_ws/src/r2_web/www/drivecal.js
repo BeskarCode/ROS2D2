@@ -35,6 +35,8 @@ const NAMES = {
   auto_turn_gentle: ['A turn goes gently from (power)', units], auto_creep_units: ['Holds back while turning (power)', units],
 };
 
+/** The settings the drive calibration sets, in the order they are shown. */
+export const CALIBRATED = Object.keys(NAMES);
 /** [{ label, now, before }] of a test's values; before: what was kept, null without it. */
 export function valueRows(values, old = null) {
   return Object.entries(VALUES).filter(([k]) => values?.[k] != null)
@@ -46,6 +48,26 @@ export function settingRows(table) {
     const [label, f] = NAMES[r.name], now = r.now == null ? '–' : f(r.now), next = f(r.new);
     return { label, now, next, same: now === next };
   });
+}
+// by hand: the unit of the box and how many of it in the Pi's value (cm/s in m/s: 100)
+const EDIT = { max_speed: ['cm/s', 100], accel: ['cm/s²', 100], decel: ['cm/s²', 100], max_turn_deg: ['°/s', 1], turn_accel_deg: ['°/s²', 1] };
+/** [{ name, label, unit, value, min, max, usual }] of the settings to edit by hand, in the units of the page. */
+export function editRows(settings) {
+  return (settings || []).filter((x) => NAMES[x.name] && x.now != null).map(({ name, now, limits, usual }) => {
+    const [unit, k] = EDIT[name] || ['', 1], ui = (x) => Math.round(x * k * 100) / 100;
+    return { name, label: NAMES[name][0], unit, value: ui(now), min: ui(limits[0]), max: ui(limits[1]), usual: usual == null ? null : ui(usual) };
+  });
+}
+/** What was typed -> { values (only the changed, as the Pi wants them), bad (the labels out of their limits) }. */
+export function editedValues(rows, typed) {
+  const values = {}, bad = [];
+  for (const r of rows) {
+    const text = String(typed[r.name] ?? r.value).trim().replace(',', '.'), x = text === '' ? NaN : Number(text);
+    if (x === r.value) continue;
+    if (!((x >= r.min && x <= r.max) || x === r.usual)) bad.push(r.label);
+    else values[r.name] = Math.round(x / (EDIT[r.name]?.[1] || 1) * 10000) / 10000;
+  }
+  return { values, bad };
 }
 /** A floor in the list: its name, the tests kept, and whether its settings are the ones in use. */
 export const floorText = (f, all, used) => `${f.name} (${f.tests} of ${all})${(used || []).includes(f.id) ? ' · in use' : ''}`;
@@ -71,6 +93,17 @@ export const checkRows = (checks) => (checks || []).map((c) => {
 });
 
 let floor = null;        // the one picked: the card is built again after an Apply
+let wantEdit = false;    // opened from Saved settings to edit by hand
+
+/** What the card shows when it opens next: a floor, or the settings in use to edit by hand. */
+export function openDrive({ floor: id = null, edit = false }) {
+  if (id) floor = id;
+  wantEdit = edit;
+}
+/** The floor for repeating tests of some saved settings: the one with their name, or null (to make it). */
+export const floorFor = (floors, name) => (floors || []).find((f) => f.name.toLowerCase() === name.trim().toLowerCase())?.id ?? null;
+/** The name to save under: the calibration's, without its mark of edited. */
+export const nameOf = (c) => String(c?.name || '').replace(/ \(edited\)$/, '');
 
 export function driveCard({ applied, pending = () => false }) {
   const box = el('div', { class: 'drivecal' });
@@ -78,6 +111,7 @@ export function driveCard({ applied, pending = () => false }) {
     summary: 'You drive R2 as you like it to move; the automatic modes take its speed, its power and its smoothness.',
     help: 'Drive the tests with the controller, on the floor where R2 will move, with room all round. R2 does not move by itself here. '
       + 'After each one you see what was measured: keep it, or record it again. Each floor has its own set. The distances R2 keeps from people and things do not change.' });
+  let editing = null;                                 // { name: text } while the settings are edited by hand
   let st = null, test = null, timer = null, busy = false, on = false, sig = '', asked = 0, last = null;
   const now = el('div', { class: 'drivelive' });      // what changes while it records
 
@@ -90,6 +124,7 @@ export function driveCard({ applied, pending = () => false }) {
     const first = r.data.recording?.floor || r.data.waiting?.floor || r.data.floors[0]?.id;
     if (!floor && first) { floor = first; return load(); }
     st = r.data;
+    if (wantEdit) { editing = st.calibrated ? {} : null; wantEdit = false; }
     draw();
   }
   async function act(body, then) {
@@ -115,7 +150,7 @@ export function driveCard({ applied, pending = () => false }) {
     return el('div', { class: 'toolbar' }, el('b', {}, 'Floor'), pick, el('span', { class: `badge ${used ? 'ok' : ''}`, role: 'status' }, used ? 'In use' : 'Not in use'), button('fa-plus', 'New floor', addFloor),
       button('fa-trash', 'Delete', async () => {
         if (await confirmDialog({ title: `Delete ${st.floor.name}?`, lines: ['Its tests are deleted. The settings in use stay as they are.'], ok: 'Delete', icon: 'fa-trash' })) act({ do: 'delete', floor }, () => { floor = null; });
-      }, { disabled: !!st.recording }));
+      }, { disabled: !!st.recording }), calibrated());
   }
   function table(rows, old) {
     if (!rows.length) return '';
@@ -164,26 +199,62 @@ export function driveCard({ applied, pending = () => false }) {
   function results() {
     const rows = settingRows(st.floor.table);
     if (!rows.length) return el('p', { class: 'hint' }, 'The settings show here once a test is kept. The more tests, the more settings; the ones not measured stay as they are.');
-    return el('div', {}, el('h3', {}, `Settings from ${st.floor.name}`),
+    return el('div', { class: 'drivenew' }, el('h3', {}, `Settings from ${st.floor.name}`),
       el('table', { class: 'runsensors drivevals' }, el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Now'), el('th', {}, 'New'))),
         el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, r.label), el('td', {}, r.now), el('td', {}, r.same ? 'the same' : el('b', {}, r.next)))))),
       el('div', { class: 'toolbar' },
         button('fa-check', 'Apply', async () => {
           if (pending()) return toast('Motion has changes not saved: save them first', 'warn', 6000);
           if (await confirmDialog({ title: `Use the settings from ${st.floor.name}?`, ok: 'Apply', icon: 'fa-gamepad', lines: ['The automatic modes move R2 with them from now on. Undo brings the ones of now back.'], warn: 'Try them in a clear place, with the controller in hand.' }))
-            act({ do: 'apply', floor }, async () => { await applied(st.floor.table.map((r) => r.name)); toast('Applied', 'ok'); });
+            act({ do: 'apply', floor }, async (d) => { await applied(st.floor.table.map((r) => r.name)); if (d.calibrated) toast('Applied', 'ok'); else toast(`Applied. ${d.missing} settings are still not measured: keep the rest of the tests and apply again, and the automatic modes will start`, 'warn', 9000); });
         }, { class: 'primary', disabled: !!st.recording || rows.every((r) => r.same) }),
-        st.undo ? button('fa-rotate-left', `Undo (${st.undo})`, () => (pending() ? toast('Motion has changes not saved: save them first', 'warn', 6000) : act({ do: 'undo' }, async () => { await applied(st.floor.table.map((r) => r.name)); toast('The settings are as they were', 'ok'); }))) : null));
+        st.undo ? button('fa-rotate-left', `Undo (${st.undo})`, () => (pending() ? toast('Motion has changes not saved: save them first', 'warn', 6000) : act({ do: 'undo' }, async () => { await applied(st.settings.map((r) => r.name)); toast('The settings are as they were', 'ok'); }))) : null));
+  }
+  function calibrated() {
+    const c = st.calibrated;
+    return el('span', { class: c ? 'hint' : 'hint warn', role: 'status' }, c ? `R2 moves with the calibration: ${c.name}.`
+      : 'R2 is not calibrated yet: it starts no automatic mode until all the tests are kept and applied.');
+  }
+  async function saveAs() {
+    if (pending()) return toast('Motion has changes not saved: save them first', 'warn', 6000);
+    const name = await promptDialog({ title: 'Save the settings in use', icon: 'fa-bookmark', ok: 'Save', value: nameOf(st.calibrated), lines: ['With the same name it replaces the saved ones.'] });
+    if (!name) return;
+    const list = await getJson('api/saved');
+    if (!list.ok) return toast(list.error, 'bad', 6000);
+    const same = list.data.saved.some((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (same && !(await confirmDialog({ title: `Replace ${name}?`, icon: 'fa-bookmark', ok: 'Replace', lines: ['There are settings with that name already.'] }))) return;
+    const r = await postJson('api/saved', { do: 'save', name, replace: same });
+    toast(r.ok ? `Saved: ${name}` : r.error, r.ok ? 'ok' : 'bad', 6000);
+  }
+  function byHand() {
+    if (!st.calibrated) return '';
+    if (!editing) return el('div', { class: 'toolbar' }, button('fa-bookmark', 'Save…', saveAs, { title: 'Keep the settings in use under a name (Saved settings)' }), button('fa-sliders', 'Edit by hand', () => { editing = {}; draw(); },
+      { disabled: !!st.recording, title: 'For advanced users: the settings in use, one by one. At your own risk: nobody measures those values' }));
+    const rows = editRows(st.settings);
+    return el('div', {}, el('h3', {}, 'The settings in use, by hand'),
+      el('p', { class: 'hint warn' }, 'At your own risk: nobody measured these on your droid. A wrong one can make R2 move too fast, in jerks, or stop late.'),
+      el('table', { class: 'runsensors drivevals' }, el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Value'), el('th', {}, 'From, to'))),
+        el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, r.label),
+          el('td', {}, el('input', { type: 'text', inputmode: 'decimal', size: 6, 'aria-label': r.label, value: editing[r.name] ?? r.value, oninput: (e) => { editing[r.name] = e.target.value; } }), ` ${r.unit}`),
+          el('td', {}, `${r.min} to ${r.max}${r.usual != null && (r.usual < r.min || r.usual > r.max) ? `, or ${r.usual}` : ''}`))))),
+      el('div', { class: 'toolbar' }, button('fa-check', 'Use them', async () => {
+        if (pending()) return toast('Motion has changes not saved: save them first', 'warn', 6000);
+        const { values, bad } = editedValues(rows, editing), names = Object.keys(values);
+        if (bad.length) return toast(`Out of its limits: ${bad.join(', ')}`, 'bad', 6000);
+        if (!names.length) { editing = null; return draw(); }
+        if (await confirmDialog({ title: 'Use these settings?', ok: 'Use them', icon: 'fa-sliders', lines: [...rows.filter((r) => r.name in values).map((r) => `${r.label}: ${r.value} → ${editing[r.name]} ${r.unit}`), 'Undo brings the ones of now back.'], warn: 'They are not measured: R2 may move faster, in jerks, or stop later than you expect. Try them in a clear place, away from people, with the controller in hand.' }))
+          act({ do: 'edit', values }, async () => { editing = null; await applied(names); toast('In use', 'ok'); });
+      }, { class: 'primary' }), button('fa-xmark', 'Cancel', () => { editing = null; draw(); })));
   }
   function draw() {
     clearInterval(timer);
     timer = null;
     if (on && st.recording) timer = setInterval(load, POLL_MS);
-    const key = JSON.stringify([{ ...st, recording: st.recording && [st.recording.floor, st.recording.test] }, floor, test, last]);
+    const key = JSON.stringify([{ ...st, recording: st.recording && [st.recording.floor, st.recording.test] }, floor, test, last, !!editing]);
     if (key === sig) { if (st.recording) showLive(); return; }   // the same: do not take the focus away
     sig = key;
     if (!st.floors.length) return box.replaceChildren(el('p', {}, 'First, the floor R2 is on. Another one (carpet, grass, a sports hall) can have its own.'), button('fa-plus', 'New floor', addFloor, { class: 'primary' }));
-    box.replaceChildren(floors(), el('div', { class: 'drivecols' }, tests(), current()), results());
+    box.replaceChildren(floors(), el('div', { class: 'drivecols' }, tests(), current(), el('div', { class: 'drivenext' }, editing ? '' : results(), byHand())));
   }
   return { root: card.root, setUnsaved: card.setUnsaved, show(is) { on = is; if (is) { sig = ''; load(); } else { clearInterval(timer); timer = null; } } };
 }

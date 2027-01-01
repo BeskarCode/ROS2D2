@@ -18,6 +18,7 @@ def test_the_api(tmp_path):
     assert post(do="stop")[1]["ok"] is False                                        # nothing heard
     assert post(do="keep")[0] == 400 and post(do="discard")[0] == 200
     assert post(do="apply", floor="garden")[0] == 400 and post(do="dance")[0] == 400
+    assert post(auto=True, do="edit", values={})[0] == 409 and post(do="edit", values={"accel": 0.3})[0] == 400   # not calibrated
     assert drive_post(c, b"[", lambda: False)[0] == 400 and drive_post(c, b"[]", lambda: False)[0] == 400
 
 
@@ -30,6 +31,9 @@ def test_the_saved_settings(tmp_path):
     text[0] = "max_speed: 0.2\n"
     assert post(auto=True, do="load", id="good")[0] == 409
     assert post(do="load", id="good") == (200, {"changes": [{"name": "max_speed", "now": 0.2, "saved": 0.3}]}) and "0.3" in text[0]
+    out = post(auto=True, do="export", id="good")[1]["file"]
+    assert post(do="import", file=out)[0] == 400 and post(do="import", file=out, replace=True) == (200, {"id": "good"})
+    assert post(do="import", file="x")[0] == 400
     assert post(do="delete", id="good") == (200, {"ok": True}) and post(do="delete", id="good")[0] == 400
 
 

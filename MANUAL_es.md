@@ -159,7 +159,7 @@ en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
   45 cm)* (*memory*: algo que vio hace un momento y ahora no ve ningún sensor). Después, el rumbo respecto a hacia dónde mira R2 y cuánto sitio libre hay, la velocidad pedida y la
   que mide de verdad la odometría, y el giro; en Patrol y Free roam, lo que hace la cabeza; en Come
   here y Explore, lo que está haciendo. El modo encendido sale arriba, con el tiempo que lleva y la distancia
-  que ha hecho R2; al acabar se queda el último. Debajo, con qué se mueve R2: la **calibración** en uso (o *none in use*) y los ajustes
+  que ha hecho R2; al acabar se queda el último. Debajo, con qué se mueve R2: la **calibración** en uso (o *none yet*: ninguna todavía) y los ajustes
   guardados que son los de ahora; cada uno lleva a Setup → Motion, donde se cambia. *Advanced*, plegado: la lectura de
   cada sensor (la Telemetry de [Navigation](#navigation)), la edad de la odometría, los intentos y los
   puntos del lidar.
@@ -801,6 +801,15 @@ potencia necesitan tus motores en tu suelo. Conduces tú con el mando; aquí R2 
 4. **Settings from** *el suelo* enseña los ajustes de ahora y los nuevos. **Apply** los usa en el momento y los guarda; **Undo** vuelve
    a los de antes. Las pruebas que no hagas dejan sus ajustes como están.
 
+**R2 no arranca ningún modo automático hasta que está calibrado**, igual que con la IMU sin nivelar: cada droide tiene sus motores,
+su peso y su suelo. Una franja roja bajo la cabecera de todas las páginas lo avisa, con un botón que lleva aquí, y el mando conduce como
+siempre. Cuenta como calibrado cuando has guardado y aplicado todas las pruebas; si queda algún ajuste sin medir, **Apply** dice
+cuántos. El simulador no necesita calibración.
+
+**Edit by hand** (editar a mano) es para usuarios avanzados y solo sale con R2 ya calibrado: los once ajustes en uso, cada uno con sus
+límites. Es bajo tu responsabilidad: nadie ha medido esos valores en tu droide, y uno malo puede hacer que R2 vaya demasiado rápido, a tirones
+o que frene tarde. Cambia uno cada vez, poco, y pruébalo en un sitio despejado, lejos de la gente y con el mando en la mano. **Undo** deshace el último cambio.
+
 Nunca cambia las distancias que R2 guarda con la gente y las cosas, ni los límites del Mega. Necesita el lidar, la IMU y
 que el Mega escriba sus líneas de los motores (`SHADOW_VERBOSE`). Después de Apply, pruébalo en un sitio despejado y con
 el mando en la mano. Se abre con `setup.html#motion/drive`.
@@ -813,9 +822,19 @@ van peor: todo lo de Motion y lo que puso la calibración.
 ![Saved settings: unos guardados, en uso ahora](media/manual/setup-motion-saved.png)
 
 - **Save as…** guarda los ajustes de ahora (*Jardín, buenos*). Guarda los que funcionan antes de probar otros.
-- **Load** enseña primero qué cambia, del valor de ahora al guardado, y después los usa en el momento. Los ajustes de ese
+- **View** enseña todo lo que llevan, sin usarlos, al lado de los ajustes de ahora; arriba puedes elegir otros cualesquiera para comparar
+  los dos. Lo distinto sale en ámbar, y *Only what is different* esconde el resto.
+- **Apply** enseña primero qué cambia, del valor de ahora al guardado, y después los usa en el momento. Los ajustes de ese
   instante se quedan como *Before the last load*: siempre se puede volver.
 - *In use* marca los que son iguales a los de ahora; los demás dicen cuántos ajustes son distintos.
+- **Edit by hand** los aplica y los abre en Drive calibration para editarlos (lee antes su aviso, más arriba).
+- **Repeat tests** los aplica y abre Drive calibration en un suelo con su nombre: graba otra vez solo las pruebas que quieras y pulsa
+  **Apply**; los ajustes de las que no repitas se quedan como estaban. Después, **Save…** con el mismo nombre los sustituye.
+- **Export** descarga unos como fichero, para tener una copia fuera de la Pi o llevarlos a otra. **Import…** añade a la lista los de
+  un fichero; no cambia nada hasta que pulsas **Apply**. Pregunta si el fichero es de este mismo droide: con los ajustes de otro, R2 cuenta
+  como no calibrado y no arranca ningún modo automático hasta que hagas la calibración.
+
+Los de nuestro droide están en [`setup/droids/nandomadrid-r2d2.json`](setup/droids/nandomadrid-r2d2.json), como ejemplo.
 
 Algunos ajustes (las medidas del cuerpo, los sonidos, los del mapa) solo se leen al arrancar ROS2D2: si cambia uno de esos,
 avisa. No se carga nada mientras conduce un modo automático. Se guardan en la Pi, en `~/.config/ros2d2/saved/`. Se abre

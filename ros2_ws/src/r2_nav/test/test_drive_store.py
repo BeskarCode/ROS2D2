@@ -3,7 +3,7 @@
 import pytest
 import yaml
 
-from r2_nav.drive_store import DriveCalibration, DriveError, read_drive, set_values
+from r2_nav.drive_store import BRIDGE, NAV, DriveCalibration, DriveError, read_calibrated, read_drive, set_values
 
 NAV_TEXT = "# mine\nmax_speed: 0.35   # m/s\naccel: 0.25\nwander:\n  max_speed: 0.15\n"
 
@@ -150,3 +150,29 @@ def test_it_says_which_floor_is_in_use(rig):
     assert rig.c.state()["in_use"] == [h]
     rig.c.undo()
     assert rig.c.state()["in_use"] == [g]
+
+
+def test_calibrated_only_with_every_setting_and_then_edited_by_hand(rig, tmp_path, monkeypatch):
+    root = str(tmp_path)
+    g = rig.c.add_floor("Garden")
+    with pytest.raises(DriveError, match="calibrate R2 first"):
+        rig.c.edit({"accel": 0.3})
+    rig.straight(g, 25, 0.25)
+    rig.c.keep()
+    got = rig.c.apply(g)                                               # one test of twelve
+    assert got["calibrated"] is None and got["missing"] > 0 and read_calibrated(root) is None
+    rows = [{"name": k, "now": 0, "new": {**BRIDGE, **dict.fromkeys(NAV, 0.3), "auto_start": 5}[k]} for k in (*NAV, *BRIDGE)]
+    monkeypatch.setattr(rig.c, "table", lambda floor: rows)
+    assert rig.c.apply(g)["calibrated"]["name"] == "Garden"
+    rig.c.undo()
+    assert read_calibrated(root) is None
+    rig.c.apply(g)
+    for bad in ({}, {"accel": 9}, {"accel": "0.3"}, {"accel": True}, {"nope": 1}, None):
+        with pytest.raises(DriveError):
+            rig.c.edit(bad)
+    rig.c.edit({"accel": 0.4, "auto_start": 0.0})
+    assert yaml.safe_load(rig.text)["accel"] == 0.4 and read_drive(rig.c.drive_file)["auto_start"] == 0.0
+    rig.c.edit({"accel": 0.45})
+    assert read_calibrated(root)["name"] == "Garden (edited)"
+    rig.c.undo()
+    assert yaml.safe_load(rig.text)["accel"] == 0.4

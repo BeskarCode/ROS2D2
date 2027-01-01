@@ -153,7 +153,7 @@ stacked on a narrow screen with *What R2 sees* first:
   to 45 cm)* (*memory*: something it saw a moment ago and no sensor sees now). Then the heading against where R2 faces and how much room is free, the speed asked for and the
   one really measured by the odometry, and the turn; in Patrol and Free roam what the head is doing,
   in Come here and Explore what it is doing. The mode on shows at the top with the time it has been on and the distance
-  R2 has gone; when it ends, the last one stays. Under it, what R2 moves with: the drive **calibration** in use (or *none in use*) and the
+  R2 has gone; when it ends, the last one stays. Under it, what R2 moves with: the drive **calibration** in use (or *none yet*) and the
   saved settings that are the ones of now; each is a link to Setup → Motion, where it is changed. *Advanced*, folded: every sensor's
   reading (the Telemetry of [Navigation](#navigation)), the age of the odometry, the tries and the
   lidar's points.
@@ -772,6 +772,15 @@ your motors need on your floor. You drive with the controller; R2 does not move 
 4. **Settings from** *the floor* shows the settings of now and the new ones. **Apply** uses them at once and keeps them; **Undo**
    brings back the ones before. Beside the floor it says *In use* when its settings are the ones of now. Tests you skip leave their settings as they are.
 
+**R2 starts no automatic mode until it is calibrated**, as with the IMU not level: every droid has its own motors, weight and
+floor. A red strip under the header of every page says so, with a button to this page, and the controller drives as always. It counts
+as calibrated when all the tests are kept and applied; if some setting is still not measured, **Apply** says how many. The
+simulator needs no calibration.
+
+**Edit by hand** is for advanced users and only shows once R2 is calibrated: the eleven settings in use, each with its limits.
+It is at your own risk: nobody has measured those values on your droid, and a wrong one can make R2 move too fast, in jerks or stop late.
+Change one at a time, a little, and try it in a clear place, away from people, with the controller in hand. **Undo** takes back the last change.
+
 It never changes the distances R2 keeps from people and things, nor the Mega's own limits. It needs the lidar, the IMU
 and the Mega printing its motor lines (`SHADOW_VERBOSE`). After Apply, try it in a clear place with the controller in hand.
 `setup.html#motion/drive` opens it.
@@ -784,9 +793,19 @@ worse: everything in Motion and what the drive calibration set.
 ![Saved settings: one saved, in use now](media/manual/setup-motion-saved.png)
 
 - **Save as…** keeps the settings of now (*Garden, good*). Save the ones that work before trying others.
-- **Load** shows first what changes, from the value of now to the saved one, and then uses them at once. The settings of
+- **View** shows everything it has, without using it, beside the settings in use now; choose any other at the top to compare the two.
+  What differs is in amber, and *Only what is different* hides the rest.
+- **Apply** shows first what changes, from the value of now to the saved one, and then uses them at once. The settings of
   that moment are kept as *Before the last load*, so there is always a way back.
 - *In use* marks the ones that are the same as now; the rest say how many settings are different.
+- **Edit by hand** applies them and opens them in Drive calibration to edit (see its warning above).
+- **Repeat tests** applies them and opens Drive calibration on a floor with their name: record again only the tests you want and
+  **Apply**; the settings of the tests you leave out stay as they were. Then **Save…** with the same name replaces them.
+- **Export** downloads one as a file, to keep a copy outside the Pi or take it to another. **Import…** adds one from a file to the
+  list; nothing changes until you **Apply** it. It asks if the file is from this same droid: with another droid's settings, R2 counts as
+  not calibrated and starts no automatic mode until you do the calibration.
+
+The ones of our own droid are in [`setup/droids/nandomadrid-r2d2.json`](setup/droids/nandomadrid-r2d2.json), as an example.
 
 Some settings (the body's measures, the sounds, the map's) are only read when ROS2D2 starts: if one of them changes, it says
 so. Nothing is loaded while an automatic mode drives. They stay on the Pi, in `~/.config/ros2d2/saved/`.
