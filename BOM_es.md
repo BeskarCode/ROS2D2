@@ -47,7 +47,7 @@ Impreso: [`hardware/lidar_mount`](hardware/lidar_mount) (la base y una de las U)
 
 | Cant. | Pieza | Notas |
 |---|---|---|
-| 1 | Raspberry Pi Pico 2 | La que usamos; la Pico 2 W es otra placa |
+| 1 | Raspberry Pi Pico 2 | Lee los sensores y se los pasa a la Pi |
 | 2 | Tiras de pines macho de 1 × 20 | Si tu Pico viene sin pines. Se sueldan hacia abajo |
 | 1 | Cable USB A a micro-USB, **de datos** | De la Pico a la Pi. Muchos de los baratos solo cargan |
 | 4 | Módulos láser VL53L0X (GY-530, con pin XSHUT) | Cosas cercanas y escalones |

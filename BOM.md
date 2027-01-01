@@ -47,7 +47,7 @@ Printed: [`hardware/lidar_mount`](hardware/lidar_mount) (base and one of the U's
 
 | Qty | Part | Notes |
 |---|---|---|
-| 1 | Raspberry Pi Pico 2 | The one we use; the Pico 2 W is another board |
+| 1 | Raspberry Pi Pico 2 | It reads the sensors and hands them to the Pi |
 | 2 | 1 × 20 male pin headers | If your Pico comes without pins. Solder them facing down |
 | 1 | USB A to micro-USB cable, **with data** | Pico to the Pi. Many cheap ones only charge |
 | 4 | VL53L0X laser modules (GY-530, with XSHUT pin) | Close things and steps |
