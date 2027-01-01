@@ -138,7 +138,7 @@ abren debajo de ella, así que el STOP sigue a la vista y se puede pulsar con cu
 
 ## Live
 
-![Live: lo que ve R2, qué hace y por qué, cámaras y avisos](media/manual/console.png)
+![Live: R2 en Go forward él solo en el simulador, el mapa que va haciendo, y qué hace y por qué](media/manual/console.png)
 
 Live es para mirar a R2 mientras actúan los modos, como complemento de los mandos: no manda nada salvo
 el STOP de la cabecera (todo lo que da órdenes a R2 está en Setup o en los mandos). Dos columnas, que
@@ -370,6 +370,8 @@ muestra *not current* y se ocultan el círculo de espacio libre y los puntos del
 conduzcas mirando la pantalla. La navegación de R2 va en la Pi y no se ve afectada.
 
 ### Map and route
+
+![Setup → Motion → Map and route: un mapa nuevo mientras R2 recorre la habitación](media/manual/setup-motion-map.png)
 
 Setup → [Motion](#setup--motion) → **Map and route** usa el mapa guardado o el que se está haciendo. La cabecera del panel dice
 qué está haciendo: *off*, *mapping*, o *localize in* y el nombre del mapa.
@@ -784,6 +786,8 @@ Un deslizador se aplica al momento (pruébalo en el simulador); **Save** guarda 
 **Drive calibration** enseña a los modos automáticos cómo te gusta que se mueva R2 y cuánta
 potencia necesitan tus motores en tu suelo. Conduces tú con el mando; aquí R2 no se mueve solo. Hazlo con sitio alrededor.
 
+![Drive calibration: las doce pruebas de un suelo, una con su dibujo y lo medido, y los ajustes de ahora y los nuevos](media/manual/setup-motion-drive.png)
+
 1. **New floor**: ponle nombre (Jardín, Casa, Evento…). Cada suelo guarda sus propias pruebas.
 2. Elige una prueba, pulsa **Record**, haz lo que dice y pulsa **Done**. Son doce: quieto, arrancar despacio, tu paso
    normal, giros en el sitio, curvas y marcha atrás.
@@ -804,6 +808,8 @@ el mando en la mano. Se abre con `setup.html#motion/drive`.
 
 **Saved settings** (la última de la lista) guarda con un nombre cómo se mueve R2, para volver a ello si los ajustes nuevos
 van peor: todo lo de Motion y lo que puso la calibración.
+
+![Saved settings: unos guardados, en uso ahora](media/manual/setup-motion-saved.png)
 
 - **Save as…** guarda los ajustes de ahora (*Jardín, buenos*). Guarda los que funcionan antes de probar otros.
 - **Load** enseña primero qué cambia, del valor de ahora al guardado, y después los usa en el momento. Los ajustes de ese
@@ -1025,7 +1031,7 @@ anduvo, cuánto ocupa y **por qué terminó** (cogiste el mando, se apagó con e
 Mega, empezó otro modo, o el motivo de la propia navegación). *sim* marca una ejecución en el
 simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved — Setup → Runs**.
 
-![Setup → Runs: un Go forward real de 24 m en 2:17: las gráficas, el mapa que vio R2 con su camino, qué decidió el navegador en el cursor (encajonado: gira a la izquierda buscando salida) y la lista de lo que pasó](media/manual/runs.png)
+![Setup → Runs: el calendario y la lista, y un Go forward real de 196 m en 13:42: las gráficas, el mapa que vio R2 con su camino, qué decidió el navegador en el cursor y la lista de lo que pasó](media/manual/runs.png)
 
 **Find runs**, al lado de la lista, sirve para cuando hay muchos:
 
@@ -1048,7 +1054,7 @@ haz clic para fijar un momento, **←** / **→** avanzan una muestra y **Play**
 ejecución a velocidad real.
 La lista **What happened** va con él: se desplaza hasta lo que pasaba en ese momento y lo marca.
 
-![Buscando por qué R2 cambió de idea: está encajonado y gira a la izquierda, con cada orden enviada a los pies en la lista](media/manual/runs-list.png)
+![El mismo recorrido con Find runs plegado: lo que decidió el navegador y cada orden enviada a los pies van con el cursor](media/manual/runs-list.png)
 
 ![Runs con los dos paneles plegados y el mapa ampliado: más sitio para las gráficas y el mapa](media/manual/runs-zoom.png)
 
@@ -1102,7 +1108,7 @@ bajo supone borrar ejecuciones, **Save** dice antes cuántas y de cuándo, y no 
 
 ### Setup → Goals
 
-![Setup → Goals: los trofeos ganados, lo que falta para los siguientes, los récords y los días](media/manual/goals.png)
+![Setup → Goals: los totales, los trofeos ganados, lo que falta para los siguientes, los récords y los días](media/manual/goals.png)
 
 Arriba, todo lo que R2 ha andado solo: tiempo, distancia y recorridos. Debajo, los trofeos que ha ganado. Cada uno es por **una sola vuelta**, desde que se enciende el modo hasta que
 acaba, sin que nadie toque el mando: por tiempo (1, 3, 5, 10 y 15 minutos) y por distancia (10, 25, 50, 100 y 250 m). El

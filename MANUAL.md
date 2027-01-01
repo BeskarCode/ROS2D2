@@ -133,7 +133,7 @@ Remote) opens below it, so the STOP stays on screen and usable while any window 
 
 ## Live
 
-![Live: what R2 sees, what it does and why, cameras and warnings](media/manual/console.png)
+![Live: R2 going forward by himself in the simulator, the map he is making, and what he does and why](media/manual/console.png)
 
 Live is for watching R2 while the modes act, as a companion to the controllers: it sends nothing but
 the header's STOP (everything that commands R2 is in Setup or on the controllers). Two columns,
@@ -361,6 +361,8 @@ half a second late, a red notice says how late (*Data 2.3 s late: not reliable*)
 then. R2's own navigation runs on the Pi and is not affected.
 
 ### Map and route
+
+![Setup → Motion → Map and route: a new map while R2 drives round the room](media/manual/setup-motion-map.png)
 
 Setup → [Motion](#setup--motion) → **Map and route** uses the saved map or the one being made. The header of the panel says what
 it is doing: *off*, *mapping*, or *localize in* and the map's name.
@@ -755,6 +757,8 @@ asks first). A group with changes not saved shows **●** in the list, and its c
 **Drive calibration** teaches the automatic modes how you like R2 to move, and how much power
 your motors need on your floor. You drive with the controller; R2 does not move by itself here. Drive with room all round.
 
+![Drive calibration: the twelve tests of a floor, one of them with its drawing and what was measured, and the settings of now and the new ones](media/manual/setup-motion-drive.png)
+
 1. **New floor**: give it a name (Garden, Home, Event…). Each floor keeps its own tests.
 2. Pick a test, press **Record**, do what it says and press **Done**. There are twelve: standing still, a slow start,
    your normal pace, turns on the spot, curves, and going back.
@@ -775,6 +779,8 @@ and the Mega printing its motor lines (`SHADOW_VERBOSE`). After Apply, try it in
 
 **Saved settings** (the last one in the list) keeps how R2 moves under a name, to go back to it if the new settings are
 worse: everything in Motion and what the drive calibration set.
+
+![Saved settings: one saved, in use now](media/manual/setup-motion-saved.png)
 
 - **Save as…** keeps the settings of now (*Garden, good*). Save the ones that work before trying others.
 - **Load** shows first what changes, from the value of now to the saved one, and then uses them at once. The settings of
@@ -986,7 +992,7 @@ long, how far, how big, and **why it ended** (you took the stick, switched off w
 Mega was disconnected, another mode started, or the navigation's own reason). *sim* marks a run in
 the simulator and *kept* one you keep. When a mode ends, Live says **Run saved — Setup → Runs**.
 
-![Setup → Runs: a real Go forward of 24 m in 2:17: the graphs, the map R2 saw with his path, what the navigator decided at the cursor (boxed in: it turns left to find a way out) and the list of what happened](media/manual/runs.png)
+![Setup → Runs: the calendar and the list, and a real Go forward of 196 m in 13:42: the graphs, the map R2 saw with his path, what the navigator decided at the cursor and the list of what happened](media/manual/runs.png)
 
 **Find runs**, beside the list, is there for when there are many:
 
@@ -1008,7 +1014,7 @@ The newest run opens by itself; pick another one to open it. Everything follows 
 click to pin a moment, **←** / **→** step one sample, and **Play** (1x or 2x) runs the run in real time.
 The **What happened** list goes along with it: it scrolls to what was happening at the cursor and marks it.
 
-![Looking for why R2 changed its mind: it is boxed in and turning left, with every order sent to the feet in the list](media/manual/runs-list.png)
+![The same run with Find runs folded: what the navigator decided and every order sent to the feet go along with the cursor](media/manual/runs-list.png)
 
 ![Runs with both panels folded and the map zoomed in: more room for the graphs and the map](media/manual/runs-zoom.png)
 
@@ -1060,7 +1066,7 @@ first says how many and from when, and does nothing if you cancel. With less tha
 
 ### Setup → Goals
 
-![Setup → Goals: the trophies won, how much is missing for the next ones, the records and the days](media/manual/goals.png)
+![Setup → Goals: the totals, the trophies won, how much is missing for the next ones, the records and the days](media/manual/goals.png)
 
 At the top, all he has driven by himself: time, distance and runs. Under it, the trophies he has won. Each one is for **one run**, from switching the mode on until it ends, with
 nobody touching the controller: by time (1, 3, 5, 10 and 15 minutes) and by distance (10, 25, 50, 100 and 250 m). A won
