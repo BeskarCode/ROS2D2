@@ -181,6 +181,8 @@ def _start(_test, tr):
 
 def _straight(_test, tr):
     push = np.abs(tr.drive) >= UNITS_ON
+    if not push.any():
+        return _bad("only turned: push the stick forward")
     top = float(np.percentile(tr.v[push], 90))
     if top < 0.08:
         return _bad("R2 hardly moved ahead", speed=max(0.0, top))
@@ -237,13 +239,69 @@ def _curve(test, tr):
     return _ok(speed=v, rate=w, radius=v / w, turn_roll=u, turn_units_per_radps=u / w, drive_roll=float(np.median(np.abs(tr.drive[on]))))
 
 
+def _check(what, ok, bad=False):
+    return {"what": what, "state": "bad" if bad else "ok" if ok else "wait"}
+
+
+def checks(test, tr, done=False):
+    """[{what, state: ok, wait, bad}]: what this test expects and what has been seen of it so far, for the
+    console to tick while it is driven. Measured as measure() does. done: what is still missing is bad."""
+    side = "left" if test.side > 0 else "right"
+    few = len(tr) < 5
+    pushed = (np.abs(tr.drive) >= UNITS_ON) | (np.abs(tr.turn) >= UNITS_ON)
+    if test.kind == "still":
+        moved = not few and (np.percentile(np.abs(tr.v), 95) > MOVING_V or np.percentile(np.abs(tr.w), 95) > MOVING_W)
+        out = [_check("The sticks alone", not few, bool(pushed.any())), _check("R2 does not move", not few, bool(moved)),
+               _check("5 seconds", not few and tr.t[-1] - tr.t[0] >= STILL_S - 2 * DT)]
+    elif test.kind == "spin":
+        # from a little before the push to a little after, as _spin does
+        on = np.flatnonzero(np.abs(tr.turn) >= UNITS_ON)
+        s = tr.cut(max(0, on[0] - 3), min(len(tr), on[-1] + 4)) if len(on) else tr.cut(0, 0)
+        turned = float(np.sum(s.w) * DT) * test.side
+        out = [_check(f"Turns to the {side}", turned > math.radians(20), turned < -math.radians(20)),
+               _check("At least a quarter turn", turned >= FULL_TURN),
+               _check("Only turning: the stick not forward nor back", len(s) > 0,
+                      len(s) > 0 and bool(np.percentile(np.abs(s.drive), 75) >= 10))]
+    elif test.kind == "curve":
+        on = (tr.v > 0.08) & (np.abs(tr.w) > MOVING_W)
+        turned = float(np.sum(tr.w[on]) * DT) * test.side
+        out = [_check("Rolls forward", bool((tr.v > 0.08).sum() >= 3)),
+               _check(f"Turns to the {side}", turned > math.radians(5), turned < -math.radians(5)),
+               _check("Both at once for a second or more", on.sum() * DT >= TURN_S)]
+    elif test.kind == "back":
+        back = not few and bool(np.percentile(-tr.v, 90) >= MOVING_V)
+        out = [_check("You push the stick", bool(pushed.any())), _check("R2 goes back", back, bool((tr.v > 0.15).sum() >= 5))]
+    elif test.kind == "start":
+        u = None if few else _onset(tr.drive, tr.v, MOVING_V, int(LIDAR_LAG_S / DT))
+        top = 0.0 if few else float(np.percentile(tr.v, 95))
+        early = not few and u is None and len(_runs(np.abs(tr.v) > MOVING_V, 3)) > 0
+        out = [_check("Starts from standing", u is not None, early), _check("R2 rolls forward", u is not None and top > 0, u is not None and top <= 0),
+               _check("Slowly", u is not None and 0 < top <= 0.45, top > 0.45)]
+    else:
+        push = np.abs(tr.drive) >= UNITS_ON
+        top = float(np.percentile(tr.v[push], 90)) if push.any() else 0.0
+        steady = push & (tr.v > 0.7 * top) & (np.abs(tr.w) < math.radians(12))
+        out = [_check("R2 goes forward", top >= 0.08, top < 0 and float(np.percentile(-tr.v[push], 90)) >= 0.08),
+               _check("Straight and steady for 2 seconds", top >= 0.08 and steady.sum() * DT >= ROLL_S)]
+    return [{**c, "state": "bad"} if done and c["state"] == "wait" else c for c in out]
+
+
+def live(tr):
+    """What is being measured right now, for the console: {} until the lidar and the IMU speak."""
+    if len(tr) < 5:
+        return {}
+    last = lambda x: float(np.mean(x[-3:]))
+    return {"speed": last(tr.v), "rate": last(tr.w), "drive": float(tr.drive[-1]), "turn": float(tr.turn[-1]),
+            "turned_deg": math.degrees(float(np.sum(tr.w) * DT)), "moved": float(np.sum(tr.v) * DT)}
+
+
 def _mean(results, ids, key):
     x = [results[i]["values"][key] for i in ids if i in results and key in results[i]["values"]]
     return sum(x) / len(x) if x else None
 
 
 # what an automatic mode may take from the builder's style, whatever it was: (least, most)
-LIMITS = {"max_speed": (0.15, 0.40), "accel": (0.10, 0.50), "decel": (0.15, 0.60), "max_turn_deg": (15, 45),
+LIMITS = {"max_speed": (0.15, 0.40), "accel": (0.10, 0.50), "decel": (0.15, 0.60), "max_turn_deg": (15, 34),
           "turn_accel_deg": (10, 60), "tight_speed": (0.10, 0.25), "auto_start": (4, 20), "auto_turn_start": (6, 30),
           "auto_turn_gentle": (10, 36), "auto_creep_units": (0, 12), "creep_m_per_rad": (0.0, 0.5),
           "drive_units_per_mps": (15, 150), "turn_units_per_radps": (10, 100)}

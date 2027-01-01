@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from r2_nav.drive_calib import BY_ID, LIMITS, TESTS, Track, TrackBuilder, measure, settings
+from r2_nav.drive_calib import BY_ID, LIMITS, TESTS, Track, TrackBuilder, checks, live, measure, settings
 
 
 def track(seconds=6.0, drive=0.0, turn=0.0, v=0.0, w=0.0, a=1.0, b=5.0, late=0.3):
@@ -86,3 +86,44 @@ def test_the_track_from_what_the_mega_the_lidar_and_the_imu_say():
     assert np.allclose(tr.v[mid], 0.2) and np.allclose(tr.w[mid], 0.3) and (tr.drive[mid] == -18).all() and (tr.turn[mid] == 7).all()
     assert (tr.drive[tr.t > 3.1] == 0).all()
     assert math.isclose(tr.t[1] - tr.t[0], 0.1)
+
+
+def states(test, tr, done=False):
+    return [c["state"] for c in checks(BY_ID[test], tr, done)]
+
+
+def test_the_checks_say_what_was_seen_what_is_missing_and_what_was_not_asked():
+    for t in TESTS:                                     # nothing yet: nothing seen and nothing wrong
+        assert set(states(t.id, Track([], [], [], [], []))) == {"wait"}, t.id
+    good = track(drive=15, turn=20, v=0.2, w=0.4)
+    assert states("curve_left", good) == ["ok", "ok", "ok"]
+    assert states("curve_right", good)[1] == "bad"                       # to the other side
+    assert states("curve_left", track(drive=15, v=0.2)) == ["ok", "wait", "wait"]
+    assert states("curve_left", track(drive=15, v=0.2), done=True) == ["ok", "bad", "bad"]
+    assert states("spin_slow_left", track(drive=20, turn=22, w=0.5)) == ["ok", "ok", "bad"]
+    assert states("still", track(drive=10))[0] == "bad" and states("still", track()) == ["ok"] * 3
+    assert states("start", track(drive=30, v=0.6))[2] == "bad"
+    assert states("back", track(drive=-15, v=-0.2)) == ["ok", "ok"]
+    assert states("straight", track(drive=-15, v=-0.2))[0] == "bad"
+
+
+def test_a_good_test_has_every_check_and_one_with_a_cross_is_not_kept():
+    for v in (-0.3, 0.0, 0.2, 0.6):
+        for w in (-0.5, 0.0, 0.5):
+            for b in (1.5, 3.0, 5.0):
+                tr = track(drive=50 * v, turn=40 * w, v=v, w=w, b=b)
+                for t in TESTS:
+                    ok, seen = measure(t, tr)["ok"], states(t.id, tr, done=True)
+                    assert ok == (set(seen) == {"ok"}), (t.id, v, w, b, seen, measure(t, tr)["why"])
+
+
+def test_what_is_being_measured_right_now():
+    assert live(Track([], [], [], [], [])) == {}
+    now = live(track(drive=15, turn=20, v=0.2, w=0.4, b=9))
+    assert now["drive"] == 15 and now["turn"] == 20 and abs(now["speed"] - 0.2) < 1e-6 and now["turned_deg"] > 90
+
+
+def test_the_turning_speed_proposed_is_one_the_navigation_takes():
+    from r2_nav.nav_core import RANGES
+    for k in set(LIMITS) & set(RANGES):
+        assert RANGES[k][0] <= LIMITS[k][0] and LIMITS[k][1] <= RANGES[k][1], k

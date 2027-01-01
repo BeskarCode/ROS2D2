@@ -4,13 +4,18 @@
 // The Pi's side is /api/drive (r2_web/drive_api.py). R2 never moves by itself here.
 //   driveCard({ applied, pending }) -> { root, show(on) }   applied(names): settings changed on the Pi;
 //                                                           pending(): Motion has changes not saved
-//   the texts (pure): valueRows, settingRows, nextTest
+//   the texts (pure): valueRows, settingRows, nextTest, briefOf, liveRows, checkRows
+// While a test records, what is measured and what has been seen of it come every POLL_MS and only those
+// change on the screen: the drawing goes on and the buttons keep the focus.
 import { getJson, postJson } from './api.js';
 import { el } from './dom.js';
 import { formatCm, formatCmPerS } from './units.js';
 import { renderCard } from './configshell.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { toast } from './savekey.js';
+import { floorArt } from './driveart.js';
+
+const POLL_MS = 400;
 
 const deg = (r) => `${Math.round(r * 180 / Math.PI)}°/s`, units = (u) => `${Math.round(u)}`, s = (x) => `${x.toFixed(1)} s`;
 const cmss = (a) => `${Math.round(a * 100)} cm/s²`;
@@ -45,6 +50,24 @@ export function settingRows(table) {
 /** The first test with nothing kept, or null when all are. */
 export const nextTest = (tests, kept) => tests.find((t) => !kept?.[t.id])?.id ?? null;
 
+const BRIEF = ['speed', 'back_speed', 'drive_start', 'back_start', 'rate', 'turn_start', 'radius', 'noise_v'];
+/** The two figures of a test that matter most, in one line for the list. */
+export const briefOf = (values) => BRIEF.filter((k) => values?.[k] != null).slice(0, 2).map((k) => `${VALUES[k][0]} ${VALUES[k][1](values[k])}`).join(' · ');
+const sideOf = (x, text) => (Math.abs(x) < 0.03 ? text : `${text} ${x > 0 ? 'left' : 'right'}`);
+/** [{ label, now }] of what is measured while it records; dashes until the lidar and the IMU speak. */
+export function liveRows(live) {
+  const v = live && live.speed != null ? live : null, show = (label, f) => ({ label, now: v ? f(v) : '–' });
+  return [show('Speed', (x) => formatCmPerS(x.speed)), show('Turning', (x) => sideOf(x.rate, deg(Math.abs(x.rate)))),
+    show('Turned', (x) => sideOf(x.turned_deg / 57.3, `${Math.round(Math.abs(x.turned_deg))}°`)), show('Moved', (x) => formatCm(x.moved)),
+    show('Drive power', (x) => units(Math.abs(x.drive))), show('Turn power', (x) => units(Math.abs(x.turn)))];
+}
+const MARK = { ok: ['fa-circle-check', 'seen'], bad: ['fa-circle-xmark', 'not what was expected'], wait: ['fa-circle', 'not yet'] };
+/** [{ what, state, icon, say }] of what a test expects: seen, not yet, or not that. */
+export const checkRows = (checks) => (checks || []).map((c) => {
+  const state = MARK[c.state] ? c.state : 'wait';
+  return { what: c.what, state, icon: MARK[state][0], say: MARK[state][1] };
+});
+
 let floor = null;        // the one picked: the card is built again after an Apply
 
 export function driveCard({ applied, pending = () => false }) {
@@ -53,11 +76,14 @@ export function driveCard({ applied, pending = () => false }) {
     summary: 'You drive R2 as you like it to move; the automatic modes take its speed, its power and its smoothness.',
     help: 'Drive the tests with the controller, on the floor where R2 will move, with room all round. R2 does not move by itself here. '
       + 'After each one you see what was measured: keep it, or record it again. Each floor has its own set. The distances R2 keeps from people and things do not change.' });
-  let st = null, test = null, timer = null, busy = false, on = false, sig = '';
+  let st = null, test = null, timer = null, busy = false, on = false, sig = '', asked = 0, last = null;
+  const now = el('div', { class: 'drivelive' });      // what changes while it records
 
   async function load() {
+    const mine = ++asked;                              // an answer overtaken by a later question is old
     let r = await getJson(`api/drive${floor ? `?floor=${encodeURIComponent(floor)}` : ''}`);
     if (!r.ok && floor) { floor = null; r = await getJson('api/drive'); }
+    if (mine !== asked) return;
     if (!r.ok) { sig = ''; return box.replaceChildren(el('p', { class: 'hint warn' }, r.error)); }
     const first = r.data.recording?.floor || r.data.waiting?.floor || r.data.floors[0]?.id;
     if (!floor && first) { floor = first; return load(); }
@@ -78,7 +104,7 @@ export function driveCard({ applied, pending = () => false }) {
     if (name) act({ do: 'floor', name }, (d) => { floor = d.floor; test = null; });
   }
   const button = (icon, text, onclick, more = {}) => el('button', { type: 'button', onclick, ...more }, el('i', { class: `fa-solid ${icon}` }), text);
-  const start = (id) => { test = id; act({ do: 'start', floor, test: id }); };
+  const start = (id) => { test = id; last = null; act({ do: 'start', floor, test: id }); };
 
   function floors() {
     const pick = el('select', { 'aria-label': 'Floor', disabled: !!st.recording, onchange: (e) => { floor = e.target.value; test = null; load(); } },
@@ -89,41 +115,54 @@ export function driveCard({ applied, pending = () => false }) {
       }, { disabled: !!st.recording }));
   }
   function table(rows, old) {
+    if (!rows.length) return '';
     const three = old && rows.some((r) => r.before != null);
-    return el('table', { class: 'runsensors' },
+    return el('table', { class: 'runsensors drivevals' },
       el('thead', {}, el('tr', {}, el('th', {}, ''), three ? el('th', {}, 'Kept') : null, el('th', {}, three ? 'New' : 'Measured'))),
       el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, r.label), three ? el('td', {}, r.before ?? '–') : null, el('td', {}, r.now)))));
+  }
+  function checklist(checks) {
+    return el('ul', { class: 'drivechecks' }, checkRows(checks).map((c) => el('li', { class: c.state }, el('i', { class: `fa-solid ${c.icon}`, role: 'img', 'aria-label': c.say }), c.what)));
+  }
+  function showLive() {
+    const rec = st.recording;
+    now.replaceChildren(el('div', { class: 'drivefigs' }, liveRows(rec.live).map((x) => el('div', {}, el('span', {}, x.label), el('b', {}, x.now)))), checklist(rec.checks),
+      el('span', { class: 'badge bad' }, `Recording · ${Math.floor(rec.s)} s`));
   }
   function current() {
     const kept = st.floor.tests, w = st.waiting?.floor === floor ? st.waiting : null, rec = st.recording;
     const id = rec?.test || w?.test || test || nextTest(st.tests, kept) || st.tests[0].id;
     const t = st.tests.find((x) => x.id === id);
-    const out = [el('h3', {}, t.title), el('p', { class: 'ask' }, t.ask)];
-    if (rec) out.push(el('div', { class: 'toolbar' }, button('fa-stop', 'Done', () => act({ do: 'stop' }), { class: 'primary' }),
-      button('fa-xmark', 'Cancel', () => act({ do: 'discard' })), el('span', { class: 'badge bad', role: 'status' }, `Recording · ${Math.floor(rec.s)} s`)));
-    else if (w) {
-      out.push(table(valueRows(w.values, kept[id]?.values), kept[id]));
+    const art = el('div', { class: 'driveart' });
+    art.innerHTML = floorArt(id);
+    const out = [el('p', { class: 'hint' }, `Test ${st.tests.indexOf(t) + 1} of ${st.tests.length}`), el('h3', {}, t.title), el('p', { class: 'ask' }, t.ask)], see = (...beside) => el('div', { class: 'drivesee' }, art, el('div', {}, beside));
+    if (last && !rec && !w) out.unshift(el('p', { class: 'drivekept', role: 'status' }, el('i', { class: 'fa-solid fa-circle-check' }), `Kept: ${last}`));
+    if (rec) { showLive(); out.push(see(now), el('div', { class: 'toolbar' }, button('fa-stop', 'Done', () => act({ do: 'stop' }), { class: 'primary' }),
+      button('fa-xmark', 'Cancel', () => act({ do: 'discard' }))));
+    } else if (w) {
+      out.push(see(checklist(w.checks), table(valueRows(w.values, kept[id]?.values), kept[id])));
       if (w.ok) out.push(el('p', {}, el('b', {}, 'Happy with this?')), el('div', { class: 'toolbar' },
-        button('fa-check', 'Keep', () => act({ do: 'keep' }, () => { test = null; }), { class: 'primary' }), button('fa-rotate-right', 'Record again', () => start(id)),
+        button('fa-check', 'Keep', () => act({ do: 'keep' }, () => { last = `${t.title}. ${briefOf(w.values)}`; test = null; }), { class: 'primary' }), button('fa-rotate-right', 'Record again', () => start(id)),
         kept[id] ? button('fa-xmark', 'Leave the kept one', () => act({ do: 'discard' })) : null));
       else out.push(el('p', { class: 'hint warn', role: 'status' }, `Not good enough: ${w.why}`), el('div', { class: 'toolbar' }, button('fa-rotate-right', 'Record again', () => start(id), { class: 'primary' }),
         button('fa-xmark', kept[id] ? 'Leave the kept one' : 'Leave it', () => act({ do: 'discard' }))));
     } else {
-      if (kept[id]) out.push(table(valueRows(kept[id].values)));
+      out.push(see(kept[id] ? table(valueRows(kept[id].values)) : ''));
       out.push(el('div', { class: 'toolbar' }, button('fa-circle', kept[id] ? 'Record again' : 'Record', () => start(id), { class: kept[id] ? '' : 'primary' })));
     }
     return el('div', { class: 'drivenow' }, out);
   }
   function tests() {
     const kept = st.floor.tests, locked = !!(st.recording || st.waiting), id = st.recording?.test || st.waiting?.test || test || nextTest(st.tests, kept) || st.tests[0].id;
-    return el('div', { class: 'drivetests' }, st.tests.map((t) => el('button', { type: 'button', class: t.id === id ? 'on' : '', disabled: locked, onclick: () => { test = t.id; draw(); } },
-      el('i', { class: `fa-solid ${kept[t.id] ? 'fa-circle-check' : 'fa-circle-dot'}` }), t.title)));
+    const done = st.tests.filter((t) => kept[t.id]).length;
+    return el('div', { class: 'drivetests' }, el('b', {}, `${done} of ${st.tests.length} tests kept`), el('progress', { max: st.tests.length, value: done, 'aria-label': 'Tests kept' }), st.tests.map((t, n) => el('button', { type: 'button', class: t.id === id ? 'on' : '', disabled: locked, onclick: () => { test = t.id; last = null; draw(); } },
+      el('i', { class: `fa-solid ${kept[t.id] ? 'fa-circle-check' : 'fa-circle-dot'}` }), el('span', {}, `${n + 1}. ${t.title}`, kept[t.id] ? el('small', {}, briefOf(kept[t.id].values)) : null))));
   }
   function results() {
     const rows = settingRows(st.floor.table);
     if (!rows.length) return el('p', { class: 'hint' }, 'The settings show here once a test is kept. The more tests, the more settings; the ones not measured stay as they are.');
     return el('div', {}, el('h3', {}, `Settings from ${st.floor.name}`),
-      el('table', { class: 'runsensors' }, el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Now'), el('th', {}, 'New'))),
+      el('table', { class: 'runsensors drivevals' }, el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, 'Now'), el('th', {}, 'New'))),
         el('tbody', {}, rows.map((r) => el('tr', {}, el('td', {}, r.label), el('td', {}, r.now), el('td', {}, r.same ? 'the same' : el('b', {}, r.next)))))),
       el('div', { class: 'toolbar' },
         button('fa-check', 'Apply', async () => {
@@ -136,10 +175,10 @@ export function driveCard({ applied, pending = () => false }) {
   function draw() {
     clearInterval(timer);
     timer = null;
-    if (on && st.recording) timer = setInterval(load, 1000);
-    const now = JSON.stringify([{ ...st, recording: st.recording && [st.recording.test, Math.floor(st.recording.s)] }, floor, test]);
-    if (now === sig) return;                         // the same: do not take the focus away
-    sig = now;
+    if (on && st.recording) timer = setInterval(load, POLL_MS);
+    const key = JSON.stringify([{ ...st, recording: st.recording && [st.recording.floor, st.recording.test] }, floor, test, last]);
+    if (key === sig) { if (st.recording) showLive(); return; }   // the same: do not take the focus away
+    sig = key;
     if (!st.floors.length) return box.replaceChildren(el('p', {}, 'First, the floor R2 is on. Another one (carpet, grass, a sports hall) can have its own.'), button('fa-plus', 'New floor', addFloor, { class: 'primary' }));
     box.replaceChildren(floors(), el('div', { class: 'drivecols' }, tests(), current()), results());
   }

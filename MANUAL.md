@@ -754,6 +754,9 @@ your motors need on your floor. You drive with the controller; R2 does not move 
 1. **New floor**: give it a name (Garden, Home, Event…). Each floor keeps its own tests.
 2. Pick a test, press **Record**, do what it says and press **Done**. There are twelve: standing still, a slow start,
    your normal pace, turns on the spot, curves, and going back.
+   A moving drawing shows the way on the floor and where the stick goes. While it records you see the speed, the turn and
+   the power live, and what the test expects: a green tick once it is seen, a grey circle while it is missing and a red
+   cross if it is not what was asked.
 3. You see what was measured. **Happy with this?** **Keep** it or **Record again**; if there was one already, the two
    show side by side. A test that is not good enough says why (too short, to the other side…). Any test can be recorded
    again another day.

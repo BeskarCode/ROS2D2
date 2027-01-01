@@ -113,3 +113,25 @@ def test_drive_yaml_out_of_limits_or_broken_is_ignored(tmp_path):
     f.write_text(": [", encoding="utf-8")
     assert read_drive(str(f)) == {}
     assert set_values("a: 1  # x\n", {"a": 2, "b": 3}) == "a: 2  # x\nb: 3\n" and set_values("a: 1\nb: 2\n", {"a": None}) == "b: 2\n"
+
+
+def test_while_it_records_the_console_sees_the_measures_and_the_checks(rig):
+    g = rig.c.add_floor("Garden")
+    rig.c.start(g, "straight")
+    first = rig.c.state(g)["recording"]
+    assert first["live"] == {} and {c["state"] for c in first["checks"]} == {"wait"}
+    rig.drive(25, 0.25, seconds=4.0)
+    now = rig.c.state(g)["recording"]
+    assert now["live"]["drive"] == 25 and now["live"]["speed"] == pytest.approx(0.25, abs=0.03) and now["checks"][0]["state"] == "ok"
+    rig.c.stop()
+    assert [c["state"] for c in rig.c.state(g)["waiting"]["checks"]] == ["ok", "ok"]
+
+
+def test_an_apply_that_is_refused_leaves_nothing_to_undo(rig):
+    g = rig.c.add_floor("Garden")
+    rig.straight(g, 25, 0.25)
+    rig.c.keep()
+    rig.c.save_nav = lambda text: (400, {"error": "no"})
+    with pytest.raises(DriveError, match="no"):
+        rig.c.apply(g)
+    assert rig.c.state(g)["undo"] is None and rig.text == NAV_TEXT

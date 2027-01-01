@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { nextTest, settingRows, valueRows } from '../www/drivecal.js';
+import { briefOf, checkRows, liveRows, nextTest, settingRows, valueRows } from '../www/drivecal.js';
+import { floorArt, hasArt } from '../www/driveart.js';
 
 test('a test shows what was measured, with the kept one beside it', () => {
   assert.deepEqual(valueRows({ speed: 0.25, creep: 0.1 }), [{ label: 'Speed', now: '25 cm/s', before: null }]);
@@ -23,4 +24,23 @@ test('the next test is the first one with nothing kept', () => {
   const T = [{ id: 'a' }, { id: 'b' }];
   assert.equal(nextTest(T, { a: {} }), 'b');
   assert.equal(nextTest(T, { a: {}, b: {} }), null);
+});
+test('what is measured while it records, and dashes before the sensors speak', () => {
+  assert.ok(liveRows({}).every((r) => r.now === '–'));
+  const r = Object.fromEntries(liveRows({ speed: 0.2, rate: 0.5, turned_deg: -95, moved: 0.4, drive: 15, turn: -30 }).map((x) => [x.label, x.now]));
+  assert.deepEqual([r.Speed, r.Turning, r.Turned, r['Turn power']], ['20 cm/s', '29°/s left', '95° right', '30']);
+});
+test('each thing a test expects: seen, not yet or not that', () => {
+  assert.deepEqual(checkRows([{ what: 'a', state: 'ok' }, { what: 'b', state: 'bad' }, { what: 'c', state: 'wait' }, { what: 'd', state: '?' }]).map((c) => c.state), ['ok', 'bad', 'wait', 'wait']);
+  assert.deepEqual(checkRows(undefined), []);
+});
+test('the list says the two figures that matter', () => {
+  assert.equal(briefOf({ turn_start: 43, rate: 0.64, creep: 0.1, turned_deg: 109 }), 'Turns at 37°/s · Power to start turning 43');
+  assert.equal(briefOf(undefined), '');
+});
+test('every test of the Pi has its moving drawing', () => {
+  const py = readFileSync(new URL('../../r2_nav/r2_nav/drive_calib.py', import.meta.url), 'utf8');
+  const ids = [...py.matchAll(/^ {4}Test\("([a-z_]+)"/gm)].map((m) => m[1]);
+  assert.equal(ids.length, 12);
+  for (const id of ids) { assert.ok(hasArt(id), id); assert.ok(!/NaN|undefined/.test(floorArt(id)), id); }
 });

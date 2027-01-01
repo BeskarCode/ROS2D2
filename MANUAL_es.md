@@ -783,6 +783,9 @@ potencia necesitan tus motores en tu suelo. Conduces tú con el mando; aquí R2 
 1. **New floor**: ponle nombre (Jardín, Casa, Evento…). Cada suelo guarda sus propias pruebas.
 2. Elige una prueba, pulsa **Record**, haz lo que dice y pulsa **Done**. Son doce: quieto, arrancar despacio, tu paso
    normal, giros en el sitio, curvas y marcha atrás.
+   Un dibujo animado enseña el camino en el suelo y hacia dónde va el stick. Mientras graba ves en directo la velocidad, el
+   giro y la fuerza, y lo que la prueba espera: un tic verde cuando ya lo ha visto, un círculo gris si falta y una cruz
+   roja si no es lo que se pedía.
 3. Ves lo que se ha medido. **Happy with this?** (¿te vale?): **Keep** la guarda y **Record again** la repite; si ya
    había una, salen las dos juntas. Si una prueba no vale, dice por qué (corta, hacia el otro lado…). Cualquiera se
    puede volver a grabar otro día.

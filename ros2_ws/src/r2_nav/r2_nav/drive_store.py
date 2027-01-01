@@ -19,7 +19,7 @@ import time
 import numpy as np
 import yaml
 
-from r2_nav.drive_calib import BY_ID, LIMITS, TESTS, Track, TrackBuilder, measure, settings
+from r2_nav.drive_calib import BY_ID, LIMITS, TESTS, Track, TrackBuilder, checks, live, measure, settings
 
 ROOT = os.path.expanduser("~/.config/ros2d2")
 DRIVE_FILE = os.path.join(ROOT, "drive.yaml")
@@ -157,7 +157,8 @@ class DriveCalibration:
         rec, self.rec = self.rec, None
         self.listen(False)
         tr = rec["builder"].track()
-        self.waiting = {"floor": rec["floor"], "test": rec["test"], "track": tr, "result": measure(BY_ID[rec["test"]], tr)}
+        self.waiting = {"floor": rec["floor"], "test": rec["test"], "track": tr, "result": measure(BY_ID[rec["test"]], tr),
+                        "checks": checks(BY_ID[rec["test"]], tr, done=True)}
 
     def stop(self):
         with self.lock:
@@ -225,7 +226,11 @@ class DriveCalibration:
             undo = {"nav": {k: written.get(k) for k in NAV if k in new}, "bridge": {k: had.get(k) for k in BRIDGE if k in new},
                     "floor": self._load(floor)["name"]}
             write(os.path.join(self.dir, "undo.json"), json.dumps(undo))
-            self._put({k: new[k] for k in NAV if k in new}, {k: new[k] for k in BRIDGE if k in new})
+            try:
+                self._put({k: new[k] for k in NAV if k in new}, {k: new[k] for k in BRIDGE if k in new})
+            except DriveError:                     # nothing was applied: nothing to undo
+                os.remove(os.path.join(self.dir, "undo.json"))
+                raise
 
     def _undo(self):
         try:
@@ -243,12 +248,20 @@ class DriveCalibration:
             os.remove(os.path.join(self.dir, "undo.json"))
 
     # ---- for the console
+    def _recording(self):
+        """The test being recorded and, so far, what is measured and what it expects."""
+        if not self.rec:
+            return None
+        tr = self.rec["builder"].track()
+        return {"floor": self.rec["floor"], "test": self.rec["test"], "s": round(self.clock() - self.rec["at"], 1),
+                "live": live(tr), "checks": checks(BY_ID[self.rec["test"]], tr)}
+
     def state(self, floor=None):
         with self.lock:
             w, u = self.waiting, self._undo()
             out = {"tests": [{"id": t.id, "title": t.title, "ask": t.ask} for t in TESTS], "floors": self.floors(),
-                   "recording": self.rec and {"floor": self.rec["floor"], "test": self.rec["test"], "s": round(self.clock() - self.rec["at"], 1)},
-                   "waiting": w and {"floor": w["floor"], "test": w["test"], **w["result"]}, "undo": u and u.get("floor")}
+                   "recording": self._recording(),
+                   "waiting": w and {"floor": w["floor"], "test": w["test"], "checks": w["checks"], **w["result"]}, "undo": u and u.get("floor")}
             if floor:
                 d = self._load(floor)
                 ok = self._results(d)

@@ -567,12 +567,48 @@
   .cfg { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--gap); align-items: start; }
   @media (max-width: 800px) { .cfg { grid-template-columns: 1fr; } }
   .drivecols { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: var(--gap); margin: 10px 0; align-items: start; }
-  @media (max-width: 800px) { .drivecols { grid-template-columns: 1fr; } }
+  @media (max-width: 800px) { .drivecols { grid-template-columns: minmax(0, 1fr); } .drivenow { order: -1; } }
   .drivetests { display: grid; gap: 2px; }
   .drivetests button { text-align: left; }
   .drivenow { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
   .drivenow h3 { margin: 0; }
   .drivenow .ask { font-size: 1.15em; }
+  .drivenow p.hint { margin: 0; }
+  .drivetests progress { width: 100%; height: 8px; accent-color: var(--green); margin: 2px 0 6px; }
+  .drivetests button { display: flex; gap: 6px; align-items: baseline; }
+  .drivesee { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; margin: 8px 0; }
+  @media (max-width: 1100px) { .drivesee { grid-template-columns: 1fr; } }
+  .drivetests small { display: block; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .drivetests .on, .drivetests .on small { color: var(--white); opacity: 1; }
+  .drivetests .fa-circle-check, .drivekept i, .drivechecks .ok i { color: var(--green); }
+  .drivekept { margin: 0 0 8px; }
+  .drivekept i { margin-right: 6px; }
+  table.drivevals { width: auto; }
+  table.drivevals th, table.drivevals td { padding: 3px 12px; }
+  table.drivevals th:first-child, table.drivevals td:first-child { padding-left: 0; }
+  .drivefigs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; max-width: 480px; }
+  .drivefigs div { border: 1px solid var(--line); border-radius: var(--r); padding: 4px 8px; }
+  .drivefigs span { display: block; color: var(--muted); }
+  .drivefigs b { font-size: 1.4em; font-variant-numeric: tabular-nums; }
+  .drivechecks { list-style: none; padding: 0; margin: 10px 0; font-size: 1.1em; }
+  .drivechecks li { padding: 2px 0; }
+  .drivechecks i { margin-right: 8px; color: var(--muted); }
+  .drivechecks .wait i { opacity: .5; }
+  .drivechecks .bad, .drivechecks .bad i { color: var(--red); }
+  .floorart { display: block; width: 100%; max-width: 440px; background: var(--canvas); border: 1px solid var(--line); border-radius: var(--r-l); }
+  .floorart .lane { fill: none; stroke: var(--blue); stroke-width: 20; opacity: .15; }
+  .floorart .way { fill: none; stroke: var(--blue); stroke-width: 5; stroke-dasharray: 10 7; animation: floorway .8s linear infinite; }
+  .floorart .head { fill: var(--blue); }
+  .floorart .r2 rect { fill: var(--muted); }
+  .floorart .body { fill: var(--text); }
+  .floorart .dome { fill: var(--blue); }
+  .floorart .eye { fill: var(--black); }
+  .floorart .stick circle { fill: none; stroke: var(--line2); stroke-width: 2; }
+  .floorart .stick line { stroke: var(--amber); stroke-width: 4; }
+  .floorart .stick .knob { fill: var(--amber); stroke: none; }
+  .floorart text { fill: var(--muted); font-size: 11px; text-anchor: middle; }
+  @keyframes floorway { to { stroke-dashoffset: -17; } }
+  @media (prefers-reduced-motion: reduce) { .floorart .way { animation: none; } }
   .cfglist { display: grid; gap: 2px; }
   .cfgitem { display: flex; gap: 8px; align-items: center; text-align: left; justify-content: flex-start; background: transparent; border-color: transparent; }
   .cfgitem.on { background: var(--panel); border-color: var(--line); color: var(--text); }
