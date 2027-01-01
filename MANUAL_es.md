@@ -520,7 +520,7 @@ desde la anterior.
 
 ![La ventana Remote con un Mega que lleva Padawan360](media/manual/remote-xbox.png)
 
-Si el Mega lleva [nuestro fork de padawan360](https://github.com/BeskarCode/padawanJoycon) con `ENABLE_ROS2D2 1`, la ventana es un **mando de Xbox
+Si el Mega lleva [nuestro fork de padawan360](https://github.com/BeskarCode/padawan360JoyCon) con `ENABLE_ROS2D2 1`, la ventana es un **mando de Xbox
 360** virtual, y el del móvil también: el stick izquierdo mueve los foot y el derecho gira el dome. **Pulsa
 antes Start**: como en el de verdad, sin él los foot no se mueven. Los modos se encienden con **L2 o R2 y la
 cruceta** (se eligen en Setup → Modes), el seguimiento de caras con L2 + R2 + ←, y **Shortcuts** enseña las

@@ -505,7 +505,7 @@ last one.
 
 ![The Remote window with a Mega running Padawan360](media/manual/remote-xbox.png)
 
-If the Mega runs [our fork of padawan360](https://github.com/BeskarCode/padawanJoycon) with `ENABLE_ROS2D2 1`, the window is a virtual **Xbox 360
+If the Mega runs [our fork of padawan360](https://github.com/BeskarCode/padawan360JoyCon) with `ENABLE_ROS2D2 1`, the window is a virtual **Xbox 360
 controller**, and so is the phone's: the left stick drives the feet and the right one turns the dome.
 **Press Start first**: as on the real one, without it the feet do not move. The modes start with **L2 or R2
 and the d-pad** (choose them in Setup → Modes), face tracking with L2 + R2 + ←, and **Shortcuts** lists
