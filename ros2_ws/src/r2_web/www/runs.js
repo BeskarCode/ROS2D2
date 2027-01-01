@@ -13,7 +13,7 @@ import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { FAR_UNIT, formatCm, formatCmPerS } from './units.js';
 import { frontFrom, lidarMount, totalRows, SERIES_COLOURS, arrowStep, decisionAt, decisionSegments, duration, endText, eventAt, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
-  runRow, scale, sensorRows, FLOOR_FAR_X, WEEKDAYS, dayText, filterRuns, monthDays, runDate, sortRuns } from './runlogic.js';
+  runRow, scale, sensorRows, FLOOR_FAR_X, WEEKDAYS, dayText, filterRuns, monthDays, runDate, sortRuns, splitAt } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
 import { isFloor } from './sensormath.js';
 import { stoppedText } from './livelogic.js';
@@ -90,6 +90,36 @@ export function createRunsTab() {
     el('div', { class: 'sidehead' }, el('span', {}, 'Runs')), 
     el('div', { class: 'runpick' }, totals, limitsRow, finder), el('div', { class: 'runresults' }, orderRow, foundRow, list));
   root.replaceChildren(el('div', { class: 'runcols' }, side, detail));
+
+  // The divider between the graphs and the map: drag it, arrows with the keyboard, a double click puts it
+  // back. Kept in this browser; --graphs is read by the page's grid (setup.html), which has its own default.
+  const SPLIT_KEY = 'r2web.runs.split';
+  const splitter = el('div', { class: 'runsplit', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': 'Width of the graphs',
+    'aria-valuemin': '25', 'aria-valuemax': '80', title: 'Drag to make the graphs or the map wider · double click: as it was' });
+  const room = () => [detail.querySelector('.rungraphs').getBoundingClientRect().left, detail.querySelector('.runview').getBoundingClientRect().right];
+  const shareNow = () => splitAt(splitter.getBoundingClientRect().left, ...room());
+  function setSplit(share, keep = true) {
+    if (share == null) { detail.style.removeProperty('--graphs'); splitter.removeAttribute('aria-valuenow'); }
+    else { detail.style.setProperty('--graphs', `${share / (100 - share)}fr`); splitter.setAttribute('aria-valuenow', String(Math.round(share))); }
+    if (!keep) return;
+    try { if (share == null) localStorage.removeItem(SPLIT_KEY); else localStorage.setItem(SPLIT_KEY, String(share)); } catch { /* private mode */ }
+  }
+  try { const s = Number(localStorage.getItem(SPLIT_KEY)); if (s >= 25 && s <= 80) setSplit(s, false); } catch { /* private mode */ }
+  splitter.addEventListener('pointerdown', (ev) => {
+    if (ev.button) return;
+    ev.preventDefault();                       // no text selected on the way
+    splitter.setPointerCapture(ev.pointerId);
+    splitter.focus({ preventScroll: true });
+  });
+  splitter.addEventListener('pointermove', (ev) => { if (splitter.hasPointerCapture(ev.pointerId)) setSplit(splitAt(ev.clientX, ...room())); });
+  splitter.addEventListener('dblclick', () => setSplit(null));
+  splitter.addEventListener('keydown', (ev) => {
+    const by = arrowStep(ev);
+    if (!by) return;
+    ev.preventDefault();
+    ev.stopPropagation();                      // the run's own arrows step its cursor
+    setSplit(Math.min(80, Math.max(25, shareNow() + 2 * Math.sign(by))));
+  });
   foldable(side);
   let runs = [], openId = null, visible = false, radius = null;   // radius: nav's safety_radius, null when unread
   let sensors = {};
@@ -471,7 +501,7 @@ export function createRunsTab() {
     stopOpen = stopPlay;
     const what = el('aside', { class: 'side right runwhat', dataset: { fold: 'runs-what', label: 'What happened' } },
       el('div', { class: 'sidehead' }, el('span', {}, 'What happened')), timeline);
-    detail.replaceChildren(head, tools, view, strip, graphs, what);
+    detail.replaceChildren(head, tools, view, strip, graphs, splitter, what);
     foldable(what);
     return { onCursor, view };
   }

@@ -156,6 +156,9 @@ export function polyline(ts, values, width, height, sc) {
   return out.map((pts) => (pts.length === 1 ? `${pts[0]} ${pts[0]}` : pts.join(' ')));
 }
 
+/** The graphs' share (%) of the room they split with the map, with the divider at x: 25 to 80, so neither disappears. */
+export const splitAt = (x, left, right) => Math.min(80, Math.max(25, Math.round(((x - left) / ((right - left) || 1)) * 1000) / 10));
+
 /** The index of the sample nearest to t (-1 with no samples). */
 export function indexAt(ts, t) {
   if (!ts.length) return -1;

@@ -1033,6 +1033,9 @@ simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved
 La lista de recorridos y **What happened** se pliegan al lado, como los paneles de Sensors (las flechas de su
 título), para dejar más sitio a las gráficas y al mapa; el navegador lo recuerda.
 
+La barra entre las gráficas y el mapa se arrastra para ensanchar unas u otro; con doble clic vuelve a como estaba. El
+navegador también lo recuerda.
+
 Elige una para abrirla. Todo sigue a **un solo cursor**: pasa el ratón por las gráficas para mirar,
 haz clic para fijar un momento, **←** / **→** avanzan una muestra y **Play** (1x o 2x) reproduce la
 ejecución a velocidad real.

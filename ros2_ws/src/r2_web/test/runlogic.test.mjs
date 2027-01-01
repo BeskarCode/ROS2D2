@@ -2,7 +2,7 @@
 import { followedView } from '../www/runtop.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterRuns, sortRuns, monthDays, runDay, dayText, runRow, endText, scale, polyline, indexAt, sampleFrom, limitsText, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt, eventAt, longTime, totalRows, scanCloud, lidarMount, frontFrom,
+import { splitAt, filterRuns, sortRuns, monthDays, runDay, dayText, runRow, endText, scale, polyline, indexAt, sampleFrom, limitsText, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt, eventAt, longTime, totalRows, scanCloud, lidarMount, frontFrom,
   sensorRows, scanAt, poseAt, arrowStep, toWorld, playClock, fitBox } from '../www/runlogic.js';
 
 const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
@@ -390,6 +390,12 @@ test('sortRuns: by any field both ways, what has no value at the end, the list g
   assert.equal(ids(sortRuns(FOUND, 'time')), 'bac2');
   assert.equal(ids(sortRuns(FOUND, 'time', false)), 'cab2');
   assert.equal(ids(FOUND), 'abc2');
+});
+
+test('splitAt: the divider gives a share of the room and leaves some for both', () => {
+  assert.equal(splitAt(600, 100, 1100), 50);
+  assert.equal(splitAt(0, 100, 1100), 25);
+  assert.equal(splitAt(5000, 100, 1100), 80);
 });
 
 test('monthDays: Monday first, the runs of each day and its colour', () => {

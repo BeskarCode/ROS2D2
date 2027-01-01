@@ -452,7 +452,7 @@
     #runs .runlist { flex: 1; min-height: 0; max-height: none; }
     #runs .runlist > * { flex: none; }
     #runs .rundetail { min-height: 0; overflow: auto; }
-    #runs .rundetail:has(> .rungraphs) { display: grid; gap: 6px 10px; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) auto;   /* the graphs need the width, the map does not */
+    #runs .rundetail:has(> .rungraphs) { display: grid; gap: 6px 12px; grid-template-columns: minmax(0, var(--graphs, 1.7fr)) minmax(0, 1fr) auto;   /* the graphs need the width, the map does not */
       grid-template-rows: auto auto auto minmax(0, 1fr); grid-template-areas: 'head head head' 'tools view what' 'strip view what' 'graphs view what'; }
     #runs .runhead { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
     #runs .runhead > * { margin: 0; }
@@ -462,6 +462,7 @@
     #runs .rungraphs { grid-area: graphs; min-height: 0; }
     #runs .runpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 8px; }
     #runs .rungraph { flex: 1; height: auto; min-height: 30px; }
+    #runs .runsplit { grid-area: view; display: flex; align-items: center; justify-content: center; justify-self: start; width: 12px; margin-left: -12px; }   /* in the gap */
     #runs .runview { grid-area: view; margin: 0; min-height: 0; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
     #runs .runtop:not(.empty) { min-height: 0; display: flex; flex-direction: column; }
     #runs .runtopsvg { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; }
@@ -472,12 +473,12 @@
   }
   /* a laptop: what happened goes under the decision */
   @media (min-width: 1000px) and (max-width: 1399px) and (min-height: 600px) {
-    #runs .rundetail:has(> .rungraphs) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 2.4fr) minmax(0, 1fr);
+    #runs .rundetail:has(> .rungraphs) { grid-template-columns: minmax(0, var(--graphs, 1.3fr)) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 2.4fr) minmax(0, 1fr);
       grid-template-areas: 'head head' 'tools view' 'strip view' 'graphs view' 'graphs what'; }
     #runs .runside:not(.folded) { width: 300px; }
     #runs .runside:not(.folded):has(.runfinder[open]:not([hidden])) { width: 560px; grid-template-columns: 280px minmax(0, 1fr); }
     #runs .runwhat:not(.folded) { width: auto; }
-    #runs .rundetail:has(> .rungraphs):has(> .runwhat.folded) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr);
+    #runs .rundetail:has(> .rungraphs):has(> .runwhat.folded) { grid-template-columns: minmax(0, var(--graphs, 1.3fr)) minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr);
       grid-template-areas: 'head head head' 'tools view what' 'strip view what' 'graphs view what'; }
   }
   /* Setup → IMU */
