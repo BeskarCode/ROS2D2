@@ -1,7 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // Setup -> Runs without the DOM (node --test): a run's row in the list, why it ended, and the maths
 // of its graphs (scale, SVG points, the sample under the mouse, the events near it).
-import { formatCm, formatFar } from './units.js';
+import { formatDriven, formatFar } from './units.js';
 import { RUN_SERIES } from './palette.js';
 
 const NONE = '—';
@@ -118,7 +118,7 @@ export function runRow(run) {
     mode: run.mode || NONE,
     duration: run.ready ? duration(run.duration_s) : NONE,
     ended: run.ready ? endText(run.end_reason, run.last_why) : 'recording…',
-    distance: run.ready ? formatCm(run.distance_m) : NONE,
+    distance: run.ready ? formatDriven(run.distance_m) : NONE,
     size: size(run.bytes),
     badges,
   };

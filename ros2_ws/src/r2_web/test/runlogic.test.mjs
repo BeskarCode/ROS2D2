@@ -12,7 +12,7 @@ test('runRow formats a 2 min 5 s forward run', () => {
   const r = runRow(RUN);
   assert.equal(r.mode, 'forward');
   assert.equal(r.duration, '2:05');
-  assert.equal(r.distance, '123 cm');
+  assert.equal(r.distance, '1.2 m');
   assert.equal(r.ended, 'you took the stick');
   assert.equal(r.size, '3.5 MB');
   assert.deepEqual(r.badges, ['sim', 'kept']);

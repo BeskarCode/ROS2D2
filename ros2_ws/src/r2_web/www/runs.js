@@ -11,7 +11,7 @@ import { getJson, postJson } from './api.js';
 import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
-import { FAR_UNIT, formatCm, formatCmPerS } from './units.js';
+import { FAR_UNIT, formatCm, formatCmPerS, formatDriven } from './units.js';
 import { frontFrom, lidarMount, loadText, totalRows, SERIES_COLOURS, arrowStep, decisionAt, decisionSegments, duration, endText, eventAt, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
   runRow, scale, sensorRows, FLOOR_FAR_X, WEEKDAYS, dayText, filterRuns, monthDays, runDate, sortRuns, splitAt } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
@@ -328,7 +328,7 @@ export function createRunsTab() {
     const head = el('div', { class: 'runhead' },
       el('h3', {}, `${runRow(run).when} · ${h.mode || run.mode}`),
       el('p', {}, el('b', {}, 'Ended: '), endText(h.end_reason, h.last_why)),
-      el('p', { class: 'muted' }, `${duration(h.duration_s)} · ${formatCm(h.distance_m)} driven · top speed ${formatCmPerS(h.max_speed_mps)}`
+      el('p', { class: 'muted' }, `${duration(h.duration_s)} · ${formatDriven(h.distance_m)} driven · top speed ${formatCmPerS(h.max_speed_mps)}`
         + `${h.sim ? ' · simulator' : ''}${h.version ? ` · ${h.version}` : ''}`),
       h.recorder_error ? el('p', { class: 'warn' }, `Recorder: ${h.recorder_error}`) : null,
       buttons(run));

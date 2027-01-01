@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { formatCm, formatCmHalf, formatCmPerS, uiScale, toUi, fromUi } from '../www/units.js';
+import { formatCm, formatCmHalf, formatCmPerS, formatDriven, uiScale, toUi, fromUi } from '../www/units.js';
 import { FIELDS, toNavYaml } from '../www/navsettings.js';
 
 const WWW = new URL('../www/', import.meta.url);
@@ -56,4 +56,7 @@ test('speeds in cm/s, nav acceleration in cm/s², the IMU stays in m/s²', () =>
 });
 test('no metre or millimetre distance left on screen', () => {
   assert.deepEqual(metreLiterals(), []);
+});
+test('formatDriven: a run in metres, a decimal only when it is short', () => {
+  assert.deepEqual([196.38, 9.96, 3.801, 0.026, null].map(formatDriven), ['196 m', '10 m', '3.8 m', '0 m', '—']);
 });

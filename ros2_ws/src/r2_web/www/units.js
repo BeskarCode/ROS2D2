@@ -12,9 +12,12 @@ export function formatCm(m, { none = NONE } = {}) {
   return Math.abs(cm) < 10 ? `${Math.round(cm * 10) / 10} cm` : `${Math.round(cm)} cm`;
 }
 
-/** What R2 has driven in all, in metres ('461 m'), and the runs' distance filter: the only distances not in cm, 46100 cm says nothing. */
+/** What R2 has driven, in all ('461 m') or in a run, and the runs' distance filter: the only distances not in cm, 46100 cm says nothing. */
 export const FAR_UNIT = 'm';
 export const formatFar = (m) => (bad(m) ? NONE : `${Math.round(m)} ${FAR_UNIT}`);
+
+/** What R2 drove in one run: '196 m', with a decimal under 10 m ('3.8 m'). */
+export const formatDriven = (m) => (bad(m) || m >= 9.95 ? formatFar(m) : `${Math.round(m * 10) / 10} ${FAR_UNIT}`);
 
 /** Like formatCm, but a value that is not a whole cm keeps one decimal ('12.5 cm', '13 cm'): for 0.5 cm steps. */
 export function formatCmHalf(m, { none = NONE } = {}) {
