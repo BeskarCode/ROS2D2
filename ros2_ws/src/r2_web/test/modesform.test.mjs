@@ -44,10 +44,11 @@ test('the 61 combos, in the firmware order', () => {
 });
 
 test('combo labels read like the controller', () => {
-  assert.equal(comboLabel('FOOT_UP_PS'), 'Foot ↑ + PS');
-  assert.equal(comboLabel('FOOT_PS_L2'), 'Foot PS + L2');
-  assert.equal(comboLabel('DOME_LEFT_L2_CROSS'), 'Dome ← + L2 + Cross');
+  assert.equal(comboLabel('FOOT_UP_PS'), 'Foot ↑ + Dome PS');
+  assert.equal(comboLabel('FOOT_PS_L2'), 'Foot PS + Foot L2');
+  assert.equal(comboLabel('DOME_LEFT_L2_CROSS'), 'Dome ← + Dome L2 + Foot Cross');
   assert.equal(comboLabel('DOME_RIGHT'), 'Dome →');
+  assert.equal(comboLabel('FOOT_RIGHT_L3'), 'Foot → + Dome L3');
 });
 
 test('comboChoices marks the combos other modes have and never offers face tracking', () => {
@@ -60,7 +61,7 @@ test('comboChoices marks the combos other modes have and never offers face track
   assert.equal(by.FOOT_PS_L2.taken_by, 'goto');
   assert.equal(by.FOOT_DOWN_CIRCLE.taken_by, 'patrol');
   assert.equal(by.FOOT_UP_PS.taken_by, null);
-  assert.equal(by.FOOT_UP_PS.label, 'Foot ↑ + PS');
+  assert.equal(by.FOOT_UP_PS.label, 'Foot ↑ + Dome PS');
   // its own combo is free for itself
   assert.equal(comboChoices(c, 'goto').find((x) => x.name === 'FOOT_PS_L2').taken_by, null);
   // even if a server list carried it, face tracking is left out

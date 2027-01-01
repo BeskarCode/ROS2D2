@@ -499,7 +499,7 @@ La pestaña **Shortcuts** tiene todas las combinaciones que hacen algo, y las ma
 
 La ventana pulsa los botones en el orden en que los lee el Mega: primero los modificadores (Cross,
 Circle, PS, L1, L2, L3) y después la flecha; y con el Nav del dome conectado el modificador va en el
-otro Nav, como dice la chuleta (*Foot ↑ + Cross* es la ↑ del foot con el Cross del dome). Después de
+otro Nav, como dice la chuleta (*Foot ↑ + Dome Cross*: cada botón dice de qué mando es). Después de
 cada atajo la lista espera 1,2 s: el Mega no hace caso a una flecha que llega antes de un segundo
 desde la anterior.
 

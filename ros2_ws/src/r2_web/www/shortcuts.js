@@ -8,14 +8,13 @@
 // With a dome Nav connected (the Remote window keeps the virtual one on), Cross, Circle, PS and L3 for
 // a foot arrow come from the DOME Nav, and for a dome arrow from the FOOT Nav; L1 and L2 stay on the
 // arrow's own Nav.
-import { COMBOS, FACE_TRACKING, MODES, MODE_LABELS, comboLabel } from './modesform.js';
+import { COMBOS, FACE_TRACKING, MODES, MODE_LABELS, OTHER_NAV, comboLabel } from './modesform.js';
 
 export const PRE_MS = 150;     // modifiers alone, before the arrow
 export const HOLD_MS = 350;    // then everything together
 export const GAP_MS = 1200;    // before the next shortcut (the sketch waits for 1 s without arrows)
 
 const ARROWS = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
-const OTHER_NAV = ['CROSS', 'CIRCLE', 'PS', 'L3'];
 
 // ShadowMD Lite's default MarcDuino map (CheatSheet.md); the free ones (0) are left out
 export const MD_ACTIONS = {

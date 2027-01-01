@@ -484,7 +484,7 @@ Every combination that does something, sent for you with **one click**, with a b
 
 The window presses the buttons in the order the Mega reads them: first the modifiers (Cross, Circle,
 PS, L1, L2, L3), then the arrow, and with the dome Nav connected the modifier goes on the other Nav,
-as the cheat sheet says (*Foot ↑ + Cross* is the foot's ↑ with the dome's Cross). After each
+as the cheat sheet says (*Foot ↑ + Dome Cross*: every button says which controller it is on). After each
 shortcut the list waits 1.2 s: the Mega ignores an arrow that comes less than a second after the
 last one.
 

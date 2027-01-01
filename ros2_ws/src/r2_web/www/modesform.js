@@ -22,11 +22,16 @@ export const AUTO_COMBO = 'FOOT_PS_L2';
 const ARROWS = { UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
 const BUTTONS = { CROSS: 'Cross', CIRCLE: 'Circle', L1: 'L1', L2: 'L2', L3: 'L3', PS: 'PS' };
 
-// 'FOOT_UP_PS' -> 'Foot ↑ + PS', 'DOME_LEFT_L2_CROSS' -> 'Dome ← + L2 + Cross'
+// With an arrow, these are pressed on the other controller (ShadowMDLite.ino checkFoot*/checkDome*); L1 and L2
+// on the arrow's own one.
+export const OTHER_NAV = ['CROSS', 'CIRCLE', 'PS', 'L3'];
+
+// Every button with its controller: 'FOOT_UP_PS' -> 'Foot ↑ + Dome PS',
+// 'DOME_LEFT_L2_CROSS' -> 'Dome ← + Dome L2 + Foot Cross', 'FOOT_PS_L2' -> 'Foot PS + Foot L2'
 export function comboLabel(name) {
   const [nav, ...rest] = name.split('_');
-  const parts = rest.map((p) => ARROWS[p] || BUTTONS[p] || p);
-  return `${nav[0]}${nav.slice(1).toLowerCase()} ${parts.join(' + ')}`;
+  const arrow = rest[0] in ARROWS, own = nav === 'FOOT' ? 'Foot' : 'Dome', other = own === 'Foot' ? 'Dome' : 'Foot';
+  return rest.map((p) => `${arrow && OTHER_NAV.includes(p) ? other : own} ${ARROWS[p] || BUTTONS[p] || p}`).join(' + ');
 }
 
 // Does giving this combo to a mode take a MarcDuino action away from it?

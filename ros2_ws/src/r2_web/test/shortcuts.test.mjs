@@ -58,7 +58,7 @@ test('a combination given to a mode starts the mode instead of its MarcDuino act
   assert.equal(by.FOOT_PS_L2.what, 'Go to a point (on / off)');
   assert.equal(by.FOOT_UP_CROSS.kind, 'mode');
   assert.equal(by.FOOT_UP_CROSS.what, 'Patrol (on / off)');
-  assert.equal(by.FOOT_UP_CROSS.label, 'Foot ↑ + Cross');
+  assert.equal(by.FOOT_UP_CROSS.label, 'Foot ↑ + Dome Cross');
   assert.equal(l[0].kind, 'mode');                    // modes first
 });
 
