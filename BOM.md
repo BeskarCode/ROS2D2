@@ -84,6 +84,8 @@ Printed: [`hardware/sensor_mounts`](hardware/sensor_mounts), 5 sets for the HC-S
 
 ## 6 · Dome camera
 
+Printed: [`hardware/camera_mount`](hardware/camera_mount), with its screws.
+
 | Qty | Part | Notes |
 |---|---|---|
 | 1 | Waveshare ESP32-P4-WIFI6 board | It finds the faces itself and tells the Pi over WiFi |

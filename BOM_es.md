@@ -84,6 +84,8 @@ Impresos: [`hardware/sensor_mounts`](hardware/sensor_mounts), 5 juegos para los 
 
 ## 6 · Cámara del dome
 
+Impresos: [`hardware/camera_mount`](hardware/camera_mount/README_es.md), con sus tornillos.
+
 | Cant. | Pieza | Notas |
 |---|---|---|
 | 1 | Placa Waveshare ESP32-P4-WIFI6 | Encuentra ella las caras y se lo dice a la Pi por WiFi |

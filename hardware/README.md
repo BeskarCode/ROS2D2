@@ -13,4 +13,5 @@ The parts of ROS2D2 you print or order. The full parts list (Pi, sensors, cables
 | [`r2_pico_carrier`](r2_pico_carrier) | The sensor board (KiCad): a Raspberry Pi Pico 2 with connectors for 4 VL53L0X and 5 HC-SR04, a status LED per connector, a 0.96" display and the DISPLAY button. Gerbers for JLCPCB and PCBWay in [ROS2D2-pico-carrier](https://github.com/BeskarCode/ROS2D2-pico-carrier) |
 | [`r2_servo_hub`](r2_servo_hub) | Distribution board for the 16 dome servos (KiCad): their own 5-6 V supply so their current no longer goes through the BetterDuino, every S IN pin straight above its servo, reverse-polarity protection, resettable fuse, TVS and reserve capacitors. Schematic and renders; not made or tested yet |
 | [`sensor_mounts`](sensor_mounts) | Printed mounts for the VL53L0X and the HC-SR04 on the droid, with tilt |
+| [`camera_mount`](camera_mount) | Printed mounts for the dome camera: flat base, radar eye, and its board |
 | [`lidar_mount`](lidar_mount) | A tilting mount for the RPLIDAR C1, hanging upside down, and a hanger to take it off without tools |

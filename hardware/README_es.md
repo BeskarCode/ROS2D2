@@ -13,4 +13,5 @@ cables...) está en [BOM_es.md](../BOM_es.md). Las piezas impresas están tambi�
 | [`r2_pico_carrier`](r2_pico_carrier) | La placa de sensores (KiCad): una Raspberry Pi Pico 2 con conectores para 4 VL53L0X y 5 HC-SR04, un LED de estado por conector, una pantalla de 0,96" y el pulsador DISPLAY. Gerbers para JLCPCB y PCBWay en [ROS2D2-pico-carrier](https://github.com/BeskarCode/ROS2D2-pico-carrier) |
 | [`r2_servo_hub`](r2_servo_hub) | Placa de reparto para los 16 servos del dome (KiCad): alimentación propia de 5-6 V para que su corriente ya no pase por el BetterDuino, cada pin de S IN justo encima de su servo, protección contra polaridad invertida, fusible rearmable, TVS y condensadores de reserva. Esquema y renders; todavía sin fabricar ni probar |
 | [`sensor_mounts`](sensor_mounts) | Soportes impresos para los VL53L0X y los HC-SR04 en el droide, con inclinación |
+| [`camera_mount`](camera_mount) | Soportes impresos para la cámara del dome: base plana, radar eye y su placa |
 | [`lidar_mount`](lidar_mount) | Un soporte basculante para el RPLIDAR C1, colgado boca abajo, y un colgador para quitarlo sin herramientas |
