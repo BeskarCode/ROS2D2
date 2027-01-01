@@ -239,9 +239,19 @@ function showLive() {
   const n = runNow(runState);
   $('ph-run').textContent = n ? `${n.on ? '' : 'Last: '}${MODE_LABELS[n.mode] || n.mode} · ${n.time} · ${n.far}` : '';
   const why = levelWarning({ ...warn, run: runMode }, Date.now()) || calibWarning({ ...warn, run: runMode });
-  $('ph-warn').hidden = !why || tab !== 'live';     // one line; it is put right from a PC or a tablet
-  $('ph-warn').textContent = why ? `${why.text.split('. ')[0]}: no automatic mode starts. Fix it in Setup, on a PC.` : '';
+  const imu = why && !why.button;                   // the IMU is put right here; the calibration, on a PC or a tablet
+  $('ph-warn').hidden = !why || tab !== 'live';
+  $('ph-warn').querySelector('span').textContent = !why ? '' : imu ? `${why.text.split('. ')[0]}. R2 still, on a flat floor:` : 'R2 is not calibrated: no automatic mode starts. Calibrate it in Setup, on a PC.';
+  $('ph-level').hidden = !imu;
 }
+$('ph-level').addEventListener('click', async () => {
+  $('ph-level').disabled = true;
+  const a = await call('/imu/level_here', 'std_srvs/srv/Trigger', {});
+  $('ph-level').disabled = false;
+  const ok = !!(a && a.success);
+  toast(ok ? 'IMU levelled' : `Not levelled: ${(a && a.message) || 'no answer from the IMU'}`, ok ? 'ok' : 'bad', ok ? 2500 : 6000);
+  showLive();
+});
 onNav((kind) => { if (kind === 'state') showLive(); });
 setInterval(showLive, 1000);
 

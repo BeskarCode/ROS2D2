@@ -17,6 +17,7 @@
 <style>
   /* The phone view: the whole screen, no page scroll, thumbs first (tabs at the bottom). */
   html, body { height: 100%; }
+  body { height: 100dvh; }              /* Safari's bar takes part of the screen: only what is left */
   body { margin: 0; background: var(--bg); color: var(--text); font: var(--fs) system-ui, -apple-system, "Segoe UI", sans-serif;
          display: flex; flex-direction: column; overflow: hidden; -webkit-user-select: none; user-select: none;
          -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
@@ -92,20 +93,38 @@
   body.ph-other .ph-drive, body.ph-other .ph-grid { opacity: .45; pointer-events: none; }
   .ph-stop { flex: none; }
   @media (max-width: 420px) { .ph-top img { height: 18px; } .ph-top img.ph-as { height: 24px; } .ph-stop { padding: 10px 14px; } }
-  /* landscape (a short screen): each stick at its edge of the screen, its buttons in a column inside */
-  @media (max-height: 500px) {
-    .ph-top { padding: 4px 12px; } .ph-stop { min-height: 40px; padding: 6px 16px; }
-    nav.ph-tabs button { min-height: 44px; flex-direction: row; gap: 8px; } nav.ph-tabs button i { font-size: 16px; }
-    main { padding: 6px 12px; }
-    .ph-drive { grid-template-columns: 1fr auto 1fr; }
-    .ph-mid { grid-column: 2; grid-row: 1; align-self: center; max-width: 9em; }
-    .ph-drive.bare .ph-stick { width: min(66vh, 38vw, 270px); }
-    .ph-drive .ph-nav h3 { display: none; } .ph-drive.bare .ph-nav h3 { display: block; }
-    .ph-drive.bare .ph-nav, .ph-drive.bare .ph-nav[data-pad="D"] { flex-direction: column-reverse; gap: 4px; }
-    .ph-nav { flex-direction: row; gap: 12px; }
+  .ph-body { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+  #ph-warn:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+  #ph-warn span { flex: 1; }
+  #ph-level { flex: none; min-height: 40px; padding: 0 14px; border: none; border-radius: 8px; background: var(--red); color: var(--white); font-weight: 700; }
+  #ph-level[hidden] { display: none; }
+  /* lying down, every pixel of height counts (Safari keeps its bar too): no header and no bottom bar, but a
+     narrow column on the right with STOP and the two views */
+  @media (orientation: landscape) {
+    body { display: grid; grid-template-columns: minmax(0, 1fr) 84px; grid-template-rows: minmax(0, auto) minmax(0, 1fr); }
+    .ph-body { grid-column: 1; grid-row: 1 / 3; }
+    .ph-top { grid-column: 2; grid-row: 1; position: static; flex-direction: column; flex-wrap: nowrap; gap: 6px; padding: 6px; border: none; border-left: 1px solid var(--line); background: var(--panel); }
+    .ph-top img, .ph-top img.ph-as { height: auto; width: 68px; margin: 0; }
+    .ph-top img.ph-as { width: 26px; }
+    .ph-stop { order: -1; width: 100%; min-height: 58px; padding: 0; justify-content: center; flex-direction: column; gap: 2px; letter-spacing: 0; }
+    .ph-stop i { margin: 0; font-size: 18px; }
+    .ph-pills { flex: none; flex-wrap: wrap; justify-content: center; } .ph-pills .pill { font-size: 10px; padding: 1px 6px; white-space: normal; text-align: center; }
+    nav.ph-tabs { grid-column: 2; grid-row: 2; flex-direction: column; border: none; border-left: 1px solid var(--line); }
+    nav.ph-tabs button { min-height: 0; font-size: 11px; }
+    nav.ph-tabs button.on { background: var(--line); }
+    .ph-note { margin: 6px 8px 0; padding: 5px 10px; }
+    main { padding: 8px; overflow: hidden; }
+    .ph-tab { height: 100%; overflow-y: auto; }
+    #tab-drive { container-type: size; overflow: hidden; }
+    .ph-drive { grid-template-columns: 1fr auto 1fr; align-items: center; }
+    .ph-mid { grid-column: 2; grid-row: 1; max-width: 8em; }
+    .ph-nav { position: relative; flex-direction: row; gap: 10px; }
     .ph-nav[data-pad="D"] { flex-direction: row-reverse; grid-column: 3; justify-self: end; }
-    .ph-btns { flex-direction: column; flex-wrap: wrap; max-height: min(64vh, 260px); align-content: center; }
-    .ph-stick { width: min(58vh, 32vw, 230px); }
+    .ph-nav h3 { position: absolute; top: 0; left: 0; }
+    .ph-nav[data-pad="D"] h3 { left: auto; right: 0; }
+    .ph-stick { width: min(88cqh, 30cqw); }
+    .ph-drive.bare .ph-stick { width: min(94cqh, 38cqw, 320px); }
+    .ph-btns { flex-direction: column; flex-wrap: wrap; max-height: min(94cqh, 260px); align-content: center; }
   }
 </style>
 </head>
@@ -115,10 +134,11 @@
     <div class="pills ph-pills" id="ph-pills"></div>
     <button class="ph-stop" id="ph-stop" type="button" title="Let everything go and switch the mode and face tracking off"><i class="fa-solid fa-hand"></i>STOP</button>
   </header>
+  <div class="ph-body">
   <p class="ph-note" id="ph-other" hidden><i class="fa-solid fa-display"></i> Another device is driving R2. This phone takes over when it has been quiet for a second.</p>
   <p class="ph-note" id="ph-nomega" hidden></p>
 
-  <p class="ph-note bad" id="ph-warn" hidden></p>
+  <div class="ph-note bad" id="ph-warn" hidden><span></span><button type="button" id="ph-level" hidden><i class="fa-solid fa-ruler-horizontal"></i>Level now</button></div>
 
   <main>
     <section class="ph-tab" id="tab-live">
@@ -148,6 +168,7 @@
       <p class="ph-stat ph-muted" id="ph-astat"></p>
     </section>
   </main>
+  </div>
 
   <nav class="ph-tabs">
     <button type="button" data-tab="live" class="on"><i class="fa-solid fa-eye"></i>Live</button>
