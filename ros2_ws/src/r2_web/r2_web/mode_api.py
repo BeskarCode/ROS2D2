@@ -22,7 +22,7 @@ MODES = ("sim", "real")
 DELAY_S = 1.0          # the answer reaches the browser before ROS2D2 (and this server) restarts
 DRIVING = "an automatic mode is driving: stop it first"
 NOT_INSTALLED = "not installed: run setup/install_power.sh on the Pi once"
-NO_RF2O = "mapping needs rf2o, or map while in Free roam"
+NO_RF2O = "mapping needs the lidar's odometry, or map while in Free roam"
 SWITCHING = "already switching: ROS2D2 is restarting"
 
 

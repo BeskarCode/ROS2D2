@@ -547,7 +547,7 @@ class MapNavNode(Node):
                 self._note(f"map not saved: {e}")
                 return
             if result != SERIALIZE_OK:
-                self._note(f"map not saved: slam_toolbox answered {result}")
+                self._note(f"map not saved: the map program refused it (error {result})")
                 return
             try:
                 self.start.save(name)                 # first: a failed route write leaves no old start
@@ -563,7 +563,7 @@ class MapNavNode(Node):
         elif now > deadline:
             self.saving = None
             future.cancel()
-            self._note(f"map not saved: slam_toolbox did not answer in {SAVE_TIMEOUT:.0f} s")
+            self._note(f"map not saved: the map did not answer in {SAVE_TIMEOUT:.0f} s")
 
     # ---------- the timers ----------
     def _pose_map(self, now):

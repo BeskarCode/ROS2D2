@@ -400,7 +400,7 @@ def test_no_goals_while_slam_says_nothing():
     for _ in range(100):
         r.maps += 1
         r.step()
-    assert len(r.goals) == 1 and "slam_toolbox" in r.out.why
+    assert len(r.goals) == 1 and "map does not answer" in r.out.why
     r.slam_on = True
     r.go(1)
     assert len(r.goals) == 2

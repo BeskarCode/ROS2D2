@@ -658,7 +658,7 @@ class MegaBridgeNode(Node):
             elif time.monotonic() - self.seen_ok[0] <= 0.4:
                 measured = self.seen_ok[1]       # two poses came together: the last speed, not a cut of the power
             if want and (measured is None or time.monotonic() - self.speed_watch.poses[-1][0] > 0.5):
-                self._loop_log("no lidar odometry (/odom_rf2o): the feet stay still")
+                self._loop_log("no lidar odometry: the feet stay still")
                 drive = self.loop.step(time.monotonic(), 0.0, 0.0)
             else:
                 spinning = self.gyro_t is not None and time.monotonic() - self.gyro_t <= 0.3 and abs(self.gyro) > 0.15

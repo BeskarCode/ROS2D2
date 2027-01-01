@@ -142,7 +142,7 @@ stacked on a narrow screen with *What R2 sees* first:
 - <a id="what-r2-sees"></a>**What R2 sees**: the floor from above (2D) and R2 in 3D, side by side or one of them (*2D · 3D ·
   Both*, remembered in this browser; with *2D* the 3D view is not drawn). The lidar's points, each
   sensor's beam, the free circle, the safety circle, the heading it chose and, while R2 is localized,
-  slam_toolbox's map and the patrol route (see [Navigation](#navigation)). *Layers*, folded: sensor
+  the map and the patrol route (see [Navigation](#navigation)). *Layers*, folded: sensor
   beams, trail, map and route, 2D follows R2 (the map stays centred on R2 as it moves; remembered in
   this browser), 3D follows R2, the 3D room and the 3D model. Drag the 2D map to move it and turn the
   wheel to zoom; **Centre on R2** puts R2 back in the middle at the usual size.
@@ -362,7 +362,7 @@ then. R2's own navigation runs on the Pi and is not affected.
 
 ### Map and route
 
-Setup → [Motion](#setup--motion) → **Map and route** uses slam_toolbox's map. The header of the panel says what
+Setup → [Motion](#setup--motion) → **Map and route** uses the saved map or the one being made. The header of the panel says what
 it is doing: *off*, *mapping*, or *localize in* and the map's name.
 
 - <a id="new-map-and-saving-it"></a>**New map**: start a new map. Drive R2 round the room (with the controller or a mode) and the map

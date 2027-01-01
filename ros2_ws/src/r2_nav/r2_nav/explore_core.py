@@ -308,7 +308,7 @@ class Explorer:
             return self._finish(now, pose, frame, "time limit")
         # only what does not match the map (he turned to where it has nothing yet) is no reason to wait:
         # slam_toolbox adds it as he moves, standing still he would stay lost for good (2026-12-30)
-        blind = "slam_toolbox says nothing" if not slam_on else "no new map" if now - self.maps_t >= MAP_OLD_S else ""
+        blind = "the map does not answer" if not slam_on else "no new map" if now - self.maps_t >= MAP_OLD_S else ""
         if blind and self.state != "returning":
             self.why = f"{blind}: waiting, no goals meanwhile"
             return self._out()

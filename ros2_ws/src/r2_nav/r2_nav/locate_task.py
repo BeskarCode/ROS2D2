@@ -23,6 +23,10 @@ TAKEN_M, TAKEN_RAD = 0.35, math.radians(10)    # slam_toolbox has him there (it 
 LOOSE_M, LOOSE_RAD = 0.60, math.radians(25)    # a mark that did not match the walls: it may move him more
 AGAIN_S = 2.0             # s until it is asked again (once in many it left him turned 15 degrees)
 TAKEN_S = 9.0             # s for slam_toolbox to do it
+# The odometry drifts as he drives: a place found before he drove this much (m along, or turned in all) is no good
+# any more (2027-01-01: found in the middle of a run, said yes to ten minutes later, 98 % and never taken)
+OLD_M, OLD_RAD = 1.0, math.radians(180)
+OLD_STILL_S = 6.0         # s standing before it looks again by itself: not at every short stop of a run
 
 
 def compose(a, b):
@@ -60,6 +64,8 @@ class LocateTask:
         self.job_odom = None
         self.odom = self.odom_t = None
         self.rest = self.rest_t = None      # where it has stood since when
+        self.gone = [0.0, 0.0]              # m and rad driven since the lidar scan of the search
+        self.still_s = STILL_S
         self.scan = self.scan_t = None
         self.lidar = (0.0, 0.0)
         self.scans, self.poses, self.turned, self.turn_t = [], [], 0.0, 0.0
@@ -72,6 +78,10 @@ class LocateTask:
             return
         self.odom, self.odom_t = tuple(pose), now
         if self.rest is None or apart(self.rest, pose)[0] > STILL_M or apart(self.rest, pose)[1] > STILL_RAD:
+            if self.rest is not None:
+                d, a = apart(self.rest, pose)
+                self.gone[0] += d
+                self.gone[1] += a
             self.rest, self.rest_t = tuple(pose), now
 
     def on_scan(self, now, points, pose, lidar):
@@ -108,7 +118,7 @@ class LocateTask:
         return True
 
     def _ask(self, want):
-        self.want, self.offer, self.percent = want, None, None
+        self.want, self.offer, self.percent, self.still_s = want, None, None, STILL_S
         self.job += 1             # whatever was being looked for no longer counts
         if want is not None:
             self.state, self.why = "waiting", ""
@@ -151,7 +161,7 @@ class LocateTask:
             return "R2's odometry"
         if self.scan_t is None or now - self.scan_t > FRESH_S:
             return "the lidar"
-        if now - self.rest_t < STILL_S:
+        if now - self.rest_t < self.still_s:
             return "R2 to stand still"
         return ""
 
@@ -163,6 +173,10 @@ class LocateTask:
                 self._ask(("turned", None))
             elif now - self.turn_t > TURN_IDLE_S:
                 self._none(f"{NOT_FOUND}: he did not turn")
+        if self.state == "offer" and (self.gone[0] > OLD_M or self.gone[1] > OLD_RAD):
+            here = compose(self.offer["map_odom"], self.odom)
+            self._ask(("place", here) if self.offer["hand"] else ("find", None))
+            self.still_s = OLD_STILL_S
         if self.state == "waiting" and self.want is not None:
             self.why = self._missing(now, ready)
             if self.why:
@@ -174,7 +188,7 @@ class LocateTask:
                 points, lidar = join_scans(self.scans, self.poses, self.lidar)
                 self.job_odom = self.poses[-1]           # the joined points are in the frame of the last scan
                 whole = abs(self.turned) >= TURN_MOST
-            self.want, self.state = None, "searching"
+            self.want, self.state, self.gone = None, "searching", [0.0, 0.0]
             return ("search", self.job, "place" if kind == "place" else "find", points, lidar, asked if kind == "place" else whole)
         if self.state == "confirming":
             if self.odom_t is None or now - self.odom_t > FRESH_S:
@@ -192,7 +206,7 @@ class LocateTask:
                     self.state, self.why, self.placed, self.offer = "placed", "", True, None
                     return None
             if now - self.sent > TAKEN_S:
-                self.state, self.why = "offer", "slam_toolbox did not put him there: try again"
+                self.state, self.why = "offer", "R2 could not be placed there. Leave him still and press Find R2 again"
             elif now - self.asked > AGAIN_S:
                 self.asked = now
                 return ("initialpose", want)

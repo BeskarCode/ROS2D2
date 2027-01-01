@@ -147,7 +147,7 @@ en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
 - <a id="lo-que-ve-r2"></a>**What R2 sees**: el suelo visto desde arriba (2D) y R2 en 3D, uno al lado del otro o solo uno
   (*2D · 3D · Both*, se recuerda en este navegador; con *2D* la vista 3D no se dibuja). Los puntos del
   lidar, el haz de cada sensor, el círculo libre, el círculo de seguridad, el rumbo que eligió y,
-  mientras R2 está localizado, el mapa de slam_toolbox y la ruta de patrulla (mira
+  mientras R2 está localizado, el mapa y la ruta de patrulla (mira
   [Navigation](#navigation)). *Layers*, plegado: haces de los sensores, rastro, mapa y ruta, que el 2D
   siga a R2 (el mapa se queda centrado en R2 mientras avanza; este navegador lo recuerda), que el 3D
   siga a R2, la habitación 3D y el modelo 3D. Arrastra el mapa 2D para moverlo y usa la rueda para
@@ -371,7 +371,7 @@ conduzcas mirando la pantalla. La navegación de R2 va en la Pi y no se ve afect
 
 ### Map and route
 
-Setup → [Motion](#setup--motion) → **Map and route** usa el mapa de slam_toolbox. La cabecera del panel dice
+Setup → [Motion](#setup--motion) → **Map and route** usa el mapa guardado o el que se está haciendo. La cabecera del panel dice
 qué está haciendo: *off*, *mapping*, o *localize in* y el nombre del mapa.
 
 - <a id="mapa-nuevo-y-guardarlo"></a>**New map**: empieza un mapa nuevo. Lleva a R2 por la habitación (con el mando o con un modo) y el mapa

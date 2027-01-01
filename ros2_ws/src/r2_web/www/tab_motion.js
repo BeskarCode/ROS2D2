@@ -139,7 +139,7 @@ export function createMotionTab({ unsaved, log = () => {} }) {
         <span class="hint flush" id="mo-routeinfo"></span>
       </div>
       <div class="toolbar">
-        <button id="mo-map-on" title="Start a new map: slam_toolbox maps while R2 drives round"><i class="fa-solid fa-map"></i>New map</button>
+        <button id="mo-map-on" title="Start a new map: R2 maps the place as he drives round it"><i class="fa-solid fa-map"></i>New map</button>
         <button id="mo-map-save" title="Keep this map, its route and where it started under a name"><i class="fa-solid fa-floppy-disk"></i>Save map as…</button>
         <label class="chk" title="Localize R2 on a saved map (ROS2D2 restarts)"><i class="fa-solid fa-location-dot"></i><select id="mo-map-loc" aria-label="Localize in a saved map"></select></label>
         <button id="mo-map-off" title="No map: R2 navigates in odometry only (ROS2D2 restarts)"><i class="fa-solid fa-power-off"></i>Map off</button>
@@ -158,7 +158,7 @@ export function createMotionTab({ unsaved, log = () => {} }) {
       <div class="hint" id="mo-mapstatus">map: no data</div>
       <div class="hint" id="mo-maptier"></div>
       <div class="hint warn" id="mo-maprefusal" hidden></div>`;
-    const c = renderCard({ title: 'Map and route', icon: 'fa-map', summary: 'slam_toolbox\'s map, a goal by a click on the floor, and the patrol route on the map.',
+    const c = renderCard({ title: 'Map and route', icon: 'fa-map', summary: 'The map, a goal by a click on the floor, and the patrol route on the map.',
       help: 'New map: R2 maps while you drive it round. Save it under a name; later, Localize in it, say yes when R2 finds where he is (or place him by hand), and a click sends it there on the map, and Route point builds the patrol route Patrol follows. New map, Localize and Map off restart ROS2D2.',
       basic: [tools] });
     return c;

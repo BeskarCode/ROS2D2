@@ -81,7 +81,7 @@ def test_slam_toolbox_that_does_nothing_is_said():
     r.k.on_command(r.t, {"op": "yes", "id": 1})
     asked = sum(r.run() is not None for _ in range(120))
     assert asked == 5                                         # at 0, 2, 4, 6 and 8 s
-    assert r.k.state == "offer" and "did not put him there" in r.k.why and not r.k.placed
+    assert r.k.state == "offer" and "Find R2 again" in r.k.why and "slam" not in r.k.why and not r.k.placed
 
 
 def test_a_yes_to_another_offer_or_with_none_is_not_used():
@@ -189,3 +189,46 @@ def test_the_grid_goes_with_the_map(tmp_path):
     assert load_grid("casa", d) is None
     (tmp_path / "casa.grid.npz").write_bytes(b"broken")
     assert load_grid("casa", d) is None
+
+
+def drive(r, metres):
+    for _ in range(int(metres / 0.05)):
+        r.odom = compose(r.odom, (0.05, 0.0, 0.0))
+        r.run(0.1)
+
+
+def test_an_offer_found_before_he_drove_is_dropped_and_it_looks_again_once_he_stands():
+    r = Rig().offered()
+    drive(r, 0.8)
+    assert r.k.state == "offer"                               # a little: still good
+    drive(r, 0.4)
+    assert (r.k.state, r.k.offer, r.k.why) == ("waiting", None, "R2 to stand still")
+    assert not r.k.on_command(r.t, {"op": "yes", "id": 1})    # the old one cannot be said yes to
+    assert r.run(4) is None                                   # a short stop in a run: not yet
+    act = r.run(4)
+    assert act[:3] == ("search", 2, "find") or (act[0], act[2]) == ("search", "find")
+    r.k.on_result(act[1], Result(True, 90, "", SPOT))
+    assert r.k.state == "offer" and r.k.offer["id"] == 2
+    assert r.run(20) is None and r.k.state == "offer"
+
+
+def test_there_and_back_also_counts_and_a_persons_mark_is_kept_as_a_mark():
+    r = Rig()
+    r.run(5)
+    r.k.on_command(r.t, {"op": "place", "pose": [3.0, 1.0, 0.0]})
+    act = r.run(2)
+    r.k.on_fit(act[1], None, act[5])
+    assert r.k.offer["hand"]
+    for _ in range(3):
+        drive(r, 0.25)
+        r.odom = compose(r.odom, (0.0, 0.0, math.pi))         # turned round: ends near where it began
+        r.run(0.1)
+    act = r.run(8)
+    assert (act[0], act[2]) == ("search", "place")
+
+
+def test_find_pressed_by_hand_waits_only_the_short_while():
+    r = Rig().offered()
+    drive(r, 1.3)
+    r.k.on_command(r.t, {"op": "find"})
+    assert r.run(2)[2] == "find"
