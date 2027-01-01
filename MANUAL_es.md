@@ -1050,6 +1050,7 @@ Cada modo automático se graba solo, desde que empieza hasta que para: no hay na
 anduvo, cuánto ocupa y **por qué terminó** (cogiste el mando, se apagó con el botón, se desconectó el
 Mega, empezó otro modo, o el motivo de la propia navegación). *sim* marca una ejecución en el
 simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved — Setup → Runs**.
+Mientras se carga una larga, una barra dice cuánto ha llegado.
 
 ![Setup → Runs: el calendario y la lista, y un Go forward real de 196 m en 13:42: las gráficas, el mapa que vio R2 con su camino, qué decidió el navegador en el cursor y la lista de lo que pasó](media/manual/runs.png)
 

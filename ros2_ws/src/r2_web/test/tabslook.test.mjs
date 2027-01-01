@@ -22,7 +22,7 @@ test('folder tabs: rounded top, on a baseline, the open one in front and joined 
 });
 
 test('Motion scrolls on a desktop, where the page itself does not (New map was cut off, 2026-12-31)', () => {
-  assert.match(read('setup.html'), /#motion:not\(\[hidden\]\) \{ overflow: auto; \}/);
+  assert.match(read('setup.html'), /#motion:not\(\[hidden\]\) \{ overflow: auto;/);
 });
 
 test('Runs shows a whole run without scrolling on a desktop (owner, 2026-12-31)', () => {

@@ -58,5 +58,5 @@ test('System: the Pico board keeps its shape when the Mega log takes room (it wa
   // and about as tall as the room left, its shape kept (never stretched by the column)
   assert.match(read('boardview.js'), /<div class="pcbfit"><div class="pcb" id="bv-pcb">/);
   assert.match(h, /#system \.syscols \.pcb \{ width: min\(100%, 500px, max\(360px, \(100vh - 650px\) \* 80 \/ 90\)\); \}/);
-  assert.doesNotMatch(h, /container-type: size/);
+  assert.doesNotMatch(h, /(syslive|pcb)[^}]*container-type: size/);
 });

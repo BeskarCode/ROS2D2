@@ -345,3 +345,11 @@ export function fitBox(xs, ys, minM = 3) {
   const size = Math.max(minM, Math.max(x1 - x0, y1 - y0) * 1.2);
   return { x0: (x0 + x1) / 2 - size / 2, y0: (y0 + y1) / 2 - size / 2, size };
 }
+
+const mb = (n) => (n / 1e6).toFixed(1);
+/** What has come of a run: { text, part } (part 0 to 1, null when the Pi does not say how long it is). */
+export function loadText(n, all) {
+  if (!all) return { text: `Loading the run… ${mb(n)} MB`, part: null };
+  const part = Math.min(1, n / all);
+  return { text: `Loading the run… ${Math.round(part * 100)} % (${mb(n)} of ${mb(all)} MB)`, part };
+}

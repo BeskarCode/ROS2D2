@@ -12,7 +12,7 @@ import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { FAR_UNIT, formatCm, formatCmPerS } from './units.js';
-import { frontFrom, lidarMount, totalRows, SERIES_COLOURS, arrowStep, decisionAt, decisionSegments, duration, endText, eventAt, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
+import { frontFrom, lidarMount, loadText, totalRows, SERIES_COLOURS, arrowStep, decisionAt, decisionSegments, duration, endText, eventAt, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
   runRow, scale, sensorRows, FLOOR_FAR_X, WEEKDAYS, dayText, filterRuns, monthDays, runDate, sortRuns, splitAt } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
 import { isFloor } from './sensormath.js';
@@ -275,14 +275,22 @@ export function createRunsTab() {
       closeDetail(el('p', { class: 'muted' }, 'This run is still being recorded or summarized.'));
       return;
     }
-    closeDetail(el('p', { class: 'muted' }, 'Loading…'));
-    const res = await getJson(`api/runs/${id}`);
+    const what = el('span', {}, 'Loading the run…'), bar = el('progress', { max: 1, 'aria-label': 'Loading the run' });
+    closeDetail(el('div', { class: 'runload', role: 'status' }, el('p', {}, el('i', { class: 'fa-solid fa-spinner fa-spin' }), what), bar));
+    const res = await getJson(`api/runs/${id}`, (n, all) => {
+      const p = loadText(n, all);
+      what.textContent = p.text;
+      if (p.part != null) bar.value = p.part;
+    });
     if (openId !== id) return;                 // another run was picked meanwhile
     if (!res.ok) {
       detail.replaceChildren(el('p', { class: 'bad' }, `Could not read this run: ${res.error}`));
       return;
     }
-    drawDetail(run, res.data);
+    what.textContent = 'Drawing the run…';
+    bar.removeAttribute('value');
+    await new Promise((r) => { setTimeout(r, 30); });       // long runs take a moment to draw: let it be seen first
+    if (openId === id) drawDetail(run, res.data);
   }
 
   function buttons(run) {

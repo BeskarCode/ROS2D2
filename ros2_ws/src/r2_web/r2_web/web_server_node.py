@@ -84,6 +84,7 @@ http://<pi>:8080/          console        http://<pi>:8080/setup.html   camera, 
 
 import functools
 import glob
+import gzip
 import json
 import math
 import os
@@ -301,9 +302,13 @@ class Handler(SimpleHTTPRequestHandler):
         return None
 
     def _json(self, code, obj):
-        body = json.dumps(obj).encode()
+        body = json.dumps(obj, separators=(",", ":")).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
+        if len(body) > 50000 and "gzip" in (self.headers.get("Accept-Encoding") or ""):    # a long run: a fifth of it over the WiFi
+            self.send_header("X-Full-Length", str(len(body)))      # unpacked: for the page's progress bar
+            self.send_header("Content-Encoding", "gzip")
+            body = gzip.compress(body, 1)
         self.send_header("Content-Length", str(len(body)))
         if self.close_connection:                # the client is told, not left waiting on it
             self.send_header("Connection", "close")

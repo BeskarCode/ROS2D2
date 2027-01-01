@@ -19,6 +19,7 @@ import { createSimTab } from './tab_sim.js';
 import { createModePick } from './modepick.js';
 import { setupRoute } from './viewlogic.js';
 import { initAccordions, initFolds } from './sidefold.js';
+import { fitPanel } from './fit.js';
 import { initHowto } from './howto.js';
 import { createMegaLog } from './megalog.js';
 import { showStream, stopStream, syncStreams } from './mjpeg.js';
@@ -540,4 +541,6 @@ setInterval(() => {
 }, 1000);
 initFolds();
 initAccordions();
+for (const p of document.querySelectorAll('#s-side, #s-inspect, #modes .mlayout > *, #system .syscols > *')) fitPanel(p);
+fitPanel($('motion'), () => [...document.querySelectorAll('#motion .cfgside > .cfgcard:not([hidden])')]);
 initHowto();

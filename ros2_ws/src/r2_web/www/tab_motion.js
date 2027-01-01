@@ -129,8 +129,10 @@ export function createMotionTab({ unsaved, log = () => {} }) {
   const $m = (id) => root.querySelector(`#${id}`);
   function mapCard() {
     const tools = document.createElement('div');
+    tools.className = 'maproute';
     tools.innerHTML = `
       <canvas id="mo-map" width="900" height="600" aria-label="R2 from above: click the floor to send it there"></canvas>
+      <div class="maptools">
       <div class="hint" id="mo-hint">Click the floor to send R2 there: on the map while R2 is localized, otherwise in the odometry frame (on a saved map, not until R2 is placed).</div>
       <div class="toolbar">
         <span class="seg" title="What a click on the floor does"><button id="mo-click-goal" class="on" title="A click sends R2 there"><i class="fa-solid fa-location-crosshairs"></i>Goal</button><button id="mo-click-route" title="A click adds a point to the patrol route (R2 localized on the map)"><i class="fa-solid fa-route"></i>Route point</button></span>
@@ -157,7 +159,8 @@ export function createMotionTab({ unsaved, log = () => {} }) {
       </div>
       <div class="hint" id="mo-mapstatus">map: no data</div>
       <div class="hint" id="mo-maptier"></div>
-      <div class="hint warn" id="mo-maprefusal" hidden></div>`;
+      <div class="hint warn" id="mo-maprefusal" hidden></div>
+      </div>`;
     const c = renderCard({ title: 'Map and route', icon: 'fa-map', summary: 'The map, a goal by a click on the floor, and the patrol route on the map.',
       help: 'New map: R2 maps while you drive it round. Save it under a name; later, Localize in it, say yes when R2 finds where he is (or place him by hand), and a click sends it there on the map, and Route point builds the patrol route Patrol follows. New map, Localize and Map off restart ROS2D2.',
       basic: [tools] });

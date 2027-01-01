@@ -56,7 +56,7 @@ def test_index_vendor_and_api(server):
     assert r.getheader("Cache-Control") == "no-cache" and r.getheader("ETag")
     r, body = get(srv, "/api/ping")
     assert r.status == 200 and r.getheader("Cache-Control") == "no-store" and r.getheader("ETag") is None
-    assert b'"ok": true' in body
+    assert b'"ok":true' in body
     # the Pi's wall clock, for the pages to tell how old each message is
     import json, time
     assert abs(json.loads(body)["t"] - time.time()) < 5

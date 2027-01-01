@@ -48,3 +48,10 @@ test('poll skips hidden pages', (t) => {
   t.mock.timers.tick(1000); assert.equal(n, 1);
   stop(); t.mock.timers.tick(5000); assert.equal(n, 1);
 });
+
+test('getJson with onProgress reads by parts and says how much has come', async () => {
+  globalThis.fetch = async () => new Response('{"a":[1,2,3]}', { headers: { 'X-Full-Length': '13' } });
+  const seen = [];
+  assert.deepEqual(await getJson('api/runs/x', (n, all) => seen.push([n, all])), { ok: true, data: { a: [1, 2, 3] }, error: null });
+  assert.deepEqual(seen.at(-1), [13, 13]);
+});

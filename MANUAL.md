@@ -1011,6 +1011,7 @@ nothing to switch on. **Runs** (`setup.html#runs`) lists them, newest first: whe
 long, how far, how big, and **why it ended** (you took the stick, switched off with the button, the
 Mega was disconnected, another mode started, or the navigation's own reason). *sim* marks a run in
 the simulator and *kept* one you keep. When a mode ends, Live says **Run saved — Setup → Runs**.
+A long run shows how much of it has come while it loads.
 
 ![Setup → Runs: the calendar and the list, and a real Go forward of 196 m in 13:42: the graphs, the map R2 saw with his path, what the navigator decided at the cursor and the list of what happened](media/manual/runs.png)
 

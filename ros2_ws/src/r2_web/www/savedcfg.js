@@ -151,16 +151,16 @@ export function savedCard({ applied, pending = () => false, toDrive = () => {} }
     const pick = (side, label) => el('select', { 'aria-label': label, onchange: (e) => { view[side] = e.target.value; draw(); } },
       ids.map((id) => el('option', { value: id, selected: id === view[side] }, id ? good.find((s) => s.id === id).name : 'In use now')));
     const { motors, rest } = compareRows(valuesOf(view.a), valuesOf(view.b)), n = [...motors, ...rest].filter((r) => !r.same).length;
-    const table = (title, rows) => {
+    const table = (title, rows, cls) => {
       const list2 = view.diff ? rows.filter((r) => !r.same) : rows;
-      return el('div', {}, el('h3', {}, title), list2.length ? el('div', { class: 'savedscroll' }, el('table', { class: 'runsensors drivevals' }, el('tbody', {}, list2.map((r) => el('tr', { class: r.same ? '' : 'differs' },
-        el('td', {}, r.label), el('td', {}, r.a), el('td', {}, r.b)))))) : el('p', { class: 'hint' }, 'No differences.'));
+      return el('div', {}, el('h3', {}, title), list2.length ? el('div', { class: cls }, list2.map((r) => el('div', { class: r.same ? '' : 'differs' },
+        el('span', {}, r.label), el('b', {}, r.a), el('b', {}, r.b)))) : el('p', { class: 'hint' }, 'No differences.'));
     };
     return el('div', { class: 'savedview' }, el('div', { class: 'toolbar' }, pick('a', 'Settings on the left'), el('span', {}, 'beside'), pick('b', 'Settings on the right'),
       el('span', { class: 'badge', role: 'status' }, n ? `${n} different` : 'The same'),
       el('label', {}, el('input', { type: 'checkbox', checked: view.diff, onchange: (e) => { view.diff = e.target.checked; draw(); } }), ' Only what is different'),
       button('fa-xmark', 'Close', () => { view = null; draw(); })),
-    el('div', { class: 'savedtwo' }, table('From the drive calibration', motors), table('Everything else in Motion', rest)));
+    el('div', { class: 'savedtwo' }, table('From the drive calibration', motors, 'savedrest one'), table('Everything else in Motion', rest, 'savedrest')));
   }
   function draw() {
     const list = data.saved;
