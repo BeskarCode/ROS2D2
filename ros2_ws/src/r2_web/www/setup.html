@@ -442,12 +442,17 @@
     /* Runs: the whole run at a glance. The runs | the graphs, sharing the height | from above and the
        decision | what happened. The strip stays over the graphs: they share the time axis. */
     #runs .runcols { flex: 1; min-height: 0; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); align-items: stretch; }
-    #runs .runside:not(.folded) { width: 380px; }   /* the calendar needs the room; the panel folds */
-    #runs .runlist { flex: 1 0 150px; height: 0; max-height: none; }   /* a low screen: the panel scrolls */
-    #runs .runside > :not(.runlist, .foldstrip) { flex: none; }
+    #runs .runside:not(.folded) { width: 380px; }
+    #runs .runpick { flex: none; }
+    #runs .runresults { flex: 1 0 300px; min-height: 0; }
+    /* the finder open: it goes on the left and the runs on the right, as tall as the page; folded, the panel is narrow again */
+    #runs .runside:not(.folded):has(.runfinder[open]:not([hidden])) { width: 740px; display: grid; gap: 8px 14px; grid-template: auto minmax(0, 1fr) / 330px minmax(0, 1fr); overflow: hidden; }
+    #runs .runside:has(.runfinder[open]:not([hidden])) > .sidehead { grid-column: 1 / -1; }
+    #runs .runside:has(.runfinder[open]:not([hidden])) > .runpick { min-height: 0; overflow: auto; }
+    #runs .runlist { flex: 1; min-height: 0; max-height: none; }
     #runs .runlist > * { flex: none; }
     #runs .rundetail { min-height: 0; overflow: auto; }
-    #runs .rundetail:has(> .rungraphs) { display: grid; gap: 6px 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto;
+    #runs .rundetail:has(> .rungraphs) { display: grid; gap: 6px 10px; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) auto;   /* the graphs need the width, the map does not */
       grid-template-rows: auto auto auto minmax(0, 1fr); grid-template-areas: 'head head head' 'tools view what' 'strip view what' 'graphs view what'; }
     #runs .runhead { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
     #runs .runhead > * { margin: 0; }
@@ -457,7 +462,7 @@
     #runs .rungraphs { grid-area: graphs; min-height: 0; }
     #runs .runpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 8px; }
     #runs .rungraph { flex: 1; height: auto; min-height: 30px; }
-    #runs .runview { grid-area: view; margin: 0; min-height: 0; grid-template: minmax(0, 2fr) minmax(0, 1fr) / minmax(0, 1fr); }
+    #runs .runview { grid-area: view; margin: 0; min-height: 0; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
     #runs .runtop:not(.empty) { min-height: 0; display: flex; flex-direction: column; }
     #runs .runtopsvg { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; }
     #runs .rundecision { min-height: 0; overflow: auto; }
@@ -470,6 +475,7 @@
     #runs .rundetail:has(> .rungraphs) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 2.4fr) minmax(0, 1fr);
       grid-template-areas: 'head head' 'tools view' 'strip view' 'graphs view' 'graphs what'; }
     #runs .runside:not(.folded) { width: 300px; }
+    #runs .runside:not(.folded):has(.runfinder[open]:not([hidden])) { width: 560px; grid-template-columns: 280px minmax(0, 1fr); }
     #runs .runwhat:not(.folded) { width: auto; }
     #runs .rundetail:has(> .rungraphs):has(> .runwhat.folded) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; grid-template-rows: auto auto auto minmax(0, 1fr);
       grid-template-areas: 'head head head' 'tools view what' 'strip view what' 'graphs view what'; }

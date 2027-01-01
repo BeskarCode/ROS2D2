@@ -87,7 +87,8 @@ export function createRunsTab() {
   } }, el('i', { class: 'fa-solid fa-xmark' }), 'Clear');
   const foundRow = el('div', { class: 'runfound', hidden: true }, foundText, clear);
   const side = el('aside', { class: 'side runside', dataset: { fold: 'runs-list', label: 'Runs' } },
-    el('div', { class: 'sidehead' }, el('span', {}, 'Runs')), totals, limitsRow, finder, orderRow, foundRow, list);
+    el('div', { class: 'sidehead' }, el('span', {}, 'Runs')), 
+    el('div', { class: 'runpick' }, totals, limitsRow, finder), el('div', { class: 'runresults' }, orderRow, foundRow, list));
   root.replaceChildren(el('div', { class: 'runcols' }, side, detail));
   foldable(side);
   let runs = [], openId = null, visible = false, radius = null;   // radius: nav's safety_radius, null when unread
