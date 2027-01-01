@@ -25,6 +25,8 @@ export function byDay(runs) {
   const sum = (v, k) => v.reduce((a, r) => a + (r[k] || 0), 0);
   return [...days].sort((a, b) => b[0] - a[0]).map(([day, v]) => ({ day, runs: v.length, s: sum(v, KEY.time), m: sum(v, KEY.far), time: bestRun(v, KEY.time), far: bestRun(v, KEY.far) }));
 }
+/** All R2 has driven by himself: { runs, s, m } */
+export const total = (runs) => runs.reduce((t, r) => ({ runs: t.runs + 1, s: t.s + (r.s || 0), m: t.m + (r.m || 0) }), { runs: 0, s: 0, m: 0 });
 /** The records: all the modes first, then each one: [{ mode, time, far }] */
 export function records(runs) {
   const modes = [...new Set(runs.map((r) => r.mode))].sort();

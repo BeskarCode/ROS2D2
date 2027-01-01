@@ -1062,7 +1062,7 @@ first says how many and from when, and does nothing if you cancel. With less tha
 
 ![Setup → Goals: the trophies won, how much is missing for the next ones, the records and the days](media/manual/goals.png)
 
-The trophies R2 has won driving by himself. Each one is for **one run**, from switching the mode on until it ends, with
+At the top, all he has driven by himself: time, distance and runs. Under it, the trophies he has won. Each one is for **one run**, from switching the mode on until it ends, with
 nobody touching the controller: by time (1, 3, 5, 10 and 15 minutes) and by distance (10, 25, 50, 100 and 250 m). A won
 one says when, and in which run; the next one says how much is missing.
 

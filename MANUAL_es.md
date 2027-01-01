@@ -1104,7 +1104,7 @@ bajo supone borrar ejecuciones, **Save** dice antes cuántas y de cuándo, y no 
 
 ![Setup → Goals: los trofeos ganados, lo que falta para los siguientes, los récords y los días](media/manual/goals.png)
 
-Los trofeos que R2 ha ganado andando solo. Cada uno es por **una sola vuelta**, desde que se enciende el modo hasta que
+Arriba, todo lo que R2 ha andado solo: tiempo, distancia y recorridos. Debajo, los trofeos que ha ganado. Cada uno es por **una sola vuelta**, desde que se enciende el modo hasta que
 acaba, sin que nadie toque el mando: por tiempo (1, 3, 5, 10 y 15 minutos) y por distancia (10, 25, 50, 100 y 250 m). El
 ganado dice cuándo y en qué recorrido; el siguiente, cuánto falta.
 

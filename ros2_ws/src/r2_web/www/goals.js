@@ -6,7 +6,7 @@ import { $, el } from './dom.js';
 import { getJson } from './api.js';
 import { formatFar } from './units.js';
 import { longTime, runRow } from './runlogic.js';
-import { FAR_GOALS, KEY, TIME_GOALS, byDay, goalText, leftText, records, trophies, valueText } from './goallogic.js';
+import { FAR_GOALS, KEY, TIME_GOALS, byDay, goalText, leftText, records, total, trophies, valueText } from './goallogic.js';
 
 const DAYS = 14;         // the last days with runs that the table shows
 
@@ -34,7 +34,9 @@ export function createGoalsTab({ openRun }) {
     if (!res.ok) return root.replaceChildren(el('p', { class: 'bad' }, `Could not read the goals: ${res.error}`));
     const runs = res.data.runs;
     if (!runs.length) return root.replaceChildren(el('p', { class: 'muted' }, 'No trophies yet: they come with the runs R2 makes by himself (Go forward, Patrol, Explore…).'));
+    const all = total(runs), fact = (big, small) => el('div', {}, el('b', {}, big), el('small', {}, small));
     return root.replaceChildren(
+      el('div', { class: 'goaltotal' }, fact(longTime(all.s), 'by himself in all'), fact(formatFar(all.m), 'driven in all'), fact(String(all.runs), all.runs === 1 ? 'run' : 'runs')),
       el('p', { class: 'hint' }, 'Each trophy is for one run by himself, with nobody touching the controller. The simulator does not count.'),
       shelf('By himself, in one go', 'fa-stopwatch', KEY.time, runs, TIME_GOALS),
       shelf('Distance in one go', 'fa-route', KEY.far, runs, FAR_GOALS),

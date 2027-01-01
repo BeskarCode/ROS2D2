@@ -347,6 +347,10 @@ dialog.r2dlg { max-width: min(480px, calc(100vw - 32px)); padding: 0; border-rad
 .runlimits[hidden] { display: none; }
 .runlimits input { width: 72px; }
 .runlimits .muted { color: var(--muted); }
+.goaltotal { display: flex; flex-wrap: wrap; gap: 8px 40px; margin-bottom: 14px; }
+.goaltotal > div { display: grid; }
+.goaltotal b { font-size: 2em; line-height: 1.2; color: var(--yellow); }
+.goaltotal small { font-size: var(--fs-s); color: var(--muted); }
 .shelf { margin-bottom: 18px; }
 .trophies { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--gap); }
 .trophy { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 16px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }

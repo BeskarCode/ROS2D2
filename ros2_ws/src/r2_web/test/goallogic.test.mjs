@@ -1,7 +1,7 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FAR_GOALS, TIME_GOALS, bestRun, byDay, goalText, leftText, records, trophies } from '../www/goallogic.js';
+import { FAR_GOALS, TIME_GOALS, bestRun, byDay, goalText, leftText, records, total, trophies } from '../www/goallogic.js';
 
 const at = (d, h) => new Date(2026, 11, d, h).getTime() / 1000;
 const RUNS = [{ id: 'c', mode: 'patrol', start: at(31, 14), s: 284.1, m: 20 }, { id: 'a', mode: 'forward', start: at(28, 10), s: 70, m: 12 },
@@ -16,6 +16,11 @@ test('a trophy is for the first run that got there, and stays', () => {
   assert.equal(leftText('m', trophies(RUNS, FAR_GOALS, 'm')[2].left), '7 m to go');
   assert.equal(leftText('m', 0.2), '1 m to go');                        // never 0 before it is won
   assert.equal(trophies([], TIME_GOALS, 's')[0].part, 0);
+});
+test('the total of all the runs', () => {
+  const t = total(RUNS);
+  assert.deepEqual([t.runs, +t.s.toFixed(1), +t.m.toFixed(1)], [3, 554.1, 75.4]);
+  assert.deepEqual(total([]), { runs: 0, s: 0, m: 0 });
 });
 test('records by mode, and the days', () => {
   assert.equal(bestRun([], 's'), null);
