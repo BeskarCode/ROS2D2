@@ -296,15 +296,19 @@ export function createSystemTab() {
     });
   }
   // ---------- ROS2D2 on the real droid or in the simulation ----------
+  // Two buttons that do the same: here and in Advanced -> Simulator. Each says what a click does, not the mode of now.
   let mode = null;
+  const modeButtons = [$('sys-pi-mode'), $('sim-mode')], modeNotes = [$('sys-pi-power'), $('sim-note')];
+  const modeNote = (text, bad = false) => { for (const n of modeNotes) { n.hidden = !text; n.classList.toggle('bad', bad); n.textContent = text; } };
   async function loadMode() {
     mode = (await getJson('api/system/mode')).data?.mode || null;
-    const b = $('sys-pi-mode');
-    b.querySelector('span').textContent = mode === 'sim' ? 'Simulation' : mode === 'real' ? 'Real droid' : 'Mode…';
-    b.querySelector('i').className = `fa-solid ${mode === 'sim' ? 'fa-flask' : 'fa-robot'}`;
-    b.title = mode === 'sim' ? 'ROS2D2 runs the simulation: click to switch to the real droid (asks first)'
-      : mode === 'real' ? 'ROS2D2 runs the real droid: click to switch to the simulation (asks first)'
-      : 'Switch ROS2D2 between the real droid and the simulation';
+    for (const b of modeButtons) {
+      b.querySelector('span').textContent = mode === 'sim' ? 'Switch to real droid' : mode === 'real' ? 'Switch to simulation' : 'Mode…';
+      b.querySelector('i').className = `fa-solid ${mode === 'sim' ? 'fa-robot' : 'fa-flask'}`;
+      b.title = mode === 'sim' ? 'ROS2D2 runs the simulation now (asks first; restarts ROS2D2)'
+        : mode === 'real' ? 'ROS2D2 runs the real droid now (asks first; restarts ROS2D2)'
+        : 'Switch ROS2D2 between the real droid and the simulation';
+    }
   }
   async function switchMode() {
     await loadMode();
@@ -318,22 +322,20 @@ export function createSystemTab() {
         lines: ['ROS2D2 restarts (about 30 s) on the real droid: the lidar, the Pico sensors and the Mega.'],
         warn: 'The feet can move again: R2 on the floor with room round it, or up on a stand.' });
     if (!ok) return;
-    const note = $('sys-pi-power');
     const sent = await postJson('api/system/mode', { mode: to });
     const r = sent.data || {};
-    note.hidden = false;
-    note.classList.toggle('bad', !sent.ok);
-    if (!sent.ok) { note.textContent = `Not done: ${sent.error}`; toast(sent.error, 'bad', 5000); return; }
-    if (r.unchanged) { note.textContent = `Already ${to === 'sim' ? 'in the simulation' : 'on the real droid'}.`; loadMode(); return; }
-    $('sys-pi-mode').disabled = true;
-    note.textContent = `Restarting ROS2D2 ${to === 'sim' ? 'in the simulation' : 'on the real droid'}: back in about 30 s.`;
-    expectDown(to === 'sim' ? 'Switching to the simulation' : 'Switching to the real droid', note.textContent, () => {
-      note.hidden = true;
-      $('sys-pi-mode').disabled = false;
+    if (!sent.ok) { modeNote(`Not done: ${sent.error}`, true); toast(sent.error, 'bad', 5000); return; }
+    if (r.unchanged) { modeNote(`Already ${to === 'sim' ? 'in the simulation' : 'on the real droid'}.`); loadMode(); return; }
+    for (const b of modeButtons) b.disabled = true;
+    const text = `Restarting ROS2D2 ${to === 'sim' ? 'in the simulation' : 'on the real droid'}: back in about 30 s.`;
+    modeNote(text);
+    expectDown(to === 'sim' ? 'Switching to the simulation' : 'Switching to the real droid', text, () => {
+      modeNote('');
+      for (const b of modeButtons) b.disabled = false;
       loadMode();
     });
   }
-  $('sys-pi-mode').addEventListener('click', switchMode);
+  for (const b of modeButtons) b.addEventListener('click', switchMode);
   loadMode();
   $('sys-pi-restart').addEventListener('click', () => power('reboot'));
   $('sys-pi-off').addEventListener('click', () => power('poweroff'));

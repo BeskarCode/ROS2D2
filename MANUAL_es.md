@@ -961,8 +961,8 @@ al pasar el ratón se ven el rango visto y los límites. **every** elige cada cu
 30 s; a la Pico se le sigue pidiendo cada 2 s para que no deje de mandarla).
 
 - **Raspberry Pi**: SD libre, RAM libre, CPU (y cada núcleo) y temperatura, con sus zonas normal,
-  caliente y de freno; debajo sale el aviso de tensión si lo hay. **Simulation** / **Real droid** dice
-  cuál de los dos lleva ROS2D2 y cambia al otro (pregunta antes, no mientras conduce un modo
+  caliente y de freno; debajo sale el aviso de tensión si lo hay. **Switch to simulation** / **Switch to
+  real droid** cambia lo que lleva ROS2D2, y está también en Advanced → Simulator (pregunta antes, no mientras conduce un modo
   automático; ROS2D2 se reinicia, unos 30 s; en la simulación la IMU sigue siendo la placa real, así
   que también se puede nivelar ahí). **Restart** (reiniciar) y **Shut
   down** (apagar), cada uno pregunta antes, no funcionan mientras conduce un modo automático y paran

@@ -861,7 +861,7 @@
     </div>
     <div class="sysblock">
     <h3 class="sysh"><i class="fa-brands fa-raspberry-pi"></i>Raspberry Pi <span class="sub">software <b id="sys-pi-version">…</b></span>
-      <button type="button" class="sysmore" id="sys-pi-mode" title="Switch ROS2D2 between the real droid and the simulation (asks first; restarts ROS2D2; not while an automatic mode drives)"><i class="fa-solid fa-flask"></i><span>Mode…</span></button>
+      <button type="button" class="sysmore modeswitch" id="sys-pi-mode" title="Switch ROS2D2 between the real droid and the simulation (asks first; restarts ROS2D2; not while an automatic mode drives)"><i class="fa-solid fa-flask"></i><span>Mode…</span></button>
       <button type="button" class="sysmore" id="sys-pi-restart" title="Restart the Pi (asks first; not while an automatic mode drives)"><i class="fa-solid fa-rotate-right"></i>Restart</button>
       <button type="button" class="sysmore" id="sys-pi-off" title="Shut the Pi down before cutting the power (asks first; not while an automatic mode drives)"><i class="fa-solid fa-power-off"></i>Shut down</button>
       <button type="button" class="sysmore" data-dlg="dlg-pi" title="The Pi's addresses, system and R2's WiFi"><i class="fa-solid fa-sliders"></i>Details</button></h3>
@@ -1016,7 +1016,9 @@
   <section id="sim" role="tabpanel" aria-labelledby="tab-advanced" hidden>
     <div class="tabtools"><span class="subtabs" role="tablist"><button data-go="file" title="The settings file as text"><i class="fa-solid fa-file-code"></i>File</button><button data-go="sim" title="The simulated room (only while ROS2D2 runs the simulator)"><i class="fa-solid fa-flask"></i>Simulator</button></span></div>
     <div id="adv-sim">
-      <p class="status warn" id="sim-off"><i class="fa-solid fa-flask"></i>The simulator is not running: switch ROS2D2 to the simulation in Setup → System (real or sim), and its room shows here.</p>
+      <p class="status warn" id="sim-off"><i class="fa-solid fa-flask"></i>The simulator is not running: switch ROS2D2 to the simulation and its room shows here.</p>
+      <p><button type="button" class="modeswitch" id="sim-mode"><i class="fa-solid fa-flask"></i><span>Mode…</span></button></p>
+      <p class="status" id="sim-note" role="status" hidden></p>
       <div class="simgrid" id="sim-on" hidden>
         <div>
           <canvas id="sim-map" width="900" height="600" aria-label="The simulated room: drag an obstacle, click the floor to send R2 there"></canvas>
