@@ -55,7 +55,6 @@
   .ph-b { min-width: 48px; min-height: 44px; border-radius: 10px; font-weight: 700; touch-action: none; }
   .ph-b.down { background: var(--blue); border-color: var(--blue); }
   .ph-b.cross { color: var(--pad-cross); } .ph-b.circle { color: var(--pad-circle); }
-  .ph-limit { grid-column: 1 / -1; text-align: center; }
 
   /* Actions and modes: big buttons */
   .ph-find { width: 100%; box-sizing: border-box; background: var(--panel); color: var(--text); border: 1px solid var(--line2);
@@ -68,7 +67,27 @@
   .ph-act:disabled { opacity: .45; }
   .ph-act.sent { border-color: var(--green); background: rgba(63,185,80,.15); }
   .ph-act.on { border-color: var(--green); background: rgba(63,185,80,.15); }
-  .ph-act.on small::after { content: ' · on'; color: var(--green); font-weight: 700; }
+  .ph-act.on small { color: var(--green); font-weight: 700; }
+  #ph-modes .ph-act { min-height: 56px; padding: 8px 12px; flex-direction: row; align-items: center; }
+  /* Live: the map, and beside it what R2 does and the modes */
+  #tab-live { height: 100%; }
+  .ph-live { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; height: 100%; }
+  .ph-map { position: relative; min-height: 0; background: var(--canvas); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .ph-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .ph-map .ph-chip { position: absolute; right: 8px; bottom: 8px; width: 44px; padding: 0; }
+  .ph-side { overflow-y: auto; min-height: 0; }
+  .ph-side p { margin: 0 0 8px; }
+  .ph-why { font-size: 17px; font-weight: 600; }
+  .ph-modes { display: grid; gap: 8px; }
+  .ph-note.bad { border-color: var(--red); color: var(--red); }
+  .ph-chip, .ph-groups button { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line2); background: var(--panel); }
+  .ph-groups button.on { background: var(--blue); border-color: var(--blue); color: var(--white); }
+  .ph-bar { display: flex; gap: 10px; margin-bottom: 10px; }
+  .ph-groups { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; }
+  .ph-bar .ph-find { width: 110px; flex: none; }
+  .ph-mid { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+  .ph-mid p { margin: 0; }
+  .ph-drive.bare .ph-btns { display: none; }
   .ph-stat { min-height: 1.3em; margin: 8px 0 0; }
   body.ph-other .ph-drive, body.ph-other .ph-grid { opacity: .45; pointer-events: none; }
   .ph-stop { flex: none; }
@@ -79,10 +98,12 @@
     nav.ph-tabs button { min-height: 44px; flex-direction: row; gap: 8px; } nav.ph-tabs button i { font-size: 16px; }
     main { padding: 6px 12px; }
     .ph-drive { grid-template-columns: 1fr auto 1fr; }
-    .ph-limit { grid-column: 2; grid-row: 1; align-self: center; max-width: 9em; }
+    .ph-mid { grid-column: 2; grid-row: 1; align-self: center; max-width: 9em; }
+    .ph-drive.bare .ph-stick { width: min(66vh, 38vw, 270px); }
+    .ph-drive .ph-nav h3 { display: none; } .ph-drive.bare .ph-nav h3 { display: block; }
+    .ph-drive.bare .ph-nav, .ph-drive.bare .ph-nav[data-pad="D"] { flex-direction: column-reverse; gap: 4px; }
     .ph-nav { flex-direction: row; gap: 12px; }
     .ph-nav[data-pad="D"] { flex-direction: row-reverse; grid-column: 3; justify-self: end; }
-    .ph-nav h3 { display: none; }
     .ph-btns { flex-direction: column; flex-wrap: wrap; max-height: min(64vh, 260px); align-content: center; }
     .ph-stick { width: min(58vh, 32vw, 230px); }
   }
@@ -97,34 +118,41 @@
   <p class="ph-note" id="ph-other" hidden><i class="fa-solid fa-display"></i> Another device is driving R2. This phone takes over when it has been quiet for a second.</p>
   <p class="ph-note" id="ph-nomega" hidden></p>
 
+  <p class="ph-note bad" id="ph-warn" hidden></p>
+
   <main>
-    <section class="ph-tab" id="tab-drive">
+    <section class="ph-tab" id="tab-live">
+      <div class="ph-live">
+        <div class="ph-map"><canvas id="map" width="900" height="600" aria-label="R2 from above, with what he sees"></canvas>
+          <button type="button" class="ph-chip" id="ph-centre" title="R2 in the middle again" aria-label="Centre on R2"><i class="fa-solid fa-crosshairs"></i></button></div>
+        <div class="ph-side">
+          <p class="ph-why" id="ph-why">–</p>
+          <p class="ph-muted" id="ph-run"></p>
+          <div class="ph-modes" id="ph-modes"></div>
+          <p class="ph-stat ph-muted" id="ph-mstat"></p>
+        </div>
+      </div>
+    </section>
+    <section class="ph-tab" id="tab-drive" hidden>
       <div class="ph-drive">
         <div class="ph-nav" data-pad="F"><h3>Foot</h3><div class="r2stick ph-stick" data-pad="F"><div class="r2knob ph-knob"></div></div>
           <div class="ph-btns"></div></div>
         <div class="ph-nav" data-pad="D"><h3>Dome</h3><div class="r2stick ph-stick" data-pad="D"><div class="r2knob ph-knob"></div></div>
           <div class="ph-btns"></div></div>
-        <p class="ph-limit ph-muted" id="ph-limit"></p>
+        <div class="ph-mid"><p class="ph-muted" id="ph-limit"></p><button type="button" class="ph-chip" id="ph-navbtn" aria-pressed="false">Buttons</button></div>
       </div>
     </section>
     <section class="ph-tab" id="tab-actions" hidden>
-      <input class="ph-find" id="ph-find" type="search" placeholder="Find: holo, song, panel…" aria-label="Find an action">
-      <div class="ph-h" id="ph-favh" hidden>Favourites</div>
-      <div class="ph-grid" id="ph-favs"></div>
-      <div class="ph-h">All actions <span class="ph-muted plain">· hold one to make it a favourite</span></div>
+      <div class="ph-bar"><div class="ph-groups" id="ph-groups"></div><input class="ph-find" id="ph-find" type="search" placeholder="Find" aria-label="Find an action"></div>
       <div class="ph-grid" id="ph-acts"></div>
       <p class="ph-stat ph-muted" id="ph-astat"></p>
-    </section>
-    <section class="ph-tab" id="tab-modes" hidden>
-      <div class="ph-grid" id="ph-modes"></div>
-      <p class="ph-stat ph-muted" id="ph-mstat">A mode starts as with the controller: pressing its combination. Touching a stick or STOP switches it off.</p>
     </section>
   </main>
 
   <nav class="ph-tabs">
-    <button type="button" data-tab="drive" class="on"><i class="fa-solid fa-gamepad"></i>Drive</button>
-    <button type="button" data-tab="actions"><i class="fa-solid fa-bolt"></i>Actions</button>
-    <button type="button" data-tab="modes"><i class="fa-solid fa-robot"></i>Modes</button>
+    <button type="button" data-tab="live" class="on"><i class="fa-solid fa-eye"></i>Live</button>
+    <button type="button" data-tab="drive"><i class="fa-solid fa-gamepad"></i>Controller</button>
+    <button type="button" data-tab="actions" hidden><i class="fa-solid fa-bolt"></i>Actions</button>
   </nav>
   <script type="module" src="phone.js"></script>
 </body>

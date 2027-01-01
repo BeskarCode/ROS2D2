@@ -8,30 +8,34 @@
 // press their combination, as a controller would: the Pi never switches a mode on by itself.
 import { $ } from './dom.js';
 import { getJson, postJson } from './api.js';
-import { HARDWARE_URL, parseHardware } from './hardware.js';
 import { createPadLink } from './padlink.js';
 import { THEME_COLOUR } from './palette.js';
 
 // the browser bar takes its colour from the palette (a <meta> cannot use a CSS variable)
 document.head.insertAdjacentHTML('beforeend', `<meta name="theme-color" content="${THEME_COLOUR}">`);
 import { maskOf } from './padlogic.js';
-import { actionGrid, modeButtons, phonePills, stickValue } from './phonelogic.js';
+import { ACTION_GROUPS, actionGrid, groupActions, modeButtons, phonePills, stickValue } from './phonelogic.js';
 import { advertise, call, connect, publish, subscribe } from './rosbridge.js';
 import { STOP_CANCEL, onStop, stopAll, stopMessage } from './stopall.js';
 import { confirmDialog, promptDialog } from './dialog.js';
 import { toast } from './savekey.js';
 import { onUpright } from './rotate.js';
+import { createNavMap } from './navmap.js';
+import { P, frameState, freeNow, interpolatedPose, loadFiles, onNav, start, stateCurrent } from './navdata.js';
+import { runNow, whyLine } from './livelogic.js';
+import { calibWarning, levelWarning } from './headerlogic.js';
+import { MODE_LABELS } from './modesform.js';
 
 const link = createPadLink();
 let remote = { stick_limit_pct: 20, guest: false, favorites: [] };
-let modes = {}, hwProfile = null, runMode = null, sim = false, mode = '', auto = false, track = false, heartAt = 0;
+let modes = {}, runMode = null, sim = false, mode = '', auto = false, track = false, heartAt = 0;
 
 // ---------- tabs ----------
-let tab = 'drive';
+let tab = 'live';
 function showTab(name) {
   if (remote.guest && name !== 'actions') name = 'actions';
   tab = name;
-  for (const t of ['drive', 'actions', 'modes']) $(`tab-${t}`).hidden = t !== name;
+  for (const t of ['live', 'drive', 'actions']) $(`tab-${t}`).hidden = t !== name;
   document.querySelectorAll('nav.ph-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
 }
 document.querySelectorAll('nav.ph-tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -103,16 +107,33 @@ for (const p of ['F', 'D']) {
   onUpright(() => { id = null; });       // the finger still down no longer moves it
 }
 
+// the Navs' buttons are for who knows the combinations: shown when asked for, and remembered
+const drive = document.querySelector('.ph-drive'), more = $('ph-navbtn');
+function showButtons(on) {
+  drive.classList.toggle('bare', !on);
+  more.setAttribute('aria-pressed', on);
+  more.textContent = on ? 'Hide buttons' : 'Buttons';
+}
+let buttonsOn = false;
+try { buttonsOn = localStorage.getItem('r2phonebuttons') === '1'; } catch { /* private window: hidden */ }
+showButtons(buttonsOn);
+more.addEventListener('click', () => {
+  buttonsOn = !buttonsOn;
+  showButtons(buttonsOn);
+  letGo();                           // none stays pressed out of sight
+  try { localStorage.setItem('r2phonebuttons', buttonsOn ? '1' : '0'); } catch { /* not remembered */ }
+});
+
 // ---------- Actions: favourites first, then every MarcDuino action ----------
 const LONG_MS = 600;
 function actionButton(a, isFav) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = `ph-act ${isFav ? 'fav' : ''}`;
-  const name = document.createElement('b'), small = document.createElement('small');
+  const name = document.createElement('b');
   name.textContent = isFav ? a.name : a.what;
-  small.textContent = isFav ? `${a.what} · ${a.label}` : a.label;
-  b.append(name, small);
+  b.title = `${a.what} · ${a.label}`;
+  b.append(name);
   let timer = null, long = false;
   b.addEventListener('pointerdown', () => { long = false; timer = setTimeout(() => { long = true; toggleFav(a, isFav); }, LONG_MS); });
   const cancel = () => clearTimeout(timer);
@@ -124,19 +145,30 @@ function actionButton(a, isFav) {
   return b;
 }
 
+let group = null;                    // the one on screen; the favourites first when there are any
 function renderActions() {
-  const g = actionGrid(remote.favorites, $('ph-find').value, modes);
-  $('ph-favs').replaceChildren(...g.favs.map((a) => actionButton(a, true)));
-  $('ph-favh').hidden = !g.favs.length;
-  $('ph-acts').replaceChildren(...g.rest.map((a) => actionButton(a, false)));
-  if (!g.rest.length) $('ph-acts').textContent = 'Nothing matches.';
+  const q = $('ph-find').value;
+  const g = actionGrid(remote.favorites, q, modes);
+  const now = group || (g.favs.length ? 'fav' : 'show');
+  $('ph-groups').replaceChildren(...ACTION_GROUPS.map(([key, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.classList.toggle('on', !q && key === now);
+    b.addEventListener('click', () => { group = key; $('ph-find').value = ''; renderActions(); });
+    return b;
+  }));
+  const favs = q || now === 'fav' ? g.favs.filter((f) => `${f.name} ${f.what}`.toLowerCase().includes(q.trim().toLowerCase())) : [];
+  const rest = q ? g.rest : groupActions(g.rest, now);
+  $('ph-acts').replaceChildren(...favs.map((a) => actionButton(a, true)), ...rest.map((a) => actionButton(a, false)));
+  $('ph-astat').textContent = favs.length || rest.length ? '' : q ? 'Nothing matches.' : 'Hold any action down to keep it here.';
   lock(link.busy());
 }
 $('ph-find').addEventListener('input', renderActions);
 
 function lock(on) {
   const off = !link.pads().mega || link.pads().supported === false;
-  document.querySelectorAll('.ph-act').forEach((b) => { if (!b.dataset.nocombo) b.disabled = on || off; });
+  document.querySelectorAll('.ph-act').forEach((b) => { b.disabled = on || off; });
 }
 
 // One combination pressed for you, in the order the Mega reads it, then the 1.2 s pause it needs
@@ -181,10 +213,43 @@ async function saveRemote(r) {
   renderActions();
 }
 
+// ---------- Live, the basic one: the map, what R2 does, for how long and how far ----------
+const cv = $('map'), map = createNavMap(cv, { onGoal() {}, onMove() {}, onSelect() {}, onRemove() {} });   // watching only
+map.opts.pan = true;
+map.opts.follow = true;
+map.opts.onHand = () => { map.opts.follow = false; };
+$('ph-centre').addEventListener('click', () => { map.opts.follow = true; map.centre(); });
+new ResizeObserver(() => {                          // the canvas takes the shape of its place
+  const b = cv.parentElement.getBoundingClientRect();
+  if (!b.width || !b.height) return;
+  const k = 600 / Math.min(b.width, b.height);
+  cv.width = Math.round(b.width * k); cv.height = Math.round(b.height * k);
+  map.redraw();
+}).observe(cv.parentElement);
+(function frame() {
+  if (!document.hidden && tab === 'live') map.draw(frameState({ showRays: true, showTrail: true, showMap: true }));
+  requestAnimationFrame(frame);
+})();
+let runState = null;
+const warn = { run: null, imu: null, imuAt: null, tilt: null, tiltAt: null, calibrated: undefined };
+function showLive() {
+  const any = auto && mode;
+  const w = whyLine(stateCurrent() ? P.state : null, (interpolatedPose() || P.pose).th, freeNow());
+  $('ph-why').textContent = any ? w.text : 'No mode on';
+  const n = runNow(runState);
+  $('ph-run').textContent = n ? `${n.on ? '' : 'Last: '}${MODE_LABELS[n.mode] || n.mode} · ${n.time} · ${n.far}` : '';
+  const why = levelWarning({ ...warn, run: runMode }, Date.now()) || calibWarning({ ...warn, run: runMode });
+  $('ph-warn').hidden = !why || tab !== 'live';     // one line; it is put right from a PC or a tablet
+  $('ph-warn').textContent = why ? `${why.text.split('. ')[0]}: no automatic mode starts. Fix it in Setup, on a PC.` : '';
+}
+onNav((kind) => { if (kind === 'state') showLive(); });
+setInterval(showLive, 1000);
+
 // ---------- Modes ----------
 function renderModes() {
   const box = $('ph-modes');
-  box.replaceChildren(...modeButtons(modes, sim).map((m) => {
+  const ready = modeButtons(modes, sim).filter((m) => m.combo);      // without a combination it cannot start from here
+  box.replaceChildren(...ready.map((m) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'ph-act';
@@ -192,14 +257,8 @@ function renderModes() {
     b.classList.toggle('on', on);
     const name = document.createElement('b'), small = document.createElement('small');
     name.textContent = m.label;
-    if (m.combo) {
-      small.textContent = m.mode === 'goto' ? 'simulator · to try the sensors’ layout' : (on ? 'tap to switch it off' : 'tap to switch it on');
-      b.addEventListener('click', () => run({ combo: m.combo, label: m.label, what: `${m.label} on / off` }, b, $('ph-mstat')));
-    } else {
-      small.textContent = 'Give it a combination in Setup → Modes';
-      b.disabled = true;
-      b.dataset.nocombo = '1';
-    }
+    small.textContent = on ? 'On' : 'Off';
+    b.addEventListener('click', () => run({ combo: m.combo, label: m.label, what: `${m.label} on / off` }, b, $('ph-mstat')));
     b.append(name, small);
     return b;
   }));
@@ -226,7 +285,7 @@ $('ph-stop').addEventListener('click', async () => {
 function showStatus() {
   const p = link.pads();
   const rosOk = Date.now() - heartAt < 3000;
-  $('ph-pills').replaceChildren(...phonePills({ run: runMode, hw: hwProfile, ros: rosOk, mega: !!p.mega }, Date.now()).map((q) => {
+  $('ph-pills').replaceChildren(...phonePills({ run: runMode, ros: rosOk, mega: !!p.mega }, Date.now()).map((q) => {
     const el = document.createElement('span');
     el.className = `pill ${q.cls}`;
     el.title = q.title || '';
@@ -240,8 +299,7 @@ function showStatus() {
   $('ph-nomega').hidden = !why;
   $('ph-nomega').textContent = why;
   const lim = p.limit ?? remote.stick_limit_pct;
-  $('ph-limit').textContent = `Speed limited to ${lim} % of the controller's.` +
-    (p.F === 'real' || p.D === 'real' ? ' A real Nav is on: if someone moves it, it wins.' : '');
+  $('ph-limit').textContent = `Up to ${lim} %` + (p.F === 'real' || p.D === 'real' ? ' · the real Nav wins' : '');
   lock(link.busy());
 }
 link.onPads(showStatus);
@@ -250,10 +308,8 @@ setInterval(showStatus, 1000);
 // ---------- loading ----------
 // real droid or simulation, from the API (the Go-to-a-point button is for the simulation only)
 async function loadRun() {
-  if (!hwProfile) {                                // the hardware profile: once, asked again with this poll until it answers
-    hwProfile = parseHardware((await getJson(HARDWARE_URL)).data).profile;
-    if (hwProfile) showStatus();
-  }
+  const c = await getJson('api/calibrated');
+  if (c.ok) warn.calibrated = c.data.calibrated;
   const m = (await getJson('api/system/mode')).data;
   const now = m && m.mode ? m.mode : null;       // no answer: not known yet
   if (now !== runMode) { runMode = now; sim = runMode === 'sim'; renderModes(); showStatus(); }
@@ -266,8 +322,8 @@ async function load() {
   if (r && r.remote) remote = r.remote;           // no answer: the defaults
   const m = (await getJson('api/modes')).data;
   if (m && !m.error) modes = m.modes;             // no answer: none yet
-  document.querySelector('nav.ph-tabs button[data-tab="drive"]').hidden = remote.guest;
-  document.querySelector('nav.ph-tabs button[data-tab="modes"]').hidden = remote.guest;
+  // lent to someone (Guest mode): only the actions; else the basic Live and the controller
+  document.querySelectorAll('nav.ph-tabs button').forEach((b) => { b.hidden = (b.dataset.tab === 'actions') !== !!remote.guest; });
   showTab(remote.guest ? 'actions' : tab);
   renderActions();
   renderModes();
@@ -275,6 +331,11 @@ async function load() {
 }
 
 connect(() => { advertise(STOP_CANCEL.topic, STOP_CANCEL.type); load(); });
+loadFiles();
+start();                                            // the map's topics
+subscribe('/r2/run', 'std_msgs/msg/String', (m) => { try { runState = JSON.parse(m.data); } catch { return; } showLive(); });
+subscribe('/imu/status', 'std_msgs/msg/String', (m) => { try { warn.imu = JSON.parse(m.data); warn.imuAt = Date.now(); } catch { /* not ours */ } }, 500);
+subscribe('/imu/tilt', 'std_msgs/msg/Float32', (m) => { warn.tilt = m.data; warn.tiltAt = Date.now(); }, 500);
 subscribe('/web/heartbeat', 'std_msgs/msg/String', () => { heartAt = Date.now(); });
 subscribe('/r2/mode', 'std_msgs/msg/String', (m) => { mode = m.data; renderModes(); });
 subscribe('/r2/auto_mode', 'std_msgs/msg/Bool', (m) => { auto = m.data; renderModes(); });

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { actionGrid, modeButtons, phonePills, stickValue } from '../www/phonelogic.js';
+import { ACTION_GROUPS, actionGrid, actionGroup, groupActions, modeButtons, phonePills, stickValue } from '../www/phonelogic.js';
 
 const src = (f) => readFileSync(new URL(`../www/${f}`, import.meta.url), 'utf8');
 
@@ -49,9 +49,20 @@ test('actionGrid: a combination given to a mode starts the mode, so it is no act
   assert.ok(!g.rest.some((a) => a.combo === 'DOME_PS_L2'));    // face tracking is in Modes
 });
 
-test('the phone shows REAL or SIMULATION like the desktop', () => {
-  assert.deepEqual(phonePills({ run: 'sim', ros: true, mega: false }, 0).map((p) => p.key), ['run', 'hw', 'ros', 'mega']);
+test('the phone header speaks only when there is something to say', () => {
+  assert.deepEqual(phonePills({ run: 'real', ros: true, mega: true }, 0), []);
+  assert.deepEqual(phonePills({ run: 'sim', ros: false, mega: true }, 0).map((p) => p.key), ['run', 'ros']);
   assert.match(phonePills({ run: 'sim', ros: true, mega: true }, 0)[0].text, /simulation/i);
+});
+test('groupActions: every action in one group, each with a few, a repeated one once', () => {
+  const { rest } = actionGrid([], '');
+  const keys = ACTION_GROUPS.map(([k]) => k).filter((k) => k !== 'fav');
+  for (const a of rest) assert.ok(keys.includes(actionGroup(a.what)), a.what);
+  const shown = keys.map((k) => groupActions(rest, k));
+  for (const g of shown) assert.ok(g.length >= 3 && g.length <= 18);
+  assert.equal(shown.flat().length, new Set(rest.map((a) => a.what)).size);
+  assert.equal(actionGroup('Use the gripper'), 'arm');
+  assert.equal(actionGroup('Ping-pong body doors'), 'show');
 });
 test('the phone no longer blocks zoom', () => assert.doesNotMatch(src('phone.html'), /user-scalable=no/));
 test('sticks, pads and the drive/stop controls take no pinch or double-tap while driving', () => {
@@ -63,10 +74,4 @@ test('sticks, pads and the drive/stop controls take no pinch or double-tap while
 test('the phone gets sim from the API, not from /sim/world', () => {
   assert.doesNotMatch(src('phone.js'), /\/sim\/world/);
   assert.match(src('phone.js'), /api\/system\/mode/);
-});
-test('the phone reads the hardware profile and gives it to its pills', () => {
-  const js = src('phone.js');
-  assert.match(js, /parseHardware\(\(await getJson\(HARDWARE_URL\)\)\.data\)/);
-  assert.match(js, /phonePills\(\{[^}]*hw: hwProfile/);
-  assert.equal(phonePills({ run: 'real', hw: 'pi4', ros: true, mega: true }, 0)[1].text, 'Pi 4');
 });

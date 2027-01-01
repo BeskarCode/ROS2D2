@@ -44,9 +44,22 @@ export function actionGrid(favorites, query, modes = {}) {
   return { favs, rest };
 }
 
-// The phone's header pills: the desktop's, only these (real droid or simulation, hardware, ROS, Mega).
+// A phone shows one group of actions at a time; the same action on two combinations, once.
+export const ACTION_GROUPS = [['fav', 'Favourites'], ['show', 'Shows'], ['panel', 'Panels'], ['arm', 'Arms'], ['sound', 'Sound'], ['light', 'Lights']];
+export function actionGroup(what) {
+  if (/wave|dance|disco|ants|leia|faint|scream|ping-pong/i.test(what)) return 'show';
+  if (/volume|song|random sound/i.test(what)) return 'sound';
+  if (/light|awake/i.test(what)) return 'light';
+  return /panel|door/i.test(what) ? 'panel' : 'arm';
+}
+export function groupActions(rest, group) {
+  const seen = new Set();
+  return rest.filter((a) => actionGroup(a.what) === group && !seen.has(a.what) && seen.add(a.what));
+}
+
+// The phone's header says only what matters while driving: that it is the simulator, or that ROS does not answer
+// (the Mega has its own line). All well on the droid: nothing.
 // s: { run: 'sim' | 'real' | null, ros, mega }
-const PHONE_PILLS = ['run', 'hw', 'ros', 'mega'];
 export function phonePills(s, now) {
-  return statusPills(s, now).filter((p) => PHONE_PILLS.includes(p.key));
+  return statusPills(s, now).filter((p) => (p.key === 'run' && s.run === 'sim') || (p.key === 'ros' && !s.ros));
 }
