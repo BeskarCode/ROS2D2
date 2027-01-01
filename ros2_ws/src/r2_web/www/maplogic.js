@@ -91,6 +91,14 @@ export function mapActions(state, slam) {
   return { canMap: known && mode !== 'mapping', canSave: mode === 'mapping', canLocalize: known, canRoute: on && ok };
 }
 
+/** Is (x, y) of the map frame a place the map knows (free or not)? false: outside it, or never seen. */
+export function onKnownMap(map, x, y) {
+  if (!map || !map.data || !map.info) return true;          // no map here to tell: the Pi decides
+  const { width, height, resolution, origin } = map.info;
+  const c = Math.floor((x - origin.position.x) / resolution), r = Math.floor((y - origin.position.y) / resolution);
+  return c >= 0 && r >= 0 && c < width && r < height && map.data[r * width + c] >= 0;
+}
+
 /** What is typed as a map's name -> one the Pi takes (slam_plan._NAME): lower case, no accents, - for a space. */
 export function mapName(text) {
   return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '-')

@@ -4,7 +4,7 @@
 // bars, and the mode pills. What is fine or not comes from statuspills.js, the phone's pills, so the
 // two never disagree. Tested with node --test.
 import { MODE_LABELS } from './modesform.js';
-import { statusPills } from './statuspills.js';
+import { statusPills, wifiPercent } from './statuspills.js';
 import { CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, USED_RAM, ringFill, zone } from './systemfmt.js';
 
 export const LEVEL_MAX_TILT = 10;  // degrees, as r2_shadow_bridge's protocol.py: the bridge starts no automatic mode above it
@@ -55,6 +55,9 @@ function imuItem(imu, at, now, level) {
   return item('imu', 'fa-compass', 'ok', `${title}: ${imu.simulate ? 'simulated' : 'connected'}, levelled`);
 }
 
+/** The link's quality written beside its icon: a phone has no mouse to hover it. '' by cable or not known. */
+const wifiText = (w) => { const pc = wifiPercent(w); return pc == null ? '' : `${pc} %`; };
+
 /** Each part's state, in the header's order: run, hw, ros, mega, pico, lidar, imu, cam, padF, padD,
  *  then simdome while the Console turns a simulated dome. state: 'ok' | 'warn' | 'bad' | 'off' (not used,
  *  not paired) | 'unknown' (not known yet). s: statusbar.js's state, plus imu (/imu/status) and imuAt. */
@@ -62,7 +65,7 @@ export function itemStates(s, now) {
   const p = Object.fromEntries(statusPills(s, now).map((x) => [x.key, x]));
   const from = (key) => item(key, p[key].icon, STATE_OF[p[key].cls] ?? 'unknown', `${p[key].text} · ${p[key].title}`);
   const cams = Object.keys(s.cams || {}).length;
-  const out = [{ ...from('run'), icon: 'r2' }, from('hw'), from('wifi'), from('ros'), from('mega'), from('pico'), from('lidar'), imuItem(s.imu, s.imuAt, now, levelWarning(s, now)),
+  const out = [{ ...from('run'), icon: 'r2' }, from('hw'), { ...from('wifi'), value: wifiText(s.wifi) }, from('ros'), from('mega'), from('pico'), from('lidar'), imuItem(s.imu, s.imuAt, now, levelWarning(s, now)),
     cams ? from('cam') : item('cam', 'fa-video', 'off', 'No camera in cameras.yaml'),
     padItem('padF', 'F', s.pads), padItem('padD', 'D', s.pads)];
   if (p.simdome) out.push(item('simdome', 'fa-flask', 'warn', p.simdome.title));
@@ -131,7 +134,7 @@ export function headerView(st, system, now) {
   const bars = loadBars(system, st.pico?.telemetry).map(barView);
   return {
     modes: modePills(st),
-    icons: itemStates(st, now).map((i) => ({ key: i.key, icon: i.icon, cls: `st-${iconClass(i.state)}`, title: i.title, href: i.href })),
+    icons: itemStates(st, now).map((i) => ({ key: i.key, icon: i.icon, cls: `st-${iconClass(i.state)}`, title: i.title, href: i.href, value: i.value || '' })),
     pi: bars.filter((b) => b.key.startsWith('pi-')),
     pico: bars.filter((b) => b.key.startsWith('pico-')),
     barsHref: 'setup.html#system',     // the load bars open the telemetry

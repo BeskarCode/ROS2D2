@@ -314,7 +314,9 @@ def test_a_refused_binding_does_not_retry_for_ever():
     w = BindWatch(retry_s=2.0, tries=3)
     for t in (0.0, 2.0, 4.0):
         w.sent(t, {"FOOT_DOWN_PS": "gestures"})   # a mode this firmware does not know
-    assert not w.due(6.0) and w.gave_up()
+    assert not w.gave_up(5.0)                     # the last answer may still be on its way
+    assert not w.due(6.0) and w.gave_up(6.0)
+    assert not w.gave_up(7.0)                     # said once
 
 
 def test_nothing_to_bind_nothing_to_wait_for():
@@ -457,9 +459,9 @@ def test_a_refused_combo_is_not_sent_again():
 def test_a_second_boot_retries_again():
     w = BindWatch(retry_s=2.0, tries=2)
     w.sent(0.0, B, fresh=True); w.sent(2.0, B)
-    assert w.gave_up()
+    assert w.gave_up(4.0)
     w.sent(100.0, B, fresh=True)                         # the Mega booted again
-    assert not w.gave_up() and w.due(102.0)
+    assert not w.gave_up(102.0) and w.due(102.0)
 
 
 def test_lost_replies_are_retried():
@@ -542,3 +544,12 @@ def test_creep_hold_only_brakes_the_creep_of_a_turn_on_the_spot():
     assert creep_hold(0.0, 0.5, -0.10, 8) == 0 == creep_hold(0.0, 0.5, 0.02, 8)     # never backwards by itself
     assert creep_hold(0.2, 0.5, 0.40, 8) == 0 == creep_hold(0.0, 0.0, 0.40, 8)      # rolling, or not turning
     assert creep_hold(0.0, 0.5, None, 8) == 0 == creep_hold(0.0, 0.5, 0.40, 0)
+
+
+from pathlib import Path as _Path
+
+
+def test_the_combos_are_watched_before_they_are_sent():
+    src = (_Path(__file__).parents[1] / "r2_shadow_bridge" / "mega_bridge_node.py").read_text(encoding="utf-8")
+    body = src[src.index("def _send_bindings"):src.index("def _mode_sound")]
+    assert body.index("bind_watch.sent(") < body.index("self._write(line)")     # the answers come while it writes

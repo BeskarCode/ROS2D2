@@ -453,10 +453,12 @@ class MegaBridgeNode(Node):
         the port opened, modes reloaded): the tries count again and refused combos get another chance."""
         if not self._load_modes():
             return
+        # before the lines: the Mega answers each in milliseconds, while the next waits its turn (2027-01-01: the
+        # answers came first, none counted, and "did not confirm" was said of combos that worked)
+        self.bind_watch.sent(time.monotonic(), self.bindings, fresh=fresh)
         for line in bind_lines(self.bindings):
             self._write(line)
             self._paced()
-        self.bind_watch.sent(time.monotonic(), self.bindings, fresh=fresh)
 
     def _mode_sound(self, key, mode):
         cmd = (self.modes or {}).get(mode, {}).get(key, "")
@@ -628,10 +630,10 @@ class MegaBridgeNode(Node):
             self._hello()
         if self.bind_watch.due(time.monotonic()):
             self._send_bindings()
-            if self.bind_watch.gave_up():
-                refused = (f"; it refused {sorted(self.bind_watch.rejected)}: update the Mega firmware"
-                           if self.bind_watch.rejected else "")
-                self.get_logger().error(f"the Mega did not confirm the combos {sorted(self.bind_watch.pending)}{refused}")
+        if self.bind_watch.gave_up(time.monotonic()):
+            refused = (f"; it refused {sorted(self.bind_watch.rejected)}: update the Mega firmware"
+                       if self.bind_watch.rejected else "")
+            self.get_logger().error(f"the Mega did not confirm the combos {sorted(self.bind_watch.pending)}{refused}")
         fresh = self.dome_t is not None and time.monotonic() - self.dome_t < self.param("cmd_timeout")
         line, self.dome_sent_stop = dome_tick(fresh and dome_allowed(self.track_on, self.auto_on), self.dome_speed,
                                               self.dome_sent_stop, self.param("max_dome_speed"))

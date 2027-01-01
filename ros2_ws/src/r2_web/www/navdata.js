@@ -110,7 +110,7 @@ export function start() {
     const c = document.createElement('canvas');
     c.width = img.width; c.height = img.height;
     c.getContext('2d').putImageData(new ImageData(img.rgba, img.width, img.height), 0, 0);
-    P.map = { canvas: c, info: m.info, at: performance.now() };
+    P.map = { canvas: c, info: m.info, data: m.data, at: performance.now() };
     tell('map');
   }, 5000);
   // map_nav: localized or not, R2 on the map, the route and the plan's state

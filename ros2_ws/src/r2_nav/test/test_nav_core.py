@@ -1955,3 +1955,21 @@ def test_low_points_near_and_repeated_one_each_in_odom():
     nav.exploring = False
     nav._remember(41.0, pose, None, {name: 0.4})
     assert nav.memory.decay_s == 30.0
+
+
+def test_the_steps_back_wait_for_the_feet_to_gather_power():
+    """2027-01-01: after a turn jam the feet rest 1 s and push little by little: 3.5 s were not enough to move him."""
+    lidar = {"lidar": {"type": "rplidar_c1", "x": 0.47, "y": 0.0, "yaw_deg": 0.0, "fov_deg": 360, "range_max": 12.0,
+                       "range_min": 0.05, "height": 0.25, "z": 0.25, "pitch_deg": 0.0}}
+    nav = Navigator(parse_nav(""), lidar)
+    nav.start_forward(0.0)
+    nav.turn_jams = nav.jam_rolled = 1
+    nav.back = (0.0, 0.0, 0.10, 1, 0.0)
+    far = [(5.0 * math.cos(a / 10), 5.0 * math.sin(a / 10)) for a in range(63)]
+    d = nav.step(4.5, (0.0, 0.0, 0.0), far, {}, True)
+    assert d.retrace and d.v < 0
+    nav.step(6.2, (0.0, 0.0, 0.0), far, {}, True)
+    assert nav.back is None                                   # and it does not go on for ever
+    nav.back = (0.0, 0.0, 0.10, 1, 6.2)
+    nav.step(6.4, (-0.11, 0.0, 0.0), far, {}, True)
+    assert nav.back is None                                   # never more than those steps

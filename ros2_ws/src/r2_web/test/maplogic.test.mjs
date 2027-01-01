@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { goalRefusal, locateView, ROUTE_MAX, gridToImageData, mapActions, mapName, mapOdomTf, mapStateNow, mapToCanvas, mapToOdom, matchOdom, odomToMap, routeCommand, saveEnd,
+import { goalRefusal, locateView, ROUTE_MAX, gridToImageData, mapActions, mapName, onKnownMap, mapOdomTf, mapStateNow, mapToCanvas, mapToOdom, matchOdom, odomToMap, routeCommand, saveEnd,
   statusLine, tierLine } from '../www/maplogic.js';
 import { createPiClock } from '../www/piclock.js';
 
@@ -148,4 +148,13 @@ test('mapName: whatever is typed becomes a name the Pi takes', () => {
   const py = readFileSync(new URL('../../r2_nav/r2_nav/slam_plan.py', import.meta.url), 'utf8');
   const rule = new RegExp(`^${py.match(/_NAME = re\.compile\(r"([^"]+)"\)/)[1]}$`);
   for (const t of ['Salón', ' - Z', 'É', 'x'.repeat(50), 'a b  c', '9 _']) assert.match(mapName(t), rule, t);
+});
+
+test('onKnownMap: a route point off the map or never seen is not one', () => {
+  const map = { info: { width: 3, height: 2, resolution: 1, origin: { position: { x: -1, y: -1 } } }, data: [0, 100, -1, 0, 0, 0] };
+  assert.equal(onKnownMap(map, -0.5, -0.5), true);
+  assert.equal(onKnownMap(map, 1.5, -0.5), false);        // -1: never seen
+  assert.equal(onKnownMap(map, 15, 7), false);
+  assert.equal(onKnownMap(map, -1.5, 0), false);
+  assert.equal(onKnownMap(null, 15, 7), true);
 });

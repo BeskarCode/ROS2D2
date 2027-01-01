@@ -131,6 +131,7 @@ function render() {
     el.setAttribute('aria-label', i.title);
     if (i.href) el.href = i.href;
     el.append(icon(i.icon));
+    if (i.value) el.append(Object.assign(document.createElement('small'), { textContent: i.value }));
     return el;
   }));
   box.replaceChildren(...modes, icons, bars('Pi', v.pi, v.barsHref), bars('Pico', v.pico, v.barsHref));

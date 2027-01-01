@@ -152,3 +152,11 @@ test('levelWarning: an IMU that reads a lot of tilt, or was never levelled, asks
   assert.equal(at({ tilt: 34.9, imuAt: now - 9000 }), null);         // no IMU node: its icon says so
   assert.equal(byKey(itemStates({ ...all, tilt: 34.9, tiltAt: now }, now)).imu.state, 'bad');
 });
+
+test('the WiFi icon carries its quality, and nothing by cable', () => {
+  const at = (wifi) => headerView({ ...all, wifi }, null, now).icons.find((i) => i.key === 'wifi').value;
+  assert.equal(at({ mode: 'ap', you: { tx_mbit: 36.1 } }), '50 %');
+  assert.equal(at({ mode: 'client', link: { signal_dbm: -60 } }), '80 %');
+  assert.equal(at({ mode: 'ap', you: null }), '');
+  assert.equal(at(undefined), '');
+});

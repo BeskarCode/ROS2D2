@@ -23,12 +23,21 @@ function navsPill(p) {
 // signal in dBm per device, only the link's bitrate, which drops on its own as the signal weakens
 // (72 Mbit/s is the most it does); as a WiFi client the Pi gives its own signal.
 const mbit = (v) => `${Math.round(v)} Mbit/s`;
+/** 0-100: the link's quality. As R2's access point, its speed of the 72 Mbit/s there can be; as a WiFi client, its
+ *  signal (-50 dBm or better is all of it, -100 none). null: by cable, or not known. */
+export function wifiPercent(w) {
+  const of100 = (v) => Math.round(Math.min(100, Math.max(0, v)));
+  if (!w) return null;
+  if (w.mode === 'client' && w.link && w.link.signal_dbm != null) return of100(2 * (w.link.signal_dbm + 100));
+  return w.mode === 'ap' && w.you && w.you.tx_mbit != null ? of100(w.you.tx_mbit / 72.2 * 100) : null;
+}
 export function wifiPill(w) {
+  const pc = wifiPercent(w);
   const title = 'This browser\'s WiFi link to the Pi. Inside the droid its small antenna is behind the body, the dome and the batteries';
   if (!w) return pill('wifi', 'fa-wifi', 'WiFi: …', '', title);
   if (w.mode === 'client' && w.link) {
     const d = w.link.signal_dbm;
-    return pill('wifi', 'fa-wifi', d != null ? `WiFi: ${d} dBm` : `WiFi: ${mbit(w.link.tx_mbit || 0)}`,
+    return pill('wifi', 'fa-wifi', d != null ? `WiFi: ${pc} %` : `WiFi: ${mbit(w.link.tx_mbit || 0)}`,
       d == null ? '' : d >= -67 ? 'ok' : d >= -75 ? 'warn' : 'bad',
       `The Pi on the WiFi ${w.link.ssid || ''}: ${d} dBm, ${mbit(w.link.tx_mbit || 0)}`);
   }
@@ -37,7 +46,7 @@ export function wifiPill(w) {
   const all = others ? ` Devices on R2's WiFi: ${others}` : '';
   if (!w.you) return pill('wifi', 'fa-ethernet', 'WiFi: cable', '', `This browser reaches the Pi by cable.${all}`);
   const m = w.you.tx_mbit || 0;
-  return pill('wifi', 'fa-wifi', `WiFi: ${mbit(m)}`, m >= 39 ? 'ok' : m >= 13 ? 'warn' : 'bad', `${title}.${all}`);
+  return pill('wifi', 'fa-wifi', pc != null ? `WiFi: ${pc} %` : 'WiFi: ?', pc == null ? '' : m >= 39 ? 'ok' : m >= 13 ? 'warn' : 'bad', `${mbit(m)}. ${title}.${all}`);
 }
 
 export function statusPills(s, now) {

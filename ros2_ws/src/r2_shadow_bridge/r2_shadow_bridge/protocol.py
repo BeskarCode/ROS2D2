@@ -543,13 +543,14 @@ class BindWatch:
         self.pending, self.at, self.count = set(), None, 0
         self.rejected = set()        # combos the Mega refused (ERR): not sent again until it boots again
         self.order, self.cursor = [], 0
+        self.said = False            # gave_up already told
 
     def sent(self, now, bindings, fresh=False):
         """The bindings went out now. fresh: a new start (the Mega booted, the port opened, modes
         reloaded): the tries count again from 0 and a refused combo gets another chance (2026-12-19
         review: the count never went back to 0, so after 8 sends it never retried again)."""
         if fresh:
-            self.count, self.rejected = 0, set()
+            self.count, self.rejected, self.said = 0, set(), False
         self.order = sorted(bindings)               # the Mega answers in bind_lines' order
         self.cursor = 0
         self.pending = set(bindings) - self.rejected
@@ -574,8 +575,12 @@ class BindWatch:
             self.pending.discard(combo)
             self.cursor += 1
 
-    def gave_up(self):
-        return bool(self.pending) and self.count >= self.tries
+    def gave_up(self, now):
+        """True once: the last try went out retry_s ago and something is still not confirmed."""
+        if self.said or not self.pending or self.count < self.tries or now - self.at < self.retry_s:
+            return False
+        self.said = True
+        return True
 
     def due(self, now):
         return (bool(self.pending) and self.at is not None and now - self.at >= self.retry_s

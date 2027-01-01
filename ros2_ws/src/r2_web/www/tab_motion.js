@@ -18,7 +18,7 @@ import { confirmDialog, promptDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
 import { onHardware } from './hardware.js';
-import { ROUTE_MAX, goalRefusal, locateView, mapActions, mapName, saveEnd, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
+import { ROUTE_MAX, goalRefusal, locateView, mapActions, mapName, onKnownMap, saveEnd, odomToMap, routeCommand, statusLine, tierLine } from './maplogic.js';
 
 const HELP = {
   'Safety circle': 'R2 keeps everything ahead outside the safety circle and slows down as things come near it. A sensor\'s own stop distance can only stop it earlier, never later.',
@@ -216,8 +216,11 @@ export function createMotionTab({ unsaved, log = () => {} }) {
     if (no) return toast(no, 'warn');
     if (!mapActions(mapNavNow(), slamNow(mapNavNow())).canRoute || !tf) return toast('Route points need R2 localized on the map', 'warn');
     if (P.route.length >= ROUTE_MAX) return toast(`A route holds at most ${ROUTE_MAX} points`, 'warn');
-    P.route = [...P.route, odomToMap(tf, x, y)];
+    const at = odomToMap(tf, x, y);
+    if (!onKnownMap(P.map, at[0], at[1])) return toast('That point is off the map: no route point there', 'warn');
+    P.route = [...P.route, at];
     sendRoute();
+    toast(`Point ${P.route.length} of the patrol route. To send R2 to one point, press Goal first`, 'ok');
   }
   function setClick(route) {
     MP.clickRoute = route;

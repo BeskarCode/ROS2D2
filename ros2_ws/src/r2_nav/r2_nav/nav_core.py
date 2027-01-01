@@ -511,6 +511,8 @@ ROLL_FIRST = 0.04          # m straight on from standing before it turns: once r
 ROLL_ROOM = 0.10           # m beyond the circle free ahead to start rolling
 ROLL_AGAIN = 0.5           # m from where it last began to roll out: nearer, it turns on the spot as before
 RETRACE_M = 0.10           # m at most it goes back over its own steps to free a turn that jammed
+BACK_S = 6.0               # s at most for it: the feet rest ~1 s after the jam and then push little by little; with
+                           # 3.5 s it ended as they were about to move him, 2 cm instead of 10 (2027-01-01)
 RETRACE_S = 20.0           # s: steps older than this do not count as free any more (somebody may be there)
 RETRACE_OFF = 0.03         # m off its own line, and
 RETRACE_TURN = math.radians(8)     # turned from it, at most
@@ -1750,7 +1752,7 @@ class Navigator:
         if self.back is not None:
             bx, by, far, side, since = self.back
             gone = math.hypot(x0 - bx, y0 - by)
-            if gone < far and now - since < 3.5:
+            if gone < far and now - since < BACK_S:
                 d.v, d.retrace = -cfg["reverse_speed"], True
                 d.w = side * wm if gone >= far / 2 and self._can_turn(side) else 0.0
                 d.state, d.heading, d.why = "backing up", math.pi, "the turn jams: a few cm back over its own steps to free it"
@@ -2157,7 +2159,7 @@ class Navigator:
             return self._step_forward(now, pose, scan_xy, ranges, stops, d)
         if self.goal is None:
             d.state = "gave up" if self.gave_up else "idle"
-            d.why = self.gave_up or self.plan_blocked or "no goal"
+            d.why = self.gave_up or self.plan_blocked or "no goal: press Goal and mark a point on the map (Setup → Motion)"
             d.hard_stop = bool(self.gave_up)
             return d
         if not self._sees(0.0):

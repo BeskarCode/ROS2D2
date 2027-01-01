@@ -98,7 +98,7 @@ The header is the same on every desktop page. After the menu:
 - **The mode pills**: the automatic mode on (one at most; Gestures adds *come here* while it brings
   R2 to someone) and **Face tracking** when it is on. Nothing on: no pill.
 - **A row of small icons**, one per part: real droid or simulation, the computer R2 runs on (Pi 4,
-  Pi 5 8 GB or Simulation), the WiFi (this browser's link to the Pi: its speed, 72 Mbit/s at best;
+  Pi 5 8 GB or Simulation), the WiFi (this browser's link to the Pi, with its quality beside it: 100 % is 72 Mbit/s;
   amber under 39, red under 13, as the signal weakens; hover it for every device on R2's WiFi; by
   cable it says so), ROS (the console's link to ROS), the Mega, the Pico board, the Lidar, the
   IMU, the cameras, the foot controller and the dome controller (a real PS3 Nav, or the virtual one
@@ -414,7 +414,8 @@ growing*: drive it round a little more, or save the map and localize in it.
 
 <a id="the-patrol-route"></a>
 
-**The patrol route**: with *Route point*, each click adds a point to the route (up to 50), drawn as
+**The patrol route**: with *Route point*, each click adds a point to the route (up to 50; only where the map
+knows the place; to send R2 to one point, press *Goal* first), drawn as
 numbered amber points joined in a loop; the one R2 heads for is filled. *Clear route* forgets it.
 With a route, Patrol goes round its points instead of strolling. Route points need R2 localized.
 While localized in a saved map, the route (or *Clear route*) is saved with that map at once (*route
