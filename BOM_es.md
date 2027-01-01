@@ -49,7 +49,7 @@ Impreso: [`hardware/lidar_mount`](hardware/lidar_mount) (la base y una de las U)
 |---|---|---|
 | 1 | Raspberry Pi Pico 2 | Lee los sensores y se los pasa a la Pi |
 | 2 | Tiras de pines macho de 1 × 20 | Si tu Pico viene sin pines. Se sueldan hacia abajo |
-| 1 | Cable USB A a micro-USB, **de datos** | De la Pico a la Pi. Muchos de los baratos solo cargan |
+| 1 | Cable USB A a micro-USB, **de datos** | De la Pico a la Pi |
 | 4 | Módulos láser VL53L0X (GY-530, con pin XSHUT) | Cosas cercanas y escalones |
 | 5 | Sensores de ultrasonidos HC-SR04 | Cristal, espejos y negro mate |
 | 9 | Cables de hasta 1 m | 5 hilos para cada VL53L0X y 4 para cada HC-SR04. Con la placa del apartado 4, Dupont hembra-hembra |
