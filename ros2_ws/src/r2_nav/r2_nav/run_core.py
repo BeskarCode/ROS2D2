@@ -13,6 +13,35 @@ MAX_RUNS, MAX_GB = 50, 5                # recorder.yaml says others (Setup -> Ru
 RUN_ID = re.compile(r"^\d{8}-\d{6}_[a-z]+$")
 
 
+class RunNow:
+    """How long the automatic mode has been on and how far R2 has gone with it, for Live (/r2/run). When it ends
+    the last one stays, with on false."""
+
+    def __init__(self):
+        self.name, self.on, self.since, self.seconds, self.metres, self.last = "", False, 0.0, 0.0, 0.0, None
+
+    def mode(self, value, now):
+        """True when a mode went on, off or became another."""
+        if (value or "") == (self.name if self.on else ""):
+            return False
+        if self.on:
+            self.seconds = now - self.since
+        self.on = bool(value)
+        if value:
+            self.name, self.since, self.seconds, self.metres, self.last = value, now, 0.0, 0.0, None
+        return True
+
+    def at(self, x, y):
+        if self.on:
+            if self.last is not None:
+                self.metres += math.hypot(x - self.last[0], y - self.last[1])
+            self.last = (x, y)
+
+    def json(self, now):
+        return json.dumps({"on": self.on, "mode": self.name, "s": round(now - self.since if self.on else self.seconds, 1),
+                           "m": round(self.metres, 2)})
+
+
 class RunTracker:
     """/r2/mode's values -> what to do. "" is off; any other value is a mode."""
 

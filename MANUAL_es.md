@@ -152,11 +152,14 @@ en una pantalla estrecha van una encima de otra, con *What R2 sees* primero:
   siga a R2 (el mapa se queda centrado en R2 mientras avanza; este navegador lo recuerda), que el 3D
   siga a R2, la habitación 3D y el modelo 3D. Arrastra el mapa 2D para moverlo y usa la rueda para
   acercarlo; **Centre on R2** vuelve a poner a R2 en el medio, al tamaño de siempre.
+- El botón de las flechas, en la esquina de **What R2 sees**, deja solo el mapa a pantalla completa (muy cómodo en el móvil); el
+  STOP sigue arriba. Con otra pulsación vuelves.
 - <a id="que-hace-y-por-que"></a>**What it does and why**: el estado del navegador en una frase con su motivo (*avoiding: chair
   ahead*) y, cuando algo lo para, **quién**: *Stopped by tof_floor: no floor (47 cm; the floor is 35 to
   45 cm)* (*memory*: algo que vio hace un momento y ahora no ve ningún sensor). Después, el rumbo respecto a hacia dónde mira R2 y cuánto sitio libre hay, la velocidad pedida y la
   que mide de verdad la odometría, y el giro; en Patrol y Free roam, lo que hace la cabeza; en Come
-  here y Explore, lo que está haciendo. El modo encendido sale en el título. *Advanced*, plegado: la lectura de
+  here y Explore, lo que está haciendo. El modo encendido sale arriba, con el tiempo que lleva y la distancia
+  que ha hecho R2; al acabar se queda el último. *Advanced*, plegado: la lectura de
   cada sensor (la Telemetry de [Navigation](#navigation)), la edad de la odometría, los intentos y los
   puntos del lidar.
 - <a id="las-camaras"></a>**Cameras**: la imagen de cada cámara, numeradas de izquierda a derecha: la imagen tal cual, o la de

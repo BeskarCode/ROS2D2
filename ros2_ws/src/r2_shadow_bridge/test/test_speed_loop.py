@@ -596,3 +596,62 @@ def test_rolling_back_as_it_turns_is_not_a_sign_wrong_round():
         loop.step(t, 0.12, -0.10)
         assert t < 2.0
     assert loop.step(t + DT, 0.12, -0.10) == 0
+
+
+def test_the_turn_waits_for_r2_to_roll():
+    from r2_shadow_bridge.protocol import turn_ceiling
+    top = lambda want, seen: turn_ceiling(want, seen, 40, 0.12)
+    assert top(0.3, 0.0) == top(0.3, None) == top(0.3, -0.1) == 0       # standing, or creeping back
+    assert 15 < top(0.3, 0.08) < 25 and top(0.3, 0.2) == 40
+    assert top(-0.15, -0.15) == 40 and top(-0.15, 0.1) == 0             # the same going back
+    assert top(0.0, 0.0) == top(0.03, 0.0) == 40                        # on the spot nothing changes
+
+
+def test_held_under_a_ceiling_it_is_not_jammed_and_goes_on_at_once():
+    loop = turn_loop()
+    out = [loop.step(i * DT, 0.52, 0.0, ceiling=0.0) for i in range(100)]
+    assert set(out) == {0} and loop.jams == 0 and not loop.stuck
+    assert loop.step(100 * DT, 0.52, 0.0, ceiling=40.0) >= 12           # not from 0 again
+    assert loop.step(101 * DT, 0.52, 0.0, ceiling=6.0) == 6
+
+
+class TwoFeet:
+    """R2 on the floor of 2027-01-01: standing, a foot pushing back against the other holds it; 21 units straight on
+    set it off. Rolling slowly, what it turns with is taken from what it rolls with. The Mega cuts the turn at 30."""
+
+    def __init__(self, start=21):
+        self.v, self.w, self.start, self.turned, self.sent = 0.0, 0.0, start, 0.0, [(0, 0)] * 4
+
+    def step(self, drive, turn):
+        self.sent.append((drive, max(-30, min(30, turn))))
+        drive, turn = self.sent.pop(0)
+        if self.v < 0.02 and (abs(turn) > 12 or drive < self.start):
+            self.v = self.w = 0.0
+            return
+        self.v += (max(0.0, 0.0129 * drive - 0.006 * max(0, abs(turn) - 16)) - self.v) * DT / 0.5
+        self.w += (turn / 50 * min(1.0, self.v / 0.12) - self.w) * DT / 0.3
+        self.turned += self.w * DT
+
+
+def curve(ceiling, s=8.0):
+    from r2_shadow_bridge.protocol import turn_ceiling
+    drive = SpeedLoop(max_units=35, push=25.0, lead_s=0.35, jam_s=1.2, restart=0.7)
+    turn, r2, jams, rolled = turn_loop(), TwoFeet(), 0, 0
+    for i in range(int(s / DT)):
+        t = i * DT
+        d = drive.step(t, 0.25, r2.v)
+        u = turn.step(t, 0.52, r2.w, ceiling=turn_ceiling(0.25, r2.v, 40, 0.12) if ceiling else None)
+        jams = max(jams, turn.jams)
+        if turn.resting(t):                                             # both rest, as the bridge does
+            drive.rest(t, turn.rest_until)
+            d = u = 0
+        r2.step(d, u)
+        rolled += r2.v > 0.1
+    return jams, r2.turned, rolled * DT
+
+
+def test_from_standing_a_curve_rolls_first_instead_of_jamming():
+    jams, turned, _ = curve(ceiling=False)
+    assert jams >= 2 and turned < 0.2                                   # as it was: feet against each other
+    jams, turned, rolled = curve(ceiling=True)
+    assert jams == 0 and turned > 1.0 and rolled > 4

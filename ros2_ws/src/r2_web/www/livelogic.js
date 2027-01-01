@@ -1,7 +1,8 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
 // Live view, as pure logic: what R2 does and why (/nav/state), its motion (asked and measured), and
 // the warnings worked out in the browser while the page is open (design 2026-12-19, 7.3 and 12.4).
-import { formatCm, formatCmPerS } from './units.js';
+import { formatCm, formatCmPerS, formatFar } from './units.js';
+import { duration } from './runlogic.js';
 
 const deg = (rad) => Math.round(rad * 180 / Math.PI);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -28,6 +29,12 @@ export function stoppedText(by) {
   const lim = Array.isArray(by.limits) ? `the floor is ${Math.round(by.limits[0] * 100)} to ${formatCm(by.limits[1])}`
     : `stops under ${formatCm(by.limits)}`;
   return `Stopped by ${who}: ${by.why} (${read}; ${lim})`;
+}
+
+/** The mode on, for how long and how far (/r2/run), or the last one: { on, mode, time, far }; null before any. */
+export function runNow(run) {
+  if (!run || !run.mode) return null;
+  return { on: !!run.on, mode: run.mode, time: duration(run.s), far: run.m < 10 ? formatCm(run.m) : formatFar(run.m) };
 }
 
 /** The speed asked for and the one measured (/odom twist; null: not known), m/s, and the turn, rad/s, as

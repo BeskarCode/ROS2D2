@@ -17,7 +17,7 @@ import { createReadings } from './navreadings.js';
 import { comeLabel, exploreLabel, headLabel } from './wanderview.js';
 import { lateNotice, piClock } from './piclock.js';
 import { formatCm } from './units.js';
-import { Alerts, GESTURE_ICON, Tally, motionLine, stoppedText, whyLine } from './livelogic.js';
+import { Alerts, GESTURE_ICON, Tally, motionLine, runNow, stoppedText, whyLine } from './livelogic.js';
 import { createMegaLog } from './megalog.js';
 import { INFO_THROTTLE_MS, fpsText, tileOffline, tileTopic } from './camtile.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
@@ -72,6 +72,24 @@ $('follow2d').checked = pref('follow2d', 'false') === 'true';
 map.opts.follow = $('follow2d').checked;
 $('follow2d').onchange = () => { map.opts.follow = $('follow2d').checked; keep('follow2d', String($('follow2d').checked)); map.redraw(); };
 setView(pref('liveview', 'both'));
+
+// only the map, on the whole screen; the canvas takes the shape of its place (a phone is not 3:2)
+function mapSize() {
+  const cv = $('map'), r = cv.parentElement.getBoundingClientRect(), only = document.body.classList.contains('maponly');
+  const k = only && r.width && r.height ? 600 / Math.min(r.width, r.height) : 0;
+  const [w, h] = k ? [Math.round(r.width * k), Math.round(r.height * k)] : [900, 600];
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; map.redraw(); }
+}
+function mapOnly(on) {
+  document.body.classList.toggle('maponly', on);
+  $('maponly').setAttribute('aria-pressed', String(on));
+  $('maponly').querySelector('i').className = `fa-solid ${on ? 'fa-compress' : 'fa-expand'}`;
+  keep('maponly', String(on));
+  mapSize();
+}
+$('maponly').onclick = () => mapOnly(!document.body.classList.contains('maponly'));
+new ResizeObserver(mapSize).observe($('map').parentElement);
+mapOnly(pref('maponly', 'false') === 'true');
 
 (function frame() {
   if (!document.hidden) {
@@ -280,6 +298,17 @@ bus.subscribe('/r2/track_mode', 'std_msgs/msg/Bool', (m) => { trackOn = m.data; 
 bus.subscribe('/r2/mode', 'std_msgs/msg/String', (m) => {
   if (mode && !m.data) toast('Run saved — Setup → Runs', 'ok', 4000);   // run_recorder kept it (~/r2_runs/)
   mode = m.data || ''; $('modename').textContent = mode ? MODE_LABELS[mode] || mode : 'no mode'; refreshStreams(); });
+bus.subscribe('/r2/run', 'std_msgs/msg/String', (m) => {
+  let run;
+  try { run = runNow(JSON.parse(m.data)); } catch { return; /* not ours */ }
+  const box = $('runnow');
+  box.hidden = !run;
+  if (!run) return;
+  box.className = `runnow${run.on ? ' on' : ''}`;
+  $('runmode').textContent = `${run.on ? 'ON' : 'Last'}: ${MODE_LABELS[run.mode] || run.mode}`;
+  $('runtime').textContent = run.time;
+  $('runfar').textContent = run.far;
+});
 bus.subscribe('/gestures/state', 'std_msgs/msg/String', (m) => {
   try { gest = JSON.parse(m.data); gestAt = Date.now(); } catch { return; /* not ours */ }
   if (tally.see(gest.gesture || null, gestAt)) { pop(gest.gesture); showTally(gestAt); }

@@ -29,6 +29,7 @@ through the same safety as everything else; this node stays the only way from Na
   out  /nav/low_points    std_msgs/String            Explore: JSON [[x, y], ...] odom, what only the distance sensors saw
   out  /foot/cmd_vel      geometry_msgs/Twist        10 Hz (20 Hz on a Pi 5), with acceleration ramps
   out  /mega/command      std_msgs/String            the sound of each event (S1:$..)
+  out  /r2/run            std_msgs/String  (latched) the mode on, for how long and how far: {"on", "mode", "s", "m"}
   out  /nav/state         std_msgs/String            JSON for the web console (see nav_core.state_json), at most 10 Hz
 
 Parameters: every key of nav.yaml (sounds as sounds.<event>), changeable live; `config`; `nav2_twist_stamped`
@@ -60,6 +61,7 @@ from r2_nav.modes import WANDER_MODES, goal_wanted, leaves_explore, nav_mode
 from r2_nav.nav_core import (PATH_STALE, REACTION_MAX, BLOCKED_MODES, DEFAULTS, EVENTS, RANGES, SOUND, Navigator,
                              NavConfigError, body_error, clamp_param, config_path, course_fresh, declare_explore, declare_wander, explore_param_error, foot_jams, foot_turn, is_lidar,
                              brake_speed, load_nav, nav2_hold_lost, nav2_request_allowed, parse_path_goal, patrol_map_held, state_json, twist_of, wander_param_error)
+from r2_nav.run_core import RunNow
 from r2_nav.shaping import SensorInputs, lidar_pose, shape
 from r2_nav.spin import run
 from r2_sensors.cdr import deserialize_or, pose_of, range_of, speed_of
@@ -184,6 +186,9 @@ class NavigatorNode(Node):
         self.create_subscription(Odometry, "/odom", lambda b: self.odom_in.put(self._now(), b), 10, raw=True)
         # raw: the bytes are deserialized only at a tick that uses the lidar (SensorInputs.snapshot)
         self.create_subscription(LaserScan, "/scan", self._on_scan, qos_profile_sensor_data, raw=True)
+        self.run_now = RunNow()
+        self.pub_run = self.create_publisher(String, "/r2/run", latched)
+        self.create_timer(1.0, self._tell_run)
         self.create_subscription(String, "/r2/mode", self._on_mode, latched)
         self.create_subscription(Float32, "/wander/heading", self._on_course, 10)
         self.create_subscription(Bool, "/wander/hold", self._on_hold, 10)
@@ -279,7 +284,21 @@ class NavigatorNode(Node):
             self.odom_t, (x, y, th, self.seen_v) = got
             self.pose = (x, y, th)
 
+    def _tell_run(self, always=False):
+        """Once a second while a mode is on, any of them (Follow and Come here too, which drive without this node)."""
+        now = self._now()
+        if self.run_now.on:
+            self._take_odom()
+            if self.odom_t is not None and now - self.odom_t < ODOM_STALE:
+                self.run_now.at(*self.pose[:2])
+        if self.run_now.on or always:
+            self.pub_run.publish(String(data=self.run_now.json(now)))
+
     def _on_mode(self, m):
+        if m.data != (self.run_now.name if self.run_now.on else ""):
+            self._tell_run()                   # the last stretch of the one that ends
+        if self.run_now.mode(m.data, self._now()):
+            self._tell_run(always=True)
         before = nav_mode(self.mode)
         if m.data != self.mode:
             self.nav.allow_plan_goals()    # another mode: a cancel or a give-up no longer holds the plan back

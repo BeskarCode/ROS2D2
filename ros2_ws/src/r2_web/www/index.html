@@ -30,6 +30,17 @@
   .card h2 .seg button, .card h2 .lb button { padding: 2px 10px; font-size: var(--fs-s); }
   .card h2 .lb { display: inline-flex; gap: 4px; margin-left: auto; }
   .card h2 .lb[hidden] { display: none; }
+  @media (max-width: 800px) { #lbopen span { display: none; } #lbopen i { margin: 0; } }
+  #maponly i { margin: 0; }
+  /* only the map: the header, with its STOP, stays */
+  body.maponly { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  body.maponly main.live { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 4px; }
+  body.maponly .rcol, body.maponly #c-does, body.maponly #c-sees details, body.maponly #pose, body.maponly #lblick { display: none; }
+  body.maponly #c-sees { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  body.maponly .sees { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  body.maponly canvas#map { position: absolute; inset: 0; height: 100%; max-height: none; aspect-ratio: auto; }
+  body.maponly .pane3d { min-height: 0; }
+  @media (orientation: portrait) { body.maponly .sees.v-both { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } }
   #lbhelp { padding: 2px 6px; } #lbhelp i { margin: 0; }
   .sees { display: grid; gap: 4px; flex: 1; min-height: 240px; background: var(--canvas); }
   .sees.v-both { grid-template-columns: 1fr 1fr; }
@@ -47,6 +58,11 @@
   details.fold > summary { cursor: pointer; padding: 6px 12px; color: var(--muted); font-size: var(--fs-s); }
   details.fold > .toolbar, details.fold > .body { padding: 4px 12px 8px; }
   .navstate { padding: 10px 12px; font-size: var(--fs); }
+  .runnow { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .runnow[hidden] { display: none; }
+  .runnow.on { color: var(--text); border-left: 4px solid var(--green); font-size: 20px; }
+  .runnow.on #runmode { color: var(--green); }
+  .runnow i { margin-right: 6px; color: var(--muted); }
   .navstate .big { font-size: 18px; font-weight: 700; color: var(--muted); }
   .navstate .big.ok { color: var(--green); } .navstate .big.warn { color: var(--amber); } .navstate .big.bad { color: var(--red); }
   .navstate .sub { color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
@@ -116,9 +132,10 @@
     <section class="card" id="c-sees">
       <h2><span><i class="fa-solid fa-eye"></i>What R2 sees</span>
         <span class="seg" id="viewsel" title="The map from above, R2 in 3D, or both"><button data-v="2d">2D</button><button data-v="3d">3D</button><button data-v="both">Both</button></span>
-        <span class="lb" id="lblick" hidden><button id="lbopen" title="Open R2 live in 3D in the Lichtblick app of this computer, already connected. It only looks: R2 cannot be driven from it"><i class="fa-solid fa-cube"></i>Open in Lichtblick</button>
+        <span class="lb" id="lblick" hidden><button id="lbopen" aria-label="Open in Lichtblick" title="Open R2 live in 3D in the Lichtblick app of this computer, already connected. It only looks: R2 cannot be driven from it"><i class="fa-solid fa-cube"></i><span>Open in Lichtblick</span></button>
           <button id="lbhelp" title="Lichtblick did not open? What it needs" aria-label="Help: Lichtblick"><i class="fa-solid fa-circle-question"></i></button></span>
-        <span class="v" id="pose">–</span></h2>
+        <span class="v" id="pose">–</span>
+        <span class="seg"><button id="maponly" aria-pressed="false" title="Only the map, on the whole screen (STOP stays at the top)" aria-label="Only the map"><i class="fa-solid fa-expand"></i></button></span></h2>
       <div class="sees v-both" id="sees">
         <div class="pane2d"><canvas id="map" width="900" height="600" aria-label="R2 from above: the lidar, the sensors, the safety circle and the heading"></canvas><button id="centre2d" title="R2 in the middle of the map, at the usual size. Drag the map to move it, turn the wheel to zoom"><i class="fa-solid fa-crosshairs"></i>Centre on R2</button></div>
         <div class="pane3d" id="view3d"><div class="msg">3D view</div></div>
@@ -137,6 +154,9 @@
     </section>
     <section class="card" id="c-does">
       <h2><span><i class="fa-solid fa-route"></i>What it does and why</span><span class="v"><span id="modename">no mode</span> · <span id="hz">–</span></span></h2>
+      <div class="runnow" id="runnow" hidden><b id="runmode"></b>
+        <span title="Time with the mode on"><i class="fa-solid fa-stopwatch"></i><b id="runtime"></b></span>
+        <span title="Distance with the mode on"><i class="fa-solid fa-road"></i><b id="runfar"></b></span></div>
       <div class="navstate">
         <div class="big" id="why">no data</div>
         <div class="sub" id="stoppedby"></div>

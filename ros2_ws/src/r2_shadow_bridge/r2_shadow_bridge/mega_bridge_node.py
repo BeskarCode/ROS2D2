@@ -78,7 +78,7 @@ from r2_nav.modes import bindings, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
-                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, BootGate, loop_json, SpeedLoop, SpeedWatch, creep_hold, turn_ask, parse_pad_report,
+                                       pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, BootGate, loop_json, SpeedLoop, SpeedWatch, TURN_PUSHES, creep_hold, turn_ask, turn_ceiling, parse_pad_report,
                                        parse_pad_cut,
                                        parse_track_line, split_lines, twist_to_units, level_problem)
 
@@ -147,6 +147,7 @@ class MegaBridgeNode(Node):
         self._load_drive()
         self.create_timer(1.0, self._load_drive)
         self.jams_said = 0
+        self.turn_sent = 0                   # the last turn units sent in an automatic mode
         self.seen_ok = (-math.inf, 0.0)      # (time, m/s): the last speed the lidar's odometry gave
         self.asked_w = 0.0
         self.gyro, self.gyro_t = 0.0, None
@@ -661,6 +662,9 @@ class MegaBridgeNode(Node):
                 drive = self.loop.step(time.monotonic(), 0.0, 0.0)
             else:
                 spinning = self.gyro_t is not None and time.monotonic() - self.gyro_t <= 0.3 and abs(self.gyro) > 0.15
+                # pushing to turn a foot slips and R2 creeps back with no turn to see (2027-01-01: a false "drives
+                # the other way"). Creeping back turn_ceiling takes the turn off: a sign wrong round still shows
+                spinning = spinning or abs(self.turn_sent) >= TURN_PUSHES
                 drive = self.loop.step(time.monotonic(), want, measured or 0.0, turning=spinning)
                 if self.loop.stuck:
                     return self._loop_gave_up(f"pushing and R2 does not move, {self.loop.jams} tries")
@@ -675,7 +679,8 @@ class MegaBridgeNode(Node):
                 self._loop_log("no IMU turn rate (/imu/data): R2 does not turn")
                 turn = self.turn_loop.step(now, 0.0, 0.0)
             else:
-                turn = self.turn_loop.step(now, w_want, self.gyro)
+                turn = self.turn_loop.step(now, w_want, self.gyro, ceiling=turn_ceiling(
+                    want, measured, self.param("auto_max_turn_units"), self.loop.min_speed))
                 if self.turn_loop.wrong_way:
                     return self._loop_gave_up("R2 turns the other way to the one asked (IMU invert_yaw or Sabertooth sign?)")
                 elif self.turn_loop.stuck:
@@ -683,6 +688,7 @@ class MegaBridgeNode(Node):
             if turn and not drive:
                 drive = creep_hold(want, w_want, measured, self.param("auto_creep_units"))
             foot = (drive, turn) if self._not_jammed(now) else (0, 0)
+            self.turn_sent = foot[1]
             if self.auto_on and now - self.loop_log_t >= 0.2:     # what the loops did, to read back after a run
                 self.loop_log_t = now
                 self.get_logger().info(f"loop: want {want:+.2f} seen {measured if measured is not None else float('nan'):+.2f} "

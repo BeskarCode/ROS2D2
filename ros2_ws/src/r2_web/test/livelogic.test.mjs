@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Alerts, motionLine, whyLine } from '../www/livelogic.js';
+import { Alerts, motionLine, runNow, whyLine } from '../www/livelogic.js';
 
 test('whyLine: the reason, and the heading against where R2 faces, left or right', () => {
   const r = whyLine({ state: 'avoiding', why: 'chair ahead', heading: Math.PI / 6 }, 0, 1.2);
@@ -127,4 +127,11 @@ test('Live shows it and lights that sensor, in the navigator\'s modes, Follow an
   assert.match(s('navdata.js'), /stoppedBy: stoppedByNow\(\)/);
   assert.match(s('navmap.js'), /stoppedBy/);
   assert.match(s('navview3d.js'), /stoppedBy/);
+});
+
+test('runNow: the mode on with its time and distance, and the last one when it ends', () => {
+  assert.equal(runNow(null), null);
+  assert.equal(runNow({ on: false, mode: '', s: 0, m: 0 }), null);
+  assert.deepEqual(runNow({ on: true, mode: 'forward', s: 241, m: 53.9 }), { on: true, mode: 'forward', time: '4:01', far: '54 m' });
+  assert.equal(runNow({ on: false, mode: 'forward', s: 8, m: 0.54 }).far, '54 cm');
 });

@@ -4,7 +4,7 @@ import json
 import shutil
 import time
 
-from r2_nav.run_core import MIN_FREE_BYTES, RunTracker, can_record, read_log, run_id, to_delete, totals, update_log, valid_run_id
+from r2_nav.run_core import MIN_FREE_BYTES, RunNow, RunTracker, can_record, read_log, run_id, to_delete, totals, update_log, valid_run_id
 
 GB = 1024 ** 3
 
@@ -104,3 +104,18 @@ def test_a_broken_log_or_none_counts_nothing(tmp_path):
     assert totals(read_log(tmp_path)) == {"runs": 0, "s": 0, "m": 0, "longest_s": 0, "longest_m": 0, "modes": {}}
     (tmp_path / "log.json").write_text("{", encoding="utf-8")
     assert read_log(tmp_path) == {}
+
+
+def test_the_run_of_now_counts_time_and_distance_and_the_last_one_stays():
+    r = RunNow()
+    see = lambda t: json.loads(r.json(t))
+    r.at(5, 5)
+    assert see(3) == {"on": False, "mode": "", "s": 0.0, "m": 0.0} and not r.mode("", 3)
+    assert r.mode("forward", 10) and not r.mode("forward", 11)
+    for p in ((5, 5), (5, 8), (9, 8)):                                  # where it was before does not count
+        r.at(*p)
+    assert see(70) == {"on": True, "mode": "forward", "s": 60.0, "m": 7.0}
+    assert r.mode("", 75)
+    r.at(20, 20)                                                        # by hand: not of the run
+    assert see(500) == {"on": False, "mode": "forward", "s": 65.0, "m": 7.0}
+    assert r.mode("patrol", 600) and see(601) == {"on": True, "mode": "patrol", "s": 1.0, "m": 0.0}

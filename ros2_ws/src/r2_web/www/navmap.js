@@ -29,6 +29,12 @@ export function zoomAt(v, x, y, k) {
   const half = (v.x1 - v.x0) / 2, q = clampHalf(half * k) / half;
   return { x0: x - (x - v.x0) * q, x1: x + (v.x1 - x) * q, y0: y - (y - v.y0) * q, y1: y + (v.y1 - y) * q };
 }
+/** The view for a canvas aspect times as wide as high: nothing of it is left out, and its middle stays in the middle. */
+export function shaped(v, aspect) {
+  const cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2;
+  const hx = Math.max((v.x1 - v.x0) / 2, (v.y1 - v.y0) / 2 * aspect), hy = hx / aspect;
+  return { x0: cx - hx, x1: cx + hx, y0: cy - hy, y1: cy + hy };
+}
 export function panBy(v, dx, dy) {
   return { x0: v.x0 + dx, x1: v.x1 + dx, y0: v.y0 + dy, y1: v.y1 + dy };
 }
@@ -73,6 +79,7 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     stale = false; drawnW = cv.width; drawnH = cv.height;
     last = st;
     if (opts.follow && st.pose) view = followView(st.pose, zoom); else if (hand) view = hand; else fit(st.world, st.map, st.mapTf);
+    view = shaped(view, cv.width / cv.height);
     g.clearRect(0, 0, cv.width, cv.height);
     g.strokeStyle = '#1a2029'; g.lineWidth = 1;
     for (let x = Math.ceil(view.x0 * 2) / 2; x <= view.x1; x += 0.5) { g.beginPath(); g.moveTo(...P(x, view.y0)); g.lineTo(...P(x, view.y1)); g.stroke(); }

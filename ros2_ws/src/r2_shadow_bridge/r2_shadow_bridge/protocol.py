@@ -99,6 +99,21 @@ def creep_hold(want, w_want, measured, max_units):
     return -int(round(min(max_units, CREEP_GAIN * (measured - CREEP_FROM))))
 
 
+ROLL_TURN_FROM, ROLL_TURN_ALL = 0.04, 0.12     # m/s
+TURN_PUSHES = 12           # units of turn that make a foot slip and R2 creep the other way
+
+
+def turn_ceiling(want, measured, max_units, v_min):
+    """The most turn units while R2 has to drive as well: none until it rolls, and all of them from ROLL_TURN_ALL.
+    One foot pushing against the other holds R2 where it is: standing and pushing over 24 units of turn it set off
+    2 times of 64, straight on 16 of 44 each half second (2027-01-01; the day before, 18 of 172 and 32 of 96). And
+    rolling slowly in a curve more and more turn stopped it. Turning on the spot (no drive asked) is as it was."""
+    if abs(want) < v_min / 2:
+        return float(max_units)
+    going = math.copysign(1, want) * (measured or 0.0)
+    return max_units * min(1.0, max(0.0, (going - ROLL_TURN_FROM) / (ROLL_TURN_ALL - ROLL_TURN_FROM)))
+
+
 class SpeedLoop:
     """The feet's drive from the speed the lidar measures (rf2o), as a thumb on the stick: R2 has no
     wheel encoders and the Sabertooth's units are power, not speed (2026-12-19: 20 units ran up to
@@ -123,7 +138,8 @@ class SpeedLoop:
     start: the units a first start begins at (well below what moves R2 on any floor seen).
     climb > 0: rolling, over gentle_from it adds at most this many units a second (0 = twice up_per_s). A foot that
     begins to slip turns R2 less, and the loop answered with 8 -> 40 units in 0.9 s: it slipped more (2026-12-31).
-    asked and measured in m/s along R2's front (negative = backwards); returns the drive units."""
+    asked and measured in m/s along R2's front (negative = backwards); returns the drive units.
+    step's ceiling: no more than this now (turn_ceiling); held under it R2 is not jammed."""
 
     ROLL = 0.6                     # of the break-away: what keeps it rolling, until it learns it
     GENTLE_FROM, GENTLE = 9.0, 0.6  # units; of up_per_s: what is added before the lidar sees it roll is a lunge
@@ -191,7 +207,7 @@ class SpeedLoop:
         self.prev, self.accel, self.hold = None, 0.0, 0.0
         self.wrong_at, self.wrong_way = None, False
 
-    def step(self, t, asked, measured, turning=False):
+    def step(self, t, asked, measured, turning=False, ceiling=None):
         dt = 0.0 if self.t is None else min(0.5, max(0.0, t - self.t))
         self.t = t
         if abs(asked) < self.min_speed / 2:
@@ -276,6 +292,10 @@ class SpeedLoop:
 
         floor = self.hold if self.moving else 0.0          # moving: never below hold of the break-away (it
         self.u = min(float(self.max_units), max(floor, self.u + du))   # stopped dead and lunged again)
+        if ceiling is not None and self.u > ceiling:
+            self.u = min(self.u, max(ceiling, self.start))     # ready to go on from start once it may
+            self.at_max = None
+            return int(round(sign * min(self.u, ceiling)))
         if self.u >= self.max_units and v < self.MOVING:
             self.at_max = t if self.at_max is None else self.at_max
             if t - self.at_max >= self.stuck_s:
