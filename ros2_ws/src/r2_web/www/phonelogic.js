@@ -3,6 +3,7 @@
 // stick as the Nav's 0..255, which mode buttons to show, and the grid of actions.
 import { MD_ACTIONS, shortcutList } from './shortcuts.js';
 import { statusPills } from './statuspills.js';
+import { PADAWAN_COMBOS, PADAWAN_TRACKING, padawanShortcuts } from './padawan.js';
 import { FACE_TRACKING, MODES, MODE_LABELS, comboLabel } from './modesform.js';
 
 // The finger dx, dy pixels from the stick's centre, on a stick of `radius` pixels -> the Nav's
@@ -18,28 +19,29 @@ export function stickValue(dx, dy, radius) {
 // One button per mode (modes.yaml's combo, or null: it cannot be started from here), then face
 // tracking. Go to a point only in the simulator: on the droid, without wheel encoders, it drifts
 // (it is there to try the sensors' layout).
-export function modeButtons(modes, sim) {
+export function modeButtons(modes, sim, padawan = false) {
+  const mine = (c) => (c && PADAWAN_COMBOS.includes(c) === padawan ? c : null);     // the other firmware's start nothing
   const out = [];
   for (const m of MODES) {
     if (m === 'goto' && !sim) continue;
-    out.push({ mode: m, label: MODE_LABELS[m], combo: (modes && modes[m] && modes[m].combo) || null });
+    out.push({ mode: m, label: MODE_LABELS[m], combo: mine(modes && modes[m] && modes[m].combo) });
   }
-  out.push({ mode: 'tracking', label: 'Face tracking', combo: FACE_TRACKING });
+  out.push({ mode: 'tracking', label: 'Face tracking', combo: padawan ? PADAWAN_TRACKING : FACE_TRACKING });
   return out;
 }
 
 // The Actions tab: the favourites first (with the names given to them), then every MarcDuino action
 // that is not one of them, found by `query`. A combination given to a mode starts the mode instead
 // of its action, so it is not offered here (it is in Modes).
-export function actionGrid(favorites, query, modes = {}) {
-  const known = Object.fromEntries(shortcutList(modes).map((s) => [s.combo, s]));
+export function actionGrid(favorites, query, modes = {}, padawan = false) {
+  const known = Object.fromEntries((padawan ? padawanShortcuts(modes) : shortcutList(modes)).map((s) => [s.combo, s]));
   const favs = (favorites || []).filter((f) => known[f.combo])
     .map((f) => ({ combo: f.combo, name: f.name, what: known[f.combo].what, label: known[f.combo].label }));
   const mine = new Set(favs.map((f) => f.combo));
   const q = (query || '').trim().toLowerCase();
-  const rest = Object.keys(MD_ACTIONS)
-    .filter((c) => known[c] && known[c].kind === 'marcduino' && !mine.has(c))
-    .map((c) => ({ combo: c, label: comboLabel(c), what: MD_ACTIONS[c] }))
+  const rest = Object.keys(padawan ? known : MD_ACTIONS)
+    .filter((c) => known[c] && known[c].kind === (padawan ? 'padawan' : 'marcduino') && !mine.has(c))
+    .map((c) => ({ combo: c, label: comboLabel(c), what: known[c].what }))
     .filter((a) => !q || `${a.what} ${a.label}`.toLowerCase().includes(q));
   return { favs, rest };
 }
@@ -47,9 +49,9 @@ export function actionGrid(favorites, query, modes = {}) {
 // A phone shows one group of actions at a time; the same action on two combinations, once.
 export const ACTION_GROUPS = [['fav', 'Favourites'], ['show', 'Shows'], ['panel', 'Panels'], ['arm', 'Arms'], ['sound', 'Sound'], ['light', 'Lights']];
 export function actionGroup(what) {
-  if (/wave|dance|disco|ants|leia|faint|scream|ping-pong/i.test(what)) return 'show';
-  if (/volume|song|random sound/i.test(what)) return 'sound';
-  if (/light|awake/i.test(what)) return 'light';
+  if (/wave|dance|disco|ants|leia|faint|scream|ping-pong|system failure|drive on/i.test(what)) return 'show';
+  if (/volume|song|random sound|alarm/i.test(what)) return 'sound';
+  if (/light|awake|logics/i.test(what)) return 'light';
   return /panel|door/i.test(what) ? 'panel' : 'arm';
 }
 export function groupActions(rest, group) {

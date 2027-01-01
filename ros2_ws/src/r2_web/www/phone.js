@@ -14,6 +14,7 @@ import { THEME_COLOUR } from './palette.js';
 // the browser bar takes its colour from the palette (a <meta> cannot use a CSS variable)
 document.head.insertAdjacentHTML('beforeend', `<meta name="theme-color" content="${THEME_COLOUR}">`);
 import { maskOf } from './padlogic.js';
+import { XBUTTONS, isPadawan } from './padawan.js';
 import { ACTION_GROUPS, actionGrid, groupActions, modeButtons, phonePills, stickValue } from './phonelogic.js';
 import { advertise, call, connect, publish, subscribe } from './rosbridge.js';
 import { STOP_CANCEL, onStop, stopAll, stopMessage } from './stopall.js';
@@ -41,21 +42,28 @@ function showTab(name) {
 document.querySelectorAll('nav.ph-tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
 // ---------- Drive: two sticks and each Nav's buttons, held while the finger is on them ----------
-const BUTTONS = [['L1', 'L1'], ['L2', 'L2'], ['PS', 'PS'], ['CROSS', '✕', 'cross'], ['CIRCLE', '○', 'circle']];
+// each side: its buttons in rows, and four in a cross beside the stick (up, left, right, down)
+const DPAD = [['UP', '▲'], ['LEFT', '◀'], ['RIGHT', '▶'], ['DOWN', '▼']];
+const NAV = { rows: [['L1', 'L1'], ['L2', 'L2'], ['L3', 'L3'], ['PS', 'PS'], ['CROSS', '✕', 'cross'], ['CIRCLE', '○', 'circle']], cross: DPAD };
+const SHADOW_BUTTONS = { F: NAV, D: NAV };
+// padawan360: the same two sticks are the Xbox controller's (left = feet, right = dome, its default)
+const XBOX_BUTTONS = {
+  F: { rows: [['L1', 'L1'], ['L2', 'L2'], ['L3', 'L3'], ['BACK', 'Back'], ['XBOX', 'Xbox']], cross: DPAD },
+  D: { rows: [['R1', 'R1'], ['R2', 'R2'], ['R3', 'R3'], ['START', 'Start']], cross: [['Y', 'Y'], ['X', 'X'], ['B', 'B'], ['A', 'A']] },
+};
+const xbox = () => isPadawan(link.pads());
+const slot = (p) => (xbox() ? 'X' : p);                    // the virtual controller behind each side
 const held = { F: new Set(), D: new Set() };
-const pressBits = (p) => { link.pad[p].force(maskOf(held[p])); link.kick(); };
+const pressBits = (p) => {
+  if (xbox()) link.pad.X.force(maskOf([...held.F, ...held.D], XBUTTONS)); else link.pad[p].force(maskOf(held[p]));
+  link.kick();
+};
 
-for (const p of ['F', 'D']) {
-  const box = document.querySelector(`.ph-nav[data-pad="${p}"] .ph-btns`);
-  for (const [name, label, cls] of BUTTONS) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `r2btn ph-b ${cls || ''}`;
-    b.textContent = label;
+function holdButton(b, p, name) {                            // pressed while the finger is on it
     let id = null;
     b.addEventListener('pointerdown', async (e) => {
       e.preventDefault();
-      if (link.owner() === 'other' || !(await link.allowed(p))) return;
+      if (link.owner() === 'other' || !(await link.allowed(slot(p)))) return;
       id = e.pointerId;
       b.setPointerCapture?.(id);
       held[p].add(name);
@@ -72,9 +80,29 @@ for (const p of ['F', 'D']) {
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
     onUpright(() => { id = null; });
-    box.append(b);
+}
+function navButtons() {                                       // this Mega's controller
+  for (const p of ['F', 'D']) {
+    held[p].clear();
+    const side = (xbox() ? XBOX_BUTTONS : SHADOW_BUTTONS)[p];
+    for (const [where, list] of [['.ph-btns', side.rows], ['.ph-cross', side.cross]]) {
+      document.querySelector(`.ph-nav[data-pad="${p}"] ${where}`).replaceChildren(...list.map(([name, label, cls]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `r2btn ph-b ${cls || ''}`;
+        b.textContent = label;
+        b.setAttribute('aria-label', name);
+        holdButton(b, p, name);
+        return b;
+      }));
+    }
   }
+  $('ph-start').hidden = !xbox();                            // padawan360 drives only after Start
+}
+holdButton($('ph-start'), 'D', 'START');
+navButtons();
 
+for (const p of ['F', 'D']) {
   const stick = document.querySelector(`.ph-stick[data-pad="${p}"]`), knob = stick.querySelector('.ph-knob');
   let id = null;
   const move = (e) => {
@@ -84,12 +112,12 @@ for (const p of ['F', 'D']) {
     if (d > R) { dx *= R / d; dy *= R / d; }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
     const v = stickValue(dx, dy, R);
-    link.pad[p].stick(v.x, v.y);
+    link.pad[slot(p)].stick(v.x, v.y, p === 'D' && xbox() ? 'R' : 'L');
     link.kick();
   };
   stick.addEventListener('pointerdown', async (e) => {
     e.preventDefault();
-    if (id !== null || link.owner() === 'other' || !(await link.allowed(p))) return;
+    if (id !== null || link.owner() === 'other' || !(await link.allowed(slot(p)))) return;
     id = e.pointerId;
     stick.setPointerCapture?.(id);
     move(e);
@@ -99,7 +127,7 @@ for (const p of ['F', 'D']) {
     if (e.pointerId !== id) return;
     id = null;
     knob.style.transform = '';
-    link.pad[p].stickUp();               // back to the centre: the Mega stops that motor
+    link.pad[slot(p)].stickUp(p === 'D' && xbox() ? 'R' : 'L');               // back to the centre: the Mega stops that motor
     link.kick();
   };
   stick.addEventListener('pointerup', end);
@@ -148,7 +176,7 @@ function actionButton(a, isFav) {
 let group = null;                    // the one on screen; the favourites first when there are any
 function renderActions() {
   const q = $('ph-find').value;
-  const g = actionGrid(remote.favorites, q, modes);
+  const g = actionGrid(remote.favorites, q, modes, xbox());
   const now = group || (g.favs.length ? 'fav' : 'show');
   $('ph-groups').replaceChildren(...ACTION_GROUPS.map(([key, label]) => {
     const b = document.createElement('button');
@@ -258,7 +286,7 @@ setInterval(showLive, 1000);
 // ---------- Modes ----------
 function renderModes() {
   const box = $('ph-modes');
-  const ready = modeButtons(modes, sim).filter((m) => m.combo);      // without a combination it cannot start from here
+  const ready = modeButtons(modes, sim, xbox()).filter((m) => m.combo);      // without a combination it cannot start from here
   box.replaceChildren(...ready.map((m) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -309,10 +337,14 @@ function showStatus() {
   $('ph-nomega').hidden = !why;
   $('ph-nomega').textContent = why;
   const lim = p.limit ?? remote.stick_limit_pct;
-  $('ph-limit').textContent = `Up to ${lim} %` + (p.F === 'real' || p.D === 'real' ? ' · the real Nav wins' : '');
+  $('ph-limit').textContent = `Up to ${lim} %` + (p.F === 'real' || p.D === 'real' || p.X === 'real' ? ' · the real controller wins' : '');
   lock(link.busy());
 }
-link.onPads(showStatus);
+let firmware = null;
+link.onPads((p) => {
+  if (p.firmware !== firmware) { firmware = p.firmware; letGo(); navButtons(); renderModes(); renderActions(); }
+  showStatus();
+});
 setInterval(showStatus, 1000);
 
 // ---------- loading ----------

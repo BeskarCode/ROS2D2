@@ -46,7 +46,11 @@ Topics:
                                                   (id) drives them at a time: another is ignored until
                                                   the owner has been quiet for 1 s
   in   /r2/remote/reload      std_msgs/Empty      re-read remote.yaml (saved from Setup -> Modes)
+  in   /pad/xbox              std_msgs/String     the same for a Mega with padawan360: the console's virtual Xbox 360
+                                                  controller, JSON {"id", "buttons", "x", "y", "rx", "ry"}
   out  /mega/pads             std_msgs/String     JSON {"F", "D": real|virtual|none, "supported": bool|null,
+                                                  "X": the Xbox controller (padawan360), "firmware":
+                                                  "shadow"|"padawan360"|null (not known yet),
                                                   "mega": bool, "owner": id|null, "limit": pct,
                                                   "cut": {"F", "D": how many virtual presses the real
                                                   Nav cut ("PAD CUT F|D")}} (latched)
@@ -74,12 +78,12 @@ from std_msgs.msg import Bool, Empty, Float32, Int16, Int16MultiArray, String
 from std_srvs.srv import Trigger
 
 from r2_nav.drive_store import BRIDGE as DRIVE_VALUES, DRIVE_FILE, read_calibrated, read_drive
-from r2_nav.modes import bindings, load_modes, modes_path
+from r2_nav.modes import bindings, combos_of, load_modes, modes_path
 from r2_shadow_bridge.remote_cfg import USER_REMOTE, PadOwner, limit_stick, load_remote
 from r2_shadow_bridge.protocol import (auto_transition, bind_lines, command_allowed, dome_allowed, dome_line, dome_tick, foot_source, foot_tick, impact_lines,
                                        is_auto_off_error, is_error, lines_for_mega_line,
                                        pad_line, parse_auto_line, parse_bind_reply, bind_log_line, BindWatch, BootGate, loop_json, SpeedLoop, SpeedWatch, TURN_PUSHES, creep_hold, turn_ask, turn_ceiling, parse_pad_report,
-                                       parse_pad_cut,
+                                       parse_pad_cut, parse_xpad_report, xpad_line,
                                        parse_track_line, split_lines, twist_to_units, level_problem)
 
 
@@ -188,16 +192,17 @@ class MegaBridgeNode(Node):
             self.create_subscription(Float32, "/imu/tilt", self._on_imu_tilt, 10)
         self.create_subscription(String, "/mega/command", self._on_command, 10)
         self.create_subscription(Empty, "/r2/modes/reload", lambda _m: self._send_bindings(fresh=True), 10)
-        # virtual Navs: only the newest packet of each counts (depth 1), sent by _pad_tick
-        self.pad_pending = {"F": None, "D": None}
+        # virtual Navs (X: padawan360's Xbox controller): only the newest packet of each counts (depth 1), sent by _pad_tick
+        self.pad_pending = {"F": None, "D": None, "X": None}
         self.remote = load_remote(USER_REMOTE)
         self.pad_owner = PadOwner(hold_s=1.0)
-        self.pads = {"F": "none", "D": "none", "supported": None, "mega": False, "owner": None,
+        self.pads = {"F": "none", "D": "none", "X": "none", "firmware": None, "supported": None, "mega": False, "owner": None,
                      "limit": self.remote["stick_limit_pct"], "cut": {"F": 0, "D": 0}}
         self.pad_asked_at = 0.0
         self.pub_pads = self.create_publisher(String, "/mega/pads", latched)
         self.create_subscription(String, "/pad/foot", lambda m: self._on_pad("F", m), 1)
         self.create_subscription(String, "/pad/dome", lambda m: self._on_pad("D", m), 1)
+        self.create_subscription(String, "/pad/xbox", lambda m: self._on_pad("X", m), 1)
         self.create_subscription(Empty, "/r2/remote/reload", lambda _m: self._load_remote(), 10)
         self.create_timer(0.04, self._pad_tick)
         self.create_service(Trigger, "/r2/auto_mode/disable", self._on_disable)
@@ -255,7 +260,7 @@ class MegaBridgeNode(Node):
         # The Mega has just restarted (the port opening resets it): both modes are off
         self._set_auto(False, "boot")
         self._set_track(False, "boot")
-        self._set_pads(F="none", D="none", supported=None, mega=True)
+        self._set_pads(F="none", D="none", X="none", firmware=None, supported=None, mega=True)
         # The hello waits for the Mega's boot line (_on_line) or boot_timeout (_tick): sent while it
         # boots it overran its buffer and the binding arrived cut (2026-12-24, "ERR unknown mode")
         self.boot_gate.opened(time.monotonic())
@@ -289,8 +294,8 @@ class MegaBridgeNode(Node):
             # lost by a read or by a write: the reader waits this long before opening it again
             self.reopen_at = time.monotonic() + self.param("reconnect_sec")
         self.pub_connected.publish(Bool(data=False))
-        self.pad_pending = {"F": None, "D": None}
-        self._set_pads(F="none", D="none", mega=False)
+        self.pad_pending = {"F": None, "D": None, "X": None}
+        self._set_pads(F="none", D="none", X="none", firmware=None, mega=False)
         self._set_auto(False, "disconnected")
         self._set_track(False, "disconnected")
         self.get_logger().error(f"lost the Mega: {why}")
@@ -373,7 +378,15 @@ class MegaBridgeNode(Node):
             return
         pads = parse_pad_report(line)
         if pads is not None:
-            self._set_pads(supported=True, **pads)
+            self._set_pads(supported=True, firmware="shadow", **pads)
+            return
+        xpad = parse_xpad_report(line)
+        if xpad is not None:
+            news = self.pads["firmware"] != "padawan360"
+            self._set_pads(supported=True, firmware="padawan360", X=xpad)
+            if news:                          # its combinations have other names: now they can go
+                self.get_logger().info("the Mega runs padawan360")
+                self._send_bindings(fresh=True)
             return
         cut = parse_pad_cut(line)
         if cut is not None:
@@ -405,7 +418,8 @@ class MegaBridgeNode(Node):
         if not self.pad_owner.accept(client, time.monotonic()):
             return                                          # another page drives the virtual Navs
         pct = self.remote["stick_limit_pct"]
-        self.pad_pending[pad] = (buttons, limit_stick(d.get("x"), pct), limit_stick(d.get("y"), pct))
+        axes = ("x", "y", "rx", "ry") if pad == "X" else ("x", "y")
+        self.pad_pending[pad] = (buttons, *(limit_stick(d.get(a), pct) for a in axes))
         if self.pads.get("owner") != client:
             self._set_pads(owner=client)
 
@@ -417,14 +431,16 @@ class MegaBridgeNode(Node):
             self._set_pads(supported=False)
         if self.pad_owner.expire(time.monotonic()):
             self._set_pads(owner=None)                     # the page that drove went quiet: free
-        for pad in ("F", "D"):
+        for pad in ("F", "D", "X"):
             p = self.pad_pending[pad]
             if p is None:
                 continue
             self.pad_pending[pad] = None
             if self.pads["supported"] is False:
                 continue
-            self._write(pad_line(pad, *p), echo=False)     # 20 a second: kept out of /mega/tx
+            if (pad == "X") != (self.pads["firmware"] == "padawan360"):
+                continue                                   # not this firmware's controller
+            self._write(xpad_line(*p) if pad == "X" else pad_line(pad, *p), echo=False)     # 20 a second: kept out of /mega/tx
 
     def _set_pads(self, **kw):
         new = {**self.pads, **kw}
@@ -441,7 +457,8 @@ class MegaBridgeNode(Node):
             default = os.path.join(get_package_share_directory("r2_nav"), "config", "modes.yaml")
             path = self.param("modes_config") or modes_path(default)
             modes = load_modes(path)
-            binds = bindings(modes)
+            known = combos_of(self.pads["firmware"])
+            binds = {c: m for c, m in bindings(modes).items() if c in known}
         except Exception as e:  # noqa: BLE001 - OSError, ModesConfigError, bad encoding, no package...
             self.get_logger().error(f"modes.yaml: {e} (the Mega keeps the bindings it had)")
             return False

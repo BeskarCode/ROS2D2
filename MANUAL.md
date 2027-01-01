@@ -499,37 +499,32 @@ says *Another device is driving R2*), and their sticks go only as far as the lim
 
 ## Phone
 
-| Drive | Actions | Modes |
+| Live | Controller | Controller, with its buttons |
 |---|---|---|
-| <img src="media/manual/phone-drive.png" alt="Phone view, Drive: each stick at its edge" width="300"> | <img src="media/manual/phone-actions.png" alt="Phone view, Actions" width="300"> | <img src="media/manual/phone-modes.png" alt="Phone view, Modes" width="300"> |
+| <img src="media/manual/phone-live.png" alt="Phone view, Live" width="300"> | <img src="media/manual/phone-drive.png" alt="Phone view, the two sticks" width="300"> | <img src="media/manual/phone-buttons.png" alt="Phone view, the sticks with the buttons of each Nav" width="300"> |
 
 <img src="media/manual/phone-turn.png" alt="A phone held upright: turn it" width="170">
 
-A view of the console for the phone, in the spirit of MarcDuino's R2 Touch: drive R2, play its actions
-and switch its modes. Join R2's WiFi (`R2D2`) and open **`http://10.42.0.1:8080/phone.html`** (or the
-link in Setup → Modes). On the iPhone, Safari's **Share → Add to Home Screen** makes it an app, full
-screen and with its icon; it works the same on Android.
+On a phone the console is only the basics: **what R2 sees and does, and the controller**. Everything else is
+for a PC or a tablet; a phone that opens Live or Setup is taken to this view. Join R2's WiFi (`R2D2`) and open
+**`http://10.42.0.1:8080/phone.html`**. On the iPhone, Safari's **Share → Add to Home Screen** makes it an
+app, full screen and with its icon; it works the same on Android.
 
-The phone is used **on its side**, here and in the whole console. Held upright it asks you to turn it, with
-STOP still at the top; if you turn it while driving, the sticks are let go and R2 stops. Nothing happens
-when you turn it? Switch off the phone's rotation lock.
+The phone is used **on its side**. Held upright it asks you to turn it, with STOP still at the top; if you
+turn it while driving, the sticks are let go and R2 stops. Nothing happens when you turn it? Switch off the
+phone's rotation lock.
 
-The header shows four pills, as on the desktop: **REAL DROID** or **SIMULATION** (it asks the Pi every
-10 seconds), the hardware profile (**Pi 4**, **Pi 5 8 GB** or **Simulation**), **ROS** and **Mega**. You can pinch to zoom the page; the sticks, the Nav buttons and
-STOP ignore pinch and double-tap so a zoom never gets in the way of driving.
-
-- **Drive**: the foot stick on the left, the dome's on the right, each with its Nav's buttons (L1, L2,
-  PS, ✕, ○), held while your finger is on them. **The sticks only go so far**: 20 % of the controller's
-  travel by default (Setup → Modes → Remote and phone), and the Pi keeps them there whatever the page
-  sends, so from the phone R2 never goes as fast as with the PS3 Nav. A stick back in the centre stops
-  that motor. Each stick sits at its edge of the screen, under your thumb.
-- **Actions**: every MarcDuino action of ShadowMD Lite's map, with a search box; a tap sends it.
-  **Hold one** to make it a favourite and give it a short name: favourites go on top and are saved on
-  R2, for any phone. A combination given to a mode is not here: it starts the mode (Modes).
-- **Modes**: the automatic modes with a combination in Setup → Modes, and face tracking. A tap presses
-  the combination, as on the controller; again, it switches it off. *Go to a point* shows only with
-  the simulator.
-- **STOP** (always on top): lets everything go, cancels the go-to goal and switches the mode and face tracking off. If something does not answer (no connection to the Pi, or no Mega) it says what did not stop, in red, and tells you to use the controller: it never says "Stopped" unless it was confirmed.
+- **Live**: R2 from above with what he sees (two fingers zoom, the button in the corner puts him back in the
+  middle), what he is doing, the run's time and distance, and a button for each automatic mode with a
+  combination in Setup → Modes, and for face tracking. A tap presses the combination, as on the controller;
+  again, it switches it off. If the IMU is not level it says so, with **Level now**: R2 still, on a flat floor.
+  If R2 is not calibrated, that is done in Setup, on a PC.
+- **Controller**: the foot stick on the left and the dome's on the right, under your thumbs. **Buttons** shows
+  each Nav's own ones (L1, L2, L3, PS, ✕, ○ and the four arrows), held while your finger is on them: hold one
+  and press another for a combination. **The sticks only go so far**: 20 % of the controller's travel by
+  default (Setup → Modes → Remote and phone), and the Pi keeps them there whatever the page sends, so from
+  the phone R2 never goes as fast as with the PS3 Nav. A stick back in the centre stops that motor.
+- **STOP** (always on screen): lets everything go, cancels the go-to goal and switches the mode and face tracking off. If something does not answer (no connection to the Pi, or no Mega) it says what did not stop, in red, and tells you to use the controller: it never says "Stopped" unless it was confirmed.
 
 While the page is on screen the phone is the two Navs, on. **A locked screen, another app or a closed
 page sends nothing**, and the Mega stops by itself, as when a real controller is lost. Only one device
@@ -538,8 +533,9 @@ second after the other goes quiet. A real Nav in use always wins.
 
 <a id="guest-mode"></a>
 
-**Guest mode** (Setup → Modes): the phone shows only the actions and STOP, to lend it to someone. It
-is a convenience, not a lock: the speed limit is what keeps R2 slow.
+**Guest mode** (Setup → Modes): the phone shows only the MarcDuino actions, in groups and with a search box,
+and STOP, to lend it to someone. A tap sends one; **hold one** to make it a favourite with a short name, saved
+on R2 for any phone. It is a convenience, not a lock: the speed limit is what keeps R2 slow.
 
 ---
 

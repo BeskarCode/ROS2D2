@@ -696,6 +696,24 @@ def pad_line(pad, buttons, x, y):
     return f"ROS:PAD:{pad},{b:04X},{min(255, max(0, int(x)))},{min(255, max(0, int(y)))}\n"
 
 
+# padawan360 (our fork with ROS2D2) has one Xbox 360 controller instead of two Navs: its own report, and that is
+# how the bridge knows which firmware the Mega runs
+XPAD_BUTTONS_MASK = 0x1FFFF        # UP RIGHT DOWN LEFT L1 L2 L3 R1 R2 R3 BACK START XBOX A B X Y
+_XPAD_REPORT = re.compile(r"^PAD X:(real|virtual|none)$")
+
+
+def parse_xpad_report(line):
+    """"PAD X:virtual" -> "virtual", or None."""
+    m = _XPAD_REPORT.match(line.strip())
+    return m.group(1) if m else None
+
+
+def xpad_line(buttons, lx, ly, rx, ry):
+    """The virtual Xbox controller's whole state: ROS:PAD:X,<buttons hex>,<lx>,<ly>,<rx>,<ry>."""
+    axes = ",".join(str(min(255, max(0, int(v)))) for v in (lx, ly, rx, ry))
+    return f"ROS:PAD:X,{int(buttons) & XPAD_BUTTONS_MASK:05X},{axes}\n"
+
+
 _PAD_CUT = re.compile(r"^PAD CUT (F|D)$")
 
 

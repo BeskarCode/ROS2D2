@@ -15,13 +15,13 @@ import os
 
 import yaml
 
-from r2_nav.modes import COMBOS
+from r2_nav.modes import COMBOS, PADAWAN_COMBOS
 
 DEFAULTS = {"stick_limit_pct": 20, "guest": False, "favorites": []}
 USER_REMOTE = os.path.expanduser("~/.config/ros2d2/remote.yaml")
 LIMIT_MIN, LIMIT_MAX = 15, 100   # under 15 % the foot stick stays in ShadowMD's dead zone (+/- 15)
 NAME_MAX = 20
-FAVORITE_COMBOS = set(COMBOS) | {"DOME_PS_L2"}
+FAVORITE_COMBOS = set(COMBOS) | {"DOME_PS_L2"} | set(PADAWAN_COMBOS) | {"L2_R2_LEFT"}
 
 
 class RemoteConfigError(ValueError):

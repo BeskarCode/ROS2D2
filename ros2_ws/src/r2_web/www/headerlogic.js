@@ -3,6 +3,7 @@
 // (grey while fine, amber or red only when something is wrong), the Pi's and the Pico's load as small
 // bars, and the mode pills. What is fine or not comes from statuspills.js, the phone's pills, so the
 // two never disagree. Tested with node --test.
+import { firmwareName, isPadawan } from './padawan.js';
 import { MODE_LABELS } from './modesform.js';
 import { statusPills, wifiPercent } from './statuspills.js';
 import { CPU_ZONES, PICO_TEMP_ZONES, PI_TEMP_ZONES, USED_RAM, ringFill, zone } from './systemfmt.js';
@@ -19,6 +20,12 @@ const HREF = { run: 'setup.html#system', hw: 'setup.html#system', wifi: 'setup.h
   lidar: 'setup.html#sensors', imu: 'setup.html#sensors/imu', cam: 'setup.html#cameras', padF: 'setup.html#modes', padD: 'setup.html#modes' };
 
 const item = (key, icon, state, title, href = HREF[key]) => ({ key, icon, state, title, href });
+
+/** padawan360 has one controller, not two Navs. */
+function xpadItem(pads) {
+  const title = 'The Xbox 360 controller (or the Joy-Cons): the real one, or the virtual one of the Remote window or the phone view';
+  return pads.X && pads.X !== 'none' ? item('padX', 'fa-gamepad', 'ok', `${title}: ${pads.X}`, HREF.padF) : item('padX', 'fa-gamepad', 'off', `${title}: none connected`, HREF.padF);
+}
 
 function padItem(key, side, pads) {
   const name = side === 'F' ? 'foot' : 'dome';
@@ -72,9 +79,9 @@ export function itemStates(s, now) {
   const p = Object.fromEntries(statusPills(s, now).map((x) => [x.key, x]));
   const from = (key) => item(key, p[key].icon, STATE_OF[p[key].cls] ?? 'unknown', `${p[key].text} · ${p[key].title}`);
   const cams = Object.keys(s.cams || {}).length;
-  const out = [{ ...from('run'), icon: 'r2' }, from('hw'), { ...from('wifi'), value: wifiText(s.wifi) }, from('ros'), from('mega'), from('pico'), from('lidar'), imuItem(s.imu, s.imuAt, now, levelWarning(s, now)),
+  const out = [{ ...from('run'), icon: 'r2' }, from('hw'), { ...from('wifi'), value: wifiText(s.wifi) }, from('ros'), { ...from('mega'), value: firmwareName(s.pads), title: `${from('mega').title}${firmwareName(s.pads) ? `: it runs ${firmwareName(s.pads)}` : ''}` }, from('pico'), from('lidar'), imuItem(s.imu, s.imuAt, now, levelWarning(s, now)),
     cams ? from('cam') : item('cam', 'fa-video', 'off', 'No camera in cameras.yaml'),
-    padItem('padF', 'F', s.pads), padItem('padD', 'D', s.pads)];
+    ...(isPadawan(s.pads) ? [xpadItem(s.pads)] : [padItem('padF', 'F', s.pads), padItem('padD', 'D', s.pads)])];
   if (p.simdome) out.push(item('simdome', 'fa-flask', 'warn', p.simdome.title));
   return out;
 }

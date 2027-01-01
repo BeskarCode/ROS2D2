@@ -514,41 +514,33 @@ dice *Another device is driving R2*), y sus sticks llegan solo hasta el límite 
 
 ## Móvil
 
-| Drive | Actions | Modes |
+| Live | Controller | Controller, con sus botones |
 |---|---|---|
-| <img src="media/manual/phone-drive.png" alt="Vista del móvil, Drive: cada stick en su borde" width="300"> | <img src="media/manual/phone-actions.png" alt="Vista del móvil, Actions" width="300"> | <img src="media/manual/phone-modes.png" alt="Vista del móvil, Modes" width="300"> |
+| <img src="media/manual/phone-live.png" alt="Vista del móvil, Live" width="300"> | <img src="media/manual/phone-drive.png" alt="Vista del móvil, los dos sticks" width="300"> | <img src="media/manual/phone-buttons.png" alt="Vista del móvil, los sticks con los botones de cada Nav" width="300"> |
 
 <img src="media/manual/phone-turn.png" alt="El móvil en vertical: gíralo" width="170">
 
-Una vista de la consola para el móvil, al estilo de la app R2 Touch de MarcDuino: conducir a R2, lanzar
-sus acciones y encender sus modos. Conéctate a la WiFi de R2 (`R2D2`) y abre
-**`http://10.42.0.1:8080/phone.html`** (o el enlace de Setup → Modes). En el iPhone, en Safari,
-**Compartir → Añadir a pantalla de inicio** la deja como una app, a pantalla completa y con su icono;
-en Android funciona igual.
+En el móvil la consola es solo lo básico: **qué ve y qué hace R2, y el mando**. Lo demás es para el PC o una
+tablet; un móvil que abre Live o Setup acaba en esta vista. Conéctate a la WiFi de R2 (`R2D2`) y abre
+**`http://10.42.0.1:8080/phone.html`**. En el iPhone, en Safari, **Compartir → Añadir a pantalla de inicio**
+la deja como una app, a pantalla completa y con su icono; en Android funciona igual.
 
-El móvil se usa **en horizontal**, aquí y en toda la consola. En vertical te pide que lo gires, con STOP
-arriba igual; si lo giras mientras conduces, los sticks se sueltan y R2 para. ¿Lo giras y no pasa nada?
-Quita el bloqueo de rotación del móvil.
+El móvil se usa **en horizontal**. En vertical te pide que lo gires, con STOP arriba igual; si lo giras
+mientras conduces, los sticks se sueltan y R2 para. ¿Lo giras y no pasa nada? Quita el bloqueo de rotación
+del móvil.
 
-La cabecera muestra cuatro pastillas, como en el escritorio: **REAL DROID** o **SIMULATION** (se lo
-pregunta a la Pi cada 10 segundos), el perfil del hardware (**Pi 4**, **Pi 5 8 GB** o **Simulation**), **ROS** y **Mega**. Puedes hacer zoom con dos dedos en la página;
-los sticks, los botones del Nav y STOP ignoran el pellizco y el doble toque para que un zoom nunca
-estorbe al conducir.
-
-- **Drive**: el stick del foot a la izquierda y el del dome a la derecha, cada uno con los botones de
-  su Nav (L1, L2, PS, ✕, ○), pulsados mientras tienes el dedo encima. **Los sticks solo llegan hasta
-  un punto**: el 20 % del recorrido del mando por defecto (Setup → Modes → Remote and phone), y la Pi
-  los mantiene ahí mande lo que mande la página, así que desde el móvil R2 nunca va tan rápido como con
-  el PS3 Nav. Un stick que vuelve al centro para ese motor. Cada stick queda en su borde de la
-  pantalla, bajo el pulgar.
-- **Actions**: todas las acciones de MarcDuino del mapa de ShadowMD Lite, con buscador; un toque la
-  lanza. **Mantén una pulsada** para hacerla favorita y darle un nombre corto: las favoritas van arriba
-  y se guardan en R2, para cualquier móvil. Una combinación dada a un modo no sale aquí: enciende el
-  modo (Modes).
-- **Modes**: los modos automáticos que tengan combinación en Setup → Modes, y el seguimiento de caras.
-  Un toque pulsa la combinación, como en el mando; otro, lo apaga. *Go to a point* solo sale con el
-  simulador.
-- **STOP** (siempre arriba): lo suelta todo, cancela el objetivo del go-to y apaga el modo y el seguimiento de caras. Si algo no responde (sin conexión con la Pi, o sin Mega) dice en rojo qué no se ha parado y pide usar el mando: nunca dice "Stopped" si no se ha confirmado.
+- **Live**: R2 desde arriba con lo que ve (dos dedos amplían, el botón de la esquina lo vuelve a centrar), qué
+  está haciendo, el tiempo y la distancia del recorrido, y un botón por cada modo automático con combinación
+  en Setup → Modes y otro para el seguimiento de caras. Un toque pulsa la combinación, como en el mando; otro,
+  lo apaga. Si la IMU no está nivelada lo dice, con **Level now**: R2 quieto, en suelo plano. Si R2 no está
+  calibrado, eso se hace en Setup, en un PC.
+- **Controller**: el stick del foot a la izquierda y el del dome a la derecha, bajo los pulgares. **Buttons**
+  enseña los de cada Nav (L1, L2, L3, PS, ✕, ○ y las cuatro flechas), pulsados mientras tienes el dedo encima:
+  mantén uno y pulsa otro para una combinación. **Los sticks solo llegan hasta un punto**: el 20 % del
+  recorrido del mando por defecto (Setup → Modes → Remote and phone), y la Pi los mantiene ahí mande lo que
+  mande la página, así que desde el móvil R2 nunca va tan rápido como con el PS3 Nav. Un stick que vuelve al
+  centro para ese motor.
+- **STOP** (siempre en pantalla): lo suelta todo, cancela el objetivo del go-to y apaga el modo y el seguimiento de caras. Si algo no responde (sin conexión con la Pi, o sin Mega) dice en rojo qué no se ha parado y pide usar el mando: nunca dice "Stopped" si no se ha confirmado.
 
 Mientras la página está en pantalla, el móvil es los dos Navs, encendidos. **Con la pantalla bloqueada,
 otra app delante o la página cerrada no manda nada**, y el Mega se para solo, como cuando se pierde un
@@ -557,8 +549,10 @@ toma el relevo un segundo después de que el otro se calle. Un Nav real en uso s
 
 <a id="modo-invitado"></a>
 
-**Modo invitado** (Setup → Modes): el móvil solo enseña las acciones y STOP, para prestárselo a alguien.
-Es una comodidad, no un candado: lo que mantiene a R2 despacio es el límite de velocidad.
+**Modo invitado** (Setup → Modes): el móvil solo enseña las acciones de MarcDuino, por grupos y con buscador,
+y STOP, para prestárselo a alguien. Un toque lanza una; **mantén una pulsada** para hacerla favorita con un
+nombre corto, guardada en R2 para cualquier móvil. Es una comodidad, no un candado: lo que mantiene a R2
+despacio es el límite de velocidad.
 
 ---
 

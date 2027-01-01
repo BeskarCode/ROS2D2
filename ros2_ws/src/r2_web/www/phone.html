@@ -88,7 +88,11 @@
   .ph-bar .ph-find { width: 110px; flex: none; }
   .ph-mid { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
   .ph-mid p { margin: 0; }
-  .ph-drive.bare .ph-btns { display: none; }
+  .ph-cross { display: grid; grid-template-areas: '. u .' 'l . r' '. d .'; gap: 2px; }
+  .ph-cross .ph-b { width: 40px; min-width: 0; height: 40px; min-height: 0; padding: 0; }
+  .ph-cross .ph-b:nth-child(1) { grid-area: u; } .ph-cross .ph-b:nth-child(2) { grid-area: l; }
+  .ph-cross .ph-b:nth-child(3) { grid-area: r; } .ph-cross .ph-b:nth-child(4) { grid-area: d; }
+  .ph-drive.bare .ph-btns, .ph-drive.bare .ph-cross, .ph-drive:not(.bare) #ph-start { display: none; }
   .ph-stat { min-height: 1.3em; margin: 8px 0 0; }
   body.ph-other .ph-drive, body.ph-other .ph-grid { opacity: .45; pointer-events: none; }
   .ph-stop { flex: none; }
@@ -118,13 +122,18 @@
     #tab-drive { container-type: size; overflow: hidden; }
     .ph-drive { grid-template-columns: 1fr auto 1fr; align-items: center; }
     .ph-mid { grid-column: 2; grid-row: 1; max-width: 8em; }
-    .ph-nav { position: relative; flex-direction: row; gap: 10px; }
-    .ph-nav[data-pad="D"] { flex-direction: row-reverse; grid-column: 3; justify-self: end; }
+    .ph-nav { position: relative; }
+    .ph-nav[data-pad="D"] { grid-column: 3; justify-self: end; }
+    /* with the buttons: two rows of them on top, and below the stick at the edge with the cross beside it */
+    .ph-drive:not(.bare) .ph-nav { display: grid; grid-template-columns: auto auto; gap: 8px; }
+    .ph-drive:not(.bare) .ph-nav h3 { display: none; }
+    .ph-drive:not(.bare) .ph-nav[data-pad="D"] .ph-stick { order: 1; }
+    .ph-drive:not(.bare) { gap: 8px; } .ph-drive:not(.bare) .ph-mid { width: 62px; } .ph-drive:not(.bare) .ph-chip { padding: 0 4px; font-size: 13px; }
     .ph-nav h3 { position: absolute; top: 0; left: 0; }
     .ph-nav[data-pad="D"] h3 { left: auto; right: 0; }
-    .ph-stick { width: min(88cqh, 30cqw); }
+    .ph-stick { width: min(calc(100cqh - 106px), calc(50cqw - 172px)); }
     .ph-drive.bare .ph-stick { width: min(94cqh, 38cqw, 320px); }
-    .ph-btns { flex-direction: column; flex-wrap: wrap; max-height: min(94cqh, 260px); align-content: center; }
+    .ph-btns { order: -1; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   }
 </style>
 </head>
@@ -156,10 +165,10 @@
     <section class="ph-tab" id="tab-drive" hidden>
       <div class="ph-drive">
         <div class="ph-nav" data-pad="F"><h3>Foot</h3><div class="r2stick ph-stick" data-pad="F"><div class="r2knob ph-knob"></div></div>
-          <div class="ph-btns"></div></div>
+          <div class="ph-cross"></div><div class="ph-btns"></div></div>
         <div class="ph-nav" data-pad="D"><h3>Dome</h3><div class="r2stick ph-stick" data-pad="D"><div class="r2knob ph-knob"></div></div>
-          <div class="ph-btns"></div></div>
-        <div class="ph-mid"><p class="ph-muted" id="ph-limit"></p><button type="button" class="ph-chip" id="ph-navbtn" aria-pressed="false">Buttons</button></div>
+          <div class="ph-cross"></div><div class="ph-btns"></div></div>
+        <div class="ph-mid"><p class="ph-muted" id="ph-limit"></p><button type="button" class="ph-chip ph-b" id="ph-start" title="padawan360 drives only after Start" hidden>Start</button><button type="button" class="ph-chip" id="ph-navbtn" aria-pressed="false">Buttons</button></div>
       </div>
     </section>
     <section class="ph-tab" id="tab-actions" hidden>

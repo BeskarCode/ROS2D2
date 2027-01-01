@@ -26,6 +26,8 @@ The controllers are pretend too: write one word per line to the control FIFO
   reset            the Mega restarted (both off, "AUTO OFF boot" and "TRACK OFF boot")
   glitch           the stick, with the AUTO line glued to a MarcDuino echo
   silent           off, and the AUTO line is lost
+  padawan, shadow  the Mega restarted with the other firmware: padawan360 has one Xbox controller
+                   (ROS:PAD:X, "PAD X:virtual") and its own combinations (R2_UP...)
 """
 
 import os
@@ -35,7 +37,7 @@ import time
 
 import serial
 
-from r2_nav.modes import COMBOS
+from r2_nav.modes import combos_of
 
 MODES = ("goto", "forward", "patrol", "follow", "free", "come", "gestures", "explore")   # the firmware's RosMode order
 MAX_BINDINGS = 8
@@ -65,6 +67,11 @@ auto_on = False
 reason = "boot"
 mode = ""
 bindings = dict(DEFAULT_BINDINGS)
+firmware = "shadow"
+pads = {"F": 0.0, "D": 0.0, "X": 0.0}    # when each virtual controller last spoke
+pads_said = None
+xbox = 0                                # the Xbox controller's buttons
+XBOX = ("UP", "RIGHT", "DOWN", "LEFT", "L1", "L2", "L3", "R1", "R2", "R3", "BACK", "START", "XBOX", "A", "B", "X", "Y")
 track_on = False
 track_reason = "boot"
 last_err = 0.0
@@ -80,7 +87,7 @@ def state():
 
 def reset_bindings():
     global bindings
-    bindings = dict(DEFAULT_BINDINGS)
+    bindings = dict(DEFAULT_BINDINGS) if firmware == "shadow" else {}
 
 
 def on_bind(arg):
@@ -94,7 +101,7 @@ def on_bind(arg):
         say("BIND RESET")
     else:
         combo, _, new_mode = arg.partition(",")
-        if combo not in COMBOS:
+        if combo not in combos_of(firmware):
             say("ERR unknown combo")
         elif new_mode != "none" and new_mode not in MODES:
             say("ERR unknown mode")
@@ -125,6 +132,41 @@ def track_state():
     say("TRACK ON" if track_on else f"TRACK OFF {track_reason}")
 
 
+def pad_state(ask=False):
+    """"PAD F:virtual D:none" or "PAD X:virtual": when it changes, and when asked."""
+    global pads_said
+    now = time.monotonic()
+    who = {p: "virtual" if t and now - t < 2.0 else "none" for p, t in pads.items()}
+    text = f"PAD X:{who['X']}" if firmware == "padawan360" else f"PAD F:{who['F']} D:{who['D']}"
+    if ask or text != pads_said:
+        pads_said = text
+        say(text)
+
+
+def on_pad(arg):
+    global xbox, track_on
+    if arg == "?":
+        pad_state(ask=True)
+        return
+    kind, _, rest = arg.partition(",")
+    if kind not in (("X",) if firmware == "padawan360" else ("F", "D")):
+        say("ERR PAD form")
+        return
+    pads[kind] = time.monotonic()
+    pad_state()
+    if kind != "X":
+        return
+    was, xbox = xbox, int(rest.split(",")[0], 16)
+    down = {b for i, b in enumerate(XBOX) if xbox >> i & 1}
+    for i, b in enumerate(XBOX[:4]):                    # the d-pad click with a trigger held
+        if xbox >> i & 1 and not was >> i & 1:
+            if {"L2", "R2"} <= down:
+                if b == "LEFT":
+                    on_control("dome_button")
+            elif "R2" in down or "L2" in down:
+                press(("R2_" if "R2" in down else "L2_") + b)
+
+
 def turn_off(why):
     global auto_on, reason, mode
     if auto_on:
@@ -151,6 +193,8 @@ def on_line(line):
             state()
     elif line.startswith("ROS:BIND:"):
         on_bind(line[len("ROS:BIND:"):])
+    elif line.startswith("ROS:PAD:"):
+        on_pad(line[len("ROS:PAD:"):])
     elif line.startswith("ROS:AUTO:"):
         say("ERR ROS:AUTO only 0 or ?")
     elif line == "ROS:TRACK:?":
@@ -169,7 +213,7 @@ def on_line(line):
 
 
 def on_control(word):
-    global auto_on, reason, mode, track_on, track_reason
+    global auto_on, reason, mode, track_on, track_reason, firmware, pads_said, xbox
     log.write(f"{time.time():.3f} # {word}\n")
     if word == "button":
         press("FOOT_PS_L2")
@@ -190,7 +234,10 @@ def on_control(word):
         pass
     elif word == "dome_controller":
         track_off("controller")
-    elif word == "reset":
+    elif word in ("reset", "padawan", "shadow"):
+        firmware = {"padawan": "padawan360", "shadow": "shadow"}.get(word, firmware)
+        pads.update(F=0.0, D=0.0, X=0.0)
+        pads_said, xbox = None, 0
         auto_on, reason, mode = False, "boot", ""
         reset_bindings()
         track_on, track_reason = False, "boot"
@@ -219,6 +266,7 @@ def main(argv=None):
     ctl_buf = b""
     while True:
         ready, _, _ = select.select([ser.fileno(), ctl], [], [], 1.0)
+        pad_state()
         if ser.fileno() in ready:
             buf += ser.read(256)
             *lines, buf = buf.replace(b"\r", b"\n").split(b"\n")

@@ -8,18 +8,20 @@
 // page drive at a time (the owner, on /mega/pads) and keeps the sticks within its limit.
 import { createPad, maskOf, ownerState } from './padlogic.js';
 import { GAP_MS, HOLD_MS, PRE_MS, stepsFor } from './shortcuts.js';
+import { XBUTTONS, isPadawan, padawanSteps } from './padawan.js';
 import { confirmDialog } from './dialog.js';
 import { ensureConnected, publish, subscribe } from './rosbridge.js';
 
 const SEND_MS = 50;
-const TOPICS = { F: '/pad/foot', D: '/pad/dome' };
+const TOPICS = { F: '/pad/foot', D: '/pad/dome', X: '/pad/xbox' };     // X: a Mega with padawan360
 
 export { ownerState };
 
 export function createPadLink({ onTick = () => {} } = {}) {
   const me = Math.random().toString(36).slice(2, 10);
-  const pad = { F: createPad(), D: createPad() };
-  const wasActive = { F: false, D: false };
+  const pad = { F: createPad(), D: createPad(), X: createPad({ list: XBUTTONS, two: true }) };
+  const wasActive = { F: false, D: false, X: false };
+  const mine = () => (isPadawan(pads) ? ['X'] : ['F', 'D']);      // the controllers this Mega has
   const listeners = [];
   let pads = { F: 'none', D: 'none', supported: null, mega: false, owner: null, limit: null };
   let on = false, timer = null, riskOk = false;
@@ -29,7 +31,7 @@ export function createPadLink({ onTick = () => {} } = {}) {
 
   function step() {
     const t = performance.now();
-    for (const p of ['F', 'D']) {
+    for (const p of mine()) {
       const now = pad[p].tick(t);
       if (now.length) onTick(p, now);
       if (pads.mega && pads.supported !== false) send(p, pad[p].state(t));   // at rest too, as a real Nav
@@ -47,7 +49,7 @@ export function createPadLink({ onTick = () => {} } = {}) {
     shortTimers.forEach(clearTimeout);
     shortTimers = [];
     if (busy) { busy = false; finish?.(false); finish = null; }
-    for (const p of ['F', 'D']) {
+    for (const p of ['F', 'D', 'X']) {
       const had = pad[p].active(performance.now()) || wasActive[p];
       pad[p].reset();
       wasActive[p] = false;
@@ -62,7 +64,7 @@ export function createPadLink({ onTick = () => {} } = {}) {
     if (pads[p] !== 'real' || riskOk) return true;
     const ok = await confirmDialog({
       title: 'A real controller is connected', icon: 'fa-triangle-exclamation', ok: 'Send anyway',
-      lines: [`The real ${p === 'F' ? 'foot' : 'dome'} Nav is on. What you send now acts on R2 as if pressed on it.`],
+      lines: [`The real ${p === 'X' ? 'controller' : p === 'F' ? 'foot Nav' : 'dome Nav'} is on. What you send now acts on R2 as if pressed on it.`],
       warn: 'If someone moves the real controller, it wins and this is ignored.',
     });
     if (ok) riskOk = true;
@@ -75,16 +77,20 @@ export function createPadLink({ onTick = () => {} } = {}) {
   // or stopped halfway.
   async function runShortcut(sc, onSent = () => {}) {
     if (busy) return false;
-    const st = stepsFor(sc.combo);
-    for (const p of ['F', 'D']) if (st.then[p].length && !(await allowed(p))) return false;
+    const x = isPadawan(pads);
+    const st = x ? padawanSteps(sc.combo) : stepsFor(sc.combo);
+    if (x) { if (!(await allowed('X'))) return false; } else for (const p of ['F', 'D']) if (st.then[p].length && !(await allowed(p))) return false;
     busy = true;
     const at = (ms, fn) => shortTimers.push(setTimeout(fn, ms));
-    const press = (part) => { for (const p of ['F', 'D']) pad[p].force(maskOf(part[p])); kick(); };
+    const press = (part) => {
+      if (x) pad.X.force(maskOf(part, XBUTTONS)); else for (const p of ['F', 'D']) pad[p].force(maskOf(part[p]));
+      kick();
+    };
     return new Promise((resolve) => {
       finish = resolve;
       press(st.first);
       at(PRE_MS, () => press(st.then));
-      at(PRE_MS + HOLD_MS, () => { press({ F: [], D: [] }); onSent(); });
+      at(PRE_MS + HOLD_MS, () => { press(x ? [] : { F: [], D: [] }); onSent(); });
       at(PRE_MS + HOLD_MS + GAP_MS, () => { busy = false; shortTimers = []; finish = null; resolve(true); });
     });
   }

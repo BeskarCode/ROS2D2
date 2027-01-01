@@ -24,6 +24,14 @@ COMBOS = (("FOOT_PS_L2",)
           + tuple(f"FOOT_{d}{s}" for d in _DIRS for s in ("", "_CROSS", "_CIRCLE", "_L1", "_PS", "_L3"))
           + tuple(f"DOME_{d}{s}" for d in _DIRS
                   for s in ("", "_CROSS", "_CIRCLE", "_L1", "_PS", "_L3", "_L2", "_L2_CROSS", "_L2_CIRCLE")))
+# padawan360 (our fork with ROS2D2): a trigger held and the d-pad, the firmware's ROS_COMBO_NAMES there
+PADAWAN_COMBOS = ("R2_UP", "R2_RIGHT", "R2_DOWN", "R2_LEFT", "L2_UP", "L2_RIGHT", "L2_DOWN", "L2_LEFT")
+
+
+def combos_of(firmware):
+    """The combinations a Mega knows: padawan360's, or ShadowMD's (also while it is not known yet)."""
+    return PADAWAN_COMBOS if firmware == "padawan360" else COMBOS
+
 
 _COMMON = {"combo": None, "sound_on": "", "sound_off": ""}
 DEFAULTS = {
@@ -109,7 +117,7 @@ def parse_modes(text):
         if combo is not None:
             if combo == "DOME_PS_L2":
                 raise ModesConfigError(f"{mode}.combo: DOME_PS_L2 is face tracking, it cannot be assigned")
-            if combo not in COMBOS:
+            if combo not in COMBOS and combo not in PADAWAN_COMBOS:
                 raise ModesConfigError(f"{mode}.combo: unknown combo {combo!r}")
             if combo in seen:
                 raise ModesConfigError(f"{mode}.combo: {combo} is already used by {seen[combo]}")

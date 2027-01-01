@@ -12,17 +12,20 @@ import { MODE_LABELS } from './modesform.js';
 
 export const BUTTONS = ['UP', 'DOWN', 'LEFT', 'RIGHT', 'CROSS', 'CIRCLE', 'L1', 'L2', 'L3', 'PS'];
 
-export const maskOf = (names) => [...names].reduce((m, n) => m | (1 << BUTTONS.indexOf(n)), 0);
+/** list: the controller's buttons in bit order (padawan.js XBUTTONS for the Xbox one). */
+export const maskOf = (names, list = BUTTONS) => [...names].reduce((m, n) => m | (1 << list.indexOf(n)), 0);
 
 const CENTRE = 128;
 
-export function createPad({ longMs = 600, comboMs = 300 } = {}) {
+// two: a controller with two sticks (the Xbox one): stick(x, y, 'R') is the right one, and the state has rx, ry
+export function createPad({ longMs = 600, comboMs = 300, list = BUTTONS, two = false } = {}) {
   const held = new Set();
   const downs = new Map();          // name -> when it went down (not promoted to a hold yet)
   const promoted = new Set();       // went to HOLD while still pressed: its release is no click
   const letGo = new Set();          // pressed while held: its release lets it go
   let pulse = null;                 // { mask, until }: a click or a combination being sent
   let x = CENTRE, y = CENTRE, stickOn = false;
+  let rx = CENTRE, ry = CENTRE, rightOn = false;
   let forced = 0;                   // a shortcut's buttons (Remote -> Shortcuts)
 
   const promote = (name) => { downs.delete(name); promoted.add(name); held.add(name); };
@@ -49,20 +52,26 @@ export function createPad({ longMs = 600, comboMs = 300 } = {}) {
       if (t - at >= longMs) { promote(name); promoted.delete(name); return { action: 'hold' }; }
       downs.delete(name);
       const combo = held.size > 0;
-      pulse = { mask: maskOf([...held, name]), until: t + comboMs };
+      pulse = { mask: maskOf([...held, name], list), until: t + comboMs };
       held.clear();                 // their bits stay in the pulse: no gap for the Mega
       return { action: combo ? 'combo' : 'tap' };
     },
 
-    stick(nx, ny) { x = nx; y = ny; stickOn = true; },
+    stick(nx, ny, side = 'L') {
+      if (side === 'R') { rx = nx; ry = ny; rightOn = true; } else { x = nx; y = ny; stickOn = true; }
+    },
 
-    stickUp() { x = CENTRE; y = CENTRE; stickOn = false; held.clear(); },
+    stickUp(side = 'L') {
+      if (side === 'R') { rx = CENTRE; ry = CENTRE; rightOn = false; } else { x = CENTRE; y = CENTRE; stickOn = false; }
+      held.clear();
+    },
 
     esc() { held.clear(); letGo.clear(); promoted.clear(); },
 
     reset() {
       held.clear(); downs.clear(); promoted.clear(); letGo.clear();
       pulse = null; x = CENTRE; y = CENTRE; stickOn = false; forced = 0;
+      rx = CENTRE; ry = CENTRE; rightOn = false;
     },
 
     force(mask) { forced = mask; },
@@ -73,15 +82,15 @@ export function createPad({ longMs = 600, comboMs = 300 } = {}) {
     pressing() { return downs.size > 0; },
 
     state(t) {
-      let buttons = maskOf(held);
+      let buttons = maskOf(held, list);
       if (pulse && t < pulse.until) buttons |= pulse.mask;
       buttons |= forced;
-      return { buttons, x, y };
+      return two ? { buttons, x, y, rx, ry } : { buttons, x, y };
     },
 
     active(t) {
       const s = this.state(t);
-      return s.buttons !== 0 || stickOn || s.x !== CENTRE || s.y !== CENTRE;
+      return s.buttons !== 0 || stickOn || rightOn || s.x !== CENTRE || s.y !== CENTRE;
     },
   };
 }
@@ -99,6 +108,11 @@ export function ownerState(pads, me) {
 export function closeWarning(pads, { track = false, auto = false, mode = '' } = {}) {
   if (!pads) return null;
   const off = [];
+  if (pads.X === 'virtual') {                  // padawan360: one controller for both
+    if (auto) off.push(`the mode ${MODE_LABELS[mode] || mode || 'on'}`);
+    if (track) off.push('face tracking');
+    return off.length ? off : null;
+  }
   if (auto && pads.F === 'virtual') off.push(`the mode ${MODE_LABELS[mode] || mode || 'on'}`);
   if (track && pads.D === 'virtual') off.push('face tracking');
   return off.length ? off : null;

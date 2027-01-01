@@ -553,3 +553,15 @@ def test_the_combos_are_watched_before_they_are_sent():
     src = (_Path(__file__).parents[1] / "r2_shadow_bridge" / "mega_bridge_node.py").read_text(encoding="utf-8")
     body = src[src.index("def _send_bindings"):src.index("def _mode_sound")]
     assert body.index("bind_watch.sent(") < body.index("self._write(line)")     # the answers come while it writes
+
+
+def test_padawan360_has_one_xbox_controller():
+    from r2_nav.modes import COMBOS, PADAWAN_COMBOS, combos_of, parse_modes
+    from r2_shadow_bridge.protocol import parse_pad_report, parse_xpad_report, xpad_line
+    assert parse_xpad_report("PAD X:virtual") == "virtual"
+    assert parse_xpad_report("PAD F:real D:none") is None and parse_pad_report("PAD X:real") is None
+    assert xpad_line(0x800, 128, 128, 255, 1) == "ROS:PAD:X,00800,128,128,255,1\n"
+    assert xpad_line(0x3FFFF, -5, 999, 0, 255) == "ROS:PAD:X,1FFFF,0,255,0,255\n"
+    assert combos_of("padawan360") == PADAWAN_COMBOS and combos_of("shadow") == combos_of(None) == COMBOS
+    assert not set(COMBOS) & set(PADAWAN_COMBOS)
+    assert parse_modes("forward: {combo: R2_UP}")["forward"]["combo"] == "R2_UP"

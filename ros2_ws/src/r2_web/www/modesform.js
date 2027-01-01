@@ -30,6 +30,7 @@ export const OTHER_NAV = ['CROSS', 'CIRCLE', 'PS', 'L3'];
 // 'DOME_LEFT_L2_CROSS' -> 'Dome ← + Dome L2 + Foot Cross', 'FOOT_PS_L2' -> 'Foot PS + Foot L2'
 export function comboLabel(name) {
   const [nav, ...rest] = name.split('_');
+  if (nav !== 'FOOT' && nav !== 'DOME') return [nav, ...rest].map((p) => ARROWS[p] || p).join(' + ');     // padawan360's: 'R2_UP' -> 'R2 + ↑'
   const arrow = rest[0] in ARROWS, own = nav === 'FOOT' ? 'Foot' : 'Dome', other = own === 'Foot' ? 'Dome' : 'Foot';
   return rest.map((p) => `${arrow && OTHER_NAV.includes(p) ? other : own} ${ARROWS[p] || BUTTONS[p] || p}`).join(' + ');
 }

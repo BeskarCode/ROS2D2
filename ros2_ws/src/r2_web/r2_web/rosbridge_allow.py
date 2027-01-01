@@ -11,7 +11,7 @@ import re
 
 PUBLISH = (
     "/r2/track_mode", "/dome/angle_reset", "/pico/command", "/pico/mirror_request", "/pico/telemetry_request",
-    "/marker/preview", "/marker/pick", "/nav/goal", "/nav/cancel", "/sim/world_cmd", "/pad/foot", "/pad/dome",
+    "/marker/preview", "/marker/pick", "/nav/goal", "/nav/cancel", "/sim/world_cmd", "/pad/foot", "/pad/dome", "/pad/xbox",
 )
 SUBSCRIBE = (
     "/dome/speed_cmd", "/r2/track_mode", "/r2/mode", "/r2/run", "/r2/auto_mode", "/r2/modes/reload",

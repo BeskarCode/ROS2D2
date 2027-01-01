@@ -17,8 +17,9 @@ import { confirmDialog } from './dialog.js';
 import { headerBottom } from './panel.js';
 import { subscribe } from './rosbridge.js';
 import { onStop } from './stopall.js';
+import { isPadawan, padawanShortcuts } from './padawan.js';
 
-const NAMES = { F: 'Foot Nav', D: 'Dome Nav' };
+const NAMES = { F: 'Foot Nav', D: 'Dome Nav', X: 'Xbox 360 controller' };
 
 let win = null, btn = null;
 const link = createPadLink({ onTick: markHolds });
@@ -41,6 +42,38 @@ const navHtml = () => `
     <span></span>${button('DOWN', '<i class="fa-solid fa-caret-down"></i>')}<span></span></div>
   <div class="r2r-faces">${button('CROSS', '✕', 'round cross')}${button('CIRCLE', '○', 'round circle')}</div>`;
 
+// padawan360's: one controller, its left stick drives the feet and its right one turns the dome
+const dpad = `<div class="r2r-dpad"><span></span>${button('UP', '<i class="fa-solid fa-caret-up"></i>')}<span></span>
+    ${button('LEFT', '<i class="fa-solid fa-caret-left"></i>')}<span></span>${button('RIGHT', '<i class="fa-solid fa-caret-right"></i>')}
+    <span></span>${button('DOWN', '<i class="fa-solid fa-caret-down"></i>')}<span></span></div>`;
+const xboxHtml = () => `
+  <div class="r2r-xtop"><span>${button('L2', 'LT · L2')}${button('L1', 'LB · L1')}</span><span>${button('R1', 'RB · R1')}${button('R2', 'RT · R2')}</span></div>
+  <div class="r2r-xbody">
+    <div class="r2r-xcol"><small>Feet</small><div class="r2stick r2r-stickbox"><div class="r2knob r2r-knob" data-b="L3">L3</div></div>${dpad}</div>
+    <div class="r2r-xmid">${button('XBOX', '<i class="fa-brands fa-xbox"></i>', 'round')}<span>${button('BACK', 'Back')}${button('START', 'Start')}</span>
+      <small>Start: drive on / off.<br>Without it the feet do not move.</small></div>
+    <div class="r2r-xcol"><small>Dome</small><div class="r2stick r2r-stickbox"><div class="r2knob r2r-knob" data-b="R3">R3</div></div>
+      <div class="r2r-dpad"><span></span>${button('Y', 'Y', 'round xy')}<span></span>${button('X', 'X', 'round xx')}<span></span>${button('B', 'B', 'round xb')}<span></span>${button('A', 'A', 'round xa')}<span></span></div></div>
+  </div>`;
+
+// the controllers of the firmware the Mega runs, drawn again when it changes
+let drawn = null;
+function drawPads() {
+  const x = isPadawan(link.pads());
+  if (drawn === x) return;
+  drawn = x;
+  win.querySelector('.r2r-bar b').textContent = x ? 'Remote control · virtual Xbox 360' : 'Remote control · virtual Navs';
+  const box = win.querySelector('.r2r-pads');
+  box.classList.toggle('r2r-one', x);
+  box.innerHTML = (x ? ['X'] : ['F', 'D']).map((p) => `<div class="r2r-pad" data-pad="${p}"><h4>${NAMES[p]} <span class="r2r-chip">…</span></h4>
+      <div class="r2r-warn"><i class="fa-solid fa-triangle-exclamation"></i> A real ${p === 'X' ? 'controller' : p === 'F' ? 'foot Nav' : 'dome Nav'} is connected: if someone moves it, it wins.</div>
+      <div class="${x ? 'r2r-xbox' : 'r2r-nav'}">${x ? xboxHtml() : navHtml()}</div></div>`).join('');
+  box.querySelectorAll('.r2r-pad').forEach(wirePad);
+  win.querySelector('.r2r-tight').innerHTML = `<i class="fa-solid fa-circle-info"></i> ${x
+    ? 'One click presses the whole combination. The actions are padawan360\'s own; the modes take L2 or R2 with the d-pad (Setup → Modes).'
+    : 'One click presses the whole combination on the two Navs, in the order the Mega needs. The actions are ShadowMD Lite\'s default MarcDuino map; a combination given to a mode (Setup → Modes) starts the mode instead. Free combinations are not listed.'}`;
+}
+
 function build() {
   win = document.createElement('div');
   win.className = 'r2remote';
@@ -52,9 +85,7 @@ function build() {
     <p class="r2r-other"><i class="fa-solid fa-mobile-screen"></i> Another device is driving R2 (the phone view, or a Remote
       in another browser). This window takes over when it has been quiet for a second.</p>
     <div class="r2r-tab" data-tab="pads">
-    <div class="r2r-pads">${['F', 'D'].map((p) => `<div class="r2r-pad" data-pad="${p}"><h4>${NAMES[p]} <span class="r2r-chip">…</span></h4>
-      <div class="r2r-warn"><i class="fa-solid fa-triangle-exclamation"></i> A real ${p === 'F' ? 'foot' : 'dome'} Nav is connected: if someone moves it, it wins.</div>
-      <div class="r2r-nav">${navHtml()}</div></div>`).join('')}</div>
+    <div class="r2r-pads"></div>
     <p class="r2r-help"><i class="fa-solid fa-circle-info"></i> Click = press and release. <b>Hold a button 0.6 s</b> to keep it pressed (HOLD),
       then press another to send the combination. Click a held button, or press <b>Esc</b>, to let it go. Closing the window lets everything go.</p>
     </div>
@@ -62,13 +93,12 @@ function build() {
       <input class="r2r-sfind" type="search" placeholder="Find: holo, song, panel, Patrol…" aria-label="Find a shortcut">
       <div class="r2r-slist"></div>
       <p class="r2r-sstat"></p>
-      <p class="r2r-help tight"><i class="fa-solid fa-circle-info"></i> One click presses the whole combination on the two Navs, in the
-        order the Mega needs. The actions are ShadowMD Lite's default MarcDuino map; a combination given to a mode (Setup → Modes) starts the
-        mode instead. Free combinations are not listed.</p>
+      <p class="r2r-help tight r2r-tight"></p>
     </div>`;
   document.body.append(win);
   win.querySelector('.r2r-x').addEventListener('click', closeAsked);
-  win.querySelectorAll('.r2r-pad').forEach(wirePad);
+  drawn = null;
+  drawPads();
   win.querySelectorAll('.r2r-tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   win.querySelector('.r2r-sfind').addEventListener('input', renderShortcuts);
   dragByBar();
@@ -119,7 +149,11 @@ function wirePad(padEl) {
   });
 
   // the stick: drag it; a click without moving is L3
-  const box = padEl.querySelector('.r2r-stickbox'), knob = padEl.querySelector('.r2r-knob');
+  padEl.querySelectorAll('.r2r-stickbox').forEach((box) => wireStick(padEl, p, box));
+}
+
+function wireStick(padEl, p, box) {
+  const knob = box.querySelector('.r2r-knob'), click = knob.dataset.b, side = click === 'R3' ? 'R' : 'L';
   let drag = false, moved = false;
   knob.addEventListener('pointerdown', async (e) => {
     e.preventDefault();
@@ -136,15 +170,15 @@ function wirePad(padEl) {
     moved = true;
     if (d > R) { dx *= R / d; dy *= R / d; }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    pad[p].stick(Math.round(128 + 127 * dx / R), Math.round(128 + 127 * dy / R));
+    pad[p].stick(Math.round(128 + 127 * dx / R), Math.round(128 + 127 * dy / R), side);
     kick();
   });
   const stickEnd = () => {
     if (!drag) return;
     drag = false;
     knob.style.transform = '';
-    if (!moved) { const t = performance.now(); pad[p].down('L3', t); pad[p].up('L3', t + 1); }
-    else pad[p].stickUp();
+    if (!moved) { const t = performance.now(); pad[p].down(click, t); pad[p].up(click, t + 1); }
+    else pad[p].stickUp(side);
     render(padEl);
     kick();
   };
@@ -153,7 +187,7 @@ function wirePad(padEl) {
 }
 
 // --- Shortcuts -------------------------------------------------------------------------------
-let shortcuts = shortcutList({});
+let shortcuts = shortcutList({}), savedModes = {};
 
 function showTab(name) {
   win.querySelectorAll('.r2r-tabs button').forEach((b) => b.classList.toggle('r2r-on', b.dataset.tab === name));
@@ -163,11 +197,12 @@ function showTab(name) {
 
 async function loadShortcuts() {
   const p = (await getJson('api/modes')).data;     // no answer = restarting: the MarcDuino ones still work
-  if (p && !p.error) shortcuts = shortcutList(p.modes || {});
+  if (p && !p.error) savedModes = p.modes || {};
+  shortcuts = isPadawan(link.pads()) ? padawanShortcuts(savedModes) : shortcutList(savedModes);
   renderShortcuts();
 }
 
-const GROUPS = { mode: 'Automatic modes', tracking: 'Face tracking', marcduino: 'MarcDuino actions' };
+const GROUPS = { mode: 'Automatic modes', tracking: 'Face tracking', marcduino: 'MarcDuino actions', padawan: 'Padawan360 actions' };
 
 function renderShortcuts() {
   const list = win.querySelector('.r2r-slist');
@@ -224,15 +259,17 @@ async function runShortcut(sc, row) {
 
 function showStatus() {
   if (!win) return;
-  const pads = link.pads();
+  const pads = link.pads(), was = drawn;
+  drawPads();
+  if (was !== drawn && !win.querySelector('.r2r-tab[data-tab="short"]').hidden) loadShortcuts();
   win.classList.toggle('r2r-isother', link.owner() === 'other');
-  for (const p of ['F', 'D']) {
+  for (const p of drawn ? ['X'] : ['F', 'D']) {
     const el = win.querySelector(`.r2r-pad[data-pad="${p}"]`), chip = el.querySelector('.r2r-chip');
     let text = 'virtual', cls = 'virtual', off = false;
     if (!pads.mega) { text = 'no Mega'; cls = ''; off = true; }
     else if (pads.supported === false) { text = 'this firmware has no virtual Nav'; cls = ''; off = true; }
     else if (pads.supported === null) { text = 'asking the Mega…'; cls = ''; }
-    else if (pads[p] === 'real') { text = 'real Nav connected'; cls = 'real'; }
+    else if (pads[p] === 'real') { text = p === 'X' ? 'real one connected' : 'real Nav connected'; cls = 'real'; }
     chip.textContent = text;
     chip.className = `r2r-chip ${cls ? `r2r-${cls}` : ''}`;
     el.classList.toggle('r2r-off', off);
@@ -301,7 +338,7 @@ if (nav) {
   btn = document.createElement('a');
   btn.href = '#';
   btn.className = 'r2rbtn';
-  btn.title = 'Two virtual PS3 Navs: try things without the real controllers (a real Nav in use always wins)';
+  btn.title = 'The virtual controller (two PS3 Navs, or an Xbox 360 one with padawan360): try things without the real controllers (a real one in use always wins)';
   btn.innerHTML = '<i class="fa-solid fa-gamepad"></i><span class="lbl">Remote</span>';
   btn.addEventListener('click', (e) => { e.preventDefault(); if (win && !win.hidden) closeAsked(); else open(); });
   nav.append(btn);
@@ -309,7 +346,7 @@ if (nav) {
 link.onPads(() => showStatus());
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || !win || win.hidden || document.querySelector('dialog[open]')) return;
-  for (const p of ['F', 'D']) pad[p].esc();
+  for (const p of ['F', 'D', 'X']) pad[p].esc();
   win.querySelectorAll('.r2r-pad').forEach(render);
   kick();
 });

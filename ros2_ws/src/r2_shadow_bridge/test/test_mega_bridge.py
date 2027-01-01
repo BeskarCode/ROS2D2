@@ -203,3 +203,28 @@ def test_no_automatic_mode_until_it_is_calibrated(bench, monkeypatch):
     said.clear()
     bench.node._set_auto(True, "forward")
     assert not said and bench.node._start_problem() == ""
+
+
+def test_it_finds_out_which_firmware_the_mega_runs(bench):
+    import json
+    from std_msgs.msg import String
+    b = bench
+    sent = lambda: b"".join(b.rx).decode("ascii", "replace")
+    pad = lambda side, **v: b.node._on_pad(side, String(data=json.dumps({"id": "me", "buttons": 0x800, **v})))
+    assert b.spin_until(lambda: b.node.ser is not None)
+    b.send(b"AUTO OFF boot\nPAD F:none D:none\n")
+    assert b.spin_until(lambda: b.node.pads["firmware"] == "shadow")
+    b.rx.clear()
+    pad("X", x=128, y=128, rx=128, ry=1)                 # a page that has not noticed: a Shadow never gets it
+    b.spin_until(lambda: False, 0.3)
+    assert "ROS:PAD:X" not in sent()
+    b.send(b"PAD X:none\n")
+    assert b.spin_until(lambda: b.node.pads["firmware"] == "padawan360")
+    pad("X", x=128, y=128, rx=128, ry=1)
+    assert b.spin_until(lambda: "ROS:PAD:X,00800,128,128,128," in sent())
+    ry = int(sent().split("ROS:PAD:X,00800,128,128,128,")[1].split("\n")[0])
+    assert 1 < ry < 128                                  # the stick limit holds here too
+    b.rx.clear()
+    pad("F", x=128, y=1)
+    b.spin_until(lambda: False, 0.3)
+    assert "ROS:PAD:F" not in sent()

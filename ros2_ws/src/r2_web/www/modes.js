@@ -13,8 +13,9 @@ import { publish, subscribe } from './rosbridge.js';
 import { showStream, stopStream, streamUrl } from './mjpeg.js';
 import { comeLabel } from './wanderview.js';
 import { formatCm, formatCmPerS } from './units.js';
-import { COMBOS, COME_LIMITS, GESTURE_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, hsvToRgb, pickToColor, toYaml } from './modesform.js';
+import { COMBOS, COME_LIMITS, GESTURE_LIMITS, MODES, MODE_ICONS as ICONS, MODE_LABELS, comboChoices, comboLabel, hsvToRgb, pickToColor, toYaml } from './modesform.js';
 import { MD_ACTIONS } from './shortcuts.js';
+import { PADAWAN_COMBOS, isPadawan } from './padawan.js';
 import { GESTURE_ICON } from './livelogic.js';
 import { ACTION_KINDS, GESTURES, GESTURE_LABELS, actionOf, actionText, gestureComboChoices, gestureView } from './gestureview.js';
 
@@ -46,6 +47,7 @@ const MASK_STALE_MS = 2500;     // no painted picture for this long: show the pl
 export function createModesTab({ status, onDirty = () => {} }) {
   let loaded = { file: '', saved: false, yaml: '', modes: {}, error: null, combos: COMBOS };
   let cfg = null;
+  let pads = null;              // /mega/pads: which firmware the Mega runs (its combinations)
   let changed = false;
   let locked = false;           // modes.yaml is broken: fix it in the File tab first
   let visible = false;
@@ -116,13 +118,14 @@ export function createModesTab({ status, onDirty = () => {} }) {
       const combo = cfg ? cfg[m].combo : null;
       sel.add(new Option('— no combo —', ''));
       // only the combos ShadowMD Lite leaves free: a mode steps on none of its actions
-      for (const c of comboChoices(cfg || {}, m, loaded.combos || COMBOS, MD_ACTIONS)) {
+      for (const c of comboChoices(cfg || {}, m, isPadawan(pads) ? PADAWAN_COMBOS : loaded.combos || COMBOS, isPadawan(pads) ? {} : MD_ACTIONS)) {
         const o = new Option(c.taken_by ? `${c.label}  (${MODE_LABELS[c.taken_by]})`
           : c.shadow ? `${c.label}  (Shadow: ${c.shadow})` : c.label, c.name);
         o.disabled = !!c.taken_by;
         o.dataset.takenBy = c.taken_by || '';
         sel.add(o);
       }
+      if (combo && ![...sel.options].some((o) => o.value === combo)) sel.add(new Option(`${comboLabel(combo)}  (not on this Mega)`, combo));
       sel.value = combo || '';
       sel.disabled = locked;
       row.querySelector('.mwarn').hidden = !MD_ACTIONS[combo];
@@ -467,6 +470,13 @@ export function createModesTab({ status, onDirty = () => {} }) {
       subscribe('/marker/mask/compressed', 'sensor_msgs/msg/CompressedImage', onMask, 200);
       subscribe('/marker/pick_result', 'std_msgs/msg/String', onPickResult);
       subscribe('/r2/mode', 'std_msgs/msg/String', onMode);
+      subscribe('/mega/pads', 'std_msgs/msg/String', (m) => {
+        let now;
+        try { now = JSON.parse(m.data); } catch { return; }
+        const other = isPadawan(now) !== isPadawan(pads);
+        pads = now;
+        if (other && cfg) renderList();
+      });
       subscribe('/come/state', 'std_msgs/msg/String', onCome, 200);
       subscribe('/gestures/state', 'std_msgs/msg/String', onGestures, 200);
     }
