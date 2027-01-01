@@ -85,7 +85,9 @@ test('the simulator and Motion keep their clicks: no pan nor zoom unless asked',
   const x = drawn.x;
   ev('wheel', 450, 300, { deltaY: -100 }); ev('pointerdown', 400, 300); ev('pointermove', 500, 300); ev('pointerup', 500, 300);
   map.redraw(); map.draw(state({ x: 0, y: 0, th: 0 }));
-  near(drawn.x, x, 'x'); assert.equal(c.goal, 1);
+  near(drawn.x, x, 'x'); assert.ok(!c.goal);                // a finger that slides sends R2 nowhere (2027-01-01)
+  ev('pointerdown', 400, 300); ev('pointermove', 403, 300); ev('pointerup', 403, 300);
+  assert.equal(c.goal, 1);
 });
 
 test('Live has the button beside the map, and wires it', () => {

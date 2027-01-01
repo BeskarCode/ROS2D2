@@ -39,6 +39,41 @@ export function panBy(v, dx, dy) {
   return { x0: v.x0 + dx, x1: v.x1 + dx, y0: v.y0 + dy, y1: v.y1 + dy };
 }
 
+/** The fingers on a map, by pointer: two or more at once are a pinch, and none of them is a click, not even the last
+ *  one lifted. 2027-01-01, on a phone: each finger of a pinch left a route point, 17 m away; with Goal on, R2 would
+ *  have been sent there. A finger that slides is no click either. */
+export function createFingers(slide = 8) {
+  const at = new Map();                  // pointer -> [x, y] now
+  let many = false, from = null, slid = false;
+  const two = () => { const [a, b] = at.values(); return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) }; };
+  return {
+    /** true: this finger makes it a pinch (or it already was one) */
+    down(id, x, y) {
+      if (!at.size) { many = false; slid = false; from = [x, y]; }
+      at.set(id, [x, y]);
+      if (at.size > 1) many = true;
+      return many;
+    },
+    /** null: no pinch. Else what it did since the last move: { k: the view's new size over the old, x, y: between the
+     *  fingers before, dx, dy: how far that went }; k 1 and no way when only one finger is left */
+    move(id, x, y) {
+      if (!at.has(id)) return null;
+      const was = many && at.size === 2 ? two() : null;
+      at.set(id, [x, y]);
+      if (!many) { slid ||= Math.hypot(x - from[0], y - from[1]) > slide; return null; }
+      if (!was) return { k: 1, x, y, dx: 0, dy: 0 };
+      const now = two();
+      return { k: was.d / now.d, x: was.x, y: was.y, dx: now.x - was.x, dy: now.y - was.y };
+    },
+    /** A finger lifted: 'click', 'slide', 'pinch' (some still down) or 'pinched' (the last one). */
+    up(id) {
+      if (!at.delete(id)) return 'slide';
+      return many ? (at.size ? 'pinch' : 'pinched') : slid ? 'slide' : 'click';
+    },
+    clear() { at.clear(); many = false; },
+  };
+}
+
 export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
   const g = cv.getContext('2d');
   let view = followView(null);
@@ -224,11 +259,27 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     const r = cv.getBoundingClientRect(), k = Math.min(r.width / cv.width, r.height / cv.height);
     return W((e.clientX - r.left - (r.width - cv.width * k) / 2) / k, (e.clientY - r.top - (r.height - cv.height * k) / 2) / k);
   };
+  const fingers = createFingers();
+  // two fingers: what is between them stays between them, nearer or farther
+  function pinch(m) {
+    if (opts.follow && last && last.pose) { zoom = clampHalf(HALF_X * zoom * m.k) / HALF_X; stale = true; return; }
+    const a = evW({ clientX: m.x, clientY: m.y }), b = evW({ clientX: m.x + m.dx, clientY: m.y + m.dy });
+    hand = view = panBy(zoomAt(view, ...a, m.k), (a[0] - b[0]) * m.k, (a[1] - b[1]) * m.k);
+    stale = true;
+  }
+  // Setup's map has no centre button: pinched back to its whole size, it is the whole map again
+  function pinched() {
+    if (opts.pan || !hand || !last) return;
+    fit(last.world, last.map, last.mapTf);
+    if (hand.x1 - hand.x0 >= 0.95 * (view.x1 - view.x0)) hand = null; else view = hand;
+    stale = true;
+  }
   const hit = (x, y) => (last && last.world ? last.world.obstacles.find((o) => (o.kind === 'post'
     ? Math.hypot(x - o.x, y - o.y) < Math.max(o.r, 0.08) : Math.abs(x - o.x) < o.w / 2 && Math.abs(y - o.y) < o.h / 2)) : null);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (fingers.down(e.pointerId, e.clientX, e.clientY)) { pan = put = drag = null; stale = true; cv.setPointerCapture(e.pointerId); return; }
     const [x, y] = evW(e);
     if (opts.onPlace) { if (e.button === 0) { put = [x, y, x, y, e.clientX, e.clientY]; moved = false; stale = true; cv.setPointerCapture(e.pointerId); } return; }
     if (opts.pan) { if (e.button === 0) { pan = [x, y, e.clientX, e.clientY]; moved = false; cv.setPointerCapture(e.pointerId); } return; }
@@ -239,6 +290,8 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     if (o) { drag = o; cv.setPointerCapture(e.pointerId); }
   });
   cv.addEventListener('pointermove', (e) => {
+    const two = fingers.move(e.pointerId, e.clientX, e.clientY);
+    if (two) { pinch(two); return; }
     if (put) {
       [put[2], put[3]] = evW(e);
       moved = Math.hypot(e.clientX - put[4], e.clientY - put[5]) > 8;
@@ -268,8 +321,11 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     else hand = view = zoomAt(view, ...evW(e), k);
     stale = true;
   }, { passive: false });
-  cv.addEventListener('pointercancel', () => { pan = null; put = null; stale = true; });
+  cv.addEventListener('pointercancel', () => { fingers.clear(); pan = null; put = null; stale = true; });
   cv.addEventListener('pointerup', (e) => {
+    const what = fingers.up(e.pointerId);
+    if (what === 'pinched') pinched();
+    if (what === 'pinch' || what === 'pinched') return;
     if (put) {
       const [x0, y0, x, y] = put;
       put = null; stale = true;
@@ -278,7 +334,7 @@ export function createNavMap(cv, { onGoal, onMove, onSelect, onRemove }) {
     }
     if (pan) { pan = null; return; }
     if (drag && moved) onMove(drag.id, drag.x, drag.y, true);
-    else if (!drag && e.button === 0) onGoal(...evW(e));
+    else if (!drag && e.button === 0 && what === 'click') onGoal(...evW(e));
     drag = null;
   });
   /** R2 in the middle at the usual size (with no pose yet, the default view). */

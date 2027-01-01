@@ -415,7 +415,7 @@ growing*: drive it round a little more, or save the map and localize in it.
 <a id="the-patrol-route"></a>
 
 **The patrol route**: with *Route point*, each click adds a point to the route (up to 50; only where the map
-knows the place; to send R2 to one point, press *Goal* first), drawn as
+knows the place; to send R2 to one point, press *Goal* first; on a phone one touch is a click, and two fingers zoom the map), drawn as
 numbered amber points joined in a loop; the one R2 heads for is filled. *Clear route* forgets it.
 With a route, Patrol goes round its points instead of strolling. Route points need R2 localized.
 While localized in a saved map, the route (or *Clear route*) is saved with that map at once (*route

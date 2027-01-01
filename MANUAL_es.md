@@ -427,7 +427,7 @@ is still growing*: llévalo un poco más por la habitación, o guarda el mapa y 
 <a id="la-ruta-de-patrulla"></a>
 
 **La ruta de patrulla**: con *Route point*, cada clic añade un punto a la ruta (hasta 50; solo donde el mapa
-conoce el sitio; para mandar a R2 a un punto, pulsa antes *Goal*), dibujada
+conoce el sitio; para mandar a R2 a un punto, pulsa antes *Goal*; en el móvil un toque es un clic, y dos dedos amplían el mapa), dibujada
 como puntos ámbar numerados unidos en un bucle; el punto al que va R2 sale relleno. *Clear route* la
 olvida. Con ruta, Patrol recorre sus puntos en vez de pasear. Los puntos de ruta necesitan a R2
 localizado. Localizado en un mapa guardado, la ruta (o *Clear route*) se guarda con ese mapa al

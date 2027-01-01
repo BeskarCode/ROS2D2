@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { followView, shaped } from '../www/navmap.js';
+import { createFingers, followView, shaped } from '../www/navmap.js';
 
 test('followView: the 2D map centred on R2, the same 6.4 x 4.3 m as the default view', () => {
   const v = followView({ x: 5, y: -2, th: 1 });
@@ -32,4 +32,19 @@ test('shaped: on a phone held upright, or a wide screen, R2 stays in the middle 
     assert.ok(s.x0 <= v.x0 + 1e-9 && s.x1 >= v.x1 - 1e-9 && s.y0 <= v.y0 + 1e-9 && s.y1 >= v.y1 - 1e-9);
     assert.ok(Math.abs(shaped(s, aspect).x0 - s.x0) < 1e-9);     // drawn again, it does not grow
   }
+});
+
+test('two fingers on the map are a zoom, never a click: not the first lifted nor the last', () => {
+  const f = createFingers();
+  assert.equal(f.down(1, 100, 100), false);
+  assert.equal(f.down(2, 200, 100), true);
+  const m = f.move(2, 300, 100);                           // twice as far apart: half the floor on screen
+  assert.deepEqual([m.k, m.x, m.dx], [0.5, 150, 50]);
+  assert.equal(f.up(1), 'pinch');
+  assert.deepEqual(f.move(2, 310, 100), { k: 1, x: 310, y: 100, dx: 0, dy: 0 });
+  assert.equal(f.up(2), 'pinched');
+  f.down(3, 50, 50); f.move(3, 53, 50);                    // and then one finger alone is a click again
+  assert.equal(f.up(3), 'click');
+  f.down(4, 50, 50); f.move(4, 90, 50); f.move(4, 50, 50); // one that slid is not
+  assert.equal(f.up(4), 'slide');
 });
