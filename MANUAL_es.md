@@ -112,6 +112,13 @@ La cabecera es la misma en todas las páginas de escritorio. Tras el menú:
   ninguna cámara). Al pasar el ratón por un icono sale su nombre y su estado; un clic abre donde se
   configura (`setup.html#system`, `#sensors`, `#sensors/imu`, `#cameras`, `#modes`); cada pestaña de Setup
   tiene su propia dirección.
+- **Qué lleva el Mega**, escrito junto a su icono: la consola lo detecta sola. Con **Padawan360** los iconos
+  de los dos Navs pasan a ser uno, el del mando de Xbox 360.
+
+  | Shadow (ShadowMD Lite o el ShadowMD clásico) | Padawan360 |
+  |---|---|
+  | <img src="media/manual/header-shadow.png" alt="La cabecera con un Mega que lleva Shadow" width="400"> | <img src="media/manual/header-padawan360.png" alt="La cabecera con un Mega que lleva Padawan360" width="400"> |
+
 - **El reloj de la Pi**: dentro del droide la Pi no tiene internet y una Pi 4 no tiene reloj con pila,
   así que arranca con la hora que tenía al apagarse. Cuando su reloj y el de este navegador difieren
   un minuto o más, la consola pone en hora la Pi (sale un aviso corto; no mientras conduce un modo
@@ -507,7 +514,19 @@ otro Nav, como dice la chuleta (*Foot ↑ + Dome Cross*: cada botón dice de qu�
 cada atajo la lista espera 1,2 s: el Mega no hace caso a una flecha que llega antes de un segundo
 desde la anterior.
 
-La ventana Remote y el móvil comparten los mismos dos Navs virtuales: solo maneja uno a la vez (el otro
+<a id="padawan360"></a>
+
+### Con Padawan360: un mando de Xbox 360
+
+![La ventana Remote con un Mega que lleva Padawan360](media/manual/remote-xbox.png)
+
+Si el Mega lleva [nuestro fork de padawan360](https://github.com/BeskarCode/padawanJoycon) con `ENABLE_ROS2D2 1`, la ventana es un **mando de Xbox
+360** virtual, y el del móvil también: el stick izquierdo mueve los foot y el derecho gira el dome. **Pulsa
+antes Start**: como en el de verdad, sin él los foot no se mueven. Los modos se encienden con **L2 o R2 y la
+cruceta** (se eligen en Setup → Modes), el seguimiento de caras con L2 + R2 + ←, y **Shortcuts** enseña las
+acciones de padawan360 en lugar de las de MarcDuino. Un mando real en uso siempre manda.
+
+La ventana Remote y el móvil comparten los mismos mandos virtuales: solo maneja uno a la vez (el otro
 dice *Another device is driving R2*), y sus sticks llegan solo hasta el límite de Setup → Modes.
 
 ---

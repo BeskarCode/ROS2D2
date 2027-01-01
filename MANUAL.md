@@ -107,6 +107,13 @@ The header is the same on every desktop page. After the menu:
   **red** it is not there; **dark grey** it is not used (no controller paired, no camera). Hover an
   icon for its name and state; a click opens where it is set (`setup.html#system`, `#sensors`,
   `#sensors/imu`, `#cameras`, `#modes`); each Setup tab has its own address.
+- **What the Mega runs**, written beside its icon: the console finds it out by itself. With **Padawan360** the
+  two Navs' icons become one, the Xbox 360 controller's.
+
+  | Shadow (ShadowMD Lite or the classic ShadowMD) | Padawan360 |
+  |---|---|
+  | <img src="media/manual/header-shadow.png" alt="The header with a Mega running Shadow" width="400"> | <img src="media/manual/header-padawan360.png" alt="The header with a Mega running Padawan360" width="400"> |
+
 - **The Pi's clock**: inside the droid the Pi has no internet and a Pi 4 has no clock with a battery,
   so it starts from the time it had when it went off. When its clock and this browser's differ by a
   minute or more, the console sets the Pi's (a short note says so; not while an automatic mode
@@ -492,7 +499,19 @@ as the cheat sheet says (*Foot ↑ + Dome Cross*: every button says which contro
 shortcut the list waits 1.2 s: the Mega ignores an arrow that comes less than a second after the
 last one.
 
-The Remote window and the phone share the same two virtual Navs: only one drives at a time (the other
+<a id="padawan360"></a>
+
+### With Padawan360: an Xbox 360 controller
+
+![The Remote window with a Mega running Padawan360](media/manual/remote-xbox.png)
+
+If the Mega runs [our fork of padawan360](https://github.com/BeskarCode/padawanJoycon) with `ENABLE_ROS2D2 1`, the window is a virtual **Xbox 360
+controller**, and so is the phone's: the left stick drives the feet and the right one turns the dome.
+**Press Start first**: as on the real one, without it the feet do not move. The modes start with **L2 or R2
+and the d-pad** (choose them in Setup → Modes), face tracking with L2 + R2 + ←, and **Shortcuts** lists
+padawan360's own actions instead of MarcDuino's. A real controller in use always wins.
+
+The Remote window and the phone share the same virtual controllers: only one drives at a time (the other
 says *Another device is driving R2*), and their sticks go only as far as the limit in Setup → Modes.
 
 ---
