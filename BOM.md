@@ -108,7 +108,8 @@ It holds the Pi and the IMU of section 1 and the Pico board of section 4, with i
 | 8 | M3 × 6 button head screws | Pico board, back frame and HDMI |
 | 2 | M3 × 6 socket head screws | Converter |
 | 2 | M3 × 10 button head screws, with 2 M3 nuts | XT60 |
-| 8 | M2.5 × 6 screws | 4 for the Pi, 4 for the IMU |
+| 4 | M2.5 × 6 screws | The Pi, into its inserts |
+| 4 | M2.5 × 6 screws | The IMU: straight into the plastic, no inserts |
 | 4 | M4 × 12 screws | Ears to the droid, or what your droid needs |
 
 **Power and connectors:**
@@ -147,7 +148,7 @@ With the lidar mount, the 9 sensor mounts and the box. Not counted: the box's op
 | 8 | M3 × 6 button head (box) |
 | 2 | M3 × 6 socket head (box) |
 | 2 | M3 × 10 button head and 2 M3 nuts (box) |
-| 8 | M2.5 × 6 (box) |
+| 8 | M2.5 × 6 (box: 4 for the Pi, 4 for the IMU) |
 | 4 | M2.5 (lidar) |
 | 2 | M4 × 16 with wing nuts (lidar) |
 

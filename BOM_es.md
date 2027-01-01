@@ -108,7 +108,8 @@ Dentro van la Pi y la IMU del apartado 1 y la placa de la Pico del apartado 4, c
 | 8 | Tornillos M3 × 6 de cabeza redonda | Placa de la Pico, marco trasero y HDMI |
 | 2 | Tornillos M3 × 6 de cabeza cilíndrica | Convertidor |
 | 2 | Tornillos M3 × 10 de cabeza redonda, con 2 tuercas M3 | XT60 |
-| 8 | Tornillos M2.5 × 6 | 4 para la Pi y 4 para la IMU |
+| 4 | Tornillos M2.5 × 6 | La Pi, en sus insertos |
+| 4 | Tornillos M2.5 × 6 | La IMU: van directos al plástico, sin insertos |
 | 4 | Tornillos M4 × 12 | De las orejas al droide, o los que pida el tuyo |
 
 **Alimentación y conectores:**
@@ -147,7 +148,7 @@ Con el soporte del lidar, los 9 soportes de sensores y la caja. Sin contar lo op
 | 8 | M3 × 6 de cabeza redonda (caja) |
 | 2 | M3 × 6 de cabeza cilíndrica (caja) |
 | 2 | M3 × 10 de cabeza redonda y 2 tuercas M3 (caja) |
-| 8 | M2.5 × 6 (caja) |
+| 8 | M2.5 × 6 (caja: 4 de la Pi, 4 de la IMU) |
 | 4 | M2.5 (lidar) |
 | 2 | M4 × 16 con palomilla (lidar) |
 
