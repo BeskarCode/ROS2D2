@@ -54,14 +54,56 @@ export function totalRows(t) {
   return [row('All', t), ...modes.map(([m, x]) => row(m, x))];
 }
 
+/** When a run started, in this browser's time; null when it cannot be told. */
+export function runDate(run) {
+  if (ok(run.start)) return new Date(run.start * 1000);
+  const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)_/.exec(run.id || '');   // not summarized yet: the id is the local start time
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null;
+}
+
 function when(run) {
-  let d = ok(run.start) ? new Date(run.start * 1000) : null;
-  if (!d) {                                    // not summarized yet: the id is the local start time
-    const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)_/.exec(run.id || '');
-    if (!m) return NONE;
-    d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
-  }
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const d = runDate(run);
+  return d ? `${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}` : NONE;
+}
+
+// The finder: a calendar, filters and an order over the runs of /api/runs.
+const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** The day a run belongs to: '2026-12-31' ('' when it cannot be told). */
+export const runDay = (run) => { const d = runDate(run); return d ? dayKey(d) : ''; };
+/** '2026-12-31' -> '31 Dec 2026' */
+export const dayText = (key) => { const [y, m, d] = key.split('-').map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
+
+/** The runs inside every limit given (metres and seconds, both ends included; null: no limit). A run with
+    no measure yet is left out as soon as its measure is asked about. day: only that one. */
+export function filterRuns(runs, { day = null, minM = null, maxM = null, minS = null, maxS = null } = {}) {
+  const inside = (v, a, b) => (a == null && b == null) || (ok(v) && (a == null || v >= a) && (b == null || v <= b));
+  return runs.filter((r) => (!day || runDay(r) === day) && inside(r.distance_m, minM, maxM) && inside(r.duration_s, minS, maxS));
+}
+
+const SORT_BY = { date: (r) => runDate(r)?.getTime(), distance: (r) => r.distance_m, time: (r) => r.duration_s };
+/** A new list in order of 'date', 'distance' or 'time'; the same value: newest first; no value: at the end. */
+export function sortRuns(runs, by = 'date', down = true) {
+  const of = SORT_BY[by], date = SORT_BY.date;
+  return [...runs].sort((a, b) => {
+    const x = of(a), y = of(b);
+    if (!ok(x) || !ok(y)) return ok(x) ? -1 : ok(y) ? 1 : 0;
+    return (down ? y - x : x - y) || (date(b) || 0) - (date(a) || 0);
+  });
+}
+
+/** A month (0-11) as the calendar shows it: { title, lead, days: [{ key, day, runs, level }] }. lead: the empty
+    cells before the 1st (Monday first). level: 0 with no runs, 1-4 by how many next to the busiest day of them all. */
+export function monthDays(runs, year, month) {
+  const count = {};
+  for (const r of runs) { const k = runDay(r); if (k) count[k] = (count[k] || 0) + 1; }
+  const most = Math.max(1, ...Object.values(count));
+  const days = Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => {
+    const key = dayKey(new Date(year, month, i + 1)), n = count[key] || 0;
+    return { key, day: i + 1, runs: n, level: Math.ceil((n / most) * 4) };
+  });
+  return { title: `${FULL_MONTHS[month]} ${year}`, lead: (new Date(year, month, 1).getDay() + 6) % 7, days };
 }
 
 const size = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round((b || 0) / 1e3))} kB`);

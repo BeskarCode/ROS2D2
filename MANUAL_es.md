@@ -1020,6 +1020,15 @@ simulador y *kept* una que guardas. Al terminar un modo, Live avisa: **Run saved
 
 ![Setup → Runs: un Go forward real de 24 m en 2:17: las gráficas, el mapa que vio R2 con su camino, qué decidió el navegador en el cursor (encajonado: gira a la izquierda buscando salida) y la lista de lo que pasó](media/manual/runs.png)
 
+**Find runs**, encima de la lista, sirve para cuando hay muchos:
+
+- **El calendario** enseña cuántos recorridos tiene cada día, más verde cuantos más haya. Las flechas cambian de mes. Haz
+  clic en un día para ver solo los suyos, y otra vez en el mismo para volver a verlos todos.
+- **Distance** (metros) y **Time** (minutos): el mínimo, el máximo o los dos. Se suman al día elegido, y el calendario
+  cuenta solo los recorridos que cumplen.
+- **Sort by** ordena por fecha, distancia o tiempo, en los dos sentidos.
+- **Clear** quita el día y los límites. Un clic en **Find runs** pliega el calendario y los límites, para dejar más sitio a la lista.
+
 La lista de recorridos y **What happened** se pliegan al lado, como los paneles de Sensors (las flechas de su
 título), para dejar más sitio a las gráficas y al mapa; el navegador lo recuerda.
 

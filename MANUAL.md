@@ -981,6 +981,15 @@ the simulator and *kept* one you keep. When a mode ends, Live says **Run saved â
 
 ![Setup â†’ Runs: a real Go forward of 24 m in 2:17: the graphs, the map R2 saw with his path, what the navigator decided at the cursor (boxed in: it turns left to find a way out) and the list of what happened](media/manual/runs.png)
 
+**Find runs**, over the list, is there for when there are many:
+
+- **The calendar** shows how many runs each day has, greener the more there are. The arrows change the month. Click a day
+  to see only its runs, and click it again to see them all.
+- **Distance** (metres) and **Time** (minutes): the least, the most, or both. They add to the day picked, and the calendar
+  counts only the runs that fit.
+- **Sort by** date, distance or time, either way round.
+- **Clear** takes the day and the limits away. A click on **Find runs** folds the calendar and the limits, to leave more room for the list.
+
 The list of runs and **What happened** fold to the side, like the panels of Sensors (the arrows in their title), to give
 the graphs and the map more room; the browser remembers it.
 

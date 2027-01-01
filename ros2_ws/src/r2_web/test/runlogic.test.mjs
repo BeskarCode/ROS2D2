@@ -2,7 +2,7 @@
 import { followedView } from '../www/runtop.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runRow, endText, scale, polyline, indexAt, sampleFrom, limitsText, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt, eventAt, longTime, totalRows, scanCloud, lidarMount, frontFrom,
+import { filterRuns, sortRuns, monthDays, runDay, dayText, runRow, endText, scale, polyline, indexAt, sampleFrom, limitsText, eventsNear, SERIES_COLOURS, STOP_STATES, decisionSegments, decisionAt, eventAt, longTime, totalRows, scanCloud, lidarMount, frontFrom,
   sensorRows, scanAt, poseAt, arrowStep, toWorld, playClock, fitBox } from '../www/runlogic.js';
 
 const RUN = { id: '20261224-103005_forward', mode: 'forward', start: Date.UTC(2026, 11, 24, 9, 30, 5) / 1000,
@@ -362,4 +362,46 @@ test('the run from above, zoomed in: Play keeps R2 in the middle at that zoom; s
   assert.deepEqual(followedView(v, 1.5, 1, false), v);
   assert.deepEqual(followedView(v, 1.5, 1, true), { x0: 0.5, x1: 2.5, y0: 0, y1: 2 });
   assert.deepEqual(followedView(v, 5, 1, false), { x0: 4, x1: 6, y0: 0, y1: 2 });
+});
+
+const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000;
+const FOUND = [
+  { id: 'a', start: at(2026, 12, 31, 14), distance_m: 43, duration_s: 200 },
+  { id: 'b', start: at(2026, 12, 31, 12), distance_m: 42, duration_s: 284 },
+  { id: 'c', start: at(2026, 12, 28), distance_m: 1, duration_s: 13 },
+  { id: '20270101-120000_forward', ready: false },                 // still being recorded
+];
+const ids = (runs) => runs.map((r) => r.id[0]).join('');
+
+test('filterRuns: a day, distance and time, together; a run with no measure yet only without limits', () => {
+  assert.equal(ids(filterRuns(FOUND)), 'abc2');
+  assert.equal(ids(filterRuns(FOUND, { day: '2026-12-31' })), 'ab');
+  assert.equal(ids(filterRuns(FOUND, { day: '2027-01-01' })), '2');
+  assert.equal(ids(filterRuns(FOUND, { minM: 42 })), 'ab');           // both ends included
+  assert.equal(ids(filterRuns(FOUND, { maxM: 42 })), 'bc');
+  assert.equal(ids(filterRuns(FOUND, { day: '2026-12-31', minS: 240 })), 'b');
+  assert.equal(ids(filterRuns(FOUND, { minS: 0 })), 'abc');
+});
+
+test('sortRuns: by any field both ways, what has no value at the end, the list given untouched', () => {
+  assert.equal(ids(sortRuns(FOUND)), '2abc');
+  assert.equal(ids(sortRuns(FOUND, 'date', false)), 'cba2');
+  assert.equal(ids(sortRuns(FOUND, 'distance')), 'abc2');
+  assert.equal(ids(sortRuns(FOUND, 'time')), 'bac2');
+  assert.equal(ids(sortRuns(FOUND, 'time', false)), 'cab2');
+  assert.equal(ids(FOUND), 'abc2');
+});
+
+test('monthDays: Monday first, the runs of each day and its colour', () => {
+  const dec = monthDays(FOUND, 2026, 11);
+  assert.equal(dec.title, 'December 2026');
+  assert.equal(dec.lead, 1);                                         // 1 Dec 2026 is a Tuesday
+  assert.equal(dec.days.length, 31);
+  assert.deepEqual(dec.days[30], { key: '2026-12-31', day: 31, runs: 2, level: 4 });
+  assert.deepEqual(dec.days[27], { key: '2026-12-28', day: 28, runs: 1, level: 2 });
+  assert.equal(dec.days[0].level, 0);
+  assert.equal(monthDays([], 2026, 1).lead, 6);                      // 1 Feb 2026 is a Sunday
+  assert.equal(monthDays([], 2028, 1).days.length, 29);
+  assert.equal(runDay({ id: 'x' }), '');
+  assert.equal(dayText('2026-12-31'), '31 Dec 2026');
 });

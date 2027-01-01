@@ -1,5 +1,6 @@
 // ROS2D2, created by NandoMadrid (https://www.astromechspain.com/droides/r2-d2-nandomadrid/) · Astromech Spain (https://www.astromechspain.com)
-// Setup -> Runs: every automatic run the Pi recorded (run_recorder, ~/r2_runs/), newest first. A run
+// Setup -> Runs: every automatic run the Pi recorded (run_recorder, ~/r2_runs/), newest first, with a
+// finder over them: a calendar of the days with runs, limits of distance and time, and the order. A run
 // opens its summary: why it ended, four graphs on one time axis (speed, turn, motor units, distances)
 // with one line under the mouse across all four, and the timeline of what happened. Download bag
 // gives the .mcap to replay on a PC (tools/replay_run.py); Keep saves it from the automatic clean-up.
@@ -10,9 +11,9 @@ import { getJson, postJson } from './api.js';
 import { confirmDialog } from './dialog.js';
 import { CONFIRM } from './confirms.js';
 import { toast } from './savekey.js';
-import { formatCm, formatCmPerS } from './units.js';
+import { FAR_UNIT, formatCm, formatCmPerS } from './units.js';
 import { frontFrom, lidarMount, totalRows, SERIES_COLOURS, arrowStep, decisionAt, decisionSegments, duration, endText, eventAt, eventsNear, indexAt, limitsText, sampleFrom, nearestRange, playClock, polyline,
-  runRow, scale, sensorRows, FLOOR_FAR_X } from './runlogic.js';
+  runRow, scale, sensorRows, FLOOR_FAR_X, WEEKDAYS, dayText, filterRuns, monthDays, runDate, sortRuns } from './runlogic.js';
 import { SENSOR_PALETTE } from './palette.js';
 import { isFloor } from './sensormath.js';
 import { stoppedText } from './livelogic.js';
@@ -50,8 +51,43 @@ export function createRunsTab() {
   const limitsRow = el('div', { class: 'runlimits', hidden: true, title: 'Older runs are deleted by themselves; the ones marked Keep never' },
     'Keep the newest', maxRuns, 'runs, at most', maxGb, 'GB', saveLimits, used);
   const totals = el('details', { class: 'runtotals', hidden: true });
+
+  // The finder: which runs the list shows, and in what order. Everything here: /api/runs brings them all.
+  let day = null, month = null;              // day: the one picked; month: its Date, the 1st (null until the runs are read)
+  const limit = (label) => el('input', { type: 'number', min: '0', step: 'any', placeholder: label.startsWith('Least') ? 'min' : 'max', 'aria-label': label, oninput: () => drawFound() });
+  const minM = limit('Least distance, in metres'), maxM = limit('Most distance, in metres');
+  const minT = limit('Least time, in minutes'), maxT = limit('Most time, in minutes');
+  const monthName = el('b', { 'aria-live': 'polite' });
+  const turn = (by, icon, label) => el('button', { type: 'button', class: 'icon', 'aria-label': label, title: label,
+    onclick: () => { month = new Date(month.getFullYear(), month.getMonth() + by, 1); drawMonth(); } }, el('i', { class: `fa-solid ${icon}` }));
+  const before = turn(-1, 'fa-chevron-left', 'Month before'), after = turn(1, 'fa-chevron-right', 'Month after');
+  const days = el('div', { class: 'rundays' });
+  const finder = el('details', { class: 'runfinder', open: true, hidden: true },
+    el('summary', {}, 'Find runs'),
+    el('div', { class: 'runmonth' }, before, monthName, after), days,
+    el('div', { class: 'runfilter' }, el('span', {}, 'Distance'), minM, '–', maxM, FAR_UNIT),
+    el('div', { class: 'runfilter' }, el('span', {}, 'Time'), minT, '–', maxT, 'min'));
+  const sortBy = el('select', { 'aria-label': 'Sort by', onchange: () => drawList() },
+    ...[['date', 'Date'], ['distance', 'Distance'], ['time', 'Time']].map(([v, t]) => el('option', { value: v }, t)));
+  const sortDown = el('select', { 'aria-label': 'Order', onchange: () => drawList() });
+  const orderNames = () => {
+    const was = sortDown.value || 'down';
+    const [down, up] = { date: ['newest first', 'oldest first'], distance: ['longest first', 'shortest first'], time: ['longest first', 'shortest first'] }[sortBy.value];
+    sortDown.replaceChildren(el('option', { value: 'down' }, down), el('option', { value: 'up' }, up));
+    sortDown.value = was;
+  };
+  sortBy.addEventListener('change', orderNames);
+  orderNames();
+  const orderRow = el('div', { class: 'runfilter', hidden: true }, el('span', {}, 'Sort by'), sortBy, sortDown);
+  const foundText = el('span', { class: 'muted', role: 'status' });
+  const clear = el('button', { type: 'button', hidden: true, onclick: () => {
+    day = null;
+    for (const i of [minM, maxM, minT, maxT]) i.value = '';
+    drawFound();
+  } }, el('i', { class: 'fa-solid fa-xmark' }), 'Clear');
+  const foundRow = el('div', { class: 'runfound', hidden: true }, foundText, clear);
   const side = el('aside', { class: 'side runside', dataset: { fold: 'runs-list', label: 'Runs' } },
-    el('div', { class: 'sidehead' }, el('span', {}, 'Runs')), totals, limitsRow, list);
+    el('div', { class: 'sidehead' }, el('span', {}, 'Runs')), totals, limitsRow, finder, orderRow, foundRow, list);
   root.replaceChildren(el('div', { class: 'runcols' }, side, detail));
   foldable(side);
   let runs = [], openId = null, visible = false, radius = null;   // radius: nav's safety_radius, null when unread
@@ -81,7 +117,7 @@ export function createRunsTab() {
     const sens = await getJson('api/sensors');
     sensors = sens.data?.sensors || {};
     floors = new Set(Object.entries(sens.data?.sensors || {}).filter(([, s]) => isFloor(s)).map(([n]) => n));
-    drawList();
+    drawFound();
   }
 
   // What R2 has driven by itself since it is counted, also in runs that are no longer here.
@@ -125,13 +161,51 @@ export function createRunsTab() {
     }
   }
 
+  const typed = (input, factor = 1) => (input.value === '' ? null : Number(input.value) * factor);
+  const limitsNow = () => ({ minM: typed(minM), maxM: typed(maxM), minS: typed(minT, 60), maxS: typed(maxT, 60) });
+  const drawFound = () => { drawMonth(); drawList(); };
+
+  // The month on screen: how many runs each day has (of those inside the limits), greener the more there are.
+  function drawMonth() {
+    const dates = runs.map(runDate).filter(Boolean).sort((a, b) => a - b);
+    const today = new Date();
+    if (!month) {
+      if (!dates.length) return;
+      month = new Date(dates.at(-1).getFullYear(), dates.at(-1).getMonth(), 1);
+    }
+    const index = (d) => d.getFullYear() * 12 + d.getMonth();
+    before.disabled = index(month) <= index(dates[0] || today);
+    after.disabled = index(month) >= Math.max(index(today), index(dates.at(-1) || today));
+    const m = monthDays(filterRuns(runs, limitsNow()), month.getFullYear(), month.getMonth());
+    monthName.textContent = m.title;
+    const focused = days.contains(document.activeElement) ? document.activeElement.dataset.day : null;
+    days.replaceChildren(
+      ...WEEKDAYS.map((w) => el('span', { class: 'runweekday' }, w)),
+      ...m.days.map((d, i) => el('button', { type: 'button', class: `runday${d.level ? ` l${d.level}` : ''}${d.key === day ? ' sel' : ''}`,
+        dataset: { day: d.key }, disabled: !d.runs && d.key !== day, 'aria-pressed': String(d.key === day),
+        'aria-label': `${dayText(d.key)}: ${d.runs} run${d.runs === 1 ? '' : 's'}`,
+        style: i ? null : { gridColumnStart: String(m.lead + 1) },
+        onclick: () => { day = day === d.key ? null : d.key; drawFound(); } },
+      String(d.day), el('small', {}, d.runs ? String(d.runs) : ''))));
+    if (focused) days.querySelector(`[data-day="${focused}"]`)?.focus();
+  }
+
   function drawList() {
+    for (const n of [finder, orderRow, foundRow]) n.hidden = !runs.length;
     if (!runs.length) {
       list.replaceChildren(el('p', { class: 'muted' },
         'No runs yet. Every automatic mode is recorded from the moment it starts until it stops.'));
       return;
     }
-    list.replaceChildren(...runs.map((run) => {
+    const limits = limitsNow();
+    const shown = sortRuns(filterRuns(runs, { day, ...limits }), sortBy.value, sortDown.value === 'down');
+    foundText.textContent = `${shown.length} of ${runs.length} runs${day ? ` · ${dayText(day)}` : ''}`;
+    clear.hidden = !day && Object.values(limits).every((v) => v == null);
+    if (!shown.length) {
+      list.replaceChildren(el('p', { class: 'muted' }, 'No run fits what you are looking for.'));
+      return;
+    }
+    list.replaceChildren(...shown.map((run) => {
       const r = runRow(run);
       return el('button', { class: `runrow${run.id === openId ? ' sel' : ''}`, 'aria-current': run.id === openId ? 'true' : null, role: 'listitem', onclick: () => open(run.id) },
         el('span', { class: 'runwhen' }, r.when),

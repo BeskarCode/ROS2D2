@@ -18,7 +18,7 @@ function metreLiterals() {
   for (const file of readdirSync(WWW).filter((f) => /\.(js|html)$/.test(f) && !/^imu/.test(f))) {
     src(file).split('\n').forEach((line, i) => {
       if (/^\s*(\/\/|\*|\/\*)/.test(line) || /unit: '|\/\/.*\bmm\b/.test(line)) return;
-      if (file === 'units.js' && /export const formatFar/.test(line)) return;      // R2's totals, the one distance in metres
+      if (file === 'units.js' && /export const (formatFar|FAR_UNIT)/.test(line)) return;      // R2's totals and the runs' filter, the only distances in metres
       if (file === 'boardview.js' && /\d+(\.\d+)? x \d+(\.\d+)? mm|\(80 x 90 mm|mm\b.*cqw/.test(line)) return;
       if (res.some((re) => { re.lastIndex = 0; return re.test(line); })) out.push(`${file}:${i + 1}`);
     });
